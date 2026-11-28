@@ -1,0 +1,211 @@
+# Överlämning: källgranskningen 28/11 2026
+
+Samlingsticket: #298. Delar: #299 (kyrkan, klar), #300 (kommunkällor som gav för lite), #301 (kommunkalendrar
+vi saknade), #302 (avkastningsvakt och struktur), #303 (sitemap-taket), #304 (bibliotek).
+
+Läs det här först om du tar vid. Det säger vad som är gjort, vad som ska kontrolleras, vad som är kvar i
+vilken ordning, och vilka fällor som kostade tid.
+
+## Bakgrund
+
+En jämförelse mot konkurrenten Runt knuten visade att vi i dag har 2 727 event mot deras 3 370, men bara
+48 % av deras finns hos oss. Vi trodde att kommunerna var täckta. De var det inte: källorna fanns i
+registret men läste bara första sidan av kalendern, och inget larm såg det. Ägarens besked: laga
+källorna, hämta in och kontrollera allt, och gör sedan en genomgång av strukturen. Fönstret ligger kvar
+på 30 dagar.
+
+Rapport och underlag ligger utanför repot, i `~/3d/runtknuten-granskning/` på minin:
+`RAPPORT.md`, `data/` (bl.a. `kommunkalendrar-diagnos.csv` och `alla-deras-kallor.csv`), `kommun/`
+(utredarnas configs och resultat per kommun) och `verktyg/`.
+
+## Gjort 28/11
+
+Allt ligger på main. Kör `git log --oneline --since=2026-11-28` för listan.
+
+| Område | Vad | Mätt |
+|---|---|---|
+| Svenska kyrkan (#299) | Sidtaket 400 kapade fönstret vid 9 december. Taket är 1 500 och motorn varnar om den inte når listans slut. | 11 747 → 21 491 kandidater, 9 723 nya sparade |
+| Sitemap-motorn (#303) | Datumminne: sidor med passerade event, eller event bortom fönstret, hoppas över före taket. Taket räknar bara olästa sidor. | 222 av 705 källor kastade minst 80 % av det de hämtade |
+| Runnern (#303) | Pågående event (giltigt slut, högst 30 dygn) sparas även när starten har passerat. Kända adresser vars tillfälle har passerat läses om och tiden flyttas fram. | Gävle: 15 av 92 poster stod på en passerad dag |
+| SiteVision-motorn (#300) | Fyra nya postformer i items-API:t, Jönköpings och Mölndals fältnamn, nytt läge `webstepApi`, sammanträdesfiltret i alla API-lägen. | Jönköping 9 → 228, Kalmar 1 → 79, Mölndal 13 → 68 |
+| Nya och ändrade motorer (#300) | `stockholm-kalendarium` (ny), wp-rest `acfDate`, Optimizely `listApi: 'eventlistpage'`, Cruncho läser alla sidor, årlösa datumintervall, "klockan 15.00". | Stockholm 9 → 377 sparade |
+| Registret (#300, #301) | Cirka 45 kommunkällor lagade eller nya. | 2 385 + 349 + 270 nya event sparade i de skarpa körningarna |
+| Bibliotek (#304) | Tio Axiell-bibliotek på egen adress. | 903 nya event |
+| Larm (#302) | `ctx.warn` i motorerna och larmtypen `ofullstandig` i `npm run alerts`. | |
+
+Sparade event per källa i den skarpa körningen: Stockholms kalendarium 377, Sundsvall 231, Jönköping 223,
+Haninge 166, Åre 167, Sigtuna 162, Skellefteå 128, Södertälje 108, Nacka 103, Lund 99 (316 hittade, resten
+kända), Kalmar 85, Boden 67, Visit Varberg 66, Mölndal 63, Umeå universitet 63, Gnesta 56, Kungälv 47,
+Partille 42, Flen 41, imariefred 41, Tierp 39, Västerås 38, Härryda 36, Oskarshamn 34, Huddinge 31.
+
+## Kontrollera först
+
+1. **Att nattkedjan gick och pushade.** `git status` ska vara rent från kod, och `git log origin/main..main`
+   tomt. Kedjan rebasar 00:30: starta inget 00:29–00:32.
+2. **`npm run alerts`.** Leta efter raderna `[ofullstandig]` och `[krasch]`. Fem enstaka event föll på
+   "fetch failed" under dagens körningar (Sollentuna, Umeå, Huddinge, Haninge, Lilla Edet). De tas om av sig
+   själva.
+3. **Källor som bara är torrkörda**, inte skarpt körda av mig: `solna-stad`, `bastad-kommun`,
+   `sb-visitlaholm-se` (nya läget), `linkoping-kommun`. Kontrollera dem i spegeln efter natten.
+4. **Datumminnets omgång två.** De 45 sitemap-källor som stod vid taket (`verktyg/capped.json`) har gjort
+   omgång ett: 10 466 sidor hämtade, 124 event sparade, resten ihågkomna. Det är omgång två som når de
+   olästa sidorna. Mät då andelen `skipped_outside_window` i `scrape_runs` och skriv siffran i #303.
+5. **Dubbletter mellan källor.** Dubblettrensningen kräver samma hus inom 200 m, och flera av de nya
+   källorna lägger event på ortens mittpunkt. Kontrollera särskilt:
+   - Skellefteå: 112 av 129 titlar finns redan från `visit-skelleftea` under andra adresser.
+   - Haninge och Sigtuna mot `bibliotek.haninge.se` och `bibliotek.sigtuna.se` (15 av 162 i Sigtuna).
+   - Visit Varberg mot `sb-varberg-se`. Sundsvall: 26 gamla visitsundsvall.se-event ligger kvar tills de
+     åldras ut. Ånges event läses både av `cruncho-destinationsundsvall` och `ange-kommun`.
+6. **Skräprader i spegeln att dölja:** Älvkarleby `…/evenemang/pagaende-evenemang.html` (ligger som event
+   11/12), Götene `evenemangskalender.6339.html` och `kulturprogram.4083.html` (3/12), och Jönköpings
+   titlar som börjar med "Läs mer om".
+
+Kontrollskriptet `verktyg/verify_source.py '%värd%'` läser spegeln och skriver antal i fönstret, spridning
+per vecka, platsprecision och möjliga dubbletter mot andra källor.
+
+## Så arbetar man
+
+```bash
+cd ~/Repos/VADKUL/apps/scraper
+export PATH=/usr/local/bin:$PATH
+export NODE_OPTIONS="--dns-result-order=ipv4first --network-family-autoselection-attempt-timeout=1000"
+```
+
+Utan `NODE_OPTIONS` ger node "fetch failed" mot flera sajter. Flödet per källa:
+
+1. **Prova fristående:** `npx ts-node scout/try-source.ts <motor> <config.js>`. Kör mot en tom databas i
+   minnet och skriver ingenting (`--db` för den riktiga spegeln). Configen är en CommonJS-fil,
+   `module.exports = { … };`.
+2. **Jämför mot facit.** Antalet i fönstret ska ligga i nivå med kalenderns eget antal. Största dag under
+   cirka 40 %. Titlarna ska vara event, inte nyheter eller sammanträden.
+3. **För in i registret**, kör `npx tsc --noEmit` och `npx vitest run`.
+4. **Torrkör:** `npm run sources -- --ids=<id> --dry-run`. Sedan skarpt utan `--dry-run`.
+5. **Ticket först, commit sedan.** `gh` saknas på minin: tickets skapas i Chrome. En förifylld adress
+   fungerar: `…/issues/new?title=…&body=…&labels=grupp:pipeline,prio:nu&projects=josefanderberg/3`. Sätt
+   sedan förälder med alt+shift+P och 153.
+
+`verktyg/apply_cfg.py` för in en config ur `kommun/cfg/` i registret efter en spec-fil. **Fälla:** en
+config skriven på en rad blir ett tomt `config: {}`. Det hände Partille och gav "currentPageId saknas"
+tills det rättades. Skriv configen på flera rader, och läs diffen.
+
+Sitemap-motorns minnen ligger i `sync_meta` i `events.db`, nycklarna `sitemapDates.v1.<sitemapUrl>` och
+`sitemapGone.<sitemapUrl>`. Radera raden för att nollställa en källa. `SCRAPE_FORCE_REFRESH=1` går förbi
+datumminnet. Höj `DATE_MEMORY_VERSION` i `engines/sitemap.ts` när datumtolkningen ändras, annars ligger
+gamla feltolkade dagar kvar i 45 dagar.
+
+## Kvar att göra, i ordning
+
+### 1. Motorlägen som är utredda men inte byggda
+
+Exempelsvar och fullständiga fält står i `kommun/out/batchN-resultat.json` (fälten `motorandring` och
+`motorbehov`) och i `kommun/out/batch5-exempelposter.json`.
+
+- **Hoodin** (Hässleholm 61 event i fönstret, Kävlinge 29; #301). Ny motor. Hämta kalendersidan och läs
+  `hoodinToken='…'` ur ett inline-skript. Anrop: `GET /api/v2/items?token=<token>&offset=N&after=<unix-sekunder>&group-events=true&limit=L&output=html&output-template=row&order=ascending&type=event&cleaner=true`
+  med `X-Requested-With: XMLHttpRequest`. Svar `{ data: { count, items: [{ id, html }] } }`, bläddra med
+  `offset += limit` tills `count < limit`. I `html`: adress `a.wrap_content[href]`, titel `h1.notranslate`,
+  start i `time.event abbr.month[title]` (ISO, UTC), lokal `p.venue.location`. `article[data-timestamp]`
+  är senast ändrad, inte eventets tid. Värdar: `hassleholms-evenemangskalender.hoodin.com`,
+  `evenemang.kavlinge.se`. Utredarna fick inte anropa API:t med sidans token från sin session, så större
+  `limit` är oprövat. Token är samma slags öppna klientnyckel som kyrkans.
+- **Västerås** (67 event; mellanlösning inne som ger 38). `POST https://www.vasteras.se/appresource/4.7f771e6f148c737db085556/12.5dbd94c219b2bf8e3dc64f07/search`,
+  `Content-Type: application/json`, kropp
+  `{"currentFilter":{"page":N,"query":"","location":"","categories":[],"startDate":"","endDate":""},"initialLoad":false,"svAjaxReqParam":"ajax"}`.
+  Svar `{ total, events: [{ title, url, dateStart, dateTimeStart, dateEnd, startTime, endTime, location, image }] }`,
+  15 per sida, `page` från 0, inte kumulativ. Lokalen står bara på detaljsidan (`Plats:` i
+  `.sv-event-information`). 9 av 67 är nämndsammanträden.
+- **Linköping** (152 kommande; `linkoping-kommun` läser sitemapen, 148 av 152). `POST …/appresource/4.17c8f30e197e3166ee96698/12.54277fb919936ff84a71b6db/search`,
+  kropp `query=&page=N&size=50&svAjaxReqParam=ajax`. Svar `{ results: [{ displayName, uri, date: { start: { fullDate }, end: { fullDate } }, location, organizer, admissionFee, description, image: { uri } }], pagination }`.
+- **Limeparks "filterable list"** (Vingåker 78 event mot sitemapens 59, Tierp 69 mot 58, Bergsliv).
+  `GET <listsida>?page<portletId med _ i stället för .>=N`, 1-indexerad. Läs
+  `AppRegistry.registerInitialState('<portletId>', { items, totalCount, listHtml })`. Post:
+  `{ name, link, date: { startDate: { screenreader, timestamp } }, image: { url } }`. Lokalen står i
+  `listHtml` (`.lp-filterable-list-item-content-details__location`). Vingåker:
+  `https://vingaker.se/visit-vingaker/evenemangskalender?page12_3bd80ad31932973acc5cab9=N`.
+- **Naturhistoriska riksmuseets dagsprogram.** Dagarna står i `whitelistedDates` i kalendersidans
+  `registerInitialState('12.3fcad20519d04843eac29f8b', …)`. Per dag:
+  `GET https://www.nrm.se/vart-utbud/kalendarium?sv.target=12.3fcad20519d04843eac29f8b&sv.12.3fcad20519d04843eac29f8b.route=/search&svAjaxReqParam=ajax&date=ÅÅÅÅ-MM-DD`.
+  En rad per visning, samma `eventNodeUri` varje dag.
+- **Flen**: `…/appresource/4.1e9be04b1926afdd87e38b1/12.12354f29193678fefd026/filter?filters=%5B%5D&page=N&query=*&date=ÅÅÅÅ-MM-DD`
+  ger `{ hitCount, offset, events }`, 6 per sida. Dagens lösning räknar upp 20 sidor och kapar tyst vid 120.
+- **Sala** (hemtillsala.se): servern skickar inte mellancertifikatet. Sätt `NODE_EXTRA_CA_CERTS` med Telia
+  RSA OV CA v4, eller lägg ett val per källa. Config finns i `kommun/cfg/sala.js`.
+- **Östersund**: slå på `detailDateSelector: '.kontakt-wrap'` och `detailDateRangeStart: true` på
+  `visit-ostersund` nu när slutdagen följer med. 17 event står på intervallets slutdag. Inte provkört.
+- **Två små rättningar i SiteVisions grundläge:** kortläsaren saknar platsfältet `[class*="address"]`
+  (Haninge gör därför 273 detaljhämtningar första gången), och `closest('[class*="item"]')` stannar på
+  rubriken i Limeparks kort.
+
+### 2. Kontroller som inte är gjorda
+
+- **Källor med `urlDateRegex` mot SiteVisions datumslugg.** Sluggens datum är publiceringsdagen, inte
+  eventdagen. Västerås, Nässjö och Vetlanda är rättade. Kvar att kontrollera: Sundbyberg, Östra Göinge,
+  Tranemo, Kil, Borlänge, Eksjö och Visit Eksjö.
+- **De 24 minsta kommunerna** i `kommun/rest.json` (140 saknade event) är inte utredda.
+- **De 29 kommuner där antalet stämmer men urvalet skiljer** (Gotland, Helsingborg, Malmö, Karlstad,
+  Bollnäs). Mest återkommande tillfällen, se ägarbeslut 1.
+- **Helsingborg:** cirka 450 poster saknar datum i API-texten och hoppas över (`detailDateFallback: false`).
+  Datumet står i sidans JSON-LD. Det kräver att wp-rest får samma datumminne som sitemap-motorn.
+- **Vara Konserthus:** datumminnet fungerar, men sidtolkningen är trasig (titeln blir "Ev e nemang" och
+  två event får samma dag). Behöver egna selektorer.
+- **Posten `ostersund` (wp-rest)** läser samma adresser som `visit-ostersund`, sämre. Bör stängas efter
+  kontroll.
+
+### 3. Källfamiljer från granskningen som inte är påbörjade
+
+Antal saknade event i 30-dagarsfönstret står i rapportens avsnitt 4.
+
+- Bio: bio.se (152 biografer) och egna biografsajter, 2 615 event. Stockholms biografer ligger i #244.
+- Idrottens hemmamatcher via svenskalag.se och laget.se, 1 432. `scout/svenskalag-probe.cjs` finns.
+- Frikyrkor (#246), 2 191. SPF och patientföreningar, cirka 570. Riksnäten (Munskänkarna,
+  Bygdegårdarna m.fl.), cirka 500.
+- Den externa källistan genom snöbollen: 1 791 oprovade domäner med kalenderadress
+  (`data/alla-deras-kallor.csv`).
+- Tysta scener: GöteborgsOperan, Norrbottensteatern, Nalen, NorrlandsOperan, Skansen.
+- Teatrarnas speldatum: Dramaten 9 event mot 368, Kulturhuset Stadsteatern 12 mot 961. Se ägarbeslut 1.
+- Bibliotek som inte kör Axiell (#304): Västmanland, Stockholms stadsbibliotek, Södertälje, Alvesta,
+  Tingsryd, Danderyd, Karlskoga, Borgholm.
+- Julmarknadssvepet och konkurrentens 535 Facebooksidor.
+
+### 4. Strukturen (#302)
+
+Det som gjorde att felen inte syntes:
+
+1. Ingen källa jämför det den läste med vad sajten säger sig ha. Motorerna varnar nu i några lägen, men
+   måttet saknas i `scrape_runs` och i täckningsrapporten.
+2. Mönstret `catch → logga → return []` finns i många motorer. Ett nätfel ser ut som "inga event".
+   Cruncho och Optimizely kastar nu; resten är kvar (bl.a. `goteborgstad`, `slagthuset`, `swehockey`,
+   bibliotekens `fetchTenantEvents`).
+3. Dagsrapporten listade "hög found, 0 saved" varje dag utan att någon agerade.
+4. Registrets `notes` bär kända brister som aldrig blev tickets. 423 av 669 källor står som `experimental`.
+5. Prober kördes bara mot kommuner som räknades som otäckta. Södertälje och Sigtuna räknades som täckta
+   och provades aldrig. `verktyg/bestevent-all.cjs` provar alla 290 på en minut.
+6. `npm run coverage` mäter om något event hamnar i kommunen, inte om kommunens kalender läses.
+7. `skipped_outside_window` skiljer inte passerat från bortom fönstret.
+8. node når inte `start.stockholm` över IPv6 inom nattkedjans anslutningstid. Stockholmsmotorn hämtar
+   därför med `node:https` och `family: 4`. Fler sajter kan ha samma fel.
+
+## Ägarbeslut som väntar
+
+1. **Återkommande event och speldatum.** De flesta motorer sparar bara första tillfället ("serie-dedup").
+   Minst 12 % av det som saknades mot konkurrenten fanns hos oss, på en tidigare dag. BestEvent,
+   biblioteken, Nacka, Haninge och Stockholm sparar redan en rad per tillfälle med egen adress. Ska det
+   bli regeln? Det rör `url` som nyckel och ger fler rader.
+2. **Vad som ska synas direkt.** Kyrkan, PRO och Korpen är dolda som förval. Frågan är obesvarad för
+   frikyrkor och SPF. Den gäller i praktiken också det som kom in i dag: seniorgympa ur Stockholms
+   kalendarium, disputationer ur Umeå universitet (29 av 124 är dessutom online) och kyrkans julottor och
+   morgonböner, som det befintliga filtret släpper igenom.
+3. **Platsprecisionen.** Flera nya källor lägger många event på ortens mittpunkt: Sigtuna 102 av 162,
+   Knallebiblioteken 186 av 398 ("Göta bibliotek" geokodas inte). Det behöver rader i
+   `data/venueFixes.ts` (#247).
+
+## Fällor som kostade tid
+
+- "Har domänen" betyder ibland bara biblioteket (`bibliotek.<kommun>.se`), inte kommunens kalender.
+- `found` i körloggen är bara nya adresser när kända hoppas över. "Hittar 23" kan vara en frisk källa.
+- Datumet i SiteVisions adress (`/2026-09-24-familjejulbord`) är publiceringsdagen.
+- `<time datetime>` på en detaljsida är ofta "Senast uppdaterad" eller dagen mallen skapades.
+- En kalender kan ligga på en annan värd än kommunsajten: `kalender.<kommun>.se` (BestEvent),
+  `<namn>.cruncho.co` i en iframe, Hoodin.
+- Crunchos destination heter inte alltid som värdnamnet (`atvidaberg`, inte `visitatvidaberg`).
+- Ett API kan kräva en parameter för att svara alls (Mölndals `pageSize`).
