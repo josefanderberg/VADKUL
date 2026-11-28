@@ -1,7 +1,7 @@
 /**
  * try-source — kör EN motor med en fristående config, utan registret och utan att skriva något.
  *
- *   npx ts-node scout/try-source.ts <motor> <config.js> [--days=30] [--rows=15]
+ *   npx ts-node scout/try-source.ts <motor> <config.js> [--days=30] [--rows=15] [--db]
  *
  * <config.js> är en CommonJS-fil: `module.exports = { urls: [...], defaultCity: 'X' }`
  * (en fil, så att RegExp i urlPatterns går att skriva som de står i registret).
@@ -11,8 +11,14 @@
  * dubbla adresser, motorns egna varningar och ett urval rader.
  */
 import path from 'path';
-import { ENGINES } from '../src/sources';
-import type { EngineContext, RawEvent } from '../src/sources/types';
+import type { Engine, EngineContext, RawEvent } from '../src/sources/types';
+
+// Provkörningen ska inte lämna spår. Sitemap-motorns minnen (borta-minnet och
+// datumminnet) skriver till sync_meta i spegeln, så verktyget kör mot en tom
+// databas i minnet. --db kör mot den riktiga spegeln (då gäller minnena också).
+if (!process.argv.includes('--db') && !process.env.SCRAPER_SQLITE_PATH) process.env.SCRAPER_SQLITE_PATH = ':memory:';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { ENGINES } = require('../src/sources') as { ENGINES: Record<string, Engine> };
 
 function arg(name: string, def: number): number {
     const a = process.argv.find((x) => x.startsWith(`--${name}=`));

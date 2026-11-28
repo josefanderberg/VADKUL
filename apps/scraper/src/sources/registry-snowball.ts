@@ -361,7 +361,9 @@ export const SNOWBALL_SOURCES: Source[] = [
         hostName: 'Visit Motala',
         region: 'motala',
         engine: 'wp-rest' as const,
-        config: { baseUrl: 'https://upplevmotala.se', variant: 'tribe', defaultCity: 'Motala', fetchDetailPage: false, maxPages: 4 },
+        // 28/11 (#300): upplevmotala.se 302:ar till motalasjostad.se, och maxPages 4
+        // (200 event) låg nära kalenderns 101 kommande. Rätt värd, motorns eget tak.
+        config: { baseUrl: 'https://motalasjostad.se', variant: 'tribe', defaultCity: 'Motala', fetchDetailPage: false },
         updateFrequency: 'every-3d' as const,
         status: 'experimental' as const,
         discovery: {
@@ -530,8 +532,25 @@ export const SNOWBALL_SOURCES: Source[] = [
         id: 'sb-visitlaholm-se',
         hostName: 'Visit Laholm',
         region: 'laholm',
-        engine: 'sitevision' as const,
-        config: { urls: ["https://visitlaholm.se/evenemang/evenemangskalender"], defaultCity: 'Laholm' },
+        // 28/11 (#300): TILLFÄLLIG väg. Kalendern är Websteps webapp
+        // "ws-event-calendar-v2": 9 kort och "Visa fler". Sitevision-läget läste bara
+        // korten (4 event i fönstret, ingen lokal). Hela listan (50) kommer i ETT anrop,
+        // /more?length=500, och adresserna tas ur det svaret; datum och plats ur
+        // detaljsidans rad. Ger 29 i fönstret med lokal, samma adresser som förut.
+        // FÄLLA: datumraden saknar årtal, så ett pågående intervall ("3 okt–17 jan")
+        // tolkas som nästa år: låt windowDays stå på 30. Datumet i adressen är
+        // publiceringsdagen. Riktig lösning: ett sitevision-läge för /more (se #300).
+        engine: 'sitemap' as const,
+        config: {
+            sitemapUrl: 'https://visitlaholm.se/appresource/4.58e0ed1f18bfae8ae2b2cfa1/12.6e8488f818ecba3c53325ad2/more?length=500&fromDate=&toDate=&freeTextSearch=&forResident=&svAjaxReqParam=ajax',
+            isJsonCatalog: true,
+            urlPatterns: [/^https:\/\/visitlaholm\.se\/evenemang\/evenemangskalender\/evenemang\/[^/?#]+$/i],
+            defaultCity: 'Laholm',
+            maxUrls: 300,
+            detailDateSelector: '#Platsdatumochtid + p',
+            detailDateRangeStart: true,
+            detailPlaceRegex: { venue: /id="Platsdatumochtid">(?:<!--[^>]*-->)?<\/div>\s*<p[^>]*>\s*([^<]+?)\s*<br/ },
+        },
         updateFrequency: 'every-3d' as const,
         status: 'experimental' as const,
         discovery: {

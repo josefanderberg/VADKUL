@@ -1975,9 +1975,22 @@ export const SOURCES: Source[] = [
         id: 'nykvarn',
         hostName: 'Nykvarn Kommun',
         region: 'nykvarn',
+        // 28/11 (#300): kalendern är SiteVisions marketplace-app "events": 12 kort
+        // och paginering, resten bakom appens /page-route (pageApi). Grundläget mot
+        // www.nykvarn.se/uppleva-och-gora/evenemang såg 3 event; pageApi ger alla 22
+        // med klockslag, och platsen står i detaljsidans "Var"-ruta. portletId är
+        // "Alla evenemang" (sidan har fyra portletar). Datumet i adressen är
+        // PUBLICERINGSDAGEN ("2026-09-15-funkisfika" är 2/12): sätt aldrig urlDateRegex.
         engine: 'sitevision',
-        config: { urls: ['https://www.nykvarn.se/uppleva-och-gora/evenemang'], defaultCity: 'Nykvarn' },
+        config: {
+            urls: ['https://nykvarn.se/uppleva-och-gora/evenemang/evenemangskalendern'],
+            defaultCity: 'Nykvarn',
+            pageApi: { pageId: '4.397cb58618160dd9eae25b', portletId: '12.494239e71a1f885dab42a4e3' },
+            dropMunicipalMeetings: true,
+            detailPlace: { venue: /<div id="Var">[\s\S]{0,200}?<strong>Var<\/strong>\s*<br\s*\/?>\s*([^<]+)/ },
+        },
         updateFrequency: 'every-3d',
+        lastVerified: '2026-11-28',
     },
     {
         id: 'sigtuna',
@@ -5997,9 +6010,10 @@ export const SOURCES: Source[] = [
             maxUrls: 200,
         },
         updateFrequency: 'every-3d',
-        status: 'experimental',
+        status: 'dead',
         discovery: { method: 'probe-sitemap', probeUrl: 'https://www.perstorp.com/sitemap.xml', date: '2026-06-11' },
-        notes: 'Bulk-probe 2026-06-11: sitemap-text, ~142 event upptäckta. Första vågen (lägre tröskel) — verifiera vid behov.',
+        notes: 'DEAD 2026-11-28 (#300): perstorp.com är kemikoncernen Perstorp, inte kommunen. Sidorna under /events/ är mässor världen över: 113 hittade och 0 sparade per körning sedan juni. Kommunens kalender läses av cruncho-perstorp. '
+            + 'Bulk-probe 2026-06-11: sitemap-text, ~142 event upptäckta. Första vågen (lägre tröskel) — verifiera vid behov.',
         lastVerified: '2026-06-11',
     },
     {
@@ -6967,17 +6981,24 @@ export const SOURCES: Source[] = [
         hostName: 'Sollentuna Kommun',
         region: 'sollentuna',
         engine: 'sitemap',
+        // 28/11 (#300): var dödmärkt sedan juni för att sitemapen saknar kalendern.
+        // Hela listan ligger som JSON i kalendersidan (window.eventsListConfig.events:
+        // 87 tillfällen, 40 adresser), så isJsonCatalog mot själva sidan hittar alla
+        // adresser. Detaljsidans faktaruta bär datum, tid och plats.
         config: {
-            sitemapUrl: 'https://www.sollentuna.se/sitemap.xml',
-            urlPatterns: [/\/evenemang\/[a-z0-9][a-z0-9-]{2,}/i],
+            sitemapUrl: 'https://www.sollentuna.se/aktuell-kalender/',
+            isJsonCatalog: true,
+            urlPatterns: [/^https:\/\/www\.sollentuna\.se\/aktuell-kalender\/[a-z0-9][a-z0-9-]{2,}\/$/i],
             defaultCity: 'Sollentuna',
             maxUrls: 200,
+            detailDateSelector: '.c-event-info__wrapper',
+            detailVenueSelector: '.c-event-info__infoitem.c-event-info__location span',
         },
         updateFrequency: 'every-3d',
-        status: 'dead',
-        discovery: { method: 'probe-sitemap', probeUrl: 'https://www.sollentuna.se/sitemap.xml', date: '2026-06-12', rawEventCount: 52 },
-        notes: 'DEAD 2026-06-12: 0 kalender-URL:er i sitemapen (2107 sidor) — kalendern är JS-renderad.',
-        lastVerified: '2026-06-12',
+        status: 'experimental',
+        discovery: { method: 'probe-xhr', probeUrl: 'https://www.sollentuna.se/aktuell-kalender/', date: '2026-11-28', rawEventCount: 40 },
+        notes: '28/11: 31 event i 30-dagarsfönstret (40 adresser), lokal på alla. 12 adresser har flera tillfällen; detaljsidan visar nästa, så varje adress blir ett event.',
+        lastVerified: '2026-11-28',
     },
     {
         id: 'valdemarsvik-kommun',
