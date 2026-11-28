@@ -49,6 +49,8 @@ Partille 42, Flen 41, imariefred 41, Tierp 39, Västerås 38, Härryda 36, Oskar
 | Östersund (#300) | `visit-ostersund` tar startdagen ur `.kontakt-wrap`; nytt `contentSweep`. `ostersund` (wp-rest) avstängd. | 132 tider rättade, Julbord på Tiki 4/12 |
 | Spärr i runnern (#303) | Ett passerat event flyttas bara fram till ett tillfälle inom 35 dagar (`STALE_MOVE_MAX_DAYS`). | Se fällan nedan |
 | Skräprader | Älvkarleby, Götene och 16 Jönköpingsrader med "Läs mer om" dolda. Tre felflyttade Östra Göinge-rader dolda. | |
+| Helsingborg (#300) | Ny post `helsingborg-event` på sitemap-motorn (sidornas JSON-LD); wp-rest-posten avstängd. Två nya motorval: `jsonLdUtcIsLocal` och `dateMemoryIgnoresLastmod`. | 53 → 170 i fönstret efter första 300 av 892 sidor; tiderna stämmer mot sidorna |
+| Ånge (#300) | `ange-kommun` avstängd: 28 av 29 event fanns i `cruncho-destinationsundsvall` med rätt punkt, medan den här lade dem upp till 23 km fel. 28 tvillingar dolda. | |
 
 **Fällan i #303 som hittades i kväll:** när en känd adress med passerat tillfälle läses om tar datumtolken
 det första framtida datumet på sidan. Östra Göinges sidor bär listan "Fler evenemang", så "Byakväll med
@@ -61,12 +63,10 @@ flera olika titlar från samma källa är tecknet.
 - **Hoodin** (Hässleholm, Kävlinge): API-anropet med sidans `hoodinToken` nekades av behörighetsspärren i
   Claude Code, samma som för utredarna. Sidan själv bär bara platshållare, ingen sitemap finns. Kräver att
   Josef godkänner anropet, eller att någon kör proben för hand.
-- **Helsingborg**: sitemapen (`https://helsingborg.se/sitemap.xml`) bär alla 892 `/event/`-adresser, och
-  sidans JSON-LD har `startDate` (nästa tillfälle) och hela `eventSchedule`. Två fällor: tiden står som
-  lokal tid med `+00:00` ("13:00:00+00:00" för ett event kl 13 enligt sidan), och `lastmod` byts varje timme
-  (importen skriver om alla poster), så datumminnet släpper fram alla 892 varje körning. Kräver två nya val i
-  sitemap-motorn: bortse från `lastmod` i datumminnet, och läsa JSON-LD-tiden som lokal. Spegeln har 53 i
-  fönstret, konkurrenten 151.
+- **Helsingborg**: KLAR samma kväll, se tabellen. De första nätterna läser 300 sidor i taget (cirka 11
+  minuter); 110 av de första 300 sidorna i sitemapen var borttagna (404) och är ihågkomna.
+- **Alingsås och Eslöv** (samma Municipio-mall): sitemap-vägen ger inget mer. Alingsås 33 i fönstret som i
+  dag, Eslöv har redan 61 mot konkurrentens 38.
 - **Flen**: kalendern har 60 event, så taket på 120 kostar inget i dag.
 - **Kil** fick inte datumrutan: Kils ruta saknar klockslag, och fritexten ger rätt tid på alla 15.
 
@@ -90,6 +90,10 @@ flera olika titlar från samma källa är tecknet.
      åldras ut. Ånges event läses både av `cruncho-destinationsundsvall` och `ange-kommun`.
 6. ~~Skräprader i spegeln att dölja~~ Dolda i kväll.
 7. **Framflyttningarna i nattloggen** (`⏭️ nästa tillfälle`), se fällan under "Gjort 28/11 kväll".
+8. **Dubbletter kontrollerade i kväll:** Skellefteå, Visit Varberg och Sigtuna ligger på samma punkt som
+   tvillingen (86 av 87, 66 av 67, 25 av 30 par), så nattens dubblettrensning slår ihop dem. Ånge åtgärdat.
+   Haninge: "Västerhaninge bibliotek" och "Handens bibliotek" geokodas inte i kommunens källa och hamnar
+   12–15 km från bibliotekets punkt. Det är rader i `data/venueFixes.ts`, ägarbeslut 3.
 
 Kontrollskriptet `verktyg/verify_source.py '%värd%'` läser spegeln och skriver antal i fönstret, spridning
 per vecka, platsprecision och möjliga dubbletter mot andra källor.
