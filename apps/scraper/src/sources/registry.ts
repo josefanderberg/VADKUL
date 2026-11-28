@@ -2245,6 +2245,13 @@ export const SOURCES: Source[] = [
             // 28/11 (#300): urlDateRegex borttagen. Datumet i SiteVisions adress är publicerings-
             // dagen, inte eventets, så filtret släppte bort kommande event. Datumminnet (#303)
             // håller nu passerade sidor borta från taket.
+            // 28/11 (#300): sidans eget datum står i Soleils datumruta. Utan den tog
+            // tolken första framtida datum på sidan, och listan "Fler evenemang" bär
+            // andra event ("Sticka för fred … till 14 jan 2027"): Byakvällen 26/11
+            // flyttades till 14 januari. Med rutan: 12 i fönstret, klockslag på alla.
+            //   <div class="sv-se-soleil-eventDates">… <time datetime="2026-11-26">26 nov 2026</time> … 17:00 ‐ 20:00
+            detailDateSelector: '.sv-se-soleil-eventDates',
+            detailDateRangeStart: true,
             defaultCity: 'Östra Göinge',
             maxUrls: 200,
         },

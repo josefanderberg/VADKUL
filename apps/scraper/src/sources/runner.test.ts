@@ -54,7 +54,7 @@ vi.mock('../utils/llmAudit', () => ({
     ollamaIsAvailable: vi.fn(async () => false),
 }));
 
-import { runSource, deriveHasSpecificTime, geocodeQueriesFor, countKnownDropped, sweepVersionFor, CONTENT_SWEEP_VERSION, COARSE_SOURCE_QUERY, beatsCoarseSource, isStaleStored, STALE_REFETCH_DAYS } from './runner';
+import { runSource, deriveHasSpecificTime, geocodeQueriesFor, countKnownDropped, sweepVersionFor, CONTENT_SWEEP_VERSION, COARSE_SOURCE_QUERY, beatsCoarseSource, isStaleStored, STALE_REFETCH_DAYS, STALE_MOVE_MAX_DAYS } from './runner';
 import { Source, RawEvent, Engine } from './types';
 import { addEventsBatch, eventExistsInDb, refreshEventContent, refreshEventPlace, refreshEventTime } from '../utils/dbHelper';
 import { geocodeVenueSweden } from '../utils/venueCoordinates';
@@ -795,6 +795,15 @@ describe('runSource — sparat tillfälle har passerat, källan visar nästa', (
         sqliteMock.mockReturnValue({ time: iso(-3), endDate: iso(4) } as any);
         await run([makeEvent()]);
         expect(timeMock).not.toHaveBeenCalled();
+    });
+
+    it('flyttar inte till ett tillfälle längre fram än STALE_MOVE_MAX_DAYS (datum ur "Fler evenemang")', async () => {
+        sqliteMock.mockReturnValue({ time: iso(-2), endDate: null } as any);
+        const far = new Date(Date.now() + (STALE_MOVE_MAX_DAYS + 12) * 86_400_000);
+        const result = await run([makeEvent({ startDate: far })], {}, { windowDays: 180 });
+        expect(timeMock).not.toHaveBeenCalled();
+        expect(result.updated).toBe(0);
+        expect(result.skipped.duplicate).toBe(1);
     });
 
     it('isStaleStored: passerat nyligen ja, passerat för länge sedan nej', () => {

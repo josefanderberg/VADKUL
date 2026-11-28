@@ -63,6 +63,16 @@ const DEFAULT_SAVE_CAP = 3000;
 
 /** Så länge efter ett passerat tillfälle provas adressen igen för ett nytt. */
 export const STALE_REFETCH_DAYS = 45;
+/**
+ * Ett passerat tillfälle flyttas bara fram till ett nytt som ligger högst så
+ * många dagar fram (#303, 28/11). En sida för ett engångsevent kan bära andra
+ * event ("Fler evenemang": "Sticka för fred … till 14 jan 2027"), och datum-
+ * tolken tar då det första framtida datumet på sidan. Östra Göinge flyttade så
+ * "Byakväll med julskyltning" (26/11) till 14 januari. En verklig serie har
+ * sitt nästa tillfälle inom några veckor; ett längre hopp får vänta till
+ * refresh-körningen.
+ */
+export const STALE_MOVE_MAX_DAYS = 35;
 
 /**
  * Är det sparade tillfället passerat, men så nyligen att sidan kan ha fått ett
@@ -348,7 +358,8 @@ export async function runSource(
                 // passerat och källan visar nu nästa. Flytta fram tiden på en vanlig
                 // körning också, annars står eventet på en passerad dag till nästa
                 // full-refresh (Gävle 28/11: 15 av 92 poster i fönstret).
-                if (!refreshKnown && isStaleStored(getSqliteEvent(e.url), windowStart)) {
+                if (!refreshKnown && isStaleStored(getSqliteEvent(e.url), windowStart)
+                    && e.startDate.getTime() - windowStart.getTime() <= STALE_MOVE_MAX_DAYS * 86_400_000) {
                     const moved = await refreshEventTime(
                         e.url, e.startDate, deriveHasSpecificTime(e.startDate, e.hasSpecificTime),
                     );
