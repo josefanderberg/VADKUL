@@ -67,6 +67,11 @@ flera olika titlar från samma källa är tecknet.
   minuter); 110 av de första 300 sidorna i sitemapen var borttagna (404) och är ihågkomna.
 - **Alingsås och Eslöv** (samma Municipio-mall): sitemap-vägen ger inget mer. Alingsås 33 i fönstret som i
   dag, Eslöv har redan 61 mot konkurrentens 38.
+- **Tysta scener, kontrollerade:** Nalen (`nalen`, status dead) har nu JSON-LD med `startDate` på
+  konsertsidorna, men provkörningen gav 260 av 262 bortom fönstret: sidan bär också andra konserters datum,
+  så motorn tar fel nod. Kräver att rätt Event-nod väljs (namnet mot sidans h1) innan källan slås på.
+  Norrbottensteatern ger 2 event ur 7 föreställningssidor; deras 83 är speldatum (ägarbeslut 1).
+  Skansen: 22 sidor, alla utanför fönstret i dag. GöteborgsOperan och NorrlandsOperan ej provade i kväll.
 - **Flen**: kalendern har 60 event, så taket på 120 kostar inget i dag.
 - **Kil** fick inte datumrutan: Kils ruta saknar klockslag, och fritexten ger rätt tid på alla 15.
 
