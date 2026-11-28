@@ -4,7 +4,7 @@
  * ur riktiga Tickster-detaljsidor (probade 2026-07-02).
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement } from './sitemap';
+import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement } from './sitemap';
 import type { RawEvent } from '../types';
 import { SOURCES } from '../registry';
 import { placeFromDetailHtml } from './wp-rest';
@@ -1005,6 +1005,70 @@ describe('borta-minnet', () => {
         const old = { [A]: '2026-06-16T10:00:00.000Z', [B]: '', 'https://falkenberg.se/evenemang/utgangen/': '' };
         const next = nextGoneMemory(old, [at(A), at(B), at(C)], [at(C, '2026-10-01T00:00:00Z')], [B]);
         expect(next).toEqual({ [A]: '2026-06-16T10:00:00.000Z', [C]: '2026-10-01T00:00:00.000Z' });
+    });
+});
+
+// Datumminnet (#303): sidor med passerade event, eller event långt bortom
+// fönstret, ska inte äta taket. Vara Konserthus hämtade samma 300 gamla sidor
+// varje vecka och nådde aldrig höstens konserter.
+describe('datumminnet', () => {
+    const A = 'https://www.varakonserthus.se/evenemang/a/';
+    const B = 'https://www.varakonserthus.se/evenemang/b/';
+    const C = 'https://www.varakonserthus.se/evenemang/c/';
+    const at = (url: string, iso?: string) => ({ url, lastmod: iso ? new Date(iso) : undefined });
+    const TODAY = '2026-11-28';
+    const WINDOW_END = '2026-12-28';
+
+    it('hoppar över en sida vars event har passerat', () => {
+        const mem = { [A]: { d: '2026-03-14', s: '2026-11-21', m: '' } };
+        expect(rememberedOutside(at(A), mem, TODAY, WINDOW_END)).toBe('past');
+        expect(rememberedOutside(at(B), mem, TODAY, WINDOW_END)).toBeNull();
+    });
+
+    it('provar en passerad sida igen efter 45 dagar: adressen kan återanvändas', () => {
+        const mem = { [A]: { d: '2026-03-14', s: '2026-10-14', m: '' } };
+        expect(rememberedOutside(at(A), mem, '2026-11-27', WINDOW_END)).toBe('past');
+        expect(rememberedOutside(at(A), mem, TODAY, WINDOW_END)).toBeNull();
+    });
+
+    it('hoppar över ett event bortom fönstret, men läser det när dagen kommer in', () => {
+        const mem = { [A]: { d: '2027-01-10', s: '2026-11-25', m: '' } };
+        expect(rememberedOutside(at(A), mem, TODAY, WINDOW_END)).toBe('future');
+        // 13/12 går fönstret till 12/1: dagen är inne, sidan ska läsas och sparas.
+        expect(rememberedOutside(at(A), mem, '2026-12-08', '2027-01-07')).toBe('future');
+        expect(rememberedOutside(at(A), mem, '2026-12-13', '2027-01-12')).toBeNull();
+    });
+
+    it('kollar om ett framtida event efter 14 dagar: datum flyttas', () => {
+        const mem = { [A]: { d: '2027-04-10', s: '2026-11-14', m: '' } };
+        expect(rememberedOutside(at(A), mem, '2026-11-27', WINDOW_END)).toBe('future');
+        expect(rememberedOutside(at(A), mem, TODAY, WINDOW_END)).toBeNull();
+    });
+
+    it('ett nyare lastmod släpper alltid fram sidan', () => {
+        const mem = { [A]: { d: '2026-03-14', s: '2026-11-21', m: '2026-03-01T08:00:00.000Z' } };
+        expect(rememberedOutside(at(A, '2026-03-01T08:00:00Z'), mem, TODAY, WINDOW_END)).toBe('past');
+        expect(rememberedOutside(at(A, '2026-11-20T08:00:00Z'), mem, TODAY, WINDOW_END)).toBeNull();
+        // Sidan saknade lastmod när den sågs och har fått ett: läs om.
+        expect(rememberedOutside(at(A, '2026-11-20T08:00:00Z'), { [A]: { d: '2026-03-14', s: '2026-11-21', m: '' } }, TODAY, WINDOW_END)).toBeNull();
+    });
+
+    it('nästa minne: nya sidor utanför in, omlästa och försvunna ut', () => {
+        const old = {
+            [A]: { d: '2026-03-14', s: '2026-11-21', m: '' },                       // lästes inte nu: kvar
+            [B]: { d: '2027-01-10', s: '2026-11-14', m: '' },                       // lästes om, är i fönstret nu: ut
+            'https://www.varakonserthus.se/evenemang/utgangen/': { d: '2026-01-02', s: '2026-11-21', m: '' },
+        };
+        const next = nextDateMemory(old, [at(A), at(B), at(C)], [B, C], [{ entry: at(C, '2026-05-01T00:00:00Z'), day: '2026-05-09' }], TODAY);
+        expect(next).toEqual({
+            [A]: { d: '2026-03-14', s: '2026-11-21', m: '' },
+            [C]: { d: '2026-05-09', s: TODAY, m: '2026-05-01T00:00:00.000Z' },
+        });
+    });
+
+    it('localDay ger den lokala kalenderdagen', () => {
+        expect(localDay(new Date(2026, 10, 28, 0, 0, 0))).toBe('2026-11-28');
+        expect(localDay(new Date(2026, 0, 5, 23, 59, 0))).toBe('2026-01-05');
     });
 });
 

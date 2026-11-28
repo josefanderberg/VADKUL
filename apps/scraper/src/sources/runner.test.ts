@@ -277,6 +277,25 @@ describe('runSource — grundpipeline', () => {
         expect(result.saved).toBe(0);
     });
 
+    it('sparar ett pågående event som började före i dag (#303)', async () => {
+        const day = 24 * 3600_000;
+        const result = await run(
+            [
+                // Julmarknad som började i förrgår och håller på i fyra dagar till: in.
+                makeEvent({ url: 'https://ex.se/julmarknad', startDate: new Date(Date.now() - 2 * day), endDate: new Date(Date.now() + 4 * day) }),
+                // Slutade i går: ut.
+                makeEvent({ url: 'https://ex.se/slut', startDate: new Date(Date.now() - 5 * day), endDate: new Date(Date.now() - 1.5 * day) }),
+                // Säsongslång "utställning" (över 30 dygn) räknas inte som pågående: ut.
+                makeEvent({ url: 'https://ex.se/sasong', startDate: new Date(Date.now() - 20 * day), endDate: new Date(Date.now() + 60 * day) }),
+            ],
+            {},
+            { windowDays: 30 },
+        );
+        expect(result.saved).toBe(1);
+        expect(result.skipped.outsideWindow).toBe(2);
+        expect(writtenEvents()[0].url).toBe('https://ex.se/julmarknad');
+    });
+
     it('skippar dubbletter utan att skriva', async () => {
         existsMock.mockResolvedValue(true);
         const result = await run([makeEvent()]);

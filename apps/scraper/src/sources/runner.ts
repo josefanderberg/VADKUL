@@ -308,7 +308,14 @@ export async function runSource(
                 result.skipped.invalid++;
                 continue;
             }
-            if (e.startDate < windowStart || e.startDate >= windowEnd) {
+            // Ett event som började före i dag men pågår hör hemma i fönstret
+            // (#303): en julmarknad eller utställning som vi ser första gången
+            // dag två kastades förr som "utanför", och kom aldrig in. Slutdatumet
+            // måste klara validEventEnd (högst 30 dygns spann), samma regel som
+            // avgör om något får visas som pågående.
+            const ongoingEnd = e.startDate < windowStart ? validEventEnd(e.startDate, e.endDate) : null;
+            const ongoing = !!ongoingEnd && ongoingEnd >= windowStart;
+            if ((e.startDate < windowStart && !ongoing) || e.startDate >= windowEnd) {
                 result.skipped.outsideWindow++;
                 continue;
             }

@@ -820,6 +820,94 @@ export function nextGoneMemory(
     return out;
 }
 
+/**
+ * DATUMMINNET (#303, 28/11 2026). Taket (`maxUrls`) räknar hämtade sidor, och
+ * en sida vars event redan har passerat sparas aldrig. Den blir alltså aldrig
+ * "känd" och hämtas om varje körning. På sajter utan lastmod står arkivet
+ * först: Vara Konserthus hade 571 eventsidor, taket tog samma 300 gamla varje
+ * vecka och resten nåddes aldrig (292 hittade, 292 utanför fönstret, 0
+ * sparade). 222 av 705 källor kastade så minst 80 % av det de hämtade.
+ *
+ * Motorn minns därför dagen för varje sida som föll utanför fönstret
+ * (sync_meta, per sitemap) och hoppar över den FÖRE taket:
+ *   - passerat event: hoppas över i PAST_RETRY_DAYS. Sedan provas sidan en
+ *     gång till, eftersom adressen kan återanvändas för nästa års upplaga.
+ *   - event bortom fönstret: hoppas över tills dagen kommer in i fönstret,
+ *     dock högst FUTURE_RECHECK_DAYS i taget (datum flyttas).
+ * Ett nyare lastmod i sitemapen släpper alltid fram sidan, och minnet rensas
+ * på adresser som lämnat sitemapen. `SCRAPE_FORCE_REFRESH=1` går förbi
+ * minnet. Höj DATE_MEMORY_VERSION när datumtolkningen ändras, annars ligger
+ * gamla feltolkade dagar kvar.
+ */
+export interface DateMemoryEntry {
+    /** Eventets dag (ÅÅÅÅ-MM-DD): sista dagen om det har passerat, annars startdagen. */
+    d: string;
+    /** Dagen då sidan lästes. */
+    s: string;
+    /** Sitemapens lastmod då (ISO), tom sträng utan lastmod. */
+    m: string;
+}
+export type DateMemory = Record<string, DateMemoryEntry>;
+
+const DATE_MEMORY_VERSION = 1;
+const PAST_RETRY_DAYS = 45;
+const FUTURE_RECHECK_DAYS = 14;
+
+const dateKey = (cfg: SitemapConfig): string => `sitemapDates.v${DATE_MEMORY_VERSION}.${cfg.sitemapUrl}`;
+
+/** Lokal kalenderdag som ÅÅÅÅ-MM-DD. Jämförs som text. */
+export function localDay(d: Date): string {
+    const p = (n: number): string => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function daysBetween(from: string, to: string): number {
+    return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+}
+
+function loadDates(cfg: SitemapConfig): DateMemory {
+    try {
+        const parsed = JSON.parse(getSyncMeta(dateKey(cfg)) ?? '{}');
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+        return {};
+    }
+}
+
+/**
+ * Ska sidan hoppas över? 'past' = eventet har passerat, 'future' = det ligger
+ * bortom fönstret, null = läs den. Ren funktion.
+ */
+export function rememberedOutside(
+    entry: SitemapEntry, mem: DateMemory, today: string, windowEnd: string,
+): 'past' | 'future' | null {
+    const seen = mem[entry.url];
+    if (!seen) return null;
+    if ((entry.lastmod?.toISOString() ?? '') > seen.m) return null;   // sidan har ändrats sedan dess
+    const age = daysBetween(seen.s, today);
+    if (seen.d < today) return age < PAST_RETRY_DAYS ? 'past' : null;
+    if (seen.d >= windowEnd) return age < FUTURE_RECHECK_DAYS ? 'future' : null;
+    return null;                                                       // dagen har kommit in i fönstret
+}
+
+/**
+ * Nästa minne: det gamla, minus adresser som lämnat sitemapen eller lästes om
+ * i den här körningen, plus körningens sidor utanför fönstret. Ren funktion.
+ */
+export function nextDateMemory(
+    old: DateMemory, inSitemap: SitemapEntry[], reread: string[],
+    outside: { entry: SitemapEntry; day: string }[], today: string,
+): DateMemory {
+    const present = new Set(inSitemap.map(e => e.url));
+    const read = new Set(reread);
+    const out: DateMemory = {};
+    for (const [url, seen] of Object.entries(old)) {
+        if (present.has(url) && !read.has(url)) out[url] = seen;
+    }
+    for (const o of outside) out[o.entry.url] = { d: o.day, s: today, m: o.entry.lastmod?.toISOString() ?? '' };
+    return out;
+}
+
 export interface SitemapEntry {
     url: string;
     lastmod?: Date;
@@ -1059,11 +1147,46 @@ async function discoverEntries(cfg: SitemapConfig, ctx: EngineContext): Promise<
     const skippedGone = filtered.length - live.length;
     discoveredInSitemap.set(cfg, filtered);
 
+    // Datumminnet: sidor vars event har passerat eller ligger långt bortom
+    // fönstret tar inte heller plats under taket (se DateMemory).
+    const today = localDay(ctx.windowStart);
+    const windowEndDay = localDay(ctx.windowEnd);
+    const dates = process.env.SCRAPE_FORCE_REFRESH === '1' ? {} : loadDates(cfg);
+    let skippedPast = 0;
+    let skippedFuture = 0;
+    const due = live.filter(e => {
+        const why = rememberedOutside(e, dates, today, windowEndDay);
+        if (why === 'past') skippedPast++;
+        else if (why === 'future') skippedFuture++;
+        return !why;
+    });
+
+    // Taket räknar sidor som ska HÄMTAS. Adresser vi redan har sparade hoppas
+    // över före hämtningen (skip-känt) och ska inte ta plats: utan lastmod står
+    // listan i samma ordning varje körning, och då fyllde de kända taket lika
+    // säkert som arkivet gjorde. På refresh-körningar hämtas även de kända, så
+    // där räknas alla.
     const cap = cfg.maxUrls ?? DEFAULT_MAX_URLS;
-    const final = live.slice(0, cap);
+    let final: SitemapEntry[];
+    if (ctx.isKnownUrl && !ctx.refreshKnown) {
+        final = [];
+        let unread = 0;
+        for (const e of due) {
+            if (unread >= cap) break;
+            const key = cfg.canonicalUrl ? e.url.replace(cfg.canonicalUrl[0], cfg.canonicalUrl[1]) : e.url;
+            if (!(await ctx.isKnownUrl(key))) unread++;
+            final.push(e);
+        }
+    } else {
+        final = due.slice(0, cap);
+    }
     const withLastmod = final.filter(e => e.lastmod).length;
     const goneNote = skippedGone > 0 ? ` → ${live.length} utan ${skippedGone} kända 404` : '';
-    ctx.log(`sitemap: ${candidates.length} totalt → ${matching.length} matchande → ${filtered.length} efter blacklist${goneNote} → ${final.length} efter cap (${withLastmod} med lastmod)`);
+    const dateNote = skippedPast + skippedFuture > 0
+        ? ` → ${due.length} utan ${skippedPast} passerade och ${skippedFuture} bortom fönstret`
+        : '';
+    const leftNote = due.length > final.length ? `, ${due.length - final.length} olästa väntar på nästa körning` : '';
+    ctx.log(`sitemap: ${candidates.length} totalt → ${matching.length} matchande → ${filtered.length} efter blacklist${goneNote}${dateNote} → ${final.length} efter cap (${withLastmod} med lastmod${leftNote})`);
     return final;
 }
 
@@ -1793,6 +1916,10 @@ export const sitemapEngine = async (
     const lastStatus = new Map<string, number>();
     const newlyGone: SitemapEntry[] = [];
     const alive: string[] = [];
+    // Datumminnet: sidor som lästes, och de vars event föll utanför fönstret.
+    const today = localDay(ctx.windowStart);
+    const reread: string[] = [];
+    const outside: { entry: SitemapEntry; day: string }[] = [];
 
     async function worker() {
         while (queue.length > 0 && !aborted) {
@@ -1816,6 +1943,7 @@ export const sitemapEngine = async (
                 continue;
             }
             alive.push(entry.url);
+            reread.push(entry.url);
             if (!meetsDetailRequirement(html, config.detailRequire)) { noEvent++; events.push(null); continue; }
             // Sidans eget datumfält (selektor eller regex) är sanningen — ingen fritext-fallback.
             const own = config.detailDateSelector
@@ -1879,6 +2007,12 @@ export const sitemapEngine = async (
             extracted++;
             events.push(ev);
 
+            // Datumminnet: ett passerat event (sista dagen före i dag) eller ett som
+            // börjar efter fönstret behöver inte hämtas igen i nästa körning.
+            const lastDay = localDay(ev.endDate && ev.endDate > ev.startDate ? ev.endDate : ev.startDate);
+            if (lastDay < today) outside.push({ entry, day: lastDay });
+            else if (ev.startDate >= ctx.windowEnd) outside.push({ entry, day: localDay(ev.startDate) });
+
             // Early-exit-detektor: aktiveras endast om aggressiveEarlyExit är på.
             // När vi sett N URL:er i rad utanför fönster antar vi att resten är
             // arkivdata och avbryter.
@@ -1913,6 +2047,15 @@ export const sitemapEngine = async (
             setSyncMeta(goneKey(config), JSON.stringify(next));
         } catch (e) {
             ctx.log(`sitemap: borta-minnet kunde inte sparas (${(e as Error).message})`);
+        }
+    }
+    if (reread.length > 0) {
+        try {
+            const next = nextDateMemory(loadDates(config), discoveredInSitemap.get(config) ?? entries, reread, outside, today);
+            setSyncMeta(dateKey(config), JSON.stringify(next));
+            if (outside.length > 0) ctx.log(`sitemap: datumminnet har ${Object.keys(next).length} sidor (${outside.length} nya utanför fönstret)`);
+        } catch (e) {
+            ctx.log(`sitemap: datumminnet kunde inte sparas (${(e as Error).message})`);
         }
     }
     return events.filter((e): e is RawEvent => e !== null);
