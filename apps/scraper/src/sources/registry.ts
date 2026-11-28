@@ -921,9 +921,15 @@ export const SOURCES: Source[] = [
             detailPlaceRegex: {
                 address: /<div class="plats data-field">\s*([^<]*?\b\d{3} ?\d{2} [^<,]+?)(?:,\s*Sweden)?\s*<\/div>/,
             },
+            // 28/11 (#300): faktarutan skriver "04 december - 12 december 2026" och motorn
+            // tog slutdagen (17 event stod på fel dag, t.ex. Julbord på Tiki 12/12 i stället
+            // för 4/12). Nu startdagen med klockslag; slutdagen följer med som endDate, så
+            // pågående event ligger kvar. Provkört: 219 event, 135 i fönstret.
+            detailDateSelector: '.kontakt-wrap',
+            detailDateRangeStart: true,
         },
-        // Läker de kända eventen efter platsfixen 14/11.
-        contentSweep: '2026-11-14',
+        // Läker de kända eventen efter datumfixen 28/11 (före: platsfixen 14/11).
+        contentSweep: '2026-11-28',
         // Fokusstad 2026-08-09: 129 av 137 hittade event låg utanför 30d-fönstret.
         windowDays: 180,
         updateFrequency: 'every-3d',
@@ -1570,7 +1576,11 @@ export const SOURCES: Source[] = [
         // Fokusstad 2026-08-09: 106 av 155 hittade event låg utanför 30d-fönstret.
         windowDays: 180,
         updateFrequency: 'every-3d',
-        notes: 'Probe 2026-06: 226 events. Svensk CPT + content-parser.',
+        disabled: true,
+        notes: 'AVSTÄNGD 28/11 2026 (#300) — ERSATT av `visit-ostersund`. Samma adresser '
+            + '(visitostersund.se/evenemang/…), men den här vägen gav 107 event, lokal på 30 av 54 '
+            + 'och inga klockslag, mot sitemap-postens 219 med lokal och klockslag på alla. '
+            + 'Probe 2026-06: 226 events. Svensk CPT + content-parser.',
     },
     {
         id: 'bastad',
@@ -2016,7 +2026,9 @@ export const SOURCES: Source[] = [
         config: {
             sitemapUrl: 'https://www.sundbyberg.se/sitemap.xml',
             urlPatterns: [/\/arkiv\/evenemang-och-aktiviteter\/[^/]+\/\d{4}-\d{2}-\d{2}-[^/]+(?:\.html)?$/i],
-            urlDateRegex: /\/(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})-/,
+            // 28/11 (#300): urlDateRegex borttagen. Datumet i SiteVisions adress är publicerings-
+            // dagen, inte eventets, så filtret släppte bort kommande event. Datumminnet (#303)
+            // håller nu passerade sidor borta från taket.
             defaultCity: 'Sundbyberg',
             maxUrls: 250,
         },
@@ -2230,7 +2242,9 @@ export const SOURCES: Source[] = [
             // årets kalender med datum-prefixad slug (65 KOMMANDE 8/9 2026).
             sitemapUrl: 'https://ostragoinge.se/sitemap.xml',
             urlPatterns: [/\/evenemang[^/]*\/\d{4}-\d{2}-\d{2}-[^/]+(?:\.html)?$/i],
-            urlDateRegex: /\/(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})-/,
+            // 28/11 (#300): urlDateRegex borttagen. Datumet i SiteVisions adress är publicerings-
+            // dagen, inte eventets, så filtret släppte bort kommande event. Datumminnet (#303)
+            // håller nu passerade sidor borta från taket.
             defaultCity: 'Östra Göinge',
             maxUrls: 200,
         },
@@ -2306,7 +2320,9 @@ export const SOURCES: Source[] = [
             // sitemapen under /arkiv/evenemang/<år>/ (77 kommande 9/9 2026).
             sitemapUrl: 'https://www.tranemo.se/sitemap.xml',
             urlPatterns: [/\/arkiv\/evenemang\/\d{4}\/\d{4}-\d{2}-\d{2}-[^/]+(?:\.html)?$/i],
-            urlDateRegex: /\/(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})-/,
+            // 28/11 (#300): urlDateRegex borttagen. Datumet i SiteVisions adress är publicerings-
+            // dagen, inte eventets, så filtret släppte bort kommande event. Datumminnet (#303)
+            // håller nu passerade sidor borta från taket.
             defaultCity: 'Tranemo',
             maxUrls: 250,
         },
@@ -2347,7 +2363,9 @@ export const SOURCES: Source[] = [
         config: {
             sitemapUrl: 'https://kil.se/sitemap.xml',
             urlPatterns: [/\/evenemang[^/]*\/\d{4}-\d{2}-\d{2}-[^/]+(?:\.html)?$/i],
-            urlDateRegex: /\/(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})-/,
+            // 28/11 (#300): urlDateRegex borttagen. Datumet i SiteVisions adress är publicerings-
+            // dagen, inte eventets, så filtret släppte bort kommande event. Datumminnet (#303)
+            // håller nu passerade sidor borta från taket.
             defaultCity: 'Kil',
             maxUrls: 200,
         },
@@ -2398,7 +2416,9 @@ export const SOURCES: Source[] = [
         config: {
             sitemapUrl: 'https://www.borlange.se/sitemap.xml',
             urlPatterns: [/\/evenemangskalender\/visit-events\/\d{4}-\d{2}-\d{2}-[^/]+(?:\.html)?$/i],
-            urlDateRegex: /\/(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})-/,
+            // 28/11 (#300): urlDateRegex borttagen. Datumet i SiteVisions adress är publicerings-
+            // dagen, inte eventets, så filtret släppte bort kommande event. Datumminnet (#303)
+            // håller nu passerade sidor borta från taket.
             defaultCity: 'Borlänge',
             maxUrls: 250,
         },
@@ -3909,7 +3929,9 @@ export const SOURCES: Source[] = [
         config: {
                     sitemapUrl: 'https://www.eksjo.se/sitemap.xml',
                     urlPatterns: [/\/evenemang[^/]*\/\d{4}-\d{2}-\d{2}-[^/]+(?:\.html)?$/i],
-                    urlDateRegex: /\/(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})-/,
+                    // 28/11 (#300): urlDateRegex borttagen. Datumet i SiteVisions adress är publicerings-
+                    // dagen, inte eventets, så filtret släppte bort kommande event. Datumminnet (#303)
+                    // håller nu passerade sidor borta från taket.
                     maxUrls: 250,
                     defaultCity: 'Eksjö',
                 },
@@ -3930,7 +3952,9 @@ export const SOURCES: Source[] = [
             // bibliotekets arkiv). Samma datum-slug-form: 71 event-URLer.
             sitemapUrl: 'https://visiteksjo.se/sitemap.xml',
             urlPatterns: [/\/evenemang\/\d{4}-\d{2}-\d{2}-[^/]+(?:\.html)?$/i],
-            urlDateRegex: /\/(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})-/,
+            // 28/11 (#300): urlDateRegex borttagen. Datumet i SiteVisions adress är publicerings-
+            // dagen, inte eventets, så filtret släppte bort kommande event. Datumminnet (#303)
+            // håller nu passerade sidor borta från taket.
             defaultCity: 'Eksjö',
             maxUrls: 200,
         },
