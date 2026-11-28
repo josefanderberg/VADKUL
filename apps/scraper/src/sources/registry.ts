@@ -1983,9 +1983,16 @@ export const SOURCES: Source[] = [
         id: 'sigtuna',
         hostName: 'Sigtuna Kommun',
         region: 'sigtuna',
-        engine: 'sitevision',
-        config: { urls: ['https://www.sigtuna.se/evenemang'], defaultCity: 'Sigtuna' },
+        // 28/11 (#300): kalendern är Innocode BestEvent på kalender.sigtuna.se.
+        // Sitevision-läget mot www.sigtuna.se/evenemang såg bara dagens nio kort
+        // (9 event per körning, 0 kommande efter i dag) fast kalendern har 162
+        // inom 30 dagar. Samma adresser som förut (kalender.sigtuna.se/events/…),
+        // så inga dubbletter. Kommunens säte är Märsta.
+        engine: 'bestevent',
+        config: { baseUrl: 'https://kalender.sigtuna.se', defaultCity: 'Märsta' },
         updateFrequency: 'every-3d',
+        discovery: { method: 'probe-xhr', probeUrl: 'https://kalender.sigtuna.se/api/events?page=1', date: '2026-11-28', rawEventCount: 167 },
+        lastVerified: '2026-11-28',
     },
     {
         id: 'sundbyberg',
@@ -7446,6 +7453,23 @@ export const SOURCES: Source[] = [
         notes: 'Innocode BestEvent på egen subdomän — kommunsajten länkar den knappt. 28 event i kalendern vid upptäckt. Venue-NAMN utan adress/koordinater → geokodas mot orten.',
         lastVerified: '2026-08-26',
         discovery: { method: 'probe-xhr', probeUrl: 'https://kalender.danderyd.se/api/events?page=1', date: '2026-08-26', rawEventCount: 28, notes: 'Hittad med apps/scraper/scout/bestevent-probe.cjs (kalender.<kommun>.se/api/events över alla 99 otäckta).' },
+    },
+    {
+        // 28/11 (#300): augustisvepet provade bara de 99 kommuner som saknade källa.
+        // Södertälje räknades som täckt (sitemap-källan `sodertalje` läser
+        // äldreomsorgens och Futurums sidor), så kommunens egentliga kalender på
+        // kalender.sodertalje.se provades aldrig. Hittad när BestEvent-proben
+        // kördes över alla 290 kommuner. Egen adressrymd; `sodertalje` behålls.
+        id: 'sodertalje-kalender',
+        hostName: 'Södertälje Kommun',
+        region: 'sodertalje',
+        engine: 'bestevent',
+        config: { baseUrl: 'https://kalender.sodertalje.se', defaultCity: 'Södertälje' },
+        updateFrequency: 'every-3d',
+        status: 'experimental',
+        notes: 'Innocode BestEvent på egen subdomän. 143 event i kalendern, 108 inom 30 dagar vid upptäckt (provkört med scout/try-source.ts). Venue-NAMN utan adress → geokodas mot orten.',
+        lastVerified: '2026-11-28',
+        discovery: { method: 'probe-xhr', probeUrl: 'https://kalender.sodertalje.se/api/events?page=1', date: '2026-11-28', rawEventCount: 143 },
     },
     {
         id: 'varmdo-kommun',
