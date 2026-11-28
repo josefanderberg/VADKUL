@@ -199,7 +199,7 @@ export type EngineName =
     | 'hembygd' | 'svenskakyrkan' | 'naturskyddsforeningen' | 'rotary' | 'rodakorset'
     | 'friluftsframjandet' | 'pro' | 'korpen' | 'riksteatern' | 'bibliotek' | 'raceid'
     | 'bilda' | 'medborgarskolan' | 'abf' | 'slagthuset' | 'sv-vuxenskolan' | 'nortic' | 'cbis' | 'skordefest' | 'fhp'
-    | 'goteborgstad' | 'gotlandcom' | 'bergmancenter' | 'turid' | 'hbgevent' | 'bestevent' | 'accentfeed' | 'optimizely-events' | 'sportality' | 'sportomedia' | 'svenskjazz'
+    | 'goteborgstad' | 'gotlandcom' | 'bergmancenter' | 'turid' | 'hbgevent' | 'bestevent' | 'stockholm-kalendarium' | 'accentfeed' | 'optimizely-events' | 'sportality' | 'sportomedia' | 'svenskjazz'
     | 'gotevent' | 'visitlulea' | 'swehockey' | 'hockeyallsvenskan' | 'nationsguiden';
 
 /**
