@@ -8451,6 +8451,92 @@ export const SOURCES: Source[] = [
 
     // ─── WEBB-SNÖBOLLEN (auto-upptäckta, se registry-snowball.ts) ───────────
     ...SNOWBALL_SOURCES,
+    // ─── KOMMUNKALENDRAR: källgranskningen 28/11 (#300, #301) ────────────────
+    // Varje post är provkörd med scout/try-source.ts mot en extern mätning av hur
+    // många event kalendern har (antal i 30-dagarsfönstret står i notes).
+    {
+        id: 'are-destination',
+        hostName: 'Åre Destination',
+        region: 'are',
+        engine: 'wp-rest',
+        config: { baseUrl: 'https://aresweden.com', variant: 'tribe', defaultCity: 'Åre' },
+        updateFrequency: 'every-3d',
+        status: 'experimental',
+        notes: '28/11 (#301): The Events Calendar, 547 kommande, 174 tillfällen i 30-dagarsfönstret (87 serier, varje tillfälle har egen adress). Lokal på 166 av 174. Kalendern blandar in butikserbjudanden ("25% på Houdini"); de stoppas av isOfferTitle i runnern.',
+        lastVerified: '2026-11-28',
+        discovery: { method: 'probe-xhr', probeUrl: 'https://aresweden.com/wp-json/tribe/events/v1/events', date: '2026-11-28', rawEventCount: 547 },
+    },
+    {
+        id: 'gallivare-kommun',
+        hostName: 'Gällivare Kommun',
+        region: 'gallivare',
+        engine: 'sitemap',
+        // Soleils eventlista: sidan visar 10 kort, hela listan ligger bakom
+        // /appresource/…/items. Svaret har en form som sitevision-motorns itemsApi
+        // inte läser (start.fullDate/start.time), så adresserna tas ur JSON-svaret
+        // och datum, tid och plats ur detaljsidan.
+        config: {
+            sitemapUrl: 'https://gallivare.se/appresource/4.4b2099d3183113ac8362ac/12.339ffdfc1864bae19af19524/items?start=0&num=500',
+            isJsonCatalog: true,
+            urlPatterns: [/^https:\/\/gallivare\.se\/arkiv\/evenemang\/20\d\d\/[^/?#]+$/i],
+            defaultCity: 'Gällivare',
+            maxUrls: 300,
+            detailDateSelector: '.sv-se-soleil-eventDates',
+            detailDateRangeStart: true,
+            detailPlaceRegex: {
+                venue: /<dt[^>]*>Plats<\/dt>\s*<dd[^>]*>(?:\s*<!--[^>]*-->)?\s*([^<,]+?)(?:\s+-\s+|,|<)/,
+                address: /<dt[^>]*>Plats<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/,
+            },
+        },
+        updateFrequency: 'every-3d',
+        status: 'experimental',
+        notes: '28/11 (#301): 43 event i kalendern, 27 i 30-dagarsfönstret, lokal på alla. Ersätter sb-visitgallivare-se (samma sajt under annat värdnamn, 5 event per körning).',
+        lastVerified: '2026-11-28',
+        discovery: { method: 'probe-xhr', probeUrl: 'https://gallivare.se/appresource/4.4b2099d3183113ac8362ac/12.339ffdfc1864bae19af19524/items?start=0&num=100', date: '2026-11-28', rawEventCount: 43 },
+    },
+    {
+        id: 'cruncho-perstorp',
+        hostName: 'Perstorps Kommun',
+        region: 'perstorp',
+        engine: 'cruncho',
+        config: {
+            pageUrl: 'https://perstorp.cruncho.co/sv-SE',
+            hostedApi: { destination: 'perstorp', siteBase: 'https://perstorp.cruncho.co' },
+            defaultCity: 'Perstorp',
+        },
+        updateFrequency: 'every-3d',
+        status: 'experimental',
+        notes: '28/11 (#301): hostad Cruncho, samma mall som cruncho-varnamo. 28 event i 30-dagarsfönstret, lokal på alla. Den gamla posten perstorp läste kemikoncernens sajt.',
+        lastVerified: '2026-11-28',
+        discovery: { method: 'probe-xhr', probeUrl: 'https://perstorp.cruncho.co/sv-SE', date: '2026-11-28', rawEventCount: 28 },
+    },
+    {
+        id: 'avesta-kommun',
+        hostName: 'Avesta Kommun',
+        region: 'avesta',
+        engine: 'sitemap',
+        // Listan på avesta.se/-/evenemang/ har ociterade länkar som katalogläsarna
+        // inte fångar. Sitemapen bär alla 529 eventsidor (arkiv sedan 2017) med
+        // lastmod; de kommande låg bland de 16 senast ändrade, så maxUrls 40 räcker
+        // och datumminnet håller de passerade borta. Datum ur sidans egen rad:
+        // kontaktrutan på varje sida bär veckodagar och klockslag.
+        config: {
+            sitemapUrl: 'https://avesta.se/sitemap.xml',
+            urlPatterns: [/^https:\/\/avesta\.se\/-\/evenemang\/[^/]+\/.+\/$/i],
+            defaultCity: 'Avesta',
+            maxUrls: 40,
+            detailDateSelector: 'div.strong-bold',
+            detailPlaceRegex: {
+                venue: /<strong class="strong-bold">Plats:<\/strong>\s*<span\s*>\s*([^<,]+)/,
+                address: /<strong class="strong-bold">Plats:<\/strong>\s*<span\s*>\s*([^<]*,[^<]*\d[^<]*)<\/span>/,
+            },
+        },
+        updateFrequency: 'every-3d',
+        status: 'experimental',
+        notes: '28/11 (#301): 12 kommande event, 10 i 30-dagarsfönstret, lokal på alla. Flera poster är näringslivsträffar; det är vad kalendern innehåller.',
+        lastVerified: '2026-11-28',
+        discovery: { method: 'probe-sitemap', probeUrl: 'https://avesta.se/sitemap.xml', date: '2026-11-28', rawEventCount: 12 },
+    },
 ];
 
 /**

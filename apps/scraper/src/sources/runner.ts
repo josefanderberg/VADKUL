@@ -24,7 +24,7 @@ import { firstPreciseHit, shouldMovePlace, precisionRank } from '../utils/geocod
 import { cleanLocationName } from '../utils/text';
 import { classifyEvent } from '../utils/classify';
 import { normalizeCategory } from '../utils/categoryNormalize';
-import { normalizeRawEvent, isCancelledTitle } from '../utils/normalizeEvent';
+import { normalizeRawEvent, isCancelledTitle, isOfferTitle } from '../utils/normalizeEvent';
 import { uploadEventImage, isOurStorageUrl } from '../utils/storageHelper';
 import { isLikelyLogoOrPlaceholderImage, normalizeImagePort, publishableImageUrl } from '../utils/imageFilter';
 import { recordScrapeRun, setEventAudit, getSyncMeta, setSyncMeta } from '../utils/sqliteHelper';
@@ -307,7 +307,7 @@ export async function runSource(
             const defaultVenue = (source.config as { defaultVenue?: string } | undefined)?.defaultVenue;
             if (defaultVenue && !e.venueName) e.venueName = defaultVenue;
             normalizeRawEvent(e, source.hostName);
-            if (isCancelledTitle(e.title)) {
+            if (isCancelledTitle(e.title) || isOfferTitle(e.title)) {
                 result.skipped.invalid++;
                 continue;
             }

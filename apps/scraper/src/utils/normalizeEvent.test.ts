@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeTitle, normalizeDescription, normalizeLocation, normalizeRawEvent, sanitizePriceField, isTruncationOf, isCancelledTitle } from './normalizeEvent';
+import { normalizeTitle, normalizeDescription, normalizeLocation, normalizeRawEvent, sanitizePriceField, isTruncationOf, isCancelledTitle, isOfferTitle } from './normalizeEvent';
+
+describe('isOfferTitle — butikserbjudanden i en eventkalender (Åre 28/11)', () => {
+    it('titel som börjar med en procentsats är ett erbjudande', () => {
+        expect(isOfferTitle('25% på Houdini')).toBe(true);
+        expect(isOfferTitle('30 % på Odlo')).toBe(true);
+        expect(isOfferTitle('-20% på alla skidor')).toBe(true);
+    });
+    it('procent längre in i titeln, och vanliga titlar, är event', () => {
+        expect(isOfferTitle('Julkonsert – 50 % av intäkterna till Musikhjälpen')).toBe(false);
+        expect(isOfferTitle('100 procent återuppstånden plast')).toBe(false);
+        expect(isOfferTitle('5 kamper på Lundhags')).toBe(false);
+    });
+});
 
 describe('isCancelledTitle — inställt i titeln (Aurora Kiruna 17/11)', () => {
     it('ordet först eller sist med skiljetecken', () => {

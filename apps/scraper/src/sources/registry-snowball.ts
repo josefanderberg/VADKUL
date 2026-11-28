@@ -640,6 +640,10 @@ export const SNOWBALL_SOURCES: Source[] = [
         hostName: 'Visit Gällivare',
         region: 'gallivare',
         engine: 'sitevision' as const,
+        // 28/11 (#301): ersatt av gallivare-kommun i registry.ts, som läser hela
+        // kalendern (43 event) på gallivare.se. visitgallivare.se är samma sajt under
+        // annat värdnamn och gav 5 event per körning.
+        disabled: true,
         config: { urls: ["https://visitgallivare.se/turismen/visit-gallivare"], defaultCity: 'Gällivare' },
         updateFrequency: 'every-3d' as const,
         status: 'experimental' as const,

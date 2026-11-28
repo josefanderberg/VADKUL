@@ -141,6 +141,16 @@ export function isCancelledTitle(title: string): boolean {
     return CANCELLED_HEAD_RE.test(title) || CANCELLED_TAIL_RE.test(title);
 }
 
+/**
+ * Butikserbjudande som ligger i en eventkalender: "25% på Houdini", "30 % på
+ * Odlo" (Åre Destination 28/11, 11 av 180 tillfällen, och API:ts kategorier
+ * skiljer dem inte ut). Bara titlar som BÖRJAR med en procentsats, så
+ * "Julkonsert – 50 % av intäkterna till Musikhjälpen" inte räknas.
+ */
+export function isOfferTitle(title: string): boolean {
+    return /^\s*[-–]?\s*\d{1,2}\s?%\s/u.test(title);
+}
+
 /** Applicera allt på ett RawEvent (muterar). Returnerar eventet för kedjning. */
 export function normalizeRawEvent(e: RawEvent, hostName?: string): RawEvent {
     const loc = normalizeLocation(e.venueName, e.address);
