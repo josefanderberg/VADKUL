@@ -61,6 +61,26 @@ const DEFAULT_WINDOW_DAYS = parseInt(process.env.SCRAPE_WINDOW_DAYS || '30', 10)
 /** Volym-säkring: max sparade event per källa & körning (override: source.maxSavedPerRun). */
 const DEFAULT_SAVE_CAP = 3000;
 
+/** Så länge efter ett passerat tillfälle provas adressen igen för ett nytt. */
+export const STALE_REFETCH_DAYS = 45;
+
+/**
+ * Är det sparade tillfället passerat, men så nyligen att sidan kan ha fått ett
+ * nytt? Slutdatumet räknas: ett pågående event är inte passerat. Exporterad
+ * för test.
+ */
+export function isStaleStored(
+    row: { time?: string | null; endDate?: string | null } | null | undefined,
+    windowStart: Date,
+): boolean {
+    if (!row?.time) return false;
+    const time = new Date(row.time);
+    if (isNaN(time.getTime()) || time >= windowStart) return false;
+    const end = row.endDate ? new Date(row.endDate) : null;
+    if (end && !isNaN(end.getTime()) && end >= windowStart) return false;
+    return windowStart.getTime() - time.getTime() <= STALE_REFETCH_DAYS * 86_400_000;
+}
+
 function buildWindow(days: number): { windowStart: Date; windowEnd: Date } {
     const windowStart = new Date();
     windowStart.setHours(0, 0, 0, 0);
@@ -225,6 +245,7 @@ export async function runSource(
             console.warn(`  [${source.id}] ⚠️  ofullständig läsning: ${msg}`);
         },
         noteOutside: (n) => { if (n > 0) result.skipped.outsideWindow += n; },
+        isStaleKnown: opts.dryRun ? async () => false : async (url) => isStaleStored(getSqliteEvent(url), windowStart),
         // Kostnadsoptimering för engines med dyra per-event-hämtningar.
         // I dry-run svarar vi alltid "okänd" så hela flödet syns i utskriften.
         isKnownUrl: opts.dryRun ? async () => false : async (url) => {
@@ -323,6 +344,21 @@ export async function runSource(
                 continue;
             }
             if (!opts.dryRun && await eventExistsInDb(e.url)) {
+                // Återkommande event under EN adress: det sparade tillfället har
+                // passerat och källan visar nu nästa. Flytta fram tiden på en vanlig
+                // körning också, annars står eventet på en passerad dag till nästa
+                // full-refresh (Gävle 28/11: 15 av 92 poster i fönstret).
+                if (!refreshKnown && isStaleStored(getSqliteEvent(e.url), windowStart)) {
+                    const moved = await refreshEventTime(
+                        e.url, e.startDate, deriveHasSpecificTime(e.startDate, e.hasSpecificTime),
+                    );
+                    if (moved) {
+                        result.updated++;
+                        ctx.log(`  ⏭️  nästa tillfälle: ${e.title.slice(0, 50)} → ${e.startDate.toISOString()}`);
+                        const nextEnd = validEventEnd(e.startDate, e.endDate);
+                        if (nextEnd) await refreshEventEndDate(e.url, nextEnd.toISOString());
+                    }
+                }
                 // Refresh-körning: uppdatera tiden om källan nu säger något
                 // annat (flyttat datum, eller klockslag publicerat i efterhand).
                 if (refreshKnown) {

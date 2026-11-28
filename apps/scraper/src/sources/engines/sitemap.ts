@@ -1169,17 +1169,28 @@ async function discoverEntries(cfg: SitemapConfig, ctx: EngineContext): Promise<
     // listan i samma ordning varje körning, och då fyllde de kända taket lika
     // säkert som arkivet gjorde. På refresh-körningar hämtas även de kända, så
     // där räknas alla.
+    //
+    // Kända adresser vars sparade tillfälle nyligen har passerat hämtas om
+    // (ctx.isStaleKnown): sidan kan visa nästa tillfälle. De får det som blir
+    // över av taket, så att de aldrig tränger undan olästa sidor. Står sidan
+    // kvar på den passerade dagen tar datumminnet hand om den.
     const cap = cfg.maxUrls ?? DEFAULT_MAX_URLS;
     let final: SitemapEntry[];
+    let staleQueued = 0;
     if (ctx.isKnownUrl && !ctx.refreshKnown) {
         final = [];
+        const stale: SitemapEntry[] = [];
         let unread = 0;
         for (const e of due) {
             if (unread >= cap) break;
             const key = cfg.canonicalUrl ? e.url.replace(cfg.canonicalUrl[0], cfg.canonicalUrl[1]) : e.url;
-            if (!(await ctx.isKnownUrl(key))) unread++;
-            final.push(e);
+            if (!(await ctx.isKnownUrl(key))) { unread++; final.push(e); }
+            else if (ctx.isStaleKnown && await ctx.isStaleKnown(key)) stale.push(e);
+            else final.push(e);
         }
+        const again = stale.slice(0, Math.max(0, cap - unread));
+        staleQueued = again.length;
+        final.push(...again);
     } else {
         final = due.slice(0, cap);
     }
@@ -1188,7 +1199,8 @@ async function discoverEntries(cfg: SitemapConfig, ctx: EngineContext): Promise<
     const dateNote = skippedPast + skippedFuture > 0
         ? ` → ${due.length} utan ${skippedPast} passerade och ${skippedFuture} bortom fönstret`
         : '';
-    const leftNote = due.length > final.length ? `, ${due.length - final.length} olästa väntar på nästa körning` : '';
+    const leftNote = (due.length > final.length ? `, ${due.length - final.length} väntar på nästa körning` : '')
+        + (staleQueued > 0 ? `, ${staleQueued} kända med passerat datum läses om` : '');
     ctx.log(`sitemap: ${candidates.length} totalt → ${matching.length} matchande → ${filtered.length} efter blacklist${goneNote}${dateNote} → ${final.length} efter cap (${withLastmod} med lastmod${leftNote})`);
     return final;
 }
@@ -1933,8 +1945,11 @@ export const sitemapEngine = async (
             // körningar (ctx.refreshKnown), där ändrade event ska fångas.
             const key = config.canonicalUrl ? entry.url.replace(config.canonicalUrl[0], config.canonicalUrl[1]) : entry.url;
             if (!ctx.refreshKnown && ctx.isKnownUrl && (await ctx.isKnownUrl(key))) {
-                skippedKnown++;
-                continue;
+                // Sparat tillfälle nyligen passerat: sidan kan visa nästa (#303).
+                if (!(ctx.isStaleKnown && await ctx.isStaleKnown(key))) {
+                    skippedKnown++;
+                    continue;
+                }
             }
             const fetchedHtml = await detailFetch(entry.url);
             const html = fetchedHtml && config.skipPublishTimes ? stripPublishTimes(fetchedHtml) : fetchedHtml;

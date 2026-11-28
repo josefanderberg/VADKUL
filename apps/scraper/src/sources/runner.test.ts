@@ -54,9 +54,9 @@ vi.mock('../utils/llmAudit', () => ({
     ollamaIsAvailable: vi.fn(async () => false),
 }));
 
-import { runSource, deriveHasSpecificTime, geocodeQueriesFor, countKnownDropped, sweepVersionFor, CONTENT_SWEEP_VERSION, COARSE_SOURCE_QUERY, beatsCoarseSource } from './runner';
+import { runSource, deriveHasSpecificTime, geocodeQueriesFor, countKnownDropped, sweepVersionFor, CONTENT_SWEEP_VERSION, COARSE_SOURCE_QUERY, beatsCoarseSource, isStaleStored, STALE_REFETCH_DAYS } from './runner';
 import { Source, RawEvent, Engine } from './types';
-import { addEventsBatch, eventExistsInDb, refreshEventContent, refreshEventPlace } from '../utils/dbHelper';
+import { addEventsBatch, eventExistsInDb, refreshEventContent, refreshEventPlace, refreshEventTime } from '../utils/dbHelper';
 import { geocodeVenueSweden } from '../utils/venueCoordinates';
 import { recordScrapeRun, getSyncMeta, setSyncMeta, getSqliteEvent, lookupTatortNear } from '../utils/sqliteHelper';
 
@@ -761,5 +761,49 @@ describe('beatsCoarseSource (#199)', () => {
         expect(beatsCoarseSource([1, 1, 'ort-centroid'])).toBe(false);
         expect(beatsCoarseSource([1, 1, 'stad-centroid'])).toBe(false);
         expect(beatsCoarseSource([1, 1, null])).toBe(false);   // gammal cache, okänd väg
+    });
+});
+
+// Återkommande event under EN adress (#303): det sparade tillfället har passerat
+// och sidan visar nästa. Gävle 28/11: 15 av 92 poster i fönstret stod på en
+// passerad dag, eftersom tiden bara flyttades på var fjärde körning.
+describe('runSource — sparat tillfälle har passerat, källan visar nästa', () => {
+    const sqliteMock = vi.mocked(getSqliteEvent);
+    const timeMock = vi.mocked(refreshEventTime);
+    const iso = (daysFromNow: number) => new Date(Date.now() + daysFromNow * 86_400_000).toISOString();
+
+    beforeEach(() => {
+        existsMock.mockResolvedValue(true);
+        syncMetaGetMock.mockReturnValue(CONTENT_SWEEP_VERSION);   // inget svep → vanlig körning
+        timeMock.mockResolvedValue(true);
+    });
+
+    it('flyttar fram tiden på en vanlig körning', async () => {
+        sqliteMock.mockReturnValue({ time: iso(-3), endDate: null } as any);
+        const ev = makeEvent({ url: 'https://www.gavle.se/kalender/sprakcafe/' });
+        const result = await run([ev]);
+        expect(timeMock).toHaveBeenCalledTimes(1);
+        expect(timeMock.mock.calls[0][0]).toBe('https://www.gavle.se/kalender/sprakcafe/');
+        expect(result.updated).toBe(1);
+        expect(result.skipped.duplicate).toBe(1);
+        expect(writtenEvents()).toHaveLength(0);
+    });
+
+    it('rör inte ett sparat tillfälle som är kommande eller pågår', async () => {
+        sqliteMock.mockReturnValue({ time: iso(5), endDate: null } as any);
+        await run([makeEvent()]);
+        sqliteMock.mockReturnValue({ time: iso(-3), endDate: iso(4) } as any);
+        await run([makeEvent()]);
+        expect(timeMock).not.toHaveBeenCalled();
+    });
+
+    it('isStaleStored: passerat nyligen ja, passerat för länge sedan nej', () => {
+        const start = new Date(); start.setHours(0, 0, 0, 0);
+        expect(isStaleStored({ time: iso(-3) }, start)).toBe(true);
+        expect(isStaleStored({ time: iso(-(STALE_REFETCH_DAYS + 5)) }, start)).toBe(false);
+        expect(isStaleStored({ time: iso(2) }, start)).toBe(false);
+        expect(isStaleStored({ time: iso(-3), endDate: iso(1) }, start)).toBe(false);
+        expect(isStaleStored(null, start)).toBe(false);
+        expect(isStaleStored({ time: 'skräp' }, start)).toBe(false);
     });
 });

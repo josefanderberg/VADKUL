@@ -224,6 +224,15 @@ export interface EngineContext {
      * helt tom ut (found=0, inga skips), och auto-karantänen pausar den.
      */
     noteOutside?: (n: number) => void;
+    /**
+     * Adressen finns i DB, men det sparade tillfället har nyligen passerat.
+     * Kalendrar med återkommande event under EN adress (Gävle, Norrtälje,
+     * Sollentuna) visar då nästa tillfälle på samma sida, och känd-URL-vakten
+     * hindrade motorn från att se det: eventet stod kvar på en passerad dag till
+     * nästa full-refresh. En motor som hoppar över kända adresser ska hämta de
+     * här ändå. Runnern flyttar sedan fram tiden (#303).
+     */
+    isStaleKnown?: (url: string) => Promise<boolean>;
     /** Avbryt om den här tickar — för timeouts */
     signal?: AbortSignal;
     /**
