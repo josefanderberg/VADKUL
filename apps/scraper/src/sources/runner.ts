@@ -220,6 +220,10 @@ export async function runSource(
         windowStart,
         windowEnd,
         log: (msg) => console.log(`  [${source.id}] ${msg}`),
+        warn: (msg) => {
+            result.errors.push(`ofullständig läsning: ${msg}`);
+            console.warn(`  [${source.id}] ⚠️  ofullständig läsning: ${msg}`);
+        },
         // Kostnadsoptimering för engines med dyra per-event-hämtningar.
         // I dry-run svarar vi alltid "okänd" så hela flödet syns i utskriften.
         isKnownUrl: opts.dryRun ? async () => false : async (url) => {

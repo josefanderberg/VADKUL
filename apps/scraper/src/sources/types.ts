@@ -211,6 +211,12 @@ export interface EngineContext {
     /** Exklusive — windowDays dagar framåt */
     windowEnd: Date;
     log: (msg: string) => void;
+    /**
+     * Motorn vet att den inte läste allt: ett sidtak slog till, eller pagineringen
+     * bröts mitt i. Runnern lägger raden bland körningens fel, så att larmlistan
+     * visar den. Utan det går loggen grön fast event saknas (kyrkans sidtak, #299).
+     */
+    warn?: (msg: string) => void;
     /** Avbryt om den här tickar — för timeouts */
     signal?: AbortSignal;
     /**

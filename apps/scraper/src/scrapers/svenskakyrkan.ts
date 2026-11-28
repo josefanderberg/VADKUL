@@ -86,7 +86,11 @@ const API = 'https://svk-apim-prod.azure-api.net/calendar/v1/event/search/';
 const SUB_KEY = process.env.SVK_SUB_KEY || 'f6937363a4d94012a78a32442752cf5c';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 const PAGE_DELAY_MS = 300;          // artig paus mellan sidor mot Azure-endpointen
-const SAFETY_PAGE_CAP = 400;        // skydd mot oändlig paginering (400×50 = 20 000 event)
+// Skydd mot oändlig paginering, inte en volymgräns: 1 500 × 50 = 75 000 skannade.
+// Taket låg på 400 (20 000) och räckte i juni, men i advent tog 20 000 slut redan
+// efter tolv dagar, så fönstret kapades tyst vid 9 december (#299). Slår taket
+// till igen säger motorn det med ctx.warn i stället för att gå grön.
+const SAFETY_PAGE_CAP = 1500;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -219,6 +223,8 @@ export const svenskaKyrkanEngine: Engine = async (_config, ctx) => {
     const events: RawEvent[] = [];
     let scanned = 0, skipped = 0, pages = 0;
     let continuation: string | null = null;
+    let lastStart = '';          // sista skannade eventets dag: visar hur långt vi kom
+    let reachedEnd = false;      // API:t sa själv att listan är slut
 
     while (pages < SAFETY_PAGE_CAP) {
         const body = continuation ? `${baseBody}&continuation=${encodeURIComponent(continuation)}` : baseBody;
@@ -228,6 +234,7 @@ export const svenskaKyrkanEngine: Engine = async (_config, ctx) => {
 
         for (const e of data.result) {
             scanned++;
+            if (typeof e?.start === 'string') lastStart = e.start.slice(0, 10);
             const mapped = mapSvkEvent(e);
             if (mapped) events.push(mapped);
             else skipped++;
@@ -236,10 +243,15 @@ export const svenskaKyrkanEngine: Engine = async (_config, ctx) => {
         if (pages % 10 === 0) ctx.log(`…${pages} sidor, ${scanned} skannade, ${events.length} kandidater`);
 
         continuation = data.continuation || null;
-        if (!continuation) break;
+        if (!continuation) { reachedEnd = true; break; }
         await sleep(PAGE_DELAY_MS);
     }
 
-    ctx.log(`${pages} sidor, ${events.length} kandidater (${skipped} utlands/ogiltiga hoppade)`);
+    const windowEndDay = ctx.windowEnd.toISOString().slice(0, 10);
+    if (!reachedEnd) {
+        const why = pages >= SAFETY_PAGE_CAP ? `sidtaket ${SAFETY_PAGE_CAP} nått` : `pagineringen bröts efter sida ${pages}`;
+        ctx.warn?.(`${why}: ${scanned} skannade, sista dag ${lastStart || 'okänd'} av fönstret till ${windowEndDay}`);
+    }
+    ctx.log(`${pages} sidor, ${events.length} kandidater (${skipped} utlands/ogiltiga hoppade), sista dag ${lastStart || 'okänd'}${reachedEnd ? ', listans slut nått' : ''}`);
     return events;
 };

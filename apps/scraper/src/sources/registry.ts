@@ -6515,7 +6515,10 @@ export const SOURCES: Source[] = [
         region: 'national',
         engine: 'svenskakyrkan',
         config: {},
-        // 30d-fönster (default) — API:t levererar ~1500+ event/30d, längre fram glider in senare.
+        // 30d-fönster (default). Volymen följer kyrkoåret: 9 249 filtrerade i juni,
+        // 21 491 i advent (28/11: 852 sidor, 42 577 skannade). Sidtaket i motorn
+        // kapade fönstret vid 9 december tills #299; nu varnar motorn om den inte
+        // når listans slut.
         updateFrequency: 'daily',
         // Engångssvep 13/10: ~520 kända event låg på null-ön (Nominatim-fel vid
         // sparandet) — refresh geokodar om dem, med tätortsgolvet som reserv.
