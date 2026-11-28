@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mapOptiEvent } from './optimizely-events';
+import { mapOptiEvent, mapEventListPageHit } from './optimizely-events';
 
 const CFG = { baseUrl: 'https://www.vallentuna.se', currentPageId: 'c36b6e1a', defaultCity: 'Vallentuna' };
 
@@ -54,5 +54,32 @@ describe('mapOptiEvent', () => {
         expect(mapOptiEvent({ ...E, Name: '' }, CFG)).toEqual([]);
         expect(mapOptiEvent({ ...E, Url: undefined }, CFG)).toEqual([]);
         expect(mapOptiEvent({ ...E, Dates: [], StartDate: null }, CFG)).toEqual([]);
+    });
+});
+
+// Partille (28/11 2026, #300): /_api/eventlistpage/events
+describe('mapEventListPageHit', () => {
+    const P = { baseUrl: 'https://www.partille.se', listApi: 'eventlistpage' as const, defaultCity: 'Partille' };
+    const hit = {
+        Title: 'Julmarknad i Jonsered', Url: '//www.partille.se/uppleva--gora/evenemang/julmarknad-i-jonsered/',
+        EventFromDate: '2026-11-30T11:00:00', EventToDate: '2026-11-30T16:00:00', Category: 'Marknad',
+        PageImage: '/globalassets/evenemang/julmarknad.jpg', Location: 'Jonsereds fabriker',
+        HasMultipleDates: false, IsNextOccurrenceCancelled: false,
+    };
+
+    it('protokoll-relativ adress får https, tiden är lokal, bilden mot sajtens rot', () => {
+        const ev = mapEventListPageHit(hit, P)!;
+        expect(ev.url).toBe('https://www.partille.se/uppleva--gora/evenemang/julmarknad-i-jonsered/');
+        expect(ev.startDate).toEqual(new Date(2026, 10, 30, 11, 0));
+        expect(ev.endDate).toEqual(new Date(2026, 10, 30, 16, 0));
+        expect(ev.venueName).toBe('Jonsereds fabriker');
+        expect(ev.imageUrl).toBe('https://www.partille.se/globalassets/evenemang/julmarknad.jpg');
+        expect(ev.hasSpecificTime).toBe(true);
+    });
+
+    it('inställt nästa tillfälle och poster utan datum sparas inte; midnatt är heldag', () => {
+        expect(mapEventListPageHit({ ...hit, IsNextOccurrenceCancelled: true }, P)).toBeNull();
+        expect(mapEventListPageHit({ ...hit, EventFromDate: null }, P)).toBeNull();
+        expect(mapEventListPageHit({ ...hit, EventFromDate: '2026-12-01T00:00:00', EventToDate: null }, P)!.hasSpecificTime).toBeUndefined();
     });
 });

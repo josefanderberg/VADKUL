@@ -22,6 +22,17 @@
  * tillfälle, som ofta ligger i det förflutna.
  *
  * En rad per tillfälle → serie-dedup på (titel) behåller första kommande.
+ *
+ * VARIANT `listApi: 'eventlistpage'` (partille.se, 28/11 2026, #300): listan
+ * ritas av Vue-komponenten <events-search> ur ett annat öppet API.
+ *
+ *   GET https://www.partille.se/_api/eventlistpage/events?take=500&expandOccurrences=false
+ *   → { TotalHits: 84, EventPageHits: [{ Title, Url, EventFromDate, EventToDate,
+ *        Category, PageImage, Location, HasMultipleDates, IsNextOccurrenceCancelled }] }
+ *
+ * `Url` är protokoll-relativ ("//www.partille.se/…"), `EventFromDate` är lokal
+ * tid utan zon och pekar på NÄSTA tillfälle, `PageImage` är rotrelativ.
+ * Sitemapen bar 8 av de 84 eventen, så sitemap-källan gav 11 per körning.
  */
 
 import { Engine, RawEvent } from '../sources/types';
@@ -33,9 +44,48 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 export interface OptimizelyEventsConfig {
     /** Sajtens bas, t.ex. https://www.vallentuna.se */
     baseUrl: string;
-    /** Kalendersidans innehålls-GUID (ur sidans XHR) */
-    currentPageId: string;
+    /** Kalendersidans innehålls-GUID (ur sidans XHR). Krävs för eventsselection. */
+    currentPageId?: string;
+    /** Annan lista än /api/v1/eventsselection, se filhuvudet. */
+    listApi?: 'eventlistpage';
     defaultCity?: string;
+}
+
+interface ListPageHit {
+    Title?: string;
+    Url?: string;
+    EventFromDate?: string | null;
+    EventToDate?: string | null;
+    Category?: string | null;
+    PageImage?: string | null;
+    Location?: string | null;
+    IsNextOccurrenceCancelled?: boolean;
+}
+
+/** Mappa en eventlistpage-träff → RawEvent. Exporterad för test. */
+export function mapEventListPageHit(h: ListPageHit, cfg: OptimizelyEventsConfig): RawEvent | null {
+    const title = h.Title?.trim();
+    const raw = h.Url?.trim();
+    if (!title || !raw || !h.EventFromDate || h.IsNextOccurrenceCancelled) return null;
+    let url: string;
+    try { url = new URL(raw.startsWith('//') ? `https:${raw}` : raw, cfg.baseUrl).toString(); } catch { return null; }
+    // Ingen zon i värdet: tolkas som lokal tid, vilket är vad sajten menar.
+    const start = new Date(h.EventFromDate);
+    if (isNaN(start.getTime())) return null;
+    const stop = h.EventToDate ? new Date(h.EventToDate) : null;
+    let imageUrl: string | undefined;
+    if (h.PageImage) { try { imageUrl = new URL(h.PageImage, cfg.baseUrl).toString(); } catch { /* trasig bildadress */ } }
+    return {
+        title,
+        startDate: start,
+        endDate: stop && !isNaN(stop.getTime()) && stop > start ? stop : undefined,
+        url,
+        venueName: h.Location?.trim() || undefined,
+        city: cfg.defaultCity,
+        imageUrl,
+        category: h.Category?.trim() || undefined,
+        hasSpecificTime: !/T00:00:00/.test(h.EventFromDate) ? true : undefined,
+    };
 }
 
 interface OptiDate { StartDate?: string; StopDate?: string }
@@ -97,6 +147,24 @@ export function mapOptiEvent(
 }
 
 export const optimizelyEventsEngine: Engine = async (config: OptimizelyEventsConfig, ctx) => {
+    if (config.listApi === 'eventlistpage') {
+        const api = `${config.baseUrl.replace(/\/$/, '')}/_api/eventlistpage/events?take=500&expandOccurrences=false`;
+        const res = await fetch(api, {
+            headers: { 'User-Agent': UA, Accept: 'application/json' },
+            signal: ctx.signal ?? AbortSignal.timeout(30_000),
+        });
+        // Kasta hellre än att ge 0 event: ett fel ska synas som ett fel.
+        if (!res.ok) throw new Error(`eventlistpage HTTP ${res.status}`);
+        const data = await res.json() as { TotalHits?: number; EventPageHits?: ListPageHit[] };
+        const hits = data.EventPageHits ?? [];
+        const events = hits.map((h) => mapEventListPageHit(h, config)).filter((e): e is RawEvent => !!e);
+        ctx.log(`eventlistpage: ${hits.length} poster (TotalHits=${data.TotalHits}) → ${events.length} event`);
+        if (typeof data.TotalHits === 'number' && hits.length < data.TotalHits) {
+            ctx.warn?.(`eventlistpage: läste ${hits.length} av ${data.TotalHits} poster`);
+        }
+        return events;
+    }
+    if (!config.currentPageId) throw new Error('optimizely-events: currentPageId saknas');
     const url = `${config.baseUrl.replace(/\/$/, '')}/api/v1/eventsselection`
         + `?CurrentPageId=${encodeURIComponent(config.currentPageId)}`;
     let raw: unknown;
