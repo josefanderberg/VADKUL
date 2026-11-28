@@ -3274,29 +3274,20 @@ export const SOURCES: Source[] = [
         id: 'vingaker',
         hostName: 'Vingåker Kommun',
         region: 'vingaker',
-        // 28/11 (#300): antalet var redan rätt (42 i fönstret), men datumet lästes
-        // ur fritexten: lokalen saknades på alla och klockslaget tappades på många.
-        // Nu ur faktarutans fält. Kvar: listan har 78 event men sitemapen 59;
-        // kopiorna av återkommande event nås bara via listsidorna (se ticketen).
-        // Vingåkers kommun: SiteVision med Limeparks "filterable list" (listan är samma mall som bergsliv.se,
-        // detaljsidan en annan: faktarutan är en <dl class="lp-metadata-box__list">).
-        // Dagens post (sitemap, bara urlPatterns) hittar sidorna men läser datumet ur fritexten:
-        // klockslaget tappas på många (midnatt) och lokalen saknas på alla (0/42 i provkörningen).
-        //   <div class="…list-item--datum"><dt>Datum:</dt><dd class="lp-metadata-box__value"><span>29 november 2026</span></dd></div>
-        //   <div class="…list-item--tid"><dt>Tid:</dt><dd …>19:00</dd></div>
+        // 28/11 (#300): Limeparks "filterable list" läses direkt (limeListApi), 77 poster
+        // och 60 i fönstret mot sitemapens 59 och 42. Kopiorna av återkommande event
+        // (/visitvingaker/…/<slug>.5.<id>.html) finns bara i listan. Klockslaget ur
+        // postens tidsstämpel, lokalen ur listan eller faktarutan på detaljsidan:
         //   <div class="…list-item--plats"><dt>Plats:</dt><dd …>Vingåkers biograf</dd></div>
-        // Fälla: sidan har också <time class="lp-pubdate"> = senast uppdaterad. Datumfältet ovan är sanningen.
-        // OBS: sitemapen bär 59 av listans 78 event. De 23 som saknas är kopior av återkommande event
-        // (/visitvingaker/…/<slug>.5.<id>.html). De nås bara genom listsidorna (se slutrapporten).
-        engine: 'sitemap',
+        // Samma adresser som sitemap-posten sparade.
+        engine: 'sitevision',
         config: {
-            sitemapUrl: 'https://www.vingaker.se/sitemap.xml',
-            urlPatterns: [/\/(?:sv\/)?kalender\/[^/]+\/?$/i],
-            detailDateSelector: '.lp-metadata-box__list',
-            detailDateRangeStart: true,
-            detailPlaceRegex: {
+            urls: ['https://vingaker.se/visit-vingaker/evenemangskalender'],
+            limeListApi: { portletId: '12.3bd80ad31932973acc5cab9' },
+            detailPlace: {
                 venue: /list-item--plats">\s*<dt[\s\S]*?<\/dt>\s*<dd class="lp-metadata-box__value">([\s\S]*?)<\/dd>/,
             },
+            fetchDetailDesc: true,
             defaultCity: 'Vingåker',
         },
         updateFrequency: 'every-3d',
@@ -4296,38 +4287,26 @@ export const SOURCES: Source[] = [
         id: 'vasteras',
         hostName: 'Västerås Kommun',
         region: 'vasteras',
-        // 28/11 (#300): MELLANLÖSNING tills sitevision-motorn får ett POST-läge för
-        // HiQ:s event-calendar-new (se ticketen). Tre fel i den gamla posten:
-        // mönstret krävde datumslugg men 30 av 67 event heter <namn>.5.<id>.html,
-        // urlDateRegex läste PUBLICERINGSDAGEN ur sluggen (median 70 dagar före
-        // eventet) och fällde 25 av 37, och utan detailDateSelector togs dagen ur
-        // "Fler tillfällen". Sitemapen saknar 5 av kalenderns 67 event och bär
-        // gamla kopior; datumminnet håller dem borta från taket.
-        // Västerås: MELLANLÖSNING med sitemap-motorn tills sitevision-motorn får ett läge för
-        // POST /appresource/<pageId>/<portletId>/search (se resultatfilen, där står anropet).
-        // Tre fel i dagens post:
-        //  1) urlPatterns krävde datum-slug, men 30 av 67 kommande event har adressen
-        //     /kalender/kalenderhandelser/<namn>.5.<id>.html (kopior av återkommande event).
-        //  2) urlDateRegex: datumet i slugen är PUBLICERINGSDAGEN (median 70 dagar före eventet,
-        //     max 357), så 25 av 37 datum-slug-event föll på 31-dagarsregeln.
-        //  3) Utan detailDateSelector tar motorn fel dag och tid på återkommande event: dagen ur
-        //     blocket "Fler tillfällen" och klockslaget ur "Sidan uppdaterades" (<time datetime>).
-        // Sitemapen har 751 sidor under kalenderhandelser (alla med lastmod), 502 efter mötes-svartlistan.
-        // Motorn tar nyast ändrade först; de kommande eventen ligger på plats 0–442 i den ordningen, så de
-        // första körningarna behöver ett par varv (maxUrls 250) innan datumminnet har lärt sig arkivet.
-        engine: 'sitemap',
+        // 28/11 (#300): kalenderns eget API (HiQ:s event-calendar-new, POST /search) i
+        // stället för sitemapen. Sitemapen saknade 5 av kalenderns 67 event, bar gamla
+        // kopior och gav 38. API:t ger hela listan med dag och klockslag, 9 av 66 är
+        // nämndsammanträden. Lokalen står bara i faktarutan på detaljsidan:
+        //   <p><span>Plats:</span> Vallby Friluftsmuseum, Skerikesvägen 2</p>
+        // Samma adresser som sitemap-posten sparade, så inga dubbletter.
+        engine: 'sitevision',
         config: {
-            sitemapUrl: 'https://www.vasteras.se/sitemap.xml',
-            urlPatterns: [/\/kalender\/kalenderhandelser\/[^/]+\.html$/i],
-            // Faktarutan: <p><span>Datum:</span> 08 december 2026</p><p><span>Tid:</span> 17:30 - 18:00</p>
-            //             <p><span>Plats:</span> Vallby Friluftsmuseum, Skerikesvägen 2</p>
-            detailDateSelector: '.sv-event-information',
-            detailPlaceRegex: {
+            urls: ['https://www.vasteras.se/kalender.html'],
+            hiqSearchApi: {
+                pageId: '4.7f771e6f148c737db085556',
+                portletId: '12.5dbd94c219b2bf8e3dc64f07',
+            },
+            detailPlace: {
                 venue: /Plats:<\/span>\s*([^<,]+?)\s*(?:,|<)/,
                 address: /Plats:<\/span>\s*[^<,]+,\s*([^<]+?)\s*</,
             },
+            fetchDetailDesc: true,
+            dropMunicipalMeetings: true,
             defaultCity: 'Västerås',
-            maxUrls: 250,
         },
         updateFrequency: 'weekly',
         notes: 'LAGAD 9/9 2026: 636 event under /kalender/kalenderhandelser/. '
@@ -4340,23 +4319,22 @@ export const SOURCES: Source[] = [
         id: 'tierp',
         hostName: 'Tierp Kommun',
         region: 'tierp',
-        // 28/11 (#300): mönstret /evenemang/ träffade 3 gamla arkivsidor.
-        // Kalenderns sidor ligger under /kommunkalender/kommunkalender/. FÄLLA: på
-        // kopierade sidor bär <time datetime> dagen mallen skapades; rätt datum
-        // står i textportleten #Platsort och lokalen i #Plats. Sitemapen har 58 av
-        // listans 69 poster. 41 event i 30-dagarsfönstret.
-        // Tierp kommunkalender (www.tierp.se/kalender, Limeparks "filterable-list"-app, 69 poster, 12 per sida).
-        // Nuvarande post letar /evenemang/ i sitemapen: 3 gamla arkivsidor. Kalenderns detaljsidor ligger under
-        // /kommunkalender/kommunkalender/ (två adressformer: /tierp.se/kommun-och-politik/… och /tierpse/kommunochpolitik/…).
-        // FÄLLA: detaljsidans <time datetime> är INTE eventets dag på kopierade sidor ("–15.00" bär 2025-01-23, dagen
-        // mallen skapades). Rätt datum står i textportleten "Plats ort" (#Platsort), lokalen i #Plats.
-        engine: 'sitemap',
+        // 28/11 (#300): Limeparks "filterable list" läses direkt (limeListApi), 67 poster
+        // mot sitemapens 58. Listan bär dag och klockslag men ingen lokal; den står i
+        // textportleten #Plats på detaljsidan och adressen under "Besöksadress".
+        // FÄLLA: detaljsidans <time datetime> är INTE eventets dag på kopierade sidor
+        // (dagen mallen skapades), så sitemap-vägen krävde #Platsort. Två adressformer:
+        // /tierp.se/kommun-och-politik/… och /tierpse/kommunochpolitik/…, samma som förut.
+        engine: 'sitevision',
         config: {
-            sitemapUrl: 'https://www.tierp.se/sitemapindex.xml',
-            urlPatterns: [/\/kommunkalender\/kommunkalender\/[^/]+\.html$/i],
-            detailDateSelector: '#Platsort + .sv-text-portlet-content',
-            detailVenueSelector: '#Plats + .sv-text-portlet-content',
-            detailPlaceRegex: { address: /id="h-Besoksadress"[^>]*>[^<]*<\/h3>\s*<p[^>]*>([^<]+)</i },
+            urls: ['https://www.tierp.se/tierp.se/kommun-och-politik/kommunkalender.html'],
+            limeListApi: { portletId: '12.20181137187faec3b3797d7a' },
+            detailPlace: {
+                venue: /id="Plats"><!--[^>]*--><\/div><div class="sv-text-portlet-content"><p[^>]*>([^<]+?)\s*<\/p>/,
+                address: /id="h-Besoksadress"[^>]*>[^<]*<\/h3>\s*<p[^>]*>(?:<span>)?([^<]+?)\s*</,
+            },
+            fetchDetailDesc: true,
+            dropMunicipalMeetings: true,
             defaultCity: 'Tierp',
         },
         updateFrequency: 'weekly',

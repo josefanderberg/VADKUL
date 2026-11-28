@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
     parseSoleilDate, mapSoleilItem, parseRestAppDate, mapRestAppHit, pickCityFromVenue, cleanCardTitle, mapPageApiItem, mapEventServiceItem, isMunicipalMeeting,
     parseSearchAppDate, mapSearchAppHit, parseSearchAppDetail, bodyDescFromHtml, organizerFromRestAppHtml,
-    mapCalendarListItem, mapWebstepArticle,
+    mapCalendarListItem, mapWebstepArticle, mapHiqSearchEvent,
+    extractInitialState, limeLocationsFromListHtml, mapLimeListItem,
 } from './sitevision';
 
 describe('parseSoleilDate', () => {
@@ -807,5 +808,85 @@ describe('mapWebstepArticle', () => {
     it('utan titel eller datum: null', () => {
         expect(mapWebstepArticle({ title: '', startDate: '2026-12-11' }, 'https://x.se/k', 'X')).toBeNull();
         expect(mapWebstepArticle({ title: 'Något' }, 'https://x.se/k', 'X')).toBeNull();
+    });
+});
+
+// HiQ:s event-calendar-new (Västerås 28/11 2026, #300).
+describe('mapHiqSearchEvent', () => {
+    const base = 'https://www.vasteras.se/kalender.html';
+    it('dag och klockslag i lokal tid, rotrelativ adress och bild blir absoluta, stadsdelen blir ingen lokal', () => {
+        const ev = mapHiqSearchEvent({
+            title: 'Jul på Vallby med gammaldags julmarknad',
+            url: '/kalender/kalenderhandelser/2026-11-17-jul-pa-vallby-med-gammaldags-julmarknad.html',
+            dateStart: '2026-11-28', dateTimeStart: '2026-11-28 11:00', dateEnd: '2026-11-29',
+            startTime: '11.00', endTime: '16.00', location: 'Centrala staden', image: '/images/18.x/julmarknad%201.jpg',
+        }, base, 'Västerås')!;
+        expect(ev.url).toBe('https://www.vasteras.se/kalender/kalenderhandelser/2026-11-17-jul-pa-vallby-med-gammaldags-julmarknad.html');
+        expect(ev.startDate).toEqual(new Date(2026, 10, 28, 11, 0));
+        expect(ev.endDate).toEqual(new Date(2026, 10, 29, 16, 0));
+        expect(ev.hasSpecificTime).toBe(true);
+        expect(ev.venueName).toBeUndefined();
+        expect(ev.city).toBe('Västerås');
+        expect(ev.imageUrl).toBe('https://www.vasteras.se/images/18.x/julmarknad%201.jpg');
+    });
+
+    it('utan startTime: klockan ur dateTimeStart; utan klocka alls: heldag', () => {
+        const ev = mapHiqSearchEvent({ title: 'A', url: '/k/a.html', dateStart: '2026-12-03', dateTimeStart: '2026-12-03 12:15' }, base, 'Västerås')!;
+        expect(ev.startDate).toEqual(new Date(2026, 11, 3, 12, 15));
+        const allDay = mapHiqSearchEvent({ title: 'B', url: '/k/b.html', dateStart: '2026-12-03', dateEnd: '2026-12-06' }, base, 'Västerås')!;
+        expect(allDay.hasSpecificTime).toBe(false);
+        expect(allDay.endDate).toEqual(new Date(2026, 11, 6, 23, 59));
+    });
+
+    it('samma dag utan sluttid: inget slut; saknad titel eller dag: null', () => {
+        expect(mapHiqSearchEvent({ title: 'C', url: '/k/c.html', dateStart: '2026-12-03', dateEnd: '2026-12-03', startTime: '10.00' }, base, 'V')!.endDate).toBeUndefined();
+        expect(mapHiqSearchEvent({ title: '', url: '/k/d.html', dateStart: '2026-12-03' }, base, 'V')).toBeNull();
+        expect(mapHiqSearchEvent({ title: 'E', url: '/k/e.html' }, base, 'V')).toBeNull();
+    });
+});
+
+// Limeparks filterable list (Vingåker, Tierp 28/11 2026, #300).
+describe('Limeparks filterable list', () => {
+    const base = 'https://vingaker.se/visit-vingaker/evenemangskalender';
+    it('extractInitialState: klamrar och citattecken inne i listHtml bryter inte av objektet', () => {
+        const html = `<script>AppRegistry.registerInitialState('12.abc',{"totalCount":2,"listHtml":"<li>{ \\"x\\" }</li>","items":[{"name":"A"}]});</script>`;
+        const st = extractInitialState(html, '12.abc');
+        expect(st.totalCount).toBe(2);
+        expect(st.items[0].name).toBe('A');
+        expect(extractInitialState(html, '12.annan')).toBeNull();
+    });
+
+    it('lokal ur listHtml per adress', () => {
+        const lh = '<ul><li class="lp-filterable-list-item"><a href="/visit-vingaker/evenemangskalender/kalender/a">A</a>'
+            + '<span class="lp-filterable-list-item-location">Vingåkers biograf</span></li>'
+            + '<li class="lp-filterable-list-item"><a href="/x/b">B</a></li></ul>';
+        const m = limeLocationsFromListHtml(lh, base);
+        expect(m.get('https://vingaker.se/visit-vingaker/evenemangskalender/kalender/a')).toBe('Vingåkers biograf');
+        expect(m.size).toBe(1);
+    });
+
+    it("datespan: start och slut ur tidsstämplarna, gatuadress blir adress", () => {
+        const start = new Date(2026, 10, 29, 10, 0).getTime();
+        const ev = mapLimeListItem({
+            name: 'Nyöppning av Marielunds hem &amp; antik', link: '/visit-vingaker/evenemangskalender/kalender/2026-11-25-nyoppning',
+            date: { type: 'datespan', startDate: { timestamp: start }, endDate: { timestamp: start + 3 * 3600_000 } },
+            image: { url: '/images/200.x/a.webp' },
+        }, base, 'Vingåker', 'Skolgatan 13, ingång från Erik Dahlbergsvägen')!;
+        expect(ev.title).toBe('Nyöppning av Marielunds hem & antik');
+        expect(ev.startDate).toEqual(new Date(2026, 10, 29, 10, 0));
+        expect(ev.endDate).toEqual(new Date(2026, 10, 29, 13, 0));
+        expect(ev.hasSpecificTime).toBe(true);
+        expect(ev.address).toBe('Skolgatan 13, ingång från Erik Dahlbergsvägen');
+        expect(ev.venueName).toBeUndefined();
+        expect(ev.imageUrl).toBe('https://vingaker.se/images/200.x/a.webp');
+    });
+
+    it('single: dagen ur date.timestamp; midnatt är heldag; lokal utan siffror blir lokal', () => {
+        const ev = mapLimeListItem({ name: 'Språkcafé', link: '/k/sprakcafe.5.1.html',
+            date: { type: 'single', timestamp: new Date(2026, 11, 1, 0, 0).getTime() } }, 'https://www.tierp.se/k.html', 'Tierp', 'Kulturhuset Möbeln')!;
+        expect(ev.hasSpecificTime).toBe(false);
+        expect(ev.venueName).toBe('Kulturhuset Möbeln');
+        expect(ev.url).toBe('https://www.tierp.se/k/sprakcafe.5.1.html');
+        expect(mapLimeListItem({ name: 'X', link: '/k/x', date: { type: 'single' } }, base, 'V')).toBeNull();
     });
 });

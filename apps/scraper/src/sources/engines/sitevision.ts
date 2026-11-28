@@ -229,6 +229,35 @@ export interface SiteVisionConfig {
      * <listsidan>#<slug>-<dag>. `image` kan vara en hel <img>-tagg.
      */
     webstepApi?: { pageId: string; portletId: string; route: 'more' | 'filter'; query?: string };
+    /**
+     * HiQ:s "event-calendar-new" och dess `/search`-route (vasteras.se 28/11 2026, #300):
+     *   POST <origin>/appresource/<pageId>/<portletId>/search
+     *   Content-Type: application/json
+     *   {"currentFilter":{"page":N,"query":"","location":"","categories":[],"startDate":"","endDate":""},
+     *    "initialLoad":false,"svAjaxReqParam":"ajax"}
+     *   → { total, events: [{ title, url, dateStart, dateTimeStart, dateEnd,
+     *                          startTime, endTime, location, image }] }
+     *
+     * 15 per sida, `page` från 0 och INTE kumulativ. En rad per adress.
+     * `location` är stadsdelen ("Bäckby", "Centrala staden"), ingen lokal:
+     * lokalen står bara på detaljsidan, så sätt `detailPlace`.
+     */
+    hiqSearchApi?: { pageId: string; portletId: string };
+    /**
+     * Limeparks "filterable list" (vingaker.se, tierp.se 28/11 2026, #300). Listsidan
+     * bläddras som vanlig HTML och varje sida bär sin del av listan i
+     *   AppRegistry.registerInitialState('<portletId>', { items, totalCount, listHtml, … })
+     *   GET <urls[0]>?page<portletId med _ i stället för .>=N      (N från 1, 12–18 per sida)
+     *
+     * Post: { name, link, date }. Två datumformer:
+     *   'datespan': date.startDate.timestamp / date.endDate.timestamp (epoch-ms med klockslag)
+     *   'single':   date.timestamp
+     * Lokalen står bara i listHtml (`.lp-filterable-list-item-location`), och bara i
+     * vissa mallar (Vingåker ja, Tierp nej). Saknas den: sätt `detailPlace`.
+     * Kopior av återkommande event har egen adress (<slug>.5.<id>.html) och finns
+     * bara här, inte i sitemapen.
+     */
+    limeListApi?: { portletId: string; maxPages?: number };
 }
 
 /**
@@ -1671,6 +1700,256 @@ async function scrapeWebstepApi(
     return events;
 }
 
+/** Rad ur HiQ-kalenderns /search (bara fälten vi läser). */
+interface HiqSearchEvent {
+    title?: string;
+    url?: string;
+    dateStart?: string;        // "2026-11-28"
+    dateTimeStart?: string;    // "2026-11-28 11:00"
+    dateEnd?: string;
+    startTime?: string;        // "11.00"
+    endTime?: string;
+    location?: string | null;  // stadsdel, inte lokal
+    image?: string;
+}
+
+/** HiQ-rad → RawEvent. Exporterad för test. */
+export function mapHiqSearchEvent(
+    item: HiqSearchEvent,
+    baseUrl: string,
+    defaultCity: string | undefined,
+): RawEvent | null {
+    const title = decodeHtmlEntities(item.title ?? '').replace(/\s+/g, ' ').trim();
+    const url = makeAbsoluteUrl(item.url?.trim() || undefined, baseUrl);
+    const start = localDay(item.dateStart);
+    if (!title || !url || !start) return null;
+    const clock = parseClock(item.startTime) ?? parseClock(item.dateTimeStart?.split(' ')[1]);
+    if (clock) start.setHours(clock.hh, clock.mi, 0, 0);
+    let end = localDay(item.dateEnd);
+    if (end) {
+        const sameDay = end.getTime() === localDay(item.dateStart)!.getTime();
+        const endClock = parseClock(item.endTime);
+        if (endClock) end.setHours(endClock.hh, endClock.mi, 0, 0);
+        else if (!sameDay) end.setHours(23, 59, 0, 0);
+        if (end <= start) end = null;
+    }
+    return {
+        title,
+        url,
+        startDate: start,
+        endDate: end ?? undefined,
+        hasSpecificTime: !!clock,
+        city: defaultCity,
+        imageUrl: makeAbsoluteUrl(item.image || undefined, baseUrl),
+    };
+}
+
+async function postJson(url: string, body: unknown, cfg: SiteVisionConfig): Promise<string | null> {
+    await domainLimiter.wait(url);
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), cfg.timeoutMs ?? 20000);
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'User-Agent': cfg.userAgent ?? DEFAULT_UA,
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify(body),
+            signal: ac.signal,
+        });
+        if (!res.ok) return null;
+        return await res.text();
+    } catch {
+        return null;
+    } finally {
+        clearTimeout(t);
+    }
+}
+
+/** HiQ-kalenderns /search: bläddra från sida 0 tills total är läst. */
+async function scrapeHiqSearchApi(
+    config: SiteVisionConfig,
+    ctx: EngineContext,
+): Promise<RawEvent[]> {
+    const base = config.urls[0];
+    const origin = new URL(base).origin;
+    const { pageId, portletId } = config.hiqSearchApi!;
+    const url = `${origin}/appresource/${pageId}/${portletId}/search`;
+    const cap = config.maxItems ?? 600;
+    const events: RawEvent[] = [];
+    const seen = new Set<string>();
+    let total: number | undefined;
+    let rows = 0;
+    for (let page = 0; page < 60 && events.length < cap; page++) {
+        const body = await postJson(url, {
+            currentFilter: { page, query: '', location: '', categories: [], startDate: '', endDate: '' },
+            initialLoad: false,
+            svAjaxReqParam: 'ajax',
+        }, config);
+        if (!body) {
+            // Första sidan: källan är trasig. Senare sida: vi läste bara en del.
+            if (page === 0) throw new Error(`HiQ /search svarade inte: ${url}`);
+            ctx.warn?.(`HiQ /search sida ${page} svarade inte, ${rows} av ${total ?? '?'} rader lästa`);
+            break;
+        }
+        let data: { total?: number; events?: HiqSearchEvent[] };
+        try { data = JSON.parse(body); } catch { throw new Error('HiQ /search gav icke-JSON'); }
+        if (typeof data.total === 'number') total = data.total;
+        const batch = data.events ?? [];
+        if (batch.length === 0) break;
+        rows += batch.length;
+        for (const it of batch) {
+            const ev = mapHiqSearchEvent(it, base, config.defaultCity);
+            if (!ev || seen.has(ev.url)) continue;
+            seen.add(ev.url);
+            events.push(ev);
+        }
+        if (typeof total === 'number' && rows >= total) break;
+    }
+    ctx.log(`HiQ /search: ${rows} rader${typeof total === 'number' ? ` (totalt ${total})` : ''} → ${events.length} event`);
+    if (typeof total === 'number' && rows < total * 0.9) ctx.warn?.(`HiQ /search: läste ${rows} av ${total} rader`);
+    return events;
+}
+
+/**
+ * JSON-objektet i `AppRegistry.registerInitialState('<id>', {…})`. Läser tecken för
+ * tecken så att klamrar inne i strängar (listHtml) inte bryter av. Exporterad för test.
+ */
+export function extractInitialState(html: string, portletId: string): any | null {
+    const marker = `registerInitialState('${portletId}',`;
+    const at = html.indexOf(marker);
+    if (at < 0) return null;
+    const start = html.indexOf('{', at + marker.length);
+    if (start < 0) return null;
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    for (let i = start; i < html.length; i++) {
+        const c = html[i];
+        if (inStr) {
+            if (esc) esc = false;
+            else if (c === '\\') esc = true;
+            else if (c === '"') inStr = false;
+        } else if (c === '"') inStr = true;
+        else if (c === '{') depth++;
+        else if (c === '}' && --depth === 0) {
+            try { return JSON.parse(html.slice(start, i + 1)); } catch { return null; }
+        }
+    }
+    return null;
+}
+
+/** Post ur Limeparks filterable list (bara fälten vi läser). */
+interface LimeListItem {
+    name?: string;
+    link?: string;
+    date?: {
+        type?: string;
+        timestamp?: number;
+        startDate?: { timestamp?: number };
+        endDate?: { timestamp?: number };
+    };
+    image?: { url?: string };
+}
+
+/** Lokal per adress ur listHtml (bara mallar som visar den). Exporterad för test. */
+export function limeLocationsFromListHtml(listHtml: string | undefined, baseUrl: string): Map<string, string> {
+    const out = new Map<string, string>();
+    if (!listHtml) return out;
+    const $ = cheerio.load(listHtml);
+    $('li.lp-filterable-list-item').each((_i, li) => {
+        const href = $(li).find('a[href]').first().attr('href');
+        const loc = decodeHtmlEntities($(li).find('.lp-filterable-list-item-location').first().text()).replace(/\s+/g, ' ').trim();
+        const url = makeAbsoluteUrl(href, baseUrl);
+        if (url && loc) out.set(url, loc);
+    });
+    return out;
+}
+
+/** Limepark-post → RawEvent. Exporterad för test. */
+export function mapLimeListItem(
+    item: LimeListItem,
+    baseUrl: string,
+    defaultCity: string | undefined,
+    location?: string,
+): RawEvent | null {
+    const title = decodeHtmlEntities(item.name ?? '').replace(/\s+/g, ' ').trim();
+    const url = makeAbsoluteUrl(item.link?.trim() || undefined, baseUrl);
+    const startMs = item.date?.startDate?.timestamp ?? item.date?.timestamp;
+    if (!title || !url || typeof startMs !== 'number') return null;
+    const startDate = new Date(startMs);
+    if (isNaN(startDate.getTime())) return null;
+    const endMs = item.date?.endDate?.timestamp;
+    const endDate = typeof endMs === 'number' && endMs > startMs ? new Date(endMs) : undefined;
+    // Midnatt lokal tid = ingen tid angiven.
+    const hasSpecificTime = startDate.getHours() !== 0 || startDate.getMinutes() !== 0;
+    // "Skolgatan 13, ingång från …" är en adress, "Vingåkers biograf" en lokal.
+    const isStreet = !!location && /\d/.test(location) && /[a-zåäö]{3}/i.test(location);
+    return {
+        title,
+        url,
+        startDate,
+        endDate,
+        hasSpecificTime,
+        venueName: location && !isStreet ? location : undefined,
+        address: location && isStreet ? location : undefined,
+        city: defaultCity,
+        imageUrl: makeAbsoluteUrl(item.image?.url || undefined, baseUrl),
+    };
+}
+
+/** Limeparks filterable list: bläddra listsidan och läs varje sidas initialState. */
+async function scrapeLimeListApi(
+    config: SiteVisionConfig,
+    ctx: EngineContext,
+): Promise<RawEvent[]> {
+    const base = config.urls[0];
+    const { portletId, maxPages } = config.limeListApi!;
+    const param = `page${portletId.replace(/\./g, '_')}`;
+    const cap = maxPages ?? 40;
+    const events: RawEvent[] = [];
+    const seen = new Set<string>();
+    let total: number | undefined;
+    let rows = 0;
+    let page = 1;
+    for (; page <= cap; page++) {
+        const url = `${base}${base.includes('?') ? '&' : '?'}${param}=${page}`;
+        const html = await fetchHtml(url, config);
+        if (!html) {
+            if (page === 1) throw new Error(`Limeparks lista svarade inte: ${url}`);
+            ctx.warn?.(`Limeparks lista sida ${page} svarade inte, ${rows} av ${total ?? '?'} poster lästa`);
+            break;
+        }
+        const state = extractInitialState(html, portletId);
+        if (!state) {
+            if (page === 1) throw new Error(`Limeparks lista: ingen initialState för ${portletId}`);
+            break;
+        }
+        if (typeof state.totalCount === 'number') total = state.totalCount;
+        const items: LimeListItem[] = Array.isArray(state.items) ? state.items : [];
+        if (items.length === 0) break;
+        rows += items.length;
+        const locations = limeLocationsFromListHtml(state.listHtml, base);
+        for (const it of items) {
+            const abs = makeAbsoluteUrl(it.link?.trim() || undefined, base);
+            const ev = mapLimeListItem(it, base, config.defaultCity, abs ? locations.get(abs) : undefined);
+            if (!ev || seen.has(ev.url)) continue;
+            seen.add(ev.url);
+            events.push(ev);
+        }
+        if (typeof total === 'number' && rows >= total) break;
+        // Listan är sorterad på startdag: en sida som börjar efter fönstret är sista.
+        const firstMs = items[0].date?.startDate?.timestamp ?? items[0].date?.timestamp;
+        if (typeof firstMs === 'number' && firstMs >= ctx.windowEnd.getTime()) break;
+    }
+    ctx.log(`Limepark-listan: ${page} sidor, ${rows} poster${typeof total === 'number' ? ` (totalt ${total})` : ''} → ${events.length} event`);
+    if (page > cap && typeof total === 'number' && rows < total) ctx.warn?.(`Limeparks lista: sidtaket ${cap} nått, ${rows} av ${total} poster lästa`);
+    return events;
+}
+
 export const sitevisionEngine = async (
     config: SiteVisionConfig,
     ctx: EngineContext,
@@ -1688,7 +1967,9 @@ export const sitevisionEngine = async (
                                 : config.calendarListApi ? scrapeCalendarListApi
                                 : config.eventServiceApi ? scrapeEventServiceApi
                                     : config.webstepApi ? scrapeWebstepApi
-                                        : null;
+                                        : config.hiqSearchApi ? scrapeHiqSearchApi
+                                            : config.limeListApi ? scrapeLimeListApi
+                                                : null;
     if (apiScraper) {
         let apiEvents = await apiScraper(config, ctx);
         // Sammanträdesfiltret gäller ALLA API-lägen (28/11, #300). Förr låg det
