@@ -4389,8 +4389,7 @@ export const SOURCES: Source[] = [
         // Listan ritas av Vue-komponenten <events-search> ur ett öppet API (se
         // scrapers/optimizely-events.ts, varianten eventlistpage). Ett anrop ger alla event.
         engine: 'optimizely-events',
-        config: {
-        },
+        config: { baseUrl: 'https://www.partille.se', listApi: 'eventlistpage', defaultCity: 'Partille' },
         updateFrequency: 'every-3d',
         notes: 'Probe-sitemap 2026-06-04: 3 event-URLs (evenemang-mönster).',
         lastVerified: '2026-11-28',
