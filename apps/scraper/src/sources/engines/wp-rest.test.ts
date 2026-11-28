@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { dateFromContentRegex, findVenueInHtml, findVenueInText, htmlToLines, dateFromDetailRegex, wpRestEngine, placeFromDetailHtml, tribeToRawEvent, type WpRestConfig } from './wp-rest';
+import { dateFromContentRegex, findVenueInHtml, findVenueInText, htmlToLines, dateFromDetailRegex, wpRestEngine, placeFromDetailHtml, tribeToRawEvent, type WpRestConfig, nextAcfOccurrence } from './wp-rest';
 import { SOURCES } from '../registry';
 import { findFirstDateInText } from '../../utils/swedishDate';
 import type { EngineContext } from '../types';
@@ -263,5 +263,41 @@ describe('wpRestEngine — detailDateFallback: false (Helsingborg 14/11)', () =>
         const evs = await wpRestEngine({ baseUrl: 'https://stad.test', variant: 'wp-v2', embed: false, maxPages: 1, fetchDetailPage: true }, ctx);
         expect(calls.some((u) => u.includes('/event/b/'))).toBe(true);
         expect(evs.map((e) => e.title)).toContain('Öppen verkstad');
+    });
+});
+
+// Oskarshamn (28/11 2026, #300): datumet står bara i ACF-fälten.
+describe('nextAcfOccurrence', () => {
+    const F = { date: 'aoh-date', time: 'aoh-start-time', endTime: 'aoh-end-time', occurrences: 'aoh-dates' };
+    const NOW = new Date(2026, 10, 28, 9, 0);
+
+    it('ett datum: dag ur ÅÅÅÅMMDD, klockslag och sluttid', () => {
+        const o = nextAcfOccurrence({ 'aoh-date': '20261213', 'aoh-start-time': '15:00', 'aoh-end-time': '17:00', 'aoh-dates': null }, F, NOW)!;
+        expect(o.start).toEqual(new Date(2026, 11, 13, 15, 0));
+        expect(o.end).toEqual(new Date(2026, 11, 13, 17, 0));
+        expect(o.hasTime).toBe(true);
+    });
+
+    it('serie: första tillfället från och med i dag, inte seriens första', () => {
+        const o = nextAcfOccurrence({
+            'aoh-date': '20261110', 'aoh-start-time': '17:30', 'aoh-end-time': '19:00',
+            'aoh-dates': [
+                { date: '20261117', start: '17:30:00', end: '19:00:00' }, { date: '20261124', start: '17:30:00', end: '19:00:00' },
+                { date: '20261201', start: '17:30:00', end: '19:00:00' }, { date: '20261208', start: '17:30:00', end: '19:00:00' },
+            ],
+        }, F, NOW)!;
+        expect(o.start).toEqual(new Date(2026, 11, 1, 17, 30));
+        expect(o.end).toEqual(new Date(2026, 11, 1, 19, 0));
+    });
+
+    it('tillfället i dag räknas, passerade serier och poster utan datum ger null', () => {
+        expect(nextAcfOccurrence({ 'aoh-date': '20261128', 'aoh-start-time': '08:00' }, F, NOW)!.start).toEqual(new Date(2026, 10, 28, 8, 0));
+        expect(nextAcfOccurrence({ 'aoh-date': '20261110', 'aoh-start-time': '17:30' }, F, NOW)).toBeNull();
+        expect(nextAcfOccurrence({ 'aoh-date': '' }, F, NOW)).toBeNull();
+        expect(nextAcfOccurrence(undefined, F, NOW)).toBeNull();
+    });
+
+    it('utan klockslag: heldag', () => {
+        expect(nextAcfOccurrence({ 'aoh-date': '20261224' }, F, NOW)!.hasTime).toBe(false);
     });
 });

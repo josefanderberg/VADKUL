@@ -67,6 +67,16 @@ export interface WpRestConfig {
      */
     detailDateFallback?: boolean;
     /**
+     * Datum ur namngivna ACF-fält i REST-svaret (oskarshamn.com, 28/11 2026,
+     * #300). Där finns datumet bara i `post.acf`: `date` är "ÅÅÅÅMMDD", `time`
+     * och `endTime` "HH:MM", och `occurrences` en lista med fler tillfällen
+     * (`{ date, start, end }`). Sajtens kort skriver datum utan år ("16/12 kl.
+     * 19.00"), så fritextskanningen satte event på fel dag. Eventet får sitt
+     * första tillfälle från och med i dag; utan kommande tillfälle hoppas
+     * posten över. När fältet är satt används ingen annan datumkälla.
+     */
+    acfDate?: { date: string; time?: string; endTime?: string; occurrences?: string };
+    /**
      * Riktad datum-extraktion ur detaljsidans HTML: regex vars CAPTURE-GRUPP 1
      * pekar ut texten med eventdatumet (t.ex. JetEngine:s
      * jet-listing-dynamic-field-div på blacksheeparms). När satt används
@@ -382,6 +392,44 @@ export function findVenueInText(text: string): string | undefined {
     return undefined;
 }
 
+/** "20261213" + "15:00" (eller "15:00:00") → lokal Date. */
+function acfMoment(day: unknown, clock: unknown): { at: Date; hasTime: boolean } | null {
+    const d = String(day ?? '').match(/^(\d{4})-?(\d{2})-?(\d{2})$/);
+    if (!d) return null;
+    const c = String(clock ?? '').match(/^(\d{1,2}):(\d{2})/);
+    const at = new Date(+d[1], +d[2] - 1, +d[3], c ? +c[1] : 0, c ? +c[2] : 0);
+    return isNaN(at.getTime()) ? null : { at, hasTime: !!c };
+}
+
+/**
+ * Första tillfället från och med i dag ur ACF-fälten (se WpRestConfig.acfDate).
+ * Exporterad för test.
+ */
+export function nextAcfOccurrence(
+    acf: Record<string, unknown> | undefined | null,
+    f: { date: string; time?: string; endTime?: string; occurrences?: string },
+    now: Date,
+): { start: Date; end?: Date; hasTime: boolean } | null {
+    if (!acf) return null;
+    const all: { start: Date; end?: Date; hasTime: boolean }[] = [];
+    const first = acfMoment(acf[f.date], f.time ? acf[f.time] : undefined);
+    if (first) {
+        const end = f.endTime ? acfMoment(acf[f.date], acf[f.endTime]) : null;
+        all.push({ start: first.at, end: end?.hasTime ? end.at : undefined, hasTime: first.hasTime });
+    }
+    const more = f.occurrences ? acf[f.occurrences] : undefined;
+    if (Array.isArray(more)) {
+        for (const o of more as Array<Record<string, unknown>>) {
+            const st = acfMoment(o?.date, o?.start);
+            if (!st) continue;
+            const en = acfMoment(o?.date, o?.end);
+            all.push({ start: st.at, end: en?.hasTime ? en.at : undefined, hasTime: st.hasTime });
+        }
+    }
+    const today = new Date(now); today.setHours(0, 0, 0, 0);
+    return all.filter((o) => o.start >= today).sort((a, b) => a.start.getTime() - b.start.getTime())[0] ?? null;
+}
+
 /**
  * Plocka kategori från embedded wp:term — om termens namn matchar en känd
  * event-kategori.
@@ -415,13 +463,25 @@ async function wpV2ToRawEvent(
     const link = String(e.link ?? '');
     if (/\/(en|de|fi|no|da)\//i.test(link.replace(/^https?:\/\/[^/]+/, '')) && !/\/(en|de|fi|no|da)\/?$/i.test(cfg.baseUrl)) return null;
 
+    // 0. Namngivna ACF-fält är hela sanningen när de är utpekade.
+    let acfEnd: Date | undefined;
+    let acfHasTime: boolean | undefined;
+    if (cfg.acfDate) {
+        const next = nextAcfOccurrence(e.acf, cfg.acfDate, now);
+        if (!next) return null;
+        acfEnd = next.end;
+        acfHasTime = next.hasTime;
+    }
+
     // 1. Standardfält först
     const dateRaw = e.meta?.event_date || e.meta?.start_date || e.acf?.start_date;
-    let start: Date | null = dateRaw ? new Date(dateRaw) : null;
+    let start: Date | null = cfg.acfDate
+        ? nextAcfOccurrence(e.acf, cfg.acfDate, now)!.start
+        : dateRaw ? new Date(dateRaw) : null;
 
     // 2. Om de saknas eller är publication date: scanna title + content + excerpt
     //    — eller BARA den utpekade datumrutan när contentDateRegex är satt.
-    if (!start || isNaN(start.getTime()) || looksLikePublishDate(e.date, now)) {
+    if (!cfg.acfDate && (!start || isNaN(start.getTime()) || looksLikePublishDate(e.date, now))) {
         if (cfg.contentDateRegex) {
             const published = e.date ? new Date(e.date) : undefined;
             const own = dateFromContentRegex(String(e.content?.rendered || ''), cfg.contentDateRegex, now, published);
@@ -528,6 +588,8 @@ async function wpV2ToRawEvent(
         externalId: e.id ? String(e.id) : undefined,
         title,
         startDate: start,
+        ...(acfEnd && acfEnd > start ? { endDate: acfEnd } : {}),
+        ...(acfHasTime !== undefined ? { hasSpecificTime: acfHasTime } : {}),
         url: e.link || cfg.baseUrl,
         venueName: place.venueName || venueName,
         city: place.city || cfg.defaultCity,
