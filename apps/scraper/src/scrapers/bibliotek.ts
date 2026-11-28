@@ -169,6 +169,30 @@ export const AXIELL_TENANTS: AxiellTenant[] = [
     { id: 'hoor',          customerId: '653b66e2e2092146b23391bd', eventsUrl: 'https://bibliotek.hoor.se/evenemang',       name: 'Höörs bibliotek',              cityHint: 'Höör' },
     { id: 'monsteras',     customerId: '68f89ea8cdc95c5435967794', eventsUrl: 'https://bibliotek.monsteras.se/evenemang',  name: 'Mönsterås bibliotek',          cityHint: 'Mönsterås' },
     { id: 'emmaboda',      customerId: '64f194eb8094f34fdca7fb05', eventsUrl: 'https://bibliotek.emmaboda.se/evenemang',   name: 'Emmaboda bibliotek',           cityHint: 'Emmaboda' },
+    // ── Runda 7 (2026-11-28, källgranskningen #300): tio bibliotek som
+    // discover-svepet missade. Sju ligger på EGEN host (svepet gissade bara
+    // bibliotek.<kommun>.se), Lund och Tierp har kalendern på /kalender och
+    // /aktiviteter. Kalenderadresserna kom ur en extern källista, customerId
+    // sniffades i webbläsaren. Tillsammans 1 197 kommande event vid upptäckt.
+    // Kommuner med filialer i flera orter står som `cities`, kommunhuvudorten
+    // först, så att stadsdelsfilialer ("Göta bibliotek") hamnar där.
+    { id: 'knalle',        customerId: '64a55c618094f37d64b9e5e7', eventsUrl: 'https://knallebiblioteken.se/evenemang',     name: 'Knallebiblioteken',
+      cities: ['Borås', 'Sandared', 'Viskafors', 'Fristad', 'Dalsjöfors', 'Svenljunga', 'Tranemo', 'Herrljunga', 'Bollebygd', 'Vårgårda', 'Kinna', 'Skene', 'Horred', 'Sätila', 'Fritsla', 'Ulricehamn'] },
+    { id: 'lund',          customerId: '61827e63e9a84303da338528', eventsUrl: 'https://folkbiblioteken.lund.se/kalender',  name: 'Folkbiblioteken i Lund',
+      cities: ['Lund', 'Dalby', 'Genarp', 'Veberöd', 'Södra Sandby', 'Stångby'] },
+    { id: 'sollentuna',    customerId: '5f6096459cf477217a2910ea', eventsUrl: 'https://www.bibliotekenisollentuna.se/evenemang', name: 'Biblioteken i Sollentuna', cityHint: 'Sollentuna' },
+    { id: 'nacka-forum',   customerId: '61deed18ae077e04267be088', eventsUrl: 'https://forumbiblioteken.se/evenemang',     name: 'Forumbiblioteken i Nacka',
+      cities: ['Nacka', 'Älta', 'Fisksätra', 'Orminge', 'Saltsjöbaden'] },
+    { id: 'karlskrona',    customerId: '603e12f94cfcfc2892c1454c', eventsUrl: 'https://bibliotek.karlskrona.se/evenemang', name: 'Biblioteken i Karlskrona',
+      cities: ['Karlskrona', 'Jämjö', 'Rödeby', 'Lyckeby', 'Nättraby', 'Holmsjö'] },
+    { id: 'ranrike',       customerId: '601d00009cf4776ba2b1aa8f', eventsUrl: 'https://bibliotek.ranrike.se/evenemang',    name: 'Ranrikebiblioteken',
+      cities: ['Strömstad', 'Munkedal', 'Kungshamn', 'Tanumshede', 'Fjällbacka', 'Hedekas'] },
+    { id: 'knivsta',       customerId: '61a8cff5e9a84303da3388fd', eventsUrl: 'https://www.knivstabibliotek.se/evenemang', name: 'Knivsta bibliotek',            cityHint: 'Knivsta' },
+    { id: 'lomma',         customerId: '64b156368094f37d64b9e643', eventsUrl: 'https://biblioteklb.se/evenemang',          name: 'Lomma och Bjärreds bibliotek', cities: ['Lomma', 'Bjärred'] },
+    { id: 'ostersund',     customerId: '617fc165e9a84303da3384b0', eventsUrl: 'https://www.ostersundsbibliotek.se/evenemang', name: 'Östersunds bibliotek',
+      cities: ['Östersund', 'Lit', 'Torvalla'] },
+    { id: 'tierp',         customerId: '64f194488094f34fdca7fb00', eventsUrl: 'https://bibliotek.tierp.se/aktiviteter',    name: 'Tierps bibliotek',
+      cities: ['Tierp', 'Söderfors', 'Örbyhus', 'Skärplinge', 'Karlholm'] },
 ];
 
 export interface AxiellHit {
