@@ -16,7 +16,7 @@ import { getSqlitePath } from '../utils/sqliteHelper';
 import { SOURCES } from '../sources/registry';
 import { PROVENANCE } from '../sources/data/provenance';
 import {
-    detectRunProblems, detectVolumeDrops, detectDayClusters, detectNullIsland, detectForeignCoords, quarantineAlerts, sortAlerts,
+    detectRunProblems, detectIncompleteReads, detectVolumeDrops, detectDayClusters, detectNullIsland, detectForeignCoords, quarantineAlerts, sortAlerts,
     type Alert, type RunRow,
 } from '../utils/scraperAlerts';
 
@@ -90,6 +90,7 @@ function main() {
 
     const alerts = sortAlerts([
         ...detectRunProblems(bySource, skip),
+        ...detectIncompleteReads(bySource, skip),
         ...detectVolumeDrops(longBySource, skip, floors),
         ...detectDayClusters(withHost),
         ...nullIsland.alerts,

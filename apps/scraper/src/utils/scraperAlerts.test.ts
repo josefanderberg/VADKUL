@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectRunProblems, detectVolumeDrops, detectDayClusters, detectNullIsland, detectForeignCoords, quarantineAlerts, sortAlerts, RunRow } from './scraperAlerts';
+import { detectRunProblems, detectIncompleteReads, detectVolumeDrops, detectDayClusters, detectNullIsland, detectForeignCoords, quarantineAlerts, sortAlerts, RunRow } from './scraperAlerts';
 
 const run = (day: string, found: number, over: Partial<RunRow> = {}): RunRow =>
     ({ source_id: 'x', started_at: `2026-09-${day}T01:00:00Z`, found, skipped_duplicate: 0, error_count: 0, ...over });
@@ -36,6 +36,36 @@ describe('detectRunProblems', () => {
         const runs = [run('28', 0, { skipped_outside_window: 271 }), run('25', 0, { skipped_outside_window: 271 }),
             run('22', 0, { skipped_outside_window: 271 }), run('19', 292, { skipped_outside_window: 292 })];
         expect(detectRunProblems(new Map([['vara-konserthus', runs]]), new Set())).toEqual([]);
+    });
+});
+
+describe('detectIncompleteReads — motorn vet att den inte läste allt', () => {
+    const cap = 'ofullständig läsning: sidtaket 400 nått: 20000 skannade, sista dag 2026-12-09 av fönstret till 2026-12-28';
+
+    it('kyrkans sidtak: event kom in, men fönstret kapades (#299)', () => {
+        const runs = [run('28', 11747, { error_count: 1, first_error: cap }), run('27', 11802, { error_count: 1, first_error: cap }), run('26', 9300)];
+        const a = detectIncompleteReads(new Map([['svenska-kyrkan', runs]]), new Set());
+        expect(a).toHaveLength(1);
+        expect(a[0]).toMatchObject({ level: 'varning', kind: 'ofullstandig', source: 'svenska-kyrkan', since: '2026-09-27' });
+        expect(a[0].message).toContain('sidtaket 400 nått');
+    });
+
+    it('andra fel, friska körningar och 0 event (kraschlarmets sak) larmar inte här', () => {
+        expect(detectIncompleteReads(new Map([
+            ['a', [run('28', 40, { error_count: 1, first_error: 'geokodning: timeout' })]],
+            ['b', [run('28', 40)]],
+            ['c', [run('28', 0, { error_count: 1, first_error: cap })]],
+        ]), new Set())).toEqual([]);
+        expect(detectIncompleteReads(new Map([['x', [run('28', 40, { error_count: 1, first_error: cap })]]]), new Set(['x']))).toEqual([]);
+    });
+
+    it('sorteras efter tyst, före volymras', () => {
+        const sorted = sortAlerts([
+            { level: 'varning', kind: 'volymras', source: 'a', message: '' },
+            { level: 'varning', kind: 'ofullstandig', source: 'b', message: '' },
+            { level: 'varning', kind: 'tyst', source: 'c', message: '' },
+        ]);
+        expect(sorted.map((x) => x.kind)).toEqual(['tyst', 'ofullstandig', 'volymras']);
     });
 });
 

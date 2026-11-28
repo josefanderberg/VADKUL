@@ -11,7 +11,7 @@
  */
 
 export type AlertLevel = 'fel' | 'varning';
-export type AlertKind = 'krasch' | 'tyst' | 'volymras' | 'karantan' | 'datumkluster' | 'nollkoordinat' | 'utlandskoordinat' | 'invariant';
+export type AlertKind = 'krasch' | 'tyst' | 'ofullstandig' | 'volymras' | 'karantan' | 'datumkluster' | 'nollkoordinat' | 'utlandskoordinat' | 'invariant';
 
 export interface Alert {
     level: AlertLevel;
@@ -73,6 +73,36 @@ export function detectRunProblems(
                 message: `gav ${before.found} event ${before.started_at.slice(0, 10)}, 0 de ${SILENT_RUNS} senaste körningarna — bytt URL-struktur/blockerad?`,
             });
         }
+    }
+    return out;
+}
+
+/** Så börjar felraden när en motor själv säger att den inte läste allt (ctx.warn i runnern). */
+export const INCOMPLETE_PREFIX = 'ofullständig läsning:';
+
+/**
+ * Källor som gav event men själva vet att de inte läste allt: ett sidtak slog
+ * till eller pagineringen bröts (#299, #302). Svenska kyrkan loggade "400
+ * sidor" varje natt i advent och gick grön, fast fönstret kapades vid 9
+ * december. Kraschlarmet ser bara körningar med 0 event, så de här föll mellan
+ * stolarna. `runs` nyast först per källa.
+ */
+export function detectIncompleteReads(
+    runsBySource: Map<string, RunRow[]>,
+    skip: Set<string>,
+): Alert[] {
+    const out: Alert[] = [];
+    for (const [id, runs] of runsBySource) {
+        if (skip.has(id) || runs.length === 0) continue;
+        const last = runs[0];
+        const err = (last.first_error ?? '').trim();
+        if (last.found === 0 || last.error_count === 0 || !err.startsWith(INCOMPLETE_PREFIX)) continue;
+        const streak = runs.findIndex((r) => !(r.first_error ?? '').trim().startsWith(INCOMPLETE_PREFIX));
+        const first = runs[(streak === -1 ? runs.length : streak) - 1];
+        out.push({
+            level: 'varning', kind: 'ofullstandig', source: id, since: first.started_at.slice(0, 10),
+            message: `läste inte allt: ${err.slice(INCOMPLETE_PREFIX.length).trim().slice(0, 150)}`,
+        });
     }
     return out;
 }
@@ -240,9 +270,9 @@ export function quarantineAlerts(q: Record<string, { since?: string; reason?: st
     }));
 }
 
-/** Fel först, sedan varningar; inom nivå: krasch > tyst > volymras > datum > 0,0 > utland > invariant > karantän. */
+/** Fel först, sedan varningar; inom nivå: krasch > tyst > ofullständig > volymras > datum > 0,0 > utland > invariant > karantän. */
 export function sortAlerts(alerts: Alert[]): Alert[] {
-    const kindOrder: AlertKind[] = ['krasch', 'tyst', 'volymras', 'datumkluster', 'nollkoordinat', 'utlandskoordinat', 'invariant', 'karantan'];
+    const kindOrder: AlertKind[] = ['krasch', 'tyst', 'ofullstandig', 'volymras', 'datumkluster', 'nollkoordinat', 'utlandskoordinat', 'invariant', 'karantan'];
     return [...alerts].sort((a, b) =>
         (a.level === b.level ? 0 : a.level === 'fel' ? -1 : 1)
         || kindOrder.indexOf(a.kind) - kindOrder.indexOf(b.kind)
