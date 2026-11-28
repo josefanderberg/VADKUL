@@ -313,8 +313,43 @@ export const SNOWBALL_SOURCES: Source[] = [
         id: 'sb-visitflen-se',
         hostName: 'Visit Flen',
         region: 'flen',
+        // 28/11 (#300): grundläget läste de 6 kort som första sidan ritar (6 event
+        // per körning mot kalenderns 60). 45 event i 30-dagarsfönstret, samma
+        // adresser som förut.
+        // Egen SiteVision-webapp (vf-event-search) som server-renderar 6 kort per sida; inget av
+        // motorns API-lägen passar. Sidan svarar på ?page=N (0-indexerad, inte kumulativ), så
+        // sidorna räknas upp. NÖDLÖSNING: fler än 120 event kapas tyst; ett riktigt läge för
+        // /filter-rutten är bättre (se ticketen). Tid och lokal står bara på detaljsidan.
         engine: 'sitevision' as const,
-        config: { urls: ["https://visitflen.se/evenemang"], defaultCity: 'Flen' },
+        config: {
+            urls: [
+                'https://visitflen.se/evenemang?page=0',
+                'https://visitflen.se/evenemang?page=1',
+                'https://visitflen.se/evenemang?page=2',
+                'https://visitflen.se/evenemang?page=3',
+                'https://visitflen.se/evenemang?page=4',
+                'https://visitflen.se/evenemang?page=5',
+                'https://visitflen.se/evenemang?page=6',
+                'https://visitflen.se/evenemang?page=7',
+                'https://visitflen.se/evenemang?page=8',
+                'https://visitflen.se/evenemang?page=9',
+                'https://visitflen.se/evenemang?page=10',
+                'https://visitflen.se/evenemang?page=11',
+                'https://visitflen.se/evenemang?page=12',
+                'https://visitflen.se/evenemang?page=13',
+                'https://visitflen.se/evenemang?page=14',
+                'https://visitflen.se/evenemang?page=15',
+                'https://visitflen.se/evenemang?page=16',
+                'https://visitflen.se/evenemang?page=17',
+                'https://visitflen.se/evenemang?page=18',
+                'https://visitflen.se/evenemang?page=19',
+            ],
+            defaultCity: 'Flen',
+            pathFilter: '/evenemang/evenemang/',
+            detailPlace: {
+                venue: /<p[^>]*>\s*Plats:\s*(?:<a[^>]*>)?\s*([^<]+?)\s*</,
+            },
+        },
         updateFrequency: 'every-3d' as const,
         status: 'experimental' as const,
         discovery: {
@@ -324,7 +359,7 @@ export const SNOWBALL_SOURCES: Source[] = [
             rawEventCount: 6,
         },
         notes: 'web-snöboll 2026-08-23: sitevision-cal, smoke 6 event ok. Manuell kandidatlista (stads-svep).',
-        lastVerified: '2026-08-23',
+        lastVerified: '2026-11-28',
     },
     {
         id: 'sb-visitoxelosund-se',
