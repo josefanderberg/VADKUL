@@ -638,3 +638,130 @@ describe('mapCalendarListItem — Consids calendar-list-app (Vallentuna 15/11)',
         expect(mapCalendarListItem({}, BASE, undefined)).toBeNull();
     });
 });
+
+// Källgranskningen 28/11 (#300): fyra kommuner gav "0 event (count=N)" för att
+// posterna hade en form mappern inte kände. Posterna nedan är hämtade ur svaren.
+describe('mapSoleilItem — formerna C till F', () => {
+    it('C, Gällivare: start.fullDate + start.time, bild som objekt', () => {
+        const ev = mapSoleilItem({
+            id: '5_54621bb91a01f6d5d8c70b6b', title: 'Ahmed Berhan - Stand up i Gällivare',
+            uri: '/arkiv/evenemang/2026/2026-12-04-ahmed-berhan---stand-up-i-gallivare',
+            start: { fullDate: '2026-12-04', time: '19:00' }, end: { fullDate: '2026-12-04', time: '00:00' },
+            image: { uri: '/images/200.x/Ahmed_Berhan_webb.jpg' }, desc: 'Stand up',
+        }, 'https://gallivare.se/uppleva-och-gora/evenemang', 'Gällivare')!;
+        expect(ev.startDate).toEqual(new Date(2026, 11, 4, 19, 0));
+        expect(ev.hasSpecificTime).toBe(true);
+        expect(ev.endDate).toBeUndefined();
+        expect(ev.url).toBe('https://gallivare.se/arkiv/evenemang/2026/2026-12-04-ahmed-berhan---stand-up-i-gallivare');
+        expect(ev.imageUrl).toBe('https://gallivare.se/images/200.x/Ahmed_Berhan_webb.jpg');
+    });
+
+    it('D, Lindesberg: start.full med klockslag, orten som lista i fields', () => {
+        const ev = mapSoleilItem({
+            title: 'Julmarknad i Fellingsbro', uri: '/evenemang/arkiv/julmarknad-i-fellingsbro',
+            start: { full: '2026-11-29T11:00', time: '11.00' }, end: { full: '2026-11-29T15:00', time: '15.00' },
+            fields: [{ id: 'sol.event.location', value: 'Folkhögskolan' }, { id: 'sol.event.locationCities', value: ['Fellingsbro'] }],
+        }, 'https://visitlindesberg.se/evenemang', 'Lindesberg')!;
+        expect(ev.startDate).toEqual(new Date(2026, 10, 29, 11, 0));
+        expect(ev.endDate).toEqual(new Date(2026, 10, 29, 15, 0));
+        expect(ev.venueName).toBe('Folkhögskolan');
+        expect(ev.city).toBe('Fellingsbro');
+    });
+
+    it('D, heldag: full är bara dagen', () => {
+        const ev = mapSoleilItem({ title: 'Vinterutställning', uri: '/evenemang/arkiv/vinter', start: { full: '2027-03-05' } },
+            'https://visitlindesberg.se/evenemang', 'Lindesberg')!;
+        expect(ev.startDate).toEqual(new Date(2027, 2, 5));
+        expect(ev.hasSpecificTime).toBeUndefined();
+    });
+
+    it('E, Enköping: full är dagen, time bär klockan, 00:00 är heldag, orten i city', () => {
+        const base = 'https://enkoping.se/upplev-enkoping/evenemang/evenemangskalender.html';
+        const ev = mapSoleilItem({ title: 'Stickcafé', uri: '/x/lista/stickcafe.html', city: 'Örsundsbro',
+            start: { full: '2026-12-02', time: '17:00' }, end: { full: '2026-12-02', time: '23:59' } }, base, 'Enköping')!;
+        expect(ev.startDate).toEqual(new Date(2026, 11, 2, 17, 0));
+        expect(ev.city).toBe('Örsundsbro');
+        const allDay = mapSoleilItem({ title: 'Julskyltning', uri: '/x/lista/julskyltning.html', start: { full: '2026-12-06', time: '00:00' } }, base, 'Enköping')!;
+        expect(allDay.hasSpecificTime).toBeUndefined();
+        expect(allDay.city).toBe('Enköping');
+    });
+
+    it('F, Kalmar (CGI): name, absolut url, date/time.start.machine, venue', () => {
+        const ev = mapSoleilItem({
+            id: '5.34e2', name: 'Adventsuppvisning av drillarna på kulturskolan',
+            uri: '/arkiv/evenemang/arkiv---2026/adventsuppvisning.html',
+            url: 'https://kalmar.se/arkiv/evenemang/arkiv---2026/adventsuppvisning.html',
+            date: { start: { machine: '2026-11-28' }, end: { machine: '2026-11-28' } },
+            time: { start: { machine: '16:00' } }, venue: 'Kulturhuset Strömmen', preamble: 'Drillflickorna visar upp sig.',
+            image: { url: 'https://kalmar.se/images/18.x/drill.jpg' },
+        }, 'https://kalmar.se/arkiv/evenemang.html', 'Kalmar')!;
+        expect(ev.title).toBe('Adventsuppvisning av drillarna på kulturskolan');
+        expect(ev.startDate).toEqual(new Date(2026, 10, 28, 16, 0));
+        expect(ev.venueName).toBe('Kulturhuset Strömmen');
+        expect(ev.description).toBe('Drillflickorna visar upp sig.');
+        expect(ev.imageUrl).toBe('https://kalmar.se/images/18.x/drill.jpg');
+    });
+});
+
+describe('mapCalendarListItem — form B (Mölndal, calendar-listning)', () => {
+    const BASE = 'https://www.molndal.se/evenemang';
+    const item = {
+        title: 'Träffa tomten och julfirande på torget', uri: '/evenemang/evenemang/2026-04-28-traffa-tomten-och-julfirande-pa-torget',
+        id: '5.669609c219dcad410ad7a7a_1795820400000', sortTime: 1795820400000,
+        startDate: '2026-11-28', endDate: '2026-11-28', startTime: '11.00', place: 'Mölndals torg',
+        imageUri: '/images/200.x/tomten.webp', canceled: 'no',
+    };
+
+    it('en adress per tillfälle, byggd som webappen gör', () => {
+        const ev = mapCalendarListItem(item, BASE, 'Mölndal')!;
+        expect(ev.url).toBe('https://www.molndal.se/evenemang/evenemang/2026-04-28-traffa-tomten-och-julfirande-pa-torget?selectedDate=2026-11-28&startTime=11:00');
+        expect(ev.startDate).toEqual(new Date(2026, 10, 28, 11, 0));
+        expect(ev.hasSpecificTime).toBe(true);
+        expect(ev.venueName).toBe('Mölndals torg');
+        expect(ev.imageUrl).toBe('https://www.molndal.se/images/200.x/tomten.webp');
+    });
+
+    it('utan klockslag: bara dagen i adressen. Inställt sparas inte', () => {
+        const ev = mapCalendarListItem({ ...item, startTime: undefined }, BASE, 'Mölndal')!;
+        expect(ev.url.endsWith('?selectedDate=2026-11-28')).toBe(true);
+        expect(ev.hasSpecificTime).toBeUndefined();
+        expect(mapCalendarListItem({ ...item, canceled: 'yes' }, BASE, 'Mölndal')).toBeNull();
+    });
+});
+
+describe('mapSearchAppHit — Jönköpings fältnamn (volunteer-list)', () => {
+    const BASE = 'https://www.jonkoping.se/evenemangskalender/evenemangskalender';
+    const WIN = new Date(2026, 10, 28);
+    const NOW = new Date(2026, 10, 28, 12, 0);
+
+    it('ISO-start, lokal och ort ur location, koordinater ur locationCoordinates', () => {
+        const ev = mapSearchAppHit({
+            id: '5.288bb0df1a1a174f688833', title: 'BE LIKE WATER - DEMOKRATISK SALONG', dateText: '17 dec',
+            structuredStartDate: '2026-12-17T11:00:00+01:00', structuredEndDate: '2026-12-17T17:00:00+01:00',
+            preamble: 'I Österängens konsthalls fjärde demokratiska salong.', time: '11.00 – 17.00',
+            url: 'https://www.jonkoping.se/evenemangskalender/evenemangskalender/evenemang/belikewater.5.288.html',
+            imageUrl: 'https://www.jonkoping.se/images/18.x/eventimage.jpg',
+            location: 'Österängens konsthall, Jönköping', locationCoordinates: '57.78682559999999, 14.243184',
+            categories: ['Konst', 'Utställning'],
+        }, BASE, 'Jönköping', WIN, NOW)!;
+        expect(ev.startDate.toISOString()).toBe('2026-12-17T10:00:00.000Z');
+        expect(ev.endDate?.toISOString()).toBe('2026-12-17T16:00:00.000Z');
+        expect(ev.hasSpecificTime).toBe(true);
+        expect(ev.venueName).toBe('Österängens konsthall');
+        expect(ev.city).toBe('Jönköping');
+        expect(ev.coords).toEqual([57.78682559999999, 14.243184]);
+        expect(ev.description).toContain('demokratiska salong');
+        expect(ev.imageUrl).toBe('https://www.jonkoping.se/images/18.x/eventimage.jpg');
+    });
+
+    it('pågående serie ankras på fönstrets start, utan klockslag', () => {
+        const ev = mapSearchAppHit({
+            title: 'Språkcafé', url: 'https://www.jonkoping.se/x/sprakcafe', time: '17.00 – 18.30',
+            structuredStartDate: '2026-08-27T17:00:00+02:00', structuredEndDate: '2026-12-17T18:30:00+01:00',
+            location: 'Stadsbiblioteket Jönköping, Jönköping',
+        }, BASE, 'Jönköping', WIN, NOW)!;
+        expect(ev.startDate).toEqual(WIN);
+        expect(ev.hasSpecificTime).toBeUndefined();
+        expect(ev.venueName).toBe('Stadsbiblioteket Jönköping');
+    });
+});

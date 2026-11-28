@@ -154,7 +154,7 @@ export interface SiteVisionConfig {
      * → `fetchDetail` hämtar varje unik URL en gång (throttlat) och delar
      * resultatet mellan seriens tillfällen.
      */
-    searchAppApi?: { portletId: string; fetchDetail?: boolean };
+    searchAppApi?: { portletId: string; fetchDetail?: boolean; allInOne?: boolean };
     /**
      * SiteVision-webappens `/page`-route (upptäckt på varmdo.se 2026-08-26):
      *   GET <origin>/appresource/<pageId>/<portletId>/page?p=<N>&f=&t=&c=&svAjaxReqParam=ajax
@@ -182,7 +182,7 @@ export interface SiteVisionConfig {
      * pageNum är 1-indexerad och INTE kumulativ. `filters` måste vara "[]":
      * "{}" och null ger 500.
      */
-    calendarListApi?: { pageId: string; portletId: string };
+    calendarListApi?: { pageId: string; portletId: string; pageSize?: number };
     /**
      * Platsen ur DETALJSIDAN när listsvaret saknar venue (#229, 14/11 2026):
      * venue och adress ur capture-grupp 1, samma tolkning som sitemap-motorns
@@ -219,7 +219,17 @@ export interface SiteVisionConfig {
  *  A) malmo.se (2026-07-09): `url`, `dates:{date,time,locations}`, `place[]`
  *  B) ljungby.se (2026-09-07): `uri`, `start:{iso:{date,time}}`, `end`,
  *     `fields:[{id:'sol.event.location', value}]`, `canceled`
- * Mappern läser båda; en källa som bara ger den ena formen påverkas inte.
+ *  C) gallivare.se: `start:{fullDate:'2026-12-04', time:'19:00'}`, `image:{uri}`
+ *  D) visitlindesberg.se: `start:{full:'2026-11-29T11:00', time:'11.00'}` (heldag:
+ *     full = bara dagen), ort som LISTA i fields[id='sol.event.locationCities']
+ *  E) enkoping.se: `start:{full:'2026-10-02', time:'17:00'}`, ort i `city`.
+ *     time '00:00' betyder heldag.
+ *  F) kalmar.se (CGI eventListing): `name`, absolut `url`,
+ *     `date:{start:{machine}}`, `time:{start:{machine}}`, `venue`, `preamble`,
+ *     `image:{url}`
+ * Mappern läser alla; en källa som bara ger en form påverkas inte. C till F
+ * lades till 28/11 (#300): läget gav "0 event (count=N)" för fyra kommuner
+ * utan att någon såg det.
  */
 interface SoleilItem {
     id?: string;
@@ -228,20 +238,48 @@ interface SoleilItem {
     /** Form B — samma roll som `url`. */
     uri?: string;
     desc?: string;
-    image?: string;
+    image?: string | { uri?: string; url?: string } | null;
     place?: string[];
     dates?: {
         date?: string;          // "2026-07-10"
         time?: string | null;   // "18:00" | null
         locations?: string[];
     };
-    /** Form B: färdig ISO med år — ingen årsgissning behövs. */
-    start?: { iso?: { date?: string; time?: string | null } | null } | null;
-    end?: { iso?: { date?: string; time?: string | null } | null } | null;
-    /** Form B: metadatarader; platsen ligger under id 'sol.event.location'. */
-    fields?: Array<{ id?: string; value?: string }> | null;
+    /** Form B: färdig ISO med år — ingen årsgissning behövs. C–E: fullDate/full + time. */
+    start?: SoleilMoment | null;
+    end?: SoleilMoment | null;
+    /** Form B, D: metadatarader; platsen under 'sol.event.location', orten under 'sol.event.locationCities'. */
+    fields?: Array<{ id?: string; value?: string | string[] }> | null;
     /** Form B: inställt event ska inte publiceras. */
     canceled?: boolean;
+    /** Form E: orten. */
+    city?: string | null;
+    /** Form F (CGI eventListing). */
+    name?: string;
+    preamble?: string | null;
+    venue?: string | null;
+    date?: { start?: { machine?: string } | null; end?: { machine?: string } | null } | null;
+    time?: { start?: { machine?: string } | null; end?: { machine?: string } | null } | null;
+}
+
+interface SoleilMoment {
+    iso?: { date?: string; time?: string | null } | null;
+    /** Form C: "2026-12-04". */
+    fullDate?: string;
+    /** Form D: "2026-11-29T11:00", eller bara dagen. Form E: bara dagen. */
+    full?: string;
+    time?: string | null;
+}
+
+/** Dag och klockslag ur ett start/slut-objekt i form B till E. '00:00' är heldag i C–E. */
+function soleilMoment(m: SoleilMoment | null | undefined): { day?: string; time?: string | null } {
+    if (!m) return {};
+    if (m.iso?.date) return { day: m.iso.date, time: m.iso.time };
+    const full = (m.full || '').trim();
+    const day = m.fullDate || (/^\d{4}-\d{2}-\d{2}/.test(full) ? full.slice(0, 10) : undefined);
+    const fromFull = /T(\d{2}:\d{2})/.exec(full)?.[1];
+    const time = (fromFull ?? m.time ?? '').trim().replace('.', ':');
+    return { day, time: !time || time === '00:00' ? null : time };
 }
 
 /** "2026-07-10" + ev. "18:00" → lokal Date. Exporterad för test. */
@@ -264,19 +302,29 @@ export function mapSoleilItem(
     baseUrl: string,
     defaultCity: string | undefined,
 ): RawEvent | null {
-    const title = (item.title || '').trim();
+    const title = (item.title || item.name || '').trim();
     if (item.canceled) return null;                     // inställt — publicera inte
+    const start = soleilMoment(item.start);
     const parsed = parseSoleilDate(item.dates?.date, item.dates?.time)
-        ?? parseSoleilDate(item.start?.iso?.date, item.start?.iso?.time);
+        ?? parseSoleilDate(start.day, start.time)
+        ?? parseSoleilDate(item.date?.start?.machine, item.time?.start?.machine);
     const eventUrl = makeAbsoluteUrl(item.url ?? item.uri, baseUrl);
     if (!title || !parsed || !eventUrl) return null;
 
+    const field = (id: string): string | undefined => {
+        const v = item.fields?.find(f => f?.id === id)?.value;
+        return (Array.isArray(v) ? v.find(Boolean) : v)?.trim() || undefined;
+    };
     const venueName = item.place?.find(Boolean)?.trim()
         || item.dates?.locations?.find(Boolean)?.trim()
-        || item.fields?.find(f => f?.id === 'sol.event.location')?.value?.trim()
+        || field('sol.event.location')
+        || item.venue?.trim()
         || undefined;
 
-    const parsedEnd = parseSoleilDate(item.end?.iso?.date, item.end?.iso?.time);
+    const end = soleilMoment(item.end);
+    const parsedEnd = parseSoleilDate(end.day, end.time)
+        ?? parseSoleilDate(item.date?.end?.machine, item.time?.end?.machine);
+    const image = typeof item.image === 'string' ? item.image : item.image?.uri ?? item.image?.url;
     return {
         externalId: item.id,
         title,
@@ -284,9 +332,9 @@ export function mapSoleilItem(
         endDate: parsedEnd && parsedEnd.date > parsed.date ? parsedEnd.date : undefined,
         url: eventUrl,
         venueName,
-        city: defaultCity,
-        description: item.desc?.trim() || undefined,
-        imageUrl: makeAbsoluteUrl(item.image, baseUrl),
+        city: item.city?.trim() || field('sol.event.locationCities') || defaultCity,
+        description: (item.desc ?? item.preamble)?.trim() || undefined,
+        imageUrl: makeAbsoluteUrl(image ?? undefined, baseUrl),
         hasSpecificTime: parsed.hasClock ? true : undefined,
     };
 }
@@ -477,6 +525,9 @@ async function scrapeSoleilItemsApi(
     const cap = config.maxItems ?? 1000;
     const events: RawEvent[] = [];
     const seenUrls = new Set<string>();
+    let read = 0;
+    let unmapped = 0;
+    let filtered = 0;
 
     let start = 0;
     let count = Infinity;
@@ -493,14 +544,25 @@ async function scrapeSoleilItemsApi(
         if (items.length === 0) break;
 
         for (const item of items) {
+            read++;
             const ev = mapSoleilItem(item, base, config.defaultCity);
-            if (!ev || seenUrls.has(ev.url)) continue;
+            if (!ev) { unmapped++; continue; }
+            // Kalmars lista bär även kalmar.com-eventen, som en annan källa läser.
+            if (config.pathFilter && !ev.url.includes(config.pathFilter)) { filtered++; continue; }
+            if (seenUrls.has(ev.url)) continue;
             seenUrls.add(ev.url);
             events.push(ev);
         }
         start += items.length;
     }
-    ctx.log(`items-API: ${events.length} event (count=${count})`);
+    ctx.log(`items-API: ${events.length} event (count=${count}${filtered ? `, ${filtered} utanför pathFilter` : ''})`);
+    // Säg till när listan inte gick att läsa. Fyra kommuner gav "0 event
+    // (count=N)" i månader: posterna hade en form som mappern inte kände.
+    if (read > 0 && unmapped > read / 2) {
+        ctx.warn?.(`items-API: ${unmapped} av ${read} poster gick inte att tolka (okänd postform?)`);
+    } else if (Number.isFinite(count) && read < count && events.length < cap) {
+        ctx.warn?.(`items-API: läste ${read} av ${count} poster`);
+    }
     return events;
 }
 
@@ -710,6 +772,19 @@ interface CalendarListItem {
     place?: string;
     categories?: string[];
     image?: { uri?: string };
+    /**
+     * Form B, "calendar-listning" (molndal.se 28/11 2026, #300): egna fält i
+     * stället för linkHtml/fromDateIso, och en rad per TILLFÄLLE med samma uri.
+     */
+    title?: string;
+    uri?: string;
+    id?: string;
+    startDate?: string;        // "2026-11-28"
+    endDate?: string;
+    startTime?: string;        // "11.00"
+    sortTime?: number;         // epoch-ms för tillfället
+    imageUri?: string;
+    canceled?: string;         // "yes" | "no"
 }
 
 /** "2026-11-18" → lokal midnatt. Datumet saknar klockslag, så ingen tidszon ska in i det. */
@@ -726,25 +801,42 @@ export function mapCalendarListItem(
     baseUrl: string,
     defaultCity: string | undefined,
 ): RawEvent | null {
-    const href = decodeHtmlEntities(item.linkHtml?.match(/href="([^"]+)"/)?.[1] ?? '');
-    const title = decodeHtmlEntities((item.linkHtml ?? '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
-    const eventUrl = makeAbsoluteUrl(href || undefined, baseUrl);
-    const start = localDay(item.fromDateIso);
+    if (item.canceled === 'yes') return null;
+    const formB = !item.linkHtml && !!item.uri;
+    const href = formB ? item.uri! : decodeHtmlEntities(item.linkHtml?.match(/href="([^"]+)"/)?.[1] ?? '');
+    const title = formB
+        ? decodeHtmlEntities(item.title ?? '').replace(/\s+/g, ' ').trim()
+        : decodeHtmlEntities((item.linkHtml ?? '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+    let eventUrl = makeAbsoluteUrl(href || undefined, baseUrl);
+    const start = localDay(formB ? item.startDate : item.fromDateIso);
     if (!title || !eventUrl || !start) return null;
-    const end = localDay(item.toDateIso);
+    const end = localDay(formB ? item.endDate : item.toDateIso);
+    let hasSpecificTime: boolean | undefined;
+    if (formB) {
+        // Varje tillfälle får webappens egen länkform, så adressen blir unik per
+        // tillfälle och densamma som besökaren får när hen klickar på kortet.
+        const clock = parseClock(item.startTime);
+        if (clock) { start.setHours(clock.hh, clock.mi, 0, 0); hasSpecificTime = true; }
+        const p = (n: number): string => String(n).padStart(2, '0');
+        const day = `${start.getFullYear()}-${p(start.getMonth() + 1)}-${p(start.getDate())}`;
+        eventUrl += `${eventUrl.includes('?') ? '&' : '?'}selectedDate=${day}`
+            + (clock ? `&startTime=${p(clock.hh)}:${p(clock.mi)}` : '');
+    }
     const place = item.place?.trim();
     const categories = (item.categories ?? []).filter((c) => typeof c === 'string' && c.trim());
     return {
+        externalId: formB ? item.id : undefined,
         title,
         startDate: start,
         endDate: end && end > start ? end : undefined,
+        hasSpecificTime,
         url: eventUrl,
         // Platsfältet bär ibland en webbadress ("www.vallentuna.se" på digitala
         // evenemang) — det är ingen lokal.
         venueName: place && !/^(?:https?:\/\/|www\.)|^\S+\.(?:se|nu|com|org|net)$/i.test(place) ? place : undefined,
         city: defaultCity,
         description: item.preamble?.trim() || undefined,
-        imageUrl: makeAbsoluteUrl(item.image?.uri, baseUrl),
+        imageUrl: makeAbsoluteUrl(item.image?.uri ?? item.imageUri, baseUrl),
         classifyHints: categories.length ? categories.join(' ') : undefined,
     };
 }
@@ -756,7 +848,7 @@ async function scrapeCalendarListApi(
 ): Promise<RawEvent[]> {
     const base = config.urls[0];
     const origin = new URL(base).origin;
-    const { pageId, portletId } = config.calendarListApi!;
+    const { pageId, portletId, pageSize } = config.calendarListApi!;
     const cap = config.maxItems ?? 400;
     const events: RawEvent[] = [];
     const seenUrls = new Set<string>();
@@ -764,8 +856,12 @@ async function scrapeCalendarListApi(
     let numHits = Infinity;
     let fetched = 0;
     for (let page = 1; events.length < cap && page <= 80; page++) {
+        // "calendar-listning" (Mölndal) kräver pageSize: utan den svarar appen
+        // numHits=106 och pages=[]. Den versionen har ingen combinedFilters.
         const url = `${origin}/appresource/${pageId}/${portletId}/getPages`
-            + `?filters=%5B%5D&combinedFilters=%5B%5D&structureFilter=%5B%5D&pageNum=${page}`;
+            + (pageSize
+                ? `?filters=%5B%5D&structureFilter=%5B%5D&pageNum=${page}&pageSize=${pageSize}`
+                : `?filters=%5B%5D&combinedFilters=%5B%5D&structureFilter=%5B%5D&pageNum=${page}`);
         const body = await fetchHtml(url, config, { 'X-Requested-With': 'XMLHttpRequest' });
         if (!body) { ctx.log(`  /getPages svarade inte (pageNum=${page})`); break; }
 
@@ -786,6 +882,11 @@ async function scrapeCalendarListApi(
         if (fetched >= numHits) break;
     }
     ctx.log(`/getPages-API: ${events.length} event (numHits=${numHits})`);
+    if (Number.isFinite(numHits) && numHits > 0 && fetched === 0) {
+        ctx.warn?.(`/getPages: appen säger ${numHits} event men gav inga poster (saknas pageSize?)`);
+    } else if (fetched > 0 && events.length === 0) {
+        ctx.warn?.(`/getPages: ${fetched} poster lästa men ingen gick att tolka (okänd postform?)`);
+    }
     return events;
 }
 
@@ -924,8 +1025,20 @@ interface SearchAppHit {
     date?: string;              // "9 aug" | "13 mar 2027" | "5 aug - 6 sep"
     image?: string;
     url?: string;
-    categories?: string;
+    categories?: string | string[];
     type?: string;              // 'event' — andra typer filtreras bort
+    /**
+     * Jönköpings webapp (volunteer-list 1.0.8, 28/11 2026, #300) har samma
+     * /search-route men egna fältnamn. Mappern gav 0 av 467 träffar.
+     */
+    dateText?: string;              // "27 aug - 17 dec"
+    structuredStartDate?: string;   // ISO med offset och klockslag
+    structuredEndDate?: string;
+    preamble?: string;
+    imageUrl?: string;
+    location?: string;              // "Stadsbiblioteket Jönköping, Jönköping"
+    locationCoordinates?: string;   // "57.780339, 14.1774952"
+    time?: string;                  // "17.00 – 18.30"
 }
 
 const SV_MONTHS: Record<string, number> = {
@@ -1005,15 +1118,34 @@ export function mapSearchAppHit(
 ): RawEvent | null {
     const title = (hit.title || '').trim();
     const eventUrl = makeAbsoluteUrl(hit.url, baseUrl);
-    const parsed = parseSearchAppDate(hit.date, now);
+    // Färdig ISO-tid när appen ger den, annars den renderade datumtexten.
+    const iso = (v: string | undefined): Date | undefined => {
+        const d = v ? new Date(v) : undefined;
+        return d && !isNaN(d.getTime()) ? d : undefined;
+    };
+    const isoStart = iso(hit.structuredStartDate);
+    const parsed = isoStart
+        ? { start: isoStart, end: iso(hit.structuredEndDate) }
+        : parseSearchAppDate(hit.date ?? hit.dateText, now);
     if (!title || !eventUrl || !parsed) return null;
     if (hit.type && hit.type !== 'event') return null;
 
     // Pågående fleradagars-event ankras på windowStart (samma som eventSearch/guide).
     let start = parsed.start;
+    let anchored = false;
     if (start < windowStart && parsed.end && parsed.end >= windowStart) {
         start = new Date(windowStart);
+        anchored = true;
     }
+
+    // "Lokal, Ort": lokalen före sista kommat, orten efter.
+    const loc = (hit.location || '').trim();
+    const cut = loc.lastIndexOf(',');
+    const venueName = (cut > 0 ? loc.slice(0, cut) : loc).trim() || undefined;
+    const town = cut > 0 ? loc.slice(cut + 1).trim() : '';
+    const geo = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(hit.locationCoordinates || '');
+    const lat = geo ? parseFloat(geo[1]) : NaN;
+    const lng = geo ? parseFloat(geo[2]) : NaN;
 
     return {
         externalId: hit.id,
@@ -1021,9 +1153,12 @@ export function mapSearchAppHit(
         startDate: start,
         endDate: parsed.end && parsed.end > start ? parsed.end : undefined,
         url: eventUrl,
-        city: defaultCity,
-        description: hit.summary?.trim() || undefined,
-        imageUrl: makeAbsoluteUrl(hit.image, baseUrl),
+        venueName,
+        city: town || defaultCity,
+        coords: lat > 55 && lat < 70 && lng > 10 && lng < 25 ? [lat, lng] : undefined,
+        description: (hit.summary ?? hit.preamble)?.trim() || undefined,
+        imageUrl: makeAbsoluteUrl(hit.image ?? hit.imageUrl, baseUrl),
+        hasSpecificTime: isoStart && !anchored && parseClock(hit.time) ? true : undefined,
     };
 }
 
@@ -1091,37 +1226,53 @@ async function scrapeSearchAppApi(
     ctx: EngineContext,
 ): Promise<RawEvent[]> {
     const base = config.urls[0];
-    const { portletId, fetchDetail } = config.searchAppApi!;
+    const { portletId, fetchDetail, allInOne } = config.searchAppApi!;
     const cap = config.maxItems ?? 1000;
     const timestamp = Date.now();
-    const mkUrl = (page: number) =>
-        `${base}?filters=%7B%7D&query=&page=${page}`
+    const mkUrl = (page: number, all = false) =>
+        `${base}?filters=%7B%7D&query=&page=${page}${all ? '&pageMode=all' : ''}`
         + `&sv.${portletId}.route=%2Fsearch&sv.target=${portletId}&timestamp=${timestamp}`;
 
     const events: RawEvent[] = [];
     let totalPages = 1;
     let totalHits: number | undefined;
+    let read = 0;
 
-    for (let page = 1; page <= totalPages && events.length < cap; page++) {
-        const body = await fetchHtml(mkUrl(page), config, { 'X-Requested-With': 'XMLHttpRequest' });
+    // allInOne: pageMode=all gör sidan kumulativ, så sista sidan bär hela listan
+    // (Jönköping: 467 träffar i ett svar i stället för 52 anrop). Första anropet
+    // behövs ändå för att få veta hur många sidor det finns.
+    if (allInOne) {
+        const first = await fetchHtml(mkUrl(1), config, { 'X-Requested-With': 'XMLHttpRequest' });
+        try { totalPages = JSON.parse(first ?? '{}').searchInfo?.totalPages ?? 1; } catch { /* faller tillbaka på sida 1 */ }
+    }
+    for (let page = allInOne ? totalPages : 1; page <= totalPages && events.length < cap; page++) {
+        const body = await fetchHtml(mkUrl(page, allInOne), config, { 'X-Requested-With': 'XMLHttpRequest' });
         if (!body) { ctx.log(`  searchApp-API svarade inte (page=${page})`); break; }
 
         let data: { searchHits?: SearchAppHit[]; searchInfo?: { totalHits?: number; totalPages?: number } };
         try { data = JSON.parse(body); } catch { ctx.log('  searchApp-API gav icke-JSON (saknas X-Requested-With?)'); break; }
 
-        if (page === 1) {
-            totalPages = data.searchInfo?.totalPages ?? 1;
+        if (page === 1 || allInOne) {
+            if (!allInOne) totalPages = data.searchInfo?.totalPages ?? 1;
             totalHits = data.searchInfo?.totalHits;
         }
         const hits = data.searchHits ?? [];
         if (hits.length === 0) break;
 
         for (const hit of hits) {
+            read++;
             const ev = mapSearchAppHit(hit, base, config.defaultCity, ctx.windowStart);
-            if (ev) events.push(ev);
+            if (!ev) continue;
+            if (config.dropMunicipalMeetings && isMunicipalMeeting(ev.title, ev.url)) continue;
+            events.push(ev);
         }
     }
     ctx.log(`searchApp-API: ${events.length} tillfällen (totalHits=${totalHits}, sidor=${totalPages})`);
+    if (read > 0 && events.length === 0) {
+        ctx.warn?.(`searchApp-API: ${read} träffar lästa men ingen gick att tolka (okända fältnamn?)`);
+    } else if (typeof totalHits === 'number' && read < totalHits && events.length < cap) {
+        ctx.warn?.(`searchApp-API: läste ${read} av ${totalHits} träffar`);
+    }
 
     if (!fetchDetail || events.length === 0) return events;
 
