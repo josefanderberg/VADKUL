@@ -1690,7 +1690,14 @@ export const sitevisionEngine = async (
                                     : config.webstepApi ? scrapeWebstepApi
                                         : null;
     if (apiScraper) {
-        const apiEvents = await apiScraper(config, ctx);
+        let apiEvents = await apiScraper(config, ctx);
+        // Sammanträdesfiltret gäller ALLA API-lägen (28/11, #300). Förr låg det
+        // bara i några av dem, så Nykvarns "Kommunfullmäktige" slank med via pageApi.
+        if (config.dropMunicipalMeetings) {
+            const before = apiEvents.length;
+            apiEvents = apiEvents.filter((e) => !isMunicipalMeeting(e.title, e.url));
+            if (apiEvents.length < before) ctx.log(`  ${before - apiEvents.length} sammanträden bortvalda`);
+        }
         await backfillDetails(apiEvents, config, ctx);
         return apiEvents;
     }
