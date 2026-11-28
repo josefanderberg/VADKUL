@@ -7871,7 +7871,12 @@ export const SOURCES: Source[] = [
         },
         updateFrequency: 'every-3d',
         status: 'experimental',
-        notes: 'Nyare Cruncho-webapp där listan ligger bakom portletens /events-route i stället för i sidans initialState (X-Requested-With krävs). 51 tillfällen, full gatuadress + arrangör + bild. Serie-dedup nödvändig: samma event listas per dag, och dess uri skiljer sig mellan tillfällena.',
+        disabled: true,
+        notes: 'AVSTÄNGD 28/11 2026 (#300) — dubblett av `cruncho-destinationsundsvall`: 28 av 29 kommande '
+            + 'event fanns där också, med källans egna koordinater, medan den här vägen lade flera på Ånges '
+            + 'mittpunkt (FORUM BIO i Ljungaverk 21 km fel). Dubblettrensningen kräver samma hus inom 200 m, '
+            + 'så paren låg dubbelt på kartan. '
+            + 'Nyare Cruncho-webapp där listan ligger bakom portletens /events-route i stället för i sidans initialState (X-Requested-With krävs). 51 tillfällen, full gatuadress + arrangör + bild. Serie-dedup nödvändig: samma event listas per dag, och dess uri skiljer sig mellan tillfällena.',
         lastVerified: '2026-08-26',
         discovery: { method: 'probe-xhr', probeUrl: 'https://www.ange.se/evenemang?sv.target=12.4f871cfb198bb7d44fb63e&sv.12.4f871cfb198bb7d44fb63e.route=/events&fromDate=2026-08-26&selectedTags=&page=1&svAjaxReqParam=ajax', date: '2026-08-26', rawEventCount: 51, notes: 'portletId sniffad med apps/scraper/scout/xhr-batch-scout.cjs mot ange.se/evenemang.' },
     },
