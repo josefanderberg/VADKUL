@@ -1356,3 +1356,39 @@ describe('Nygatan 6: datum och klockslag i tillfälles-rubriken (#257)', () => {
         if (hit) expect([hit.date.getHours(), hit.date.getMinutes()]).toEqual([0, 0]);
     });
 });
+
+// Datumfältets intervall (#300, 28/11 2026).
+describe('dateFromDetailSelector — intervall utan årtal och "klockan"', () => {
+    const NOW = new Date(2026, 10, 28, 10, 0);
+    const field = (t: string) => `<div class="datum">${t}</div>`;
+
+    it('årlöst intervall med passerad start rullas inte till nästa år (Kungälv)', () => {
+        const r = dateFromDetailSelector(field('25 augusti - 15 december, kl 16:00 - 18:00'), '.datum', NOW, { rangeStart: true })!;
+        expect(r.date.getFullYear()).toBe(2026);
+        expect(r.date.getMonth()).toBe(7);
+        expect(r.date.getDate()).toBe(25);
+        expect(r.end).toEqual(new Date(2026, 11, 15, 23, 59));
+    });
+
+    it('intervall över årsskiftet: starten i år, slutet nästa år (Laholm)', () => {
+        const r = dateFromDetailSelector(field('3 okt–17 jan'), '.datum', NOW, { rangeStart: true })!;
+        expect([r.date.getFullYear(), r.date.getMonth(), r.date.getDate()]).toEqual([2026, 9, 3]);
+        expect(r.end).toEqual(new Date(2027, 0, 17, 23, 59));
+    });
+
+    it('intervall med år: startdagen och slutdagen följer med (Östersund)', () => {
+        const r = dateFromDetailSelector(field('04 december - 12 december 2026'), '.datum', NOW, { rangeStart: true })!;
+        expect([r.date.getMonth(), r.date.getDate()]).toEqual([11, 4]);
+        expect(r.end).toEqual(new Date(2026, 11, 12, 23, 59));
+    });
+
+    it('ensamt datum ger inget slut, och utan rangeStart sätts inget slut', () => {
+        expect(dateFromDetailSelector(field('15 december, kl 18:00'), '.datum', NOW, { rangeStart: true })!.end).toBeUndefined();
+        expect(dateFromDetailSelector(field('25 augusti - 15 december'), '.datum', NOW)!.end).toBeUndefined();
+    });
+
+    it('"klockan 15.00" läses som klockslag (Götene)', () => {
+        const r = dateFromDetailSelector(field('29 november klockan 15.00'), '.datum', NOW)!;
+        expect([r.date.getDate(), r.date.getHours(), r.date.getMinutes()]).toEqual([29, 15, 0]);
+    });
+});

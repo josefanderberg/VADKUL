@@ -34,7 +34,7 @@ import { RawEvent, EngineContext } from '../types';
 import { domainLimiter } from '../rateLimiter';
 import { fetchWithRetry } from '../../utils/fetchWithRetry';
 import { extractJsonLdBlocks, collectEvents, jsonLdToRawEvent, DEFAULT_EVENT_TYPES } from './json-ld';
-import { findFirstDateInText, rangeToStartText } from '../../utils/swedishDate';
+import { findFirstDateInText, rangeToStartText, anchorYearlessRange, rangeEndDate } from '../../utils/swedishDate';
 import { decodeHtmlEntities, truncateAtBoundary, DEFAULT_DESCRIPTION_MAX } from '../../utils/text';
 import { priceFromMarkup } from '../../utils/priceFromMarkup';
 import { extractStreetAddress, placeFromLines, postalTown } from '../../utils/swedishAddress';
@@ -314,7 +314,7 @@ export interface SitemapConfig {
 export function dateFromDetailSelector(
     html: string, selector: string, now: Date = new Date(),
     opts: { rangeStart?: boolean } = {},
-): { date: Date; hasTime: boolean } | null {
+): { date: Date; hasTime: boolean; end?: Date } | null {
     const $ = cheerio.load(html);
     // Taggar → mellanslag i stället för cheerios .text(): den limmar ihop
     // angränsande block-element ("<div>januari</div><div>30</div>" →
@@ -349,8 +349,15 @@ export function dateFromDetailSelector(
                 ? `${Number(d)} ${month} ${y.length === 2 ? `20${y}` : y}` : m;
         },
     );
-    const date = findFirstDateInText(opts.rangeStart ? rangeToStartText(numeric) : numeric, now);
+    // Årlöst intervall får år först, annars rullas en passerad startdag till
+    // nästa år ("25 augusti - 15 december" → augusti 2027, #300).
+    const anchored = anchorYearlessRange(numeric, now);
+    const date = findFirstDateInText(opts.rangeStart ? rangeToStartText(anchored) : anchored, now);
     if (!date) return null;
+    // Intervallets slutdag följer med när startdagen valdes: runnern behåller
+    // då ett pågående event tills det slutar ("04 december - 12 december 2026"
+    // föll annars bort dagen efter starten, Östersund 28/11).
+    const rangeEnd = opts.rangeStart ? rangeEndDate(anchored) : null;
     // Klockslaget långt efter datumet i samma utpekade fält ("fredag 20 nov 2026
     // Växjö | Nygatan 6 | 10:30 - 11:15", Nygatan 6 17/11, #257): textskannern
     // fäster bara en tid som står direkt efter datumet. Fältets första klockslag
@@ -358,10 +365,14 @@ export function dateFromDetailSelector(
     // skiljetecken bara efter "kl" eller i ett spann ("19.00–21.00"): "20.11"
     // är annars lika gärna ett datum.
     const clock = text.match(/(?<![\d.:])([01]?\d|2[0-3]):([0-5]\d)(?![\d.:])/)
-        ?? text.match(/\bkl\.?\s*([01]?\d|2[0-3])\.([0-5]\d)(?![\d.:])/i)
+        ?? text.match(/\bkl(?:ockan)?\.?\s*([01]?\d|2[0-3])\.([0-5]\d)(?![\d.:])/i)
         ?? text.match(/(?<![\d.:])([01]?\d|2[0-3])\.([0-5]\d)(?=\s*[-–]\s*\d{1,2}[.:]\d{2})/);
     if (clock && date.getHours() === 0 && date.getMinutes() === 0) date.setHours(Number(clock[1]), Number(clock[2]), 0, 0);
-    return { date, hasTime: /\b\d{1,2}[:.]\d{2}\b/.test(text) };
+    return {
+        date,
+        hasTime: /\b\d{1,2}[:.]\d{2}\b/.test(text),
+        ...(rangeEnd && rangeEnd > date ? { end: rangeEnd } : {}),
+    };
 }
 
 /** SitemapConfig.detailRequire: sidan måste innehålla mönstret. Utan krav räknas alla sidor. Exporterad för test. */
@@ -1978,6 +1989,8 @@ export const sitemapEngine = async (
             if (own) {
                 ev.startDate = own.date;
                 ev.hasSpecificTime = own.hasTime;
+                const ownEnd = (own as { end?: Date }).end;
+                if (ownEnd && !(ev.endDate && ev.endDate > own.date)) ev.endDate = ownEnd;
             }
             if (config.catalogDates) {
                 // Katalogen är sanningen om DAGEN; detaljsidans klockslag behålls.

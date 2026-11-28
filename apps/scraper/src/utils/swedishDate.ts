@@ -332,6 +332,54 @@ const RANGE_RE = new RegExp(
     'gi',
 );
 
+/**
+ * Ett intervall HELT utan årtal får explicita år (28/11 2026, #300):
+ *   "25 augusti - 15 december" sett 28/11 → "25 augusti 2026 - 15 december 2026"
+ *   "3 okt–17 jan"             sett 28/11 → "3 okt 2026–17 jan 2027"
+ * Utan det tolkas startdagen för sig, ligger i det förflutna och rullas till
+ * NÄSTA år: Kungälvs serier hamnade i augusti 2027, Laholms pågående
+ * utställningar i oktober 2027. Slutdagen bestämmer året (den är i dag eller
+ * senare, annars avser intervallet nästa år) och starten sätts relativt den.
+ * Bara för fält som bevisligen är sidans eget datum, som rangeToStartText.
+ */
+const YEARLESS_RANGE_RE = new RegExp(
+    `(?<![\\d.:])(\\d{1,2})(?:(\\s+)(${MONTH_PATTERN})(\\.?)(?![a-zåäö]))?`
+    + `(\\s*[-–—]\\s*(?:(?:${WEEKDAY_PATTERN})(?:en)?\\s+)?)`
+    + `(\\d{1,2})(\\s+)(${MONTH_PATTERN})(\\.?)(?![a-zåäö])(?!\\s+\\d{4})`,
+    'gi',
+);
+
+export function anchorYearlessRange(text: string, now: Date = new Date()): string {
+    return text.replace(YEARLESS_RANGE_RE, (
+        m: string, d1: string, _sp1: string | undefined, m1: string | undefined, _dot1: string | undefined,
+        sep: string, d2: string, _sp2: string, m2: string,
+    ) => {
+        const endMonth = MONTH_MAP[m2.toLowerCase()];
+        const startMonth = m1 ? MONTH_MAP[m1.toLowerCase()] : endMonth;
+        if (endMonth === undefined || startMonth === undefined) return m;
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        let endYear = now.getFullYear();
+        if (new Date(endYear, endMonth, Number(d2)) < today) endYear++;
+        const startYear = startMonth > endMonth || (startMonth === endMonth && Number(d1) > Number(d2)) ? endYear - 1 : endYear;
+        return `${d1} ${m1 ?? m2} ${startYear}${sep}${d2} ${m2} ${endYear}`;
+    });
+}
+
+/** Slutdagen (23:59 lokal tid) i ett intervall vars slut har årtal, annars null. */
+const EXPLICIT_RANGE_RE = new RegExp(
+    `(?<![\\d.:])\\d{1,2}(?:\\s+(?:${MONTH_PATTERN})\\.?(?![a-zåäö])(?:\\s+\\d{4})?)?\\s*[-–—]\\s*(?:(?:${WEEKDAY_PATTERN})(?:en)?\\s+)?`
+    + `(\\d{1,2})\\s+(${MONTH_PATTERN})\\.?\\s+(\\d{4})`,
+    'i',
+);
+
+export function rangeEndDate(text: string): Date | null {
+    const m = EXPLICIT_RANGE_RE.exec(text);
+    if (!m) return null;
+    const month = MONTH_MAP[m[2].toLowerCase()];
+    const d = new Date(Number(m[3]), month, Number(m[1]), 23, 59);
+    return isNaN(d.getTime()) || d.getMonth() !== month ? null : d;
+}
+
 export function rangeToStartText(text: string): string {
     return text.replace(RANGE_RE, (_m, day: string, startMonth: string | undefined, startYear: string | undefined, endMonth: string, endYear: string | undefined) => {
         const month = startMonth ?? endMonth;

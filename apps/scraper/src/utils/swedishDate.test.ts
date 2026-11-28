@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findFirstDateInText, normalizeDateOnlyTime, parseSwedishDate, rangeToStartText } from './swedishDate';
+import { findFirstDateInText, normalizeDateOnlyTime, parseSwedishDate, rangeToStartText, anchorYearlessRange, rangeEndDate } from './swedishDate';
 
 describe('normalizeDateOnlyTime', () => {
     it('sommar: lokal midnatt (22:00Z föreg. dag) → 12:00Z rätt kalenderdag', () => {
@@ -100,5 +100,24 @@ describe('rangeToStartText — intervall → startdagen', () => {
         expect(findFirstDateInText('27 mar 2026 – 31 okt 2026', NOW)!.getMonth()).toBe(9);   // utan: slutdagen
         const d = findFirstDateInText(rangeToStartText('27 mar 2026 – 31 okt 2026'), NOW)!;
         expect([d.getFullYear(), d.getMonth(), d.getDate()]).toEqual([2026, 2, 27]);
+    });
+});
+
+describe('anchorYearlessRange — intervall utan årtal får år (#300)', () => {
+    const NOW = new Date(2026, 10, 28);
+    it('slutdagen bestämmer året, starten sätts relativt den', () => {
+        expect(anchorYearlessRange('25 augusti - 15 december', NOW)).toBe('25 augusti 2026 - 15 december 2026');
+        expect(anchorYearlessRange('3 okt–17 jan', NOW)).toBe('3 okt 2026–17 jan 2027');
+        expect(anchorYearlessRange('13 - 15 dec', NOW)).toBe('13 dec 2026 - 15 dec 2026');
+        expect(anchorYearlessRange('3 mars - 5 mars', NOW)).toBe('3 mars 2027 - 5 mars 2027');
+    });
+    it('rör inte intervall som redan har år, klockslag eller ensamma datum', () => {
+        expect(anchorYearlessRange('04 december - 12 december 2026', NOW)).toBe('04 december - 12 december 2026');
+        expect(anchorYearlessRange('kl 11.00–12.30', NOW)).toBe('kl 11.00–12.30');
+        expect(anchorYearlessRange('15 december kl 18', NOW)).toBe('15 december kl 18');
+    });
+    it('rangeEndDate tar slutdagen ur ett intervall med år', () => {
+        expect(rangeEndDate('25 augusti 2026 - 15 december 2026')).toEqual(new Date(2026, 11, 15, 23, 59));
+        expect(rangeEndDate('15 december 2026')).toBeNull();
     });
 });
