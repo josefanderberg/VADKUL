@@ -23,6 +23,7 @@ import { dedupeSeries } from '../../scrapers/pro';
 import { domainLimiter } from '../rateLimiter';
 import { cleanDescription } from '../../utils/text';
 import { parseSwedishDateWeekdayChecked } from '../../utils/swedishDate';
+import { fetchWithRetry } from '../../utils/fetchWithRetry';
 
 const DEFAULT_UA =
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' +
@@ -335,14 +336,40 @@ async function scrapeHostedApi(
         free: false,
     });
 
-    let items: CrunchoApiEvent[];
-    try {
-        const r = await fetch(`${API}/landing-page/recommendations?destination=${destination}&size=200&offset=0&sponsored=false`,
-            { method: 'POST', headers, body, signal: ctx.signal ?? AbortSignal.timeout(30_000) });
-        if (!r.ok) { ctx.log(`recommendations HTTP ${r.status}`); return []; }
-        items = await r.json();
-    } catch (err) { ctx.log(`recommendations-fel: ${(err as Error).message}`); return []; }
-    if (!Array.isArray(items)) { ctx.log('recommendations gav icke-lista'); return []; }
+    // `offset` är ett SIDINDEX, inte ett antal poster (28/11, #300): med size=50
+    // gav offset 0, 1, 2, 3 i tur och ordning 50, 50, 19 och 0 poster. Motorn
+    // läste förr bara sida 0, så en kalender med fler än 200 poster i fönstret
+    // kapades tyst (Destination Sundsvall, Värnamo med 180 dagar).
+    const PAGE_SIZE = 200;
+    const MAX_PAGES = 15;
+    const items: CrunchoApiEvent[] = [];
+    let page = 0;
+    for (; page < MAX_PAGES; page++) {
+        let batch: unknown;
+        try {
+            const r = await fetch(`${API}/landing-page/recommendations?destination=${destination}&size=${PAGE_SIZE}&offset=${page}&sponsored=false`,
+                { method: 'POST', headers, body, signal: ctx.signal ?? AbortSignal.timeout(30_000) });
+            if (!r.ok) {
+                ctx.log(`recommendations HTTP ${r.status} (sida ${page})`);
+                if (page === 0) return [];
+                ctx.warn?.(`Cruncho-listan bröts på sida ${page} (HTTP ${r.status}), ${items.length} poster lästa`);
+                break;
+            }
+            batch = await r.json();
+        } catch (err) {
+            ctx.log(`recommendations-fel: ${(err as Error).message} (sida ${page})`);
+            if (page === 0) return [];
+            ctx.warn?.(`Cruncho-listan bröts på sida ${page}, ${items.length} poster lästa`);
+            break;
+        }
+        if (!Array.isArray(batch)) {
+            if (page === 0) { ctx.log('recommendations gav icke-lista'); return []; }
+            break;
+        }
+        items.push(...(batch as CrunchoApiEvent[]));
+        if (batch.length < PAGE_SIZE) break;
+    }
+    if (page === MAX_PAGES) ctx.warn?.(`Cruncho-listan har fler än ${MAX_PAGES * PAGE_SIZE} poster, resten lästes inte`);
 
     const all: RawEvent[] = [];
     for (const it of items) all.push(...mapCrunchoApiEvent(it, config));
@@ -563,27 +590,19 @@ export const crunchoEngine = async (
     const url = `${config.pageUrl}${sep}offset=${config.offset ?? 1000}`;
 
     await domainLimiter.wait(url);
-    const ac = new AbortController();
-    const t = setTimeout(() => ac.abort(), config.timeoutMs ?? 60000);
-    let html: string;
-    try {
-        const res = await fetch(url, {
-            headers: {
-                'User-Agent': config.userAgent ?? DEFAULT_UA,
-                'Accept': 'text/html,application/xhtml+xml',
-                'Accept-Language': 'sv-SE,sv;q=0.9,en;q=0.8',
-            },
-            redirect: 'follow',
-            signal: ctx.signal ?? ac.signal,
-        });
-        if (!res.ok) { ctx.log(`HTTP ${res.status} från ${url}`); return []; }
-        html = await res.text();
-    } catch (err) {
-        ctx.log(`fetch misslyckades: ${(err as Error).message}`);
-        return [];
-    } finally {
-        clearTimeout(t);
-    }
+    // Tre försök, och KASTA när sidan inte går att hämta (28/11, #300). Förr
+    // loggades felet och motorn gav 0 event utan fel, så en enstaka nätmiss mot
+    // lund.se (sidan tar 10 s) såg ut som en frisk körning utan nyheter.
+    const res = await fetchWithRetry(url, {
+        headers: {
+            'User-Agent': config.userAgent ?? DEFAULT_UA,
+            'Accept': 'text/html,application/xhtml+xml',
+            'Accept-Language': 'sv-SE,sv;q=0.9,en;q=0.8',
+        },
+        redirect: 'follow',
+    }, { maxAttempts: 3, timeoutPerAttemptMs: config.timeoutMs ?? 60000, signal: ctx.signal, label: url });
+    if (!res.ok) throw new Error(`Cruncho-sidan svarade HTTP ${res.status}: ${url}`);
+    const html = await res.text();
 
     const state = extractCrunchoState(html);
     if (!state) { ctx.log('ingen registerInitialState med events[] i sidan'); return []; }

@@ -58,6 +58,10 @@ export const SNOWBALL_SOURCES: Source[] = [
         hostName: 'Visit Sundsvall',
         region: 'sundsvall',
         engine: 'sitevision' as const,
+        // 28/11 (#300): ersatt av cruncho-destinationsundsvall i registry.ts, som
+        // läser hela kalendern (245 poster i fönstret). Den här posten gav 4 event
+        // per körning.
+        disabled: true,
         config: { urls: ["https://visitsundsvall.se/destination/evenemang"], defaultCity: 'Sundsvall' },
         updateFrequency: 'every-3d' as const,
         status: 'experimental' as const,
@@ -583,8 +587,30 @@ export const SNOWBALL_SOURCES: Source[] = [
         id: 'sb-visitlindesberg-se',
         hostName: 'Visit Lindesberg',
         region: 'lindesberg',
-        engine: 'sitevision' as const,
-        config: { urls: ["https://visitlindesberg.se/evenemang"], defaultCity: 'Lindesberg' },
+        // 28/11 (#300): sidan bär bara de 8 första korten, items-API:t har alla 27.
+        // itemsApi-läget mappar 0 av 27 (en form mapSoleilItem inte läser), så
+        // adresserna tas ur JSON-svaret och datum och plats ur detaljsidan. 19
+        // event i 30-dagarsfönstret mot 8 per körning förut. Event i Fellingsbro
+        // och Frövi får rätt lokalnamn men orten Lindesberg.
+        // Visit Lindesberg: Soleil eventListing (se.soleil.eventListing 1.2.3). Sidan bär bara de 8 första korten
+        // ("start":8 i initialState); resten kommer ur items-API:t (count 27).
+        // sitevision-motorns itemsApi-läge ger 0 event här: posterna har en TREDJE form (start.full/start.millis,
+        // ingen start.iso), se resultatfilen. Tills mappern kan den: sitemap-motorn med items-API:t som JSON-katalog.
+        engine: 'sitemap' as const,
+        config: {
+            sitemapUrl: 'https://visitlindesberg.se/appresource/4.6cee445918721b0da0bdb04/12.702e86101967b61cc9f1509/items?start=0&num=200',
+            isJsonCatalog: true,
+            urlPatterns: [/\/evenemang\/arkiv\/[^/?#]+$/i],
+            // <div class="sv-se-soleil-eventDates">: <time datetime="2026-11-29">29 nov 2026</time> … <time datetime="11:00">11:00</time>
+            detailDateSelector: '.sv-se-soleil-eventDates',
+            // Faktarutan: <dt>Plats</dt><dd>Klingbergska gården</dd><dt>Gata</dt><dd>Kungsgatan 25</dd>
+            detailPlaceRegex: {
+                venue: /<dt[^>]*>\s*Plats\s*<\/dt>\s*<dd[^>]*>\s*([^<]+?)\s*<\/dd>/,
+                address: /<dt[^>]*>\s*Gata\s*<\/dt>\s*<dd[^>]*>\s*([^<]+?)\s*<\/dd>/,
+            },
+            defaultCity: 'Lindesberg',
+            maxUrls: 150,
+        },
         updateFrequency: 'every-3d' as const,
         status: 'experimental' as const,
         discovery: {
@@ -594,7 +620,7 @@ export const SNOWBALL_SOURCES: Source[] = [
             rawEventCount: 8,
         },
         notes: 'web-snöboll 2026-08-23: sitevision-cal, smoke 8 event ok. Manuell kandidatlista (stads-svep).',
-        lastVerified: '2026-08-23',
+        lastVerified: '2026-11-28',
     },
     {
         id: 'sb-visitarboga-se',

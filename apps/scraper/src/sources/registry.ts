@@ -1576,35 +1576,30 @@ export const SOURCES: Source[] = [
         id: 'bastad',
         hostName: 'Båstad',
         region: 'bastad',
+        // 28/11 (#300): detaljsidan har fått ny mall (h1.ev-title + dl.ev-facts).
+        // De tre gamla selektorerna träffade inget, så källan gav "97 utan
+        // event-struktur" och 0 event. Kalendern ligger kvar som JS-array i
+        // kalendersidan (isJsonCatalog). 27 event i fönstret, klockslag på 24.
+        // Båstad (bastad.com): detaljsidan fick ny mall i november 2026 (h1.ev-title + dl.ev-facts).
+        // De gamla selektorerna (h1 ~ div > div > span, #event-location-link, .article-body) träffar inget,
+        // så motorn gav "97 utan event-struktur" och 0 event. Samma post som i dag, bara nya selektorer.
         engine: 'sitemap',
         config: {
-            // Sajten bytte från WordPress/Tribe till Statamic (statisk nginx)
-            // ~sep 2026: /wp-json ger 404, ical-länken på sidan är död och
-            // sitemap.xml svarar med startsidan. Kalendersidan bäddar in HELA
-            // kalendern som JS-array (BASTAD_EVENTS, url: "\/events\/slug") →
-            // isJsonCatalog plockar URL:erna (JSON-escapade snedstreck avkodas).
-            // Gamla /event/slug/[datum]/-URL:er ger 404 (ingen redirect) och
-            // återkommande event har fått nya slugs (oppen-atelje3 …) →
-            // canonicalUrl går inte; nya URL:er blir nya nycklar.
             sitemapUrl: 'https://bastad.com/evenemangskalender',
             isJsonCatalog: true,
             urlPatterns: [/^https:\/\/bastad\.com\/events\/[a-z0-9-]+$/i],
-            // Detaljsidan: <h1>, sedan "10 oktober 2026 – 10 oktober 2026" i
-            // en klasslös <span> och platsen i kartlänken. INGET klockslag —
-            // det finns bara i JS-arrayen, så eventen blir heldags.
-            detailDateSelector: 'h1 ~ div > div > span',
-            detailVenueSelector: '#event-location-link',
-            // meta-description är sajtvid ("Allt om Båstad - besöksmål …") på
-            // varje eventsida — brödtexten ligger i .article-body. og:image är
-            // likaså sajtvid (/og-image.png) och fälls av imageFilter.
-            detailDescSelector: '.article-body',
+            // "När"-raden: <dd><span class="ev-v">Fredag 4 december 2026</span><span class="ev-s">kl. 18.00</span> … (ett par per tillfälle)
+            detailDateSelector: '.ev-facts .ev-fact:first-child dd',
+            // "Var"-raden
+            detailVenueSelector: '.ev-facts .ev-fact:nth-child(2) dd .ev-v',
+            detailDescSelector: '.ev-body',
             defaultCity: 'Båstad',
             maxUrls: 120,
         },
         updateFrequency: 'daily',
         notes: 'Probe 2026-06: 48 events. The Events Calendar (Tribe). 28/9: sajten ombyggd till '
             + 'Statamic — tribe-API:t borta; nu JS-inbäddad kalender via sitemap/isJsonCatalog.',
-        lastVerified: '2026-09-28',
+        lastVerified: '2026-11-28',
     },
     {
         id: 'trelleborg',
@@ -1952,15 +1947,21 @@ export const SOURCES: Source[] = [
         id: 'visitlund',
         hostName: 'Visit Lund',
         region: 'lund',
+        // 28/11 (#300): lund.se och visitlund.se kör samma Cruncho-webapp med olika
+        // urval: lund.se visar 325 event, visitlund.se 214. De 113 som bara står på
+        // lund.se är invånarutbudet (biblioteken, arenan). pageUrl pekar därför på
+        // lund.se, och eventUrlTemplate behåller visitlund-adresserna så att de
+        // sparade eventen inte dubbleras. 259 event i 30-dagarsfönstret.
         engine: 'cruncho',
         config: {
-            pageUrl: 'https://visitlund.se/evenemangskalender',
+            pageUrl: 'https://lund.se/uppleva-och-gora/vad-hander-i-lunds-kommun/evenemangskalender',
+            eventUrlTemplate: 'https://visitlund.se/evenemangskalender/evenemang?id={id}',
             defaultCity: 'Lund',
         },
         updateFrequency: 'every-3d',
         status: 'experimental',
         notes: 'Cruncho-driven kalender (lnd-cruncho-events-webapp): hela listan som JSON i sidans initial state, ?offset= är kumulativ. 297 event vid upptäckt, 100 % koordinater, gratis-flagga, förekomstserier. Lunds kommun (lund.se) länkar hit som sin eventhubb.',
-        lastVerified: '2026-07-09',
+        lastVerified: '2026-11-28',
         discovery: {
             method: 'manual',
             probeUrl: 'https://visitlund.se/evenemangskalender?offset=400',
@@ -2815,31 +2816,32 @@ export const SOURCES: Source[] = [
         id: 'nassjo',
         hostName: 'Nässjö Kommun',
         region: 'nassjo',
-        engine: 'sitemap',
+        // 28/11 (#300): datumet i sluggen är PUBLICERINGSDAGEN
+        // ("2026-04-02-konsert-west-of-eden" spelas 10 december), så urlDateRegex
+        // gjorde att allt som lagts upp mer än 31 dagar före fönstret aldrig
+        // hämtades. Kalendern är SiteVisions Events-modul: pageApi läser alla 66
+        // (hitCount 66), 26 i 30-dagarsfönstret. Samma adresser och samma
+        // platsregexar som förut.
+        // Nässjö: kalendern är SiteVisions egen Events-modul (marketplace.sitevision.events 1.1.3), samma som
+        // Värmdö och Degerfors → sitevision-motorns pageApi. pageId ur sv.PageContext, portletId = modulen.
+        engine: 'sitevision',
         config: {
-                    sitemapUrl: 'https://www.nassjo.se/sitemap.xml',
-                    urlPatterns: [/\/evenemang[^/]*\/\d{4}-\d{2}-\d{2}-[^/]+(?:\.html)?$/i],
-                    urlDateRegex: /\/(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})-/,
-                    maxUrls: 250,
-                    defaultCity: 'Nässjö',
-                    // Sidopanelens Plats-rubrik följs av en EGEN textruta (14/11 2026):
-                    //   <p class="sv-font-sidopanel-rubrik">Plats</p></div></div>
-                    //   <div …><div id="Text">…</div><div class="sv-text-portlet-content">
-                    //   <p class="normal">Kulturhuset Pigalle<br>Mariagatan 2, Nässjö</p>
-                    // Rubrik och värde ligger i skilda block, så motorn såg
-                    // ingen plats: 38 av 40 event låg på Nässjös mittpunkt.
-                    detailPlaceRegex: {
-                        venue: /<p class="sv-font-sidopanel-rubrik">\s*Plats\s*<\/p>[\s\S]{0,400}?<div class="sv-text-portlet-content">\s*<p[^>]*>\s*([^<]+?)\s*(?:<br\s*\/?>|<\/p>)/,
-                        address: /<p class="sv-font-sidopanel-rubrik">\s*Plats\s*<\/p>[\s\S]{0,400}?<div class="sv-text-portlet-content">\s*<p[^>]*>[^<]*<br\s*\/?>\s*([^<]+?)\s*<\/p>/,
-                    },
-                },
+            urls: ['https://nassjo.se/uppleva-och-gora/evenemang.html'],
+            defaultCity: 'Nässjö',
+            pageApi: { pageId: '4.68f76f00163d8f4d6eb1da2', portletId: '12.5a24de3619dd3768148258d7' },
+            // Samma platsblock som dagens sitemap-post läser (sidopanelens "Plats" + egen textruta).
+            detailPlace: {
+                venue: /<p class="sv-font-sidopanel-rubrik">\s*Plats\s*<\/p>[\s\S]{0,400}?<div class="sv-text-portlet-content">\s*<p[^>]*>\s*([^<]+?)\s*(?:<br\s*\/?>|<\/p>)/,
+                address: /<p class="sv-font-sidopanel-rubrik">\s*Plats\s*<\/p>[\s\S]{0,400}?<div class="sv-text-portlet-content">\s*<p[^>]*>[^<]*<br\s*\/?>\s*([^<]+?)\s*<\/p>/,
+            },
+        },
         // Läker de kända eventen efter platsfixen 14/11.
         contentSweep: '2026-11-14',
         updateFrequency: 'every-3d',
         notes: 'Om-probad 7/9 2026 i runtknuten-svepet: eventen ligger djupt i arkivet med '
             + 'datum-prefixad slug (…/evenemang/ÅÅÅÅ-MM-DD-slug), inte på /evenemang/<slug> som '
             + 'det gamla mönstret letade efter. Runt Knuten ser 36 event här.',
-        lastVerified: '2026-06-04',
+        lastVerified: '2026-11-28',
         windowDays: 180,
     },
     {
@@ -3606,17 +3608,33 @@ export const SOURCES: Source[] = [
         id: 'enkoping',
         hostName: 'Enköping Kommun',
         region: 'enkoping',
+        // 28/11 (#300): sidan bär bara de första korten; hela listan ligger bakom
+        // Soleils items-API. itemsApi-läget mappar 0 av posterna (en form
+        // mapSoleilItem inte läser), så adresserna tas ur JSON-svaret och datum och
+        // plats ur detaljsidan. Lovaktiviteterna (ett eget arkiv) kom inte med
+        // förut. 26 event i 30-dagarsfönstret.
+        // Enköping (underwebben Upplev Enköping): Soleil eventListing (se.soleil.eventListing 1.1.0), count 41.
+        // sitevision-motorns itemsApi-läge når API:t men mappar 0 av 41 (start.full/start.millis, ingen start.iso),
+        // se resultatfilen. Tills mappern kan formen: sitemap-motorn med items-API:t som JSON-katalog.
+        // Dagens sitemap-post missar dessutom lovaktiviteterna, som ligger under …/tipsa-lovaktiviteter/lista-lov/.
         engine: 'sitemap',
         config: {
-                    sitemapUrl: 'https://enkoping.se/sitemap.xml',
-                    // Kalendern ligger på underwebben "Upplev Enköping", inte
-                    // under /evenemang/. Det gamla mönstret matchade kommunens
-                    // INFO-sidor om evenemang ("bidrag-for-att-arrangera-…"),
-                    // inte eventen: 6 träffar mot kalenderns 76.
-                    urlPatterns: [/\/evenemangskalender\/lista\/[^/]+\.html$/i],
-                    defaultCity: 'Enköping',
-                    maxUrls: 150,
-                },
+            sitemapUrl: 'https://enkoping.se/appresource/4.1680c631864a7495f6465b9/12.608a717e187eae696ad175e2/items?start=0&num=200',
+            isJsonCatalog: true,
+            urlPatterns: [
+                /\/evenemangskalender\/lista\/[^/]+\.html$/i,
+                /\/tipsa-?lovaktiviteter\/lista-?lov\/[^/]+\.html$/i,
+            ],
+            // Faktarutan "Praktisk information": <dt>Adress:</dt><dd><span>Konstfönster Joar, Ågatan 29, Enköping</span></dd>
+            // Fältet är fritext (lokal och gata i valfri ordning): hela fältet blir adress, och första ledet blir
+            // lokalnamn bara när det saknar siffror ("Konsthallen i Tingshuset", inte "Torggatan 2").
+            detailPlaceRegex: {
+                venue: /Adress:<\/dt>\s*<dd[^>]*>\s*<span[^>]*>\s*([^<,.\d]+?)\s*(?:[,.]|<\/span>)/,
+                address: /Adress:<\/dt>\s*<dd[^>]*>\s*<span[^>]*>\s*([^<]+?)\s*<\/span>/,
+            },
+            defaultCity: 'Enköping',
+            maxUrls: 150,
+        },
         updateFrequency: 'weekly',
         // Fönstret vidgat 3/9 2026: dry-run visade +4 event mellan 30 och 180
         // dagar fram som 30-dagarsfiltret slängde. Orten är en av de nya
@@ -3626,7 +3644,7 @@ export const SOURCES: Source[] = [
             + 'upplev-enkoping/evenemang/evenemangskalender/lista/. Ingen JSON-LD, men '
             + 'detaljsidan bär <time datetime> och "Datum: 6 oktober 2026" i texten — '
             + 'år finns, ingen gissning behövs.',
-        lastVerified: '2026-09-07',
+        lastVerified: '2026-11-28',
     },
     {
         id: 'habo',
@@ -4113,26 +4131,45 @@ export const SOURCES: Source[] = [
         id: 'vasteras',
         hostName: 'Västerås Kommun',
         region: 'vasteras',
+        // 28/11 (#300): MELLANLÖSNING tills sitevision-motorn får ett POST-läge för
+        // HiQ:s event-calendar-new (se ticketen). Tre fel i den gamla posten:
+        // mönstret krävde datumslugg men 30 av 67 event heter <namn>.5.<id>.html,
+        // urlDateRegex läste PUBLICERINGSDAGEN ur sluggen (median 70 dagar före
+        // eventet) och fällde 25 av 37, och utan detailDateSelector togs dagen ur
+        // "Fler tillfällen". Sitemapen saknar 5 av kalenderns 67 event och bär
+        // gamla kopior; datumminnet håller dem borta från taket.
+        // Västerås: MELLANLÖSNING med sitemap-motorn tills sitevision-motorn får ett läge för
+        // POST /appresource/<pageId>/<portletId>/search (se resultatfilen, där står anropet).
+        // Tre fel i dagens post:
+        //  1) urlPatterns krävde datum-slug, men 30 av 67 kommande event har adressen
+        //     /kalender/kalenderhandelser/<namn>.5.<id>.html (kopior av återkommande event).
+        //  2) urlDateRegex: datumet i slugen är PUBLICERINGSDAGEN (median 70 dagar före eventet,
+        //     max 357), så 25 av 37 datum-slug-event föll på 31-dagarsregeln.
+        //  3) Utan detailDateSelector tar motorn fel dag och tid på återkommande event: dagen ur
+        //     blocket "Fler tillfällen" och klockslaget ur "Sidan uppdaterades" (<time datetime>).
+        // Sitemapen har 751 sidor under kalenderhandelser (alla med lastmod), 502 efter mötes-svartlistan.
+        // Motorn tar nyast ändrade först; de kommande eventen ligger på plats 0–442 i den ordningen, så de
+        // första körningarna behöver ett par varv (maxUrls 250) innan datumminnet har lärt sig arkivet.
         engine: 'sitemap',
         config: {
-                    sitemapUrl: 'https://vasteras.se/sitemap.xml',
-                    // Kalendern ligger på /kalender/kalenderhandelser/<datum>-<slug>.html
-                    // — 636 URLer. Det gamla mönstret krävde EN nivå under
-                    // /kalender/ och matchade därför 15 sidor som alla föll på
-                    // nämnd-/protokoll-blacklisten. Mönstret är hårt ankrat till
-                    // kalenderhandelser: samma datum-slug-form används även för
-                    // nyheter (408), lovaktiviteter (257) och bygglovskungörelser.
-                    urlPatterns: [/\/kalender\/kalenderhandelser\/\d{4}-\d{2}-\d{2}-[^/]+\.html$/i],
-                    urlDateRegex: /\/(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})-/,
-                    defaultCity: 'Västerås',
-                    maxUrls: 250,
-                },
+            sitemapUrl: 'https://www.vasteras.se/sitemap.xml',
+            urlPatterns: [/\/kalender\/kalenderhandelser\/[^/]+\.html$/i],
+            // Faktarutan: <p><span>Datum:</span> 08 december 2026</p><p><span>Tid:</span> 17:30 - 18:00</p>
+            //             <p><span>Plats:</span> Vallby Friluftsmuseum, Skerikesvägen 2</p>
+            detailDateSelector: '.sv-event-information',
+            detailPlaceRegex: {
+                venue: /Plats:<\/span>\s*([^<,]+?)\s*(?:,|<)/,
+                address: /Plats:<\/span>\s*[^<,]+,\s*([^<]+?)\s*</,
+            },
+            defaultCity: 'Västerås',
+            maxUrls: 250,
+        },
         updateFrequency: 'weekly',
         notes: 'LAGAD 9/9 2026: 636 event under /kalender/kalenderhandelser/. '
             + 'Diagnosen 7/9 ("inga riktiga event-URLer finns kvar") var FEL — jag sökte '
             + 'bara efter /evenemang*/, och Västerås kallar segmentet kalenderhandelser. '
             + 'Släppt ur karantän i samma veva.',
-        lastVerified: '2026-09-07',
+        lastVerified: '2026-11-28',
     },
     {
         id: 'tierp',
@@ -8536,6 +8573,40 @@ export const SOURCES: Source[] = [
         notes: '28/11 (#301): 12 kommande event, 10 i 30-dagarsfönstret, lokal på alla. Flera poster är näringslivsträffar; det är vad kalendern innehåller.',
         lastVerified: '2026-11-28',
         discovery: { method: 'probe-sitemap', probeUrl: 'https://avesta.se/sitemap.xml', date: '2026-11-28', rawEventCount: 12 },
+    },
+    {
+        id: 'imariefred',
+        hostName: 'imariefred.nu',
+        region: 'strangnas',
+        // Strängnäs/Mariefred: imariefred.nu kör The Events Calendar (Tribe) → wp-rest, variant tribe.
+        engine: 'wp-rest',
+        config: {
+            baseUrl: 'https://www.imariefred.nu',
+            variant: 'tribe',
+            defaultCity: 'Mariefred',
+        },
+        updateFrequency: 'every-3d',
+        status: 'experimental',
+        notes: '28/11 (#301): The Events Calendar på imariefred.nu (Mariefred, med lokaler även i Åker och Skottvång). 43 event, 41 i 30-dagarsfönstret, lokal och klockslag på alla. Återkommande event har en adress per tillfälle.',
+        lastVerified: '2026-11-28',
+        discovery: { method: 'probe-xhr', probeUrl: 'https://www.imariefred.nu/wp-json/tribe/events/v1/events', date: '2026-11-28', rawEventCount: 43 },
+    },
+    {
+        id: 'cruncho-destinationsundsvall',
+        hostName: 'Destination Sundsvall',
+        region: 'sundsvall',
+        // Destination Sundsvalls hostade Cruncho-kalender (Sundsvall + Timrå + Ånge m.fl.), hela destinationen.
+        engine: 'cruncho',
+        config: {
+            pageUrl: 'https://destinationsundsvall.cruncho.co/sv-SE',
+            hostedApi: { destination: 'destinationsundsvall', siteBase: 'https://destinationsundsvall.cruncho.co' },
+            defaultCity: 'Sundsvall',
+        },
+        updateFrequency: 'every-3d',
+        status: 'experimental',
+        notes: '28/11 (#300): Destination Sundsvalls hostade Cruncho, som även timra.se bäddar in (Sundsvall, Timrå, Ånge). 245 poster i 30-dagarsfönstret, 231 event efter serie-dedup, lokal på alla. Ersätter sb-visitsundsvall-se, som läste samma kalender via SiteVision-arkivet och gav 4 event per körning; de 26 sparade visitsundsvall.se-eventen dubbleras tills de åldras ut. Ånges event läses också av ange-kommun under andra adresser.',
+        lastVerified: '2026-11-28',
+        discovery: { method: 'probe-xhr', probeUrl: 'https://destinationsundsvall.cruncho.co/sv-SE', date: '2026-11-28', rawEventCount: 245 },
     },
 ];
 
