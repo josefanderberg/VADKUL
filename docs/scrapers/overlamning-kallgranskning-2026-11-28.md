@@ -38,6 +38,38 @@ Haninge 166, Åre 167, Sigtuna 162, Skellefteå 128, Södertälje 108, Nacka 103
 kända), Kalmar 85, Boden 67, Visit Varberg 66, Mölndal 63, Umeå universitet 63, Gnesta 56, Kungälv 47,
 Partille 42, Flen 41, imariefred 41, Tierp 39, Västerås 38, Härryda 36, Oskarshamn 34, Huddinge 31.
 
+## Gjort 28/11 kväll (andra passet)
+
+| Område | Vad | Mätt |
+|---|---|---|
+| Torrkörda källor | Solna, Båstads kommun, Laholm och Linköping körda skarpt. | 22 + 23 + 0 (alla 27 fanns) + 84 nya |
+| SiteVision `hiqSearchApi` (#300) | Västerås läser kalenderns POST /search i stället för sitemapen. | 57 event, 55 i fönstret i spegeln |
+| SiteVision `limeListApi` (#300) | Limeparks filterable list: Vingåker och Tierp. Kopiorna av serier finns bara i listan. | Vingåker 60 i fönstret mot 42, Tierp 43 mot 41 |
+| `urlDateRegex` borttagen (#300) | Sundbyberg, Östra Göinge, Tranemo, Kil, Borlänge, Eksjö, Visit Eksjö. Datumminnet ersätter filtret. | Borlänge +10, Kil +4, Visit Eksjö +4, Eksjö +3, Tranemo +1 |
+| Östersund (#300) | `visit-ostersund` tar startdagen ur `.kontakt-wrap`; nytt `contentSweep`. `ostersund` (wp-rest) avstängd. | 132 tider rättade, Julbord på Tiki 4/12 |
+| Spärr i runnern (#303) | Ett passerat event flyttas bara fram till ett tillfälle inom 35 dagar (`STALE_MOVE_MAX_DAYS`). | Se fällan nedan |
+| Skräprader | Älvkarleby, Götene och 16 Jönköpingsrader med "Läs mer om" dolda. Tre felflyttade Östra Göinge-rader dolda. | |
+
+**Fällan i #303 som hittades i kväll:** när en känd adress med passerat tillfälle läses om tar datumtolken
+det första framtida datumet på sidan. Östra Göinges sidor bär listan "Fler evenemang", så "Byakväll med
+julskyltning" (26/11) flyttades till 14 januari. Samma sak har alltid kunnat hända i refresh-körningarna. Spärren
+stoppar långa hopp, men inte ett datum ur en sidolista inom 35 dagar. Botemedlet per källa är ett utpekat
+datumfält (`detailDateSelector`). Kontrollera raderna `⏭️ nästa tillfälle` i nattloggen: samma nya dag på
+flera olika titlar från samma källa är tecknet.
+
+**Inte gjort, med skäl:**
+- **Hoodin** (Hässleholm, Kävlinge): API-anropet med sidans `hoodinToken` nekades av behörighetsspärren i
+  Claude Code, samma som för utredarna. Sidan själv bär bara platshållare, ingen sitemap finns. Kräver att
+  Josef godkänner anropet, eller att någon kör proben för hand.
+- **Helsingborg**: sitemapen (`https://helsingborg.se/sitemap.xml`) bär alla 892 `/event/`-adresser, och
+  sidans JSON-LD har `startDate` (nästa tillfälle) och hela `eventSchedule`. Två fällor: tiden står som
+  lokal tid med `+00:00` ("13:00:00+00:00" för ett event kl 13 enligt sidan), och `lastmod` byts varje timme
+  (importen skriver om alla poster), så datumminnet släpper fram alla 892 varje körning. Kräver två nya val i
+  sitemap-motorn: bortse från `lastmod` i datumminnet, och läsa JSON-LD-tiden som lokal. Spegeln har 53 i
+  fönstret, konkurrenten 151.
+- **Flen**: kalendern har 60 event, så taket på 120 kostar inget i dag.
+- **Kil** fick inte datumrutan: Kils ruta saknar klockslag, och fritexten ger rätt tid på alla 15.
+
 ## Kontrollera först
 
 1. **Att nattkedjan gick och pushade.** `git status` ska vara rent från kod, och `git log origin/main..main`
@@ -45,8 +77,8 @@ Partille 42, Flen 41, imariefred 41, Tierp 39, Västerås 38, Härryda 36, Oskar
 2. **`npm run alerts`.** Leta efter raderna `[ofullstandig]` och `[krasch]`. Fem enstaka event föll på
    "fetch failed" under dagens körningar (Sollentuna, Umeå, Huddinge, Haninge, Lilla Edet). De tas om av sig
    själva.
-3. **Källor som bara är torrkörda**, inte skarpt körda av mig: `solna-stad`, `bastad-kommun`,
-   `sb-visitlaholm-se` (nya läget), `linkoping-kommun`. Kontrollera dem i spegeln efter natten.
+3. ~~Källor som bara är torrkörda~~ Körda skarpt och kontrollerade i kväll. Solna lägger 58 event på
+   "Biblioteket i Solna centrum" utan träff i geokodningen (ortens mittpunkt), se ägarbeslut 3.
 4. **Datumminnets omgång två.** De 45 sitemap-källor som stod vid taket (`verktyg/capped.json`) har gjort
    omgång ett: 10 466 sidor hämtade, 124 event sparade, resten ihågkomna. Det är omgång två som når de
    olästa sidorna. Mät då andelen `skipped_outside_window` i `scrape_runs` och skriv siffran i #303.
@@ -56,9 +88,8 @@ Partille 42, Flen 41, imariefred 41, Tierp 39, Västerås 38, Härryda 36, Oskar
    - Haninge och Sigtuna mot `bibliotek.haninge.se` och `bibliotek.sigtuna.se` (15 av 162 i Sigtuna).
    - Visit Varberg mot `sb-varberg-se`. Sundsvall: 26 gamla visitsundsvall.se-event ligger kvar tills de
      åldras ut. Ånges event läses både av `cruncho-destinationsundsvall` och `ange-kommun`.
-6. **Skräprader i spegeln att dölja:** Älvkarleby `…/evenemang/pagaende-evenemang.html` (ligger som event
-   11/12), Götene `evenemangskalender.6339.html` och `kulturprogram.4083.html` (3/12), och Jönköpings
-   titlar som börjar med "Läs mer om".
+6. ~~Skräprader i spegeln att dölja~~ Dolda i kväll.
+7. **Framflyttningarna i nattloggen** (`⏭️ nästa tillfälle`), se fällan under "Gjort 28/11 kväll".
 
 Kontrollskriptet `verktyg/verify_source.py '%värd%'` läser spegeln och skriver antal i fönstret, spridning
 per vecka, platsprecision och möjliga dubbletter mot andra källor.
@@ -108,7 +139,7 @@ Exempelsvar och fullständiga fält står i `kommun/out/batchN-resultat.json` (f
   är senast ändrad, inte eventets tid. Värdar: `hassleholms-evenemangskalender.hoodin.com`,
   `evenemang.kavlinge.se`. Utredarna fick inte anropa API:t med sidans token från sin session, så större
   `limit` är oprövat. Token är samma slags öppna klientnyckel som kyrkans.
-- **Västerås** (67 event; mellanlösning inne som ger 38). `POST https://www.vasteras.se/appresource/4.7f771e6f148c737db085556/12.5dbd94c219b2bf8e3dc64f07/search`,
+- ~~**Västerås**~~ KLAR 28/11 kväll (`hiqSearchApi`). (67 event; mellanlösning inne som ger 38). `POST https://www.vasteras.se/appresource/4.7f771e6f148c737db085556/12.5dbd94c219b2bf8e3dc64f07/search`,
   `Content-Type: application/json`, kropp
   `{"currentFilter":{"page":N,"query":"","location":"","categories":[],"startDate":"","endDate":""},"initialLoad":false,"svAjaxReqParam":"ajax"}`.
   Svar `{ total, events: [{ title, url, dateStart, dateTimeStart, dateEnd, startTime, endTime, location, image }] }`,
@@ -116,7 +147,7 @@ Exempelsvar och fullständiga fält står i `kommun/out/batchN-resultat.json` (f
   `.sv-event-information`). 9 av 67 är nämndsammanträden.
 - **Linköping** (152 kommande; `linkoping-kommun` läser sitemapen, 148 av 152). `POST …/appresource/4.17c8f30e197e3166ee96698/12.54277fb919936ff84a71b6db/search`,
   kropp `query=&page=N&size=50&svAjaxReqParam=ajax`. Svar `{ results: [{ displayName, uri, date: { start: { fullDate }, end: { fullDate } }, location, organizer, admissionFee, description, image: { uri } }], pagination }`.
-- **Limeparks "filterable list"** (Vingåker 78 event mot sitemapens 59, Tierp 69 mot 58, Bergsliv).
+- ~~**Limeparks "filterable list"**~~ KLAR 28/11 kväll (`limeListApi`, Vingåker och Tierp; Bergsliv behövde det inte). (Vingåker 78 event mot sitemapens 59, Tierp 69 mot 58, Bergsliv).
   `GET <listsida>?page<portletId med _ i stället för .>=N`, 1-indexerad. Läs
   `AppRegistry.registerInitialState('<portletId>', { items, totalCount, listHtml })`. Post:
   `{ name, link, date: { startDate: { screenreader, timestamp } }, image: { url } }`. Lokalen står i
@@ -130,7 +161,7 @@ Exempelsvar och fullständiga fält står i `kommun/out/batchN-resultat.json` (f
   ger `{ hitCount, offset, events }`, 6 per sida. Dagens lösning räknar upp 20 sidor och kapar tyst vid 120.
 - **Sala** (hemtillsala.se): servern skickar inte mellancertifikatet. Sätt `NODE_EXTRA_CA_CERTS` med Telia
   RSA OV CA v4, eller lägg ett val per källa. Config finns i `kommun/cfg/sala.js`.
-- **Östersund**: slå på `detailDateSelector: '.kontakt-wrap'` och `detailDateRangeStart: true` på
+- ~~**Östersund**~~ KLAR 28/11 kväll: slå på `detailDateSelector: '.kontakt-wrap'` och `detailDateRangeStart: true` på
   `visit-ostersund` nu när slutdagen följer med. 17 event står på intervallets slutdag. Inte provkört.
 - **Två små rättningar i SiteVisions grundläge:** kortläsaren saknar platsfältet `[class*="address"]`
   (Haninge gör därför 273 detaljhämtningar första gången), och `closest('[class*="item"]')` stannar på
@@ -138,17 +169,17 @@ Exempelsvar och fullständiga fält står i `kommun/out/batchN-resultat.json` (f
 
 ### 2. Kontroller som inte är gjorda
 
-- **Källor med `urlDateRegex` mot SiteVisions datumslugg.** Sluggens datum är publiceringsdagen, inte
+- ~~**Källor med `urlDateRegex` mot SiteVisions datumslugg.**~~ KLAR 28/11 kväll: filtret borttaget i alla sju. Sluggens datum är publiceringsdagen, inte
   eventdagen. Västerås, Nässjö och Vetlanda är rättade. Kvar att kontrollera: Sundbyberg, Östra Göinge,
   Tranemo, Kil, Borlänge, Eksjö och Visit Eksjö.
 - **De 24 minsta kommunerna** i `kommun/rest.json` (140 saknade event) är inte utredda.
 - **De 29 kommuner där antalet stämmer men urvalet skiljer** (Gotland, Helsingborg, Malmö, Karlstad,
   Bollnäs). Mest återkommande tillfällen, se ägarbeslut 1.
-- **Helsingborg:** cirka 450 poster saknar datum i API-texten och hoppas över (`detailDateFallback: false`).
+- **Helsingborg** (se "Gjort 28/11 kväll" för sitemap-vägen och dess två fällor): cirka 450 poster saknar datum i API-texten och hoppas över (`detailDateFallback: false`).
   Datumet står i sidans JSON-LD. Det kräver att wp-rest får samma datumminne som sitemap-motorn.
 - **Vara Konserthus:** datumminnet fungerar, men sidtolkningen är trasig (titeln blir "Ev e nemang" och
   två event får samma dag). Behöver egna selektorer.
-- **Posten `ostersund` (wp-rest)** läser samma adresser som `visit-ostersund`, sämre. Bör stängas efter
+- ~~**Posten `ostersund` (wp-rest)**~~ AVSTÄNGD 28/11 kväll. läser samma adresser som `visit-ostersund`, sämre. Bör stängas efter
   kontroll.
 
 ### 3. Källfamiljer från granskningen som inte är påbörjade
