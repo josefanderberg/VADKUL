@@ -48,6 +48,7 @@ import { bergmancenterEngine } from '../scrapers/bergmancenter';
 import { turidEngine } from '../scrapers/turid';
 import { hbgEventEngine } from '../scrapers/hbgevent';
 import { bestEventEngine } from '../scrapers/bestevent';
+import { stockholmKalendariumEngine } from '../scrapers/stockholmKalendarium';
 import { accentFeedEngine } from '../scrapers/accentfeed';
 import { svenskJazzEngine } from '../scrapers/svenskjazz';
 import { optimizelyEventsEngine } from '../scrapers/optimizely-events';
@@ -128,6 +129,7 @@ export const ENGINES: Record<string, Engine> = {
     'turid': turidEngine,
     'hbgevent': hbgEventEngine,
     'bestevent': bestEventEngine,
+    'stockholm-kalendarium': stockholmKalendariumEngine,
     'accentfeed': accentFeedEngine,
     'svenskjazz': svenskJazzEngine,
     'optimizely-events': optimizelyEventsEngine,
