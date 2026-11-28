@@ -30,6 +30,13 @@ describe('detectRunProblems', () => {
         const runs = [run('28', 0), run('25', 0), run('22', 0), run('19', 6)];
         expect(detectRunProblems(new Map([['x', runs]]), new Set(['x']))).toEqual([]);
     });
+
+    it('sidor utanför fönstret = levande källa som väntar på sin säsong, inte tyst (#303)', () => {
+        // Datumminnet hämtar inte sidorna igen, så found blir 0. De bokförs som utanför fönstret.
+        const runs = [run('28', 0, { skipped_outside_window: 271 }), run('25', 0, { skipped_outside_window: 271 }),
+            run('22', 0, { skipped_outside_window: 271 }), run('19', 292, { skipped_outside_window: 292 })];
+        expect(detectRunProblems(new Map([['vara-konserthus', runs]]), new Set())).toEqual([]);
+    });
 });
 
 describe('detectDayClusters', () => {
@@ -130,6 +137,13 @@ describe('detectVolumeDrops — källan lever men har tappat det mesta', () => {
         const before = ['2026-10-10', '2026-10-13', '2026-10-16', '2026-10-19'].map((d) => at(d, 150, 140));
         const runs = [at('2026-11-14', 3, 148), at('2026-11-11', 2, 149), at('2026-11-08', 151, 147), ...before];
         expect(detectVolumeDrops(new Map([['sitemapkalla', runs]]), new Set(), new Map(), NOW)).toEqual([]);
+    });
+
+    it('datumminnet: sidor som inte längre hämtas är inget volymras (#303)', () => {
+        // Förr 292 hämtade gamla sidor per körning. Nu hoppas de över och bokförs som utanför fönstret.
+        const before = ['2026-10-10', '2026-10-13', '2026-10-16', '2026-10-19'].map((d) => at(d, 292, 7));
+        const after = ['2026-11-14', '2026-11-11', '2026-11-08'].map((d) => ({ ...at(d, 4, 12), skipped_outside_window: 480 }));
+        expect(detectVolumeDrops(new Map([['vara-konserthus', [...after, ...before]]]), new Set(), new Map(), NOW)).toEqual([]);
     });
 
     it('en enstaka dålig natt, en liten källa och en säsongsdipp larmar inte', () => {

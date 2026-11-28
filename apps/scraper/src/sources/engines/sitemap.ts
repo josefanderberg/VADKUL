@@ -1160,6 +1160,9 @@ async function discoverEntries(cfg: SitemapConfig, ctx: EngineContext): Promise<
         else if (why === 'future') skippedFuture++;
         return !why;
     });
+    // Syns i körhistoriken som "utanför fönstret": annars ser en källa som
+    // väntar på sin säsong tom ut och hamnar i karantän.
+    ctx.noteOutside?.(skippedPast + skippedFuture);
 
     // Taket räknar sidor som ska HÄMTAS. Adresser vi redan har sparade hoppas
     // över före hämtningen (skip-känt) och ska inte ta plats: utan lastmod står

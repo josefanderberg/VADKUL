@@ -29,6 +29,8 @@ export interface RunRow {
     started_at: string;
     found: number;
     skipped_duplicate: number;
+    /** Event utanför fönstret, och sidor som datumminnet hoppade över före hämtning (#303). */
+    skipped_outside_window?: number | null;
     error_count: number;
     first_error?: string | null;
 }
@@ -59,8 +61,11 @@ export function detectRunProblems(
         if (runs.length <= SILENT_RUNS) continue;
         const recent = runs.slice(0, SILENT_RUNS);
         // Dubbletter = källan lever, den hade bara inget nytt (runner.ts räknar
-        // numera även motorns före-fetch-skippar som dubbletter).
-        const dead = recent.every((r) => r.found === 0 && r.skipped_duplicate === 0 && r.error_count === 0);
+        // numera även motorns före-fetch-skippar som dubbletter). Detsamma gäller
+        // sidor utanför fönstret: en scen som väntar på sin säsong har bara
+        // sådana, och sitemap-motorns datumminne hämtar dem inte ens (#303).
+        const dead = recent.every((r) => r.found === 0 && r.skipped_duplicate === 0
+            && (r.skipped_outside_window ?? 0) === 0 && r.error_count === 0);
         const before = runs.slice(SILENT_RUNS).find((r) => r.found > 0);
         if (dead && before) {
             out.push({
@@ -89,9 +94,11 @@ const median = (xs: number[]): number => {
  * Vad körningen SÅG. `found` är bara det motorn returnerade — en motor som
  * hoppar över kända adresser före hämtning returnerar tre nya event en vanlig
  * natt och 150 på var fjärde (full-refresh). Runnern bokför de överhoppade som
- * dubbletter, så det största av de två talen är det stabila måttet.
+ * dubbletter, och sidor som datumminnet hoppar över som utanför fönstret
+ * (#303), så det största av de tre talen är det stabila måttet.
  */
-export const seenVolume = (r: RunRow): number => Math.max(r.found, r.skipped_duplicate);
+export const seenVolume = (r: RunRow): number =>
+    Math.max(r.found, r.skipped_duplicate, r.skipped_outside_window ?? 0);
 
 /**
  * Källor som LEVER men tappat det mesta — luckan mellan "tyst" (0 event) och

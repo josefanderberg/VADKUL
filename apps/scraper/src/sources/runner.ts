@@ -224,6 +224,7 @@ export async function runSource(
             result.errors.push(`ofullständig läsning: ${msg}`);
             console.warn(`  [${source.id}] ⚠️  ofullständig läsning: ${msg}`);
         },
+        noteOutside: (n) => { if (n > 0) result.skipped.outsideWindow += n; },
         // Kostnadsoptimering för engines med dyra per-event-hämtningar.
         // I dry-run svarar vi alltid "okänd" så hela flödet syns i utskriften.
         isKnownUrl: opts.dryRun ? async () => false : async (url) => {
@@ -282,8 +283,10 @@ export async function runSource(
 
     for (const e of rawEvents) {
         if (result.saved >= saveCap) {
-            const unprocessed = rawEvents.length - result.saved - result.skipped.duplicate
-                - result.skipped.outsideWindow - result.skipped.invalid - result.autoHidden;
+            // Golv 0: dubbletter och utanför-fönstret räknar även sidor som motorn
+            // hoppade över före hämtning, och de finns inte i rawEvents.
+            const unprocessed = Math.max(0, rawEvents.length - result.saved - result.skipped.duplicate
+                - result.skipped.outsideWindow - result.skipped.invalid - result.autoHidden);
             result.errors.push(`volym-säkring: maxSavedPerRun=${saveCap} nått — ${unprocessed} event osparade (källan levererar onormalt mycket?)`);
             ctx.log(`🛑 ${result.errors[result.errors.length - 1]}`);
             break;

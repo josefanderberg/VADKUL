@@ -217,6 +217,13 @@ export interface EngineContext {
      * visar den. Utan det går loggen grön fast event saknas (kyrkans sidtak, #299).
      */
     warn?: (msg: string) => void;
+    /**
+     * Motorn hoppade över n sidor FÖRE hämtning för att deras event ligger
+     * utanför fönstret (sitemap-motorns datumminne, #303). Runnern bokför dem som
+     * "utanför fönstret". Utan det ser en frisk källa som väntar på sin säsong
+     * helt tom ut (found=0, inga skips), och auto-karantänen pausar den.
+     */
+    noteOutside?: (n: number) => void;
     /** Avbryt om den här tickar — för timeouts */
     signal?: AbortSignal;
     /**

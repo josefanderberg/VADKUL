@@ -33,7 +33,7 @@ function main() {
 
     // 1. Körhistorik (30 dagar, nyast först per källa).
     const runs = sqlite.prepare(`
-        SELECT source_id, host_name, started_at, found, skipped_duplicate, error_count, first_error
+        SELECT source_id, host_name, started_at, found, skipped_duplicate, skipped_outside_window, error_count, first_error
         FROM scrape_runs WHERE started_at >= datetime('now', '-30 days')
         ORDER BY source_id, started_at DESC
     `).all() as RunRow[];
@@ -47,7 +47,7 @@ function main() {
     // 1b. Volymras: längre historik (90 d) så källans egen nivå går att
     // jämföra mot, och registrets golv (expectedMinEvents, annars provenance).
     const longRuns = sqlite.prepare(`
-        SELECT source_id, host_name, started_at, found, skipped_duplicate, error_count, first_error
+        SELECT source_id, host_name, started_at, found, skipped_duplicate, skipped_outside_window, error_count, first_error
         FROM scrape_runs WHERE started_at >= datetime('now', '-90 days')
         ORDER BY source_id, started_at DESC
     `).all() as RunRow[];
