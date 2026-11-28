@@ -571,24 +571,19 @@ export const SNOWBALL_SOURCES: Source[] = [
         id: 'sb-visitlaholm-se',
         hostName: 'Visit Laholm',
         region: 'laholm',
-        // 28/11 (#300): TILLFÄLLIG väg. Kalendern är Websteps webapp
-        // "ws-event-calendar-v2": 9 kort och "Visa fler". Sitevision-läget läste bara
-        // korten (4 event i fönstret, ingen lokal). Hela listan (50) kommer i ETT anrop,
-        // /more?length=500, och adresserna tas ur det svaret; datum och plats ur
-        // detaljsidans rad. Ger 29 i fönstret med lokal, samma adresser som förut.
-        // FÄLLA: datumraden saknar årtal, så ett pågående intervall ("3 okt–17 jan")
-        // tolkas som nästa år: låt windowDays stå på 30. Datumet i adressen är
-        // publiceringsdagen. Riktig lösning: ett sitevision-läge för /more (se #300).
-        engine: 'sitemap' as const,
+        // 28/11 (#300): sitevision-läget läste bara de 9 kort som sidan ritar (4
+        // event i fönstret, ingen lokal). webstepApi läser alla 47 poster i ett
+        // anrop: 27 i 30-dagarsfönstret med lokal och klockslag, samma adresser som
+        // förut. Ersätter mellanlösningen över detaljsidorna, som tappade pågående
+        // intervall utan årtal.
+        // Websteps ws-event-calendar-v2: 9 kort och "Visa fler". Hela listan (50 poster) kommer
+        // i ETT anrop, /more?length=500, med dag, klockslag, plats och bild per post.
+        // Datumet i adressen är publiceringsdagen: sätt aldrig urlDateRegex.
+        engine: 'sitevision' as const,
         config: {
-            sitemapUrl: 'https://visitlaholm.se/appresource/4.58e0ed1f18bfae8ae2b2cfa1/12.6e8488f818ecba3c53325ad2/more?length=500&fromDate=&toDate=&freeTextSearch=&forResident=&svAjaxReqParam=ajax',
-            isJsonCatalog: true,
-            urlPatterns: [/^https:\/\/visitlaholm\.se\/evenemang\/evenemangskalender\/evenemang\/[^/?#]+$/i],
+            urls: ['https://visitlaholm.se/evenemang/evenemangskalender'],
             defaultCity: 'Laholm',
-            maxUrls: 300,
-            detailDateSelector: '#Platsdatumochtid + p',
-            detailDateRangeStart: true,
-            detailPlaceRegex: { venue: /id="Platsdatumochtid">(?:<!--[^>]*-->)?<\/div>\s*<p[^>]*>\s*([^<]+?)\s*<br/ },
+            webstepApi: { pageId: '4.58e0ed1f18bfae8ae2b2cfa1', portletId: '12.6e8488f818ecba3c53325ad2', route: 'more', query: 'length=500&fromDate=&toDate=&freeTextSearch=&forResident=&svAjaxReqParam=ajax' },
         },
         updateFrequency: 'every-3d' as const,
         status: 'experimental' as const,
@@ -599,7 +594,7 @@ export const SNOWBALL_SOURCES: Source[] = [
             rawEventCount: 8,
         },
         notes: 'web-snöboll 2026-08-23: sitevision-cal, smoke 8 event ok. Manuell kandidatlista (stads-svep).',
-        lastVerified: '2026-08-23',
+        lastVerified: '2026-11-28',
     },
     {
         id: 'sb-visitkumla-se',

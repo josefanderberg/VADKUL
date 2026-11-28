@@ -9279,6 +9279,46 @@ export const SOURCES: Source[] = [
         lastVerified: '2026-11-28',
         discovery: { method: 'manual', probeUrl: 'https://start.stockholm/aktuellt/?t=event&sida=1', date: '2026-11-28', rawEventCount: 405 },
     },
+    {
+        id: 'solna-stad',
+        hostName: 'Solna Stad',
+        region: 'solna',
+        // Websteps ws-event-calendar: 5 kort i sidan, resten bakom "Visa fler". Hela kalendern
+        // kommer i ett anrop (/more, kumulativ). Posterna har ingen egen adress och fälls ut på
+        // listsidan, så adressen byggs som <listsidan>#<slug>-<dag>.
+        engine: 'sitevision',
+        config: {
+            urls: ['https://www.solna.se/uppleva--gora/evenemang'],
+            defaultCity: 'Solna',
+            webstepApi: { pageId: '4.1a9e7def18d82bc32d23ebd2', portletId: '12.1a9e7def18d82bc32d23ebdc', route: 'more', query: 'length=200&name=' },
+            dropMunicipalMeetings: true,
+        },
+        updateFrequency: 'every-3d',
+        status: 'experimental',
+        notes: '28/11 (#301): stadens kalender (vi läste bara biblioteket). 25 poster, 23 event i 30-dagarsfönstret, lokal på 22 och klockslag på alla.',
+        lastVerified: '2026-11-28',
+        discovery: { method: 'probe-xhr', probeUrl: 'https://www.solna.se/appresource/4.1a9e7def18d82bc32d23ebd2/12.1a9e7def18d82bc32d23ebdc/more?length=200&name=', date: '2026-11-28', rawEventCount: 25 },
+    },
+    {
+        id: 'bastad-kommun',
+        hostName: 'Båstads Kommun',
+        region: 'bastad',
+        // Kommunens egen kalender på bastad.se (källan `bastad` läser bastad.com, en annan
+        // kalender). Websteps webstep-event-calendar: 12 kort i sidan, hela listan i /filter.
+        // Detaljsidorna bär inget eventdatum, bara "Senast uppdaterad".
+        engine: 'sitevision',
+        config: {
+            urls: ['https://www.bastad.se/uppleva-och-gora/evenemang.html'],
+            defaultCity: 'Båstad',
+            webstepApi: { pageId: '4.4583d8ee18a7517cf6a14acc', portletId: '12.3ce5848118e1912311246a50', route: 'filter' },
+            dropMunicipalMeetings: true,
+        },
+        updateFrequency: 'every-3d',
+        status: 'experimental',
+        notes: '28/11 (#301): kommunens kalender på bastad.se. 28 poster, 23 event i 30-dagarsfönstret, lokal och klockslag på alla.',
+        lastVerified: '2026-11-28',
+        discovery: { method: 'probe-xhr', probeUrl: 'https://www.bastad.se/appresource/4.4583d8ee18a7517cf6a14acc/12.3ce5848118e1912311246a50/filter', date: '2026-11-28', rawEventCount: 28 },
+    },
 ];
 
 /**

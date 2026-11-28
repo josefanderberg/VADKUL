@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     parseSoleilDate, mapSoleilItem, parseRestAppDate, mapRestAppHit, pickCityFromVenue, cleanCardTitle, mapPageApiItem, mapEventServiceItem, isMunicipalMeeting,
     parseSearchAppDate, mapSearchAppHit, parseSearchAppDetail, bodyDescFromHtml, organizerFromRestAppHtml,
-    mapCalendarListItem,
+    mapCalendarListItem, mapWebstepArticle,
 } from './sitevision';
 
 describe('parseSoleilDate', () => {
@@ -763,5 +763,49 @@ describe('mapSearchAppHit — Jönköpings fältnamn (volunteer-list)', () => {
         expect(ev.startDate).toEqual(WIN);
         expect(ev.hasSpecificTime).toBeUndefined();
         expect(ev.venueName).toBe('Stadsbiblioteket Jönköping');
+    });
+});
+
+// Websteps kalenderappar (28/11 2026, #300): Solna, Båstad, Laholm.
+describe('mapWebstepArticle', () => {
+    it('Solna: ingen egen adress, byggs av listsidan + titel + dag; lokal tid utan zon', () => {
+        const ev = mapWebstepArticle({
+            title: 'Öppna guidningar i Gamla Filmstaden', ingress: 'Guidningar varje söndag klockan 14.00.',
+            start: '2026-11-29T14:00:00', end: '2026-11-29T15:00:00', place: 'Gamla Filmstaden',
+        }, 'https://www.solna.se/uppleva--gora/evenemang', 'Solna')!;
+        expect(ev.url).toBe('https://www.solna.se/uppleva--gora/evenemang#oppna-guidningar-i-gamla-filmstaden-2026-11-29');
+        expect(ev.startDate).toEqual(new Date(2026, 10, 29, 14, 0));
+        expect(ev.endDate).toEqual(new Date(2026, 10, 29, 15, 0));
+        expect(ev.hasSpecificTime).toBe(true);
+        expect(ev.venueName).toBe('Gamla Filmstaden');
+        expect(ev.description).toBe('Guidningar varje söndag klockan 14.00.');
+    });
+
+    it('Båstad: dagen ur startDate (JS-datumsträng), klockslaget ur startTime, bild ur <img>', () => {
+        const ev = mapWebstepArticle({
+            title: 'Språkkafé', url: '/uppleva-och-gora/evenemang/evenemang/2026-09-01-sprakkafe.html',
+            startDate: 'Tue Dec 01 2026 14:30:00 GMT+0100 (CET)', endDate: '2026-12-01', startTime: '12:30', endTime: '14:00',
+            place: 'Båstads bibliotek', image: '<img src="/images/200.x/sprak.webp" loading="lazy" alt="x" class="sv-noborder">',
+        }, 'https://www.bastad.se/uppleva-och-gora/evenemang.html', 'Båstad')!;
+        expect(ev.startDate).toEqual(new Date(2026, 11, 1, 12, 30));
+        expect(ev.endDate).toEqual(new Date(2026, 11, 1, 14, 0));
+        expect(ev.url).toBe('https://www.bastad.se/uppleva-och-gora/evenemang/evenemang/2026-09-01-sprakkafe.html');
+        expect(ev.imageUrl).toBe('https://www.bastad.se/images/200.x/sprak.webp');
+    });
+
+    it('Laholm: dag utan klocka + startTime; tomt startTime ger heldag', () => {
+        const base = 'https://visitlaholm.se/evenemang/evenemangskalender';
+        const ev = mapWebstepArticle({ title: 'Lucia i Höks', url: '/evenemang/evenemangskalender/evenemang/2026-11-19-lucia-i-hoks',
+            startDate: '2026-12-11', endDate: '2026-12-11', startTime: '18:00', endTime: null, place: 'Ränneslövs kyrka' }, base, 'Laholm')!;
+        expect(ev.startDate).toEqual(new Date(2026, 11, 11, 18, 0));
+        expect(ev.venueName).toBe('Ränneslövs kyrka');
+        const allDay = mapWebstepArticle({ title: 'Utställning', url: '/x/utstallning', startDate: '2026-12-11', endDate: '2026-12-20', startTime: null }, base, 'Laholm')!;
+        expect(allDay.hasSpecificTime).toBeUndefined();
+        expect(allDay.endDate).toEqual(new Date(2026, 11, 20, 23, 59));
+    });
+
+    it('utan titel eller datum: null', () => {
+        expect(mapWebstepArticle({ title: '', startDate: '2026-12-11' }, 'https://x.se/k', 'X')).toBeNull();
+        expect(mapWebstepArticle({ title: 'Något' }, 'https://x.se/k', 'X')).toBeNull();
     });
 });

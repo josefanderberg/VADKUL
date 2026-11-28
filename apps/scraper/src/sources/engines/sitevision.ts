@@ -210,6 +210,25 @@ export interface SiteVisionConfig {
      * Vansbro"), `startDate` är ISO med offset.
      */
     eventServiceApi?: { paths: string };
+    /**
+     * Websteps kalenderappar (ws-event-calendar, webstep-event-calendar;
+     * 28/11 2026, #300). Sidan ritar 5 till 12 kort och resten kommer med
+     * "Visa fler", men hela listan finns bakom en route:
+     *   GET <origin>/appresource/<pageId>/<portletId>/<route>[?<query>]
+     *   → { articles: [{ title, url?, startDate | start, endDate | end,
+     *                     startTime?, endTime?, place, ingress?, content?, image? }] }
+     *
+     *   solna.se      route 'more',   query 'length=200&name='  (KUMULATIV: length+5 poster)
+     *   visitlaholm   route 'more',   query 'length=500&fromDate=&toDate=&freeTextSearch=&forResident=&svAjaxReqParam=ajax'
+     *   bastad.se     route 'filter', ingen query (allt i ett svar)
+     *
+     * FÄLLOR: dagen tas ur startDate/start men klockslaget ur startTime när
+     * fältet finns. För återkommande event stämmer inte klockan i startDate
+     * (Båstads Språkkafé 14:30 mot startTime 12:30; Laholm ger UTC). Solnas
+     * poster saknar egen adress och fälls ut på listsidan: adressen byggs som
+     * <listsidan>#<slug>-<dag>. `image` kan vara en hel <img>-tagg.
+     */
+    webstepApi?: { pageId: string; portletId: string; route: 'more' | 'filter'; query?: string };
 }
 
 /**
@@ -1544,6 +1563,114 @@ async function backfillDetails(
     }
 }
 
+interface WebstepArticle {
+    title?: string;
+    url?: string | null;
+    startDate?: string | null;
+    start?: string | null;
+    endDate?: string | null;
+    end?: string | null;
+    startTime?: string | null;
+    endTime?: string | null;
+    place?: string | null;
+    ingress?: string | null;
+    content?: string | null;
+    image?: string | null;
+}
+
+/** "2026-12-11", "2026-11-29T14:00:00", ISO med zon eller JS-datumsträng → Date + om värdet bar en dag utan klocka. */
+function webstepMoment(raw: string | null | undefined): { at: Date; dateOnly: boolean } | null {
+    const v = (raw || '').trim();
+    if (!v) return null;
+    const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    if (day) return { at: new Date(+day[1], +day[2] - 1, +day[3]), dateOnly: true };
+    const at = new Date(v.replace(/\s*\([^)]*\)\s*$/, ''));   // "… GMT+0100 (CET)"
+    return isNaN(at.getTime()) ? null : { at, dateOnly: false };
+}
+
+/** Mappa en Webstep-post → RawEvent. Exporterad för test. */
+export function mapWebstepArticle(
+    a: WebstepArticle,
+    listUrl: string,
+    defaultCity: string | undefined,
+): RawEvent | null {
+    const title = decodeHtmlEntities(a.title ?? '').replace(/\s+/g, ' ').trim();
+    const startRaw = webstepMoment(a.startDate ?? a.start);
+    if (!title || !startRaw) return null;
+
+    // Dagen ur startDate/start, klockslaget ur startTime när fältet finns.
+    const start = new Date(startRaw.at.getFullYear(), startRaw.at.getMonth(), startRaw.at.getDate());
+    const hasTimeField = a.startTime !== undefined;
+    const clock = hasTimeField ? parseClock(a.startTime ?? undefined)
+        : startRaw.dateOnly ? null
+            : parseClock(`${startRaw.at.getHours()}:${String(startRaw.at.getMinutes()).padStart(2, '0')}`);
+    if (clock) start.setHours(clock.hh, clock.mi, 0, 0);
+
+    let end: Date | undefined;
+    const endRaw = webstepMoment(a.endDate ?? a.end);
+    if (endRaw) {
+        end = new Date(endRaw.at.getFullYear(), endRaw.at.getMonth(), endRaw.at.getDate());
+        const endClock = a.endTime !== undefined ? parseClock(a.endTime ?? undefined)
+            : endRaw.dateOnly ? null
+                : parseClock(`${endRaw.at.getHours()}:${String(endRaw.at.getMinutes()).padStart(2, '0')}`);
+        if (endClock) end.setHours(endClock.hh, endClock.mi, 0, 0); else end.setHours(23, 59, 0, 0);
+    }
+
+    const p = (n: number): string => String(n).padStart(2, '0');
+    const day = `${start.getFullYear()}-${p(start.getMonth() + 1)}-${p(start.getDate())}`;
+    const slug = title.toLowerCase().replace(/[åä]/g, 'a').replace(/ö/g, 'o').replace(/é/g, 'e')
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+    const eventUrl = a.url ? makeAbsoluteUrl(a.url, listUrl) : `${listUrl.split('#')[0]}#${slug}-${day}`;
+    if (!eventUrl) return null;
+
+    const imgSrc = /<img[^>]+src="([^"]+)"/i.exec(a.image ?? '')?.[1] ?? (a.image && !a.image.includes('<') ? a.image : undefined);
+    const text = (a.ingress ?? '').trim()
+        || decodeHtmlEntities((a.content ?? '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+    return {
+        title,
+        startDate: start,
+        endDate: end && end > start ? end : undefined,
+        url: eventUrl,
+        venueName: a.place?.trim() || undefined,
+        city: defaultCity,
+        description: text ? truncateAtBoundary(text, DEFAULT_DESCRIPTION_MAX) : undefined,
+        imageUrl: imgSrc ? makeAbsoluteUrl(decodeHtmlEntities(imgSrc), listUrl) : undefined,
+        hasSpecificTime: clock ? true : undefined,
+    };
+}
+
+/** Websteps kalenderappar: hela listan i ETT anrop. */
+async function scrapeWebstepApi(
+    config: SiteVisionConfig,
+    ctx: EngineContext,
+): Promise<RawEvent[]> {
+    const base = config.urls[0];
+    const origin = new URL(base).origin;
+    const { pageId, portletId, route, query } = config.webstepApi!;
+    const url = `${origin}/appresource/${pageId}/${portletId}/${route}${query ? `?${query}` : ''}`;
+    const body = await fetchHtml(url, config, { 'X-Requested-With': 'XMLHttpRequest' });
+    if (!body) throw new Error(`Websteps /${route} svarade inte: ${url}`);
+    let data: { articles?: WebstepArticle[]; totalNrArticles?: number; allArticles?: number };
+    try { data = JSON.parse(body); } catch { throw new Error(`Websteps /${route} gav icke-JSON`); }
+
+    const articles = data.articles ?? [];
+    const events: RawEvent[] = [];
+    const seen = new Set<string>();
+    for (const a of articles) {
+        const ev = mapWebstepArticle(a, base, config.defaultCity);
+        if (!ev || seen.has(ev.url)) continue;
+        if (config.dropMunicipalMeetings && isMunicipalMeeting(ev.title, ev.url)) continue;
+        seen.add(ev.url);
+        events.push(ev);
+    }
+    const total = data.totalNrArticles ?? data.allArticles;
+    ctx.log(`Webstep /${route}: ${articles.length} poster${typeof total === 'number' ? ` (totalt ${total})` : ''} → ${events.length} event`);
+    if (articles.length > 0 && events.length === 0) ctx.warn?.(`Webstep /${route}: ${articles.length} poster lästa men ingen gick att tolka`);
+    // Någon enstaka post kan saknas (opublicerad, passerad); larma när det är mer än var tionde.
+    else if (typeof total === 'number' && articles.length < total * 0.9) ctx.warn?.(`Webstep /${route}: läste ${articles.length} av ${total} poster`);
+    return events;
+}
+
 export const sitevisionEngine = async (
     config: SiteVisionConfig,
     ctx: EngineContext,
@@ -1560,7 +1687,8 @@ export const sitevisionEngine = async (
                             : config.pageApi ? scrapePageApi
                                 : config.calendarListApi ? scrapeCalendarListApi
                                 : config.eventServiceApi ? scrapeEventServiceApi
-                                    : null;
+                                    : config.webstepApi ? scrapeWebstepApi
+                                        : null;
     if (apiScraper) {
         const apiEvents = await apiScraper(config, ctx);
         await backfillDetails(apiEvents, config, ctx);
