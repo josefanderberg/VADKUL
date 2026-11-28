@@ -4,7 +4,7 @@
  * ur riktiga Tickster-detaljsidor (probade 2026-07-02).
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement } from './sitemap';
+import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement } from './sitemap';
 import type { RawEvent } from '../types';
 import { SOURCES } from '../registry';
 import { placeFromDetailHtml } from './wp-rest';
@@ -1018,6 +1018,18 @@ describe('datumminnet', () => {
     const at = (url: string, iso?: string) => ({ url, lastmod: iso ? new Date(iso) : undefined });
     const TODAY = '2026-11-28';
     const WINDOW_END = '2026-12-28';
+
+    it('dateMemoryIgnoresLastmod: ett nyare lastmod släpper inte fram sidan (Helsingborg skriver om alla varje timme)', () => {
+        const mem = { [A]: { d: '2026-11-20', s: '2026-11-21', m: '2026-11-21T10:20:00.000Z' } };
+        const touched = at(A, '2026-11-28T13:20:19Z');
+        expect(rememberedOutside(touched, mem, TODAY, WINDOW_END)).toBeNull();
+        expect(rememberedOutside(touched, mem, TODAY, WINDOW_END, true)).toBe('past');
+    });
+
+    it('utcPartsAsLocal: 13:00 märkt UTC blir 13:00 lokal tid', () => {
+        const d = utcPartsAsLocal(new Date('2026-11-28T13:00:00+00:00'));
+        expect(d).toEqual(new Date(2026, 10, 28, 13, 0));
+    });
 
     it('hoppar över en sida vars event har passerat', () => {
         const mem = { [A]: { d: '2026-03-14', s: '2026-11-21', m: '' } };

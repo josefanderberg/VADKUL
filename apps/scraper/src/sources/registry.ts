@@ -1538,10 +1538,42 @@ export const SOURCES: Source[] = [
         // Läker de kända eventen efter platsfixen 14/11.
         contentSweep: '2026-11-14',
         updateFrequency: 'daily',
-        notes: 'Probe 2026-06: 369 events. wp/v2 + content-parser + _embed (image + terms). '
+        disabled: true,
+        notes: 'AVSTÄNGD 28/11 2026 (#300) — ERSATT av `helsingborg-event` (sitemap + JSON-LD, samma adresser). '
+            + 'Probe 2026-06: 369 events. wp/v2 + content-parser + _embed (image + terms). '
             + '14/11: plats ur detaljsidan (detailPlace), med detailDateFallback: false så de ~450 av 1 000 poster som saknar datum i '
             + 'API-texten inte hämtas varje natt. De posterna har riktigt datum i sidans JSON-LD ("startDate"): en detailDateRegex mot '
             + 'den skulle kunna ge upp till ~450 event till (ej gjort: ändrar urvalet, och kräver ett sätt att minnas passerade poster).',
+    },
+    {
+        id: 'helsingborg-event',
+        hostName: 'Helsingborgs Stad',
+        region: 'helsingborg',
+        // 28/11 (#300): ersätter wp-rest-posten `helsingborg`, som hoppade över de
+        // ~450 poster som saknar datum i API-texten (53 event i fönstret mot Runt
+        // knutens 151). Sitemapen bär alla 892 /event/-sidor och varje sida har
+        // JSON-LD med startDate (nästa tillfälle), eventSchedule, lokal, adress och
+        // koordinater. Samma adresser som wp-rest-posten sparade.
+        // Två fällor, båda med eget val i motorn:
+        //  - JSON-LD-tiden är lokal tid märkt UTC ("13:00:00+00:00" för ett event
+        //    kl 13 enligt sidan): jsonLdUtcIsLocal.
+        //  - Municipios import skriver om ALLA eventsidor varje timme, så lastmod
+        //    släppte fram varje passerad sida varje körning: dateMemoryIgnoresLastmod.
+        // Provkört 80 sidor: 70 event, 52 i fönstret, klockslag på alla, lokal på 44.
+        // De första körningarna går igenom arkivet med maxUrls i taget; datumminnet
+        // lär sig sedan passerade och avlägsna sidor.
+        engine: 'sitemap',
+        config: {
+            sitemapUrl: 'https://helsingborg.se/sitemap.xml',
+            urlPatterns: [/^https:\/\/helsingborg\.se\/event\/[^/]+\/$/],
+            defaultCity: 'Helsingborg',
+            dateMemoryIgnoresLastmod: true,
+            jsonLdUtcIsLocal: true,
+            maxUrls: 300,
+        },
+        updateFrequency: 'daily',
+        lastVerified: '2026-11-28',
+        discovery: { method: 'probe-sitemap', probeUrl: 'https://helsingborg.se/sitemap.xml', date: '2026-11-28', rawEventCount: 892 },
     },
     {
         id: 'dunkers-kulturhus',

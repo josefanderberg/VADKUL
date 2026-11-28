@@ -166,6 +166,20 @@ export interface SitemapConfig {
      * 28/9: `/sv/evenemang/x/` → `www.…/evenemang/x/`.
      */
     canonicalUrl?: [RegExp, string];
+    /**
+     * Datumminnet bortser från lastmod (helsingborg.se 28/11 2026). Municipios
+     * eventimport skriver om ALLA eventsidor varje timme, så lastmod är alltid
+     * nyare än minnet och varje passerad sida hämtades igen. Ett flyttat datum
+     * fångas ändå: framtida sidor provas om var FUTURE_RECHECK_DAYS dag, passerade
+     * efter PAST_RETRY_DAYS.
+     */
+    dateMemoryIgnoresLastmod?: boolean;
+    /**
+     * JSON-LD-tiden är lokal tid fast den är märkt UTC (helsingborg.se 28/11 2026):
+     * "startDate":"2026-11-28T13:00:00+00:00" för ett event som sidan själv säger
+     * börjar 13:00. Med flaggan läses klockslaget som svensk tid.
+     */
+    jsonLdUtcIsLocal?: boolean;
     /** CSS-selektor för detaljsidans eget platsfält (venue) när sidan saknar
      *  location-markup — t.ex. `.info-container p` ("Plats: Konsertsalen"). */
     detailVenueSelector?: string;
@@ -889,12 +903,23 @@ function loadDates(cfg: SitemapConfig): DateMemory {
  * Ska sidan hoppas över? 'past' = eventet har passerat, 'future' = det ligger
  * bortom fönstret, null = läs den. Ren funktion.
  */
+/** Sidans JSON-LD har ett startDate märkt UTC ("…T13:00:00+00:00" eller "…Z"). */
+const JSON_LD_UTC_START = /"startDate"\s*:\s*"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:\+00:?00|Z)"/;
+
+/** Läs en tidpunkts UTC-klocka som lokal tid: 13:00Z → 13:00 svensk tid. Exporterad för test. */
+export function utcPartsAsLocal(d: Date): Date {
+    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds());
+}
+
 export function rememberedOutside(
     entry: SitemapEntry, mem: DateMemory, today: string, windowEnd: string,
+    ignoreLastmod = false,
 ): 'past' | 'future' | null {
     const seen = mem[entry.url];
     if (!seen) return null;
-    if ((entry.lastmod?.toISOString() ?? '') > seen.m) return null;   // sidan har ändrats sedan dess
+    // Sidan har ändrats sedan dess. Gäller inte sajter som skriver om lastmod på
+    // alla sidor varje timme (dateMemoryIgnoresLastmod, Helsingborg 28/11).
+    if (!ignoreLastmod && (entry.lastmod?.toISOString() ?? '') > seen.m) return null;
     const age = daysBetween(seen.s, today);
     if (seen.d < today) return age < PAST_RETRY_DAYS ? 'past' : null;
     if (seen.d >= windowEnd) return age < FUTURE_RECHECK_DAYS ? 'future' : null;
@@ -1166,7 +1191,7 @@ async function discoverEntries(cfg: SitemapConfig, ctx: EngineContext): Promise<
     let skippedPast = 0;
     let skippedFuture = 0;
     const due = live.filter(e => {
-        const why = rememberedOutside(e, dates, today, windowEndDay);
+        const why = rememberedOutside(e, dates, today, windowEndDay, !!cfg.dateMemoryIgnoresLastmod);
         if (why === 'past') skippedPast++;
         else if (why === 'future') skippedFuture++;
         return !why;
@@ -1986,6 +2011,10 @@ export const sitemapEngine = async (
             const ev = extractFromHtml(html, entry.url, config.defaultCity, own?.date ?? entry.catalogDate);
             if (!ev) { noEvent++; events.push(null); continue; }
             ev.url = key;
+            if (config.jsonLdUtcIsLocal && JSON_LD_UTC_START.test(html)) {
+                ev.startDate = utcPartsAsLocal(ev.startDate);
+                if (ev.endDate) ev.endDate = utcPartsAsLocal(ev.endDate);
+            }
             if (own) {
                 ev.startDate = own.date;
                 ev.hasSpecificTime = own.hasTime;
