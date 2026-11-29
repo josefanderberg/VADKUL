@@ -121,3 +121,22 @@ describe('anchorYearlessRange — intervall utan årtal får år (#300)', () => 
         expect(rangeEndDate('15 december 2026')).toBeNull();
     });
 });
+
+// Destination Uppsala 28/11 2026: sidornas månadsväljare "november 2026 | december 2026"
+// lästes som "26 december 2026", och 161 event hamnade på 26/12.
+describe('findFirstDateInText — dagen får inte vara slutet av ett årtal', () => {
+    const now = new Date(2026, 10, 28, 12, 0);
+    it('månadsväljaren ger inget datum', () => {
+        expect(findFirstDateInText('Välj månad november 2026 december 2026 januari 2027 februari 2027', now)).toBeNull();
+    });
+    it('ett riktigt datum efter väljaren vinner', () => {
+        const d = findFirstDateInText('Välj månad november 2026 december 2026 · Datum: 5 december 2026 kl 19:00', now)!;
+        expect(d.getMonth()).toBe(11);
+        expect(d.getDate()).toBe(5);
+        expect(d.getHours()).toBe(19);
+    });
+    it('vanliga datum med och utan år tolkas som förut', () => {
+        expect(findFirstDateInText('lördag 12 december', now)!.getDate()).toBe(12);
+        expect(findFirstDateInText('12 december 2026', now)!.getDate()).toBe(12);
+    });
+});

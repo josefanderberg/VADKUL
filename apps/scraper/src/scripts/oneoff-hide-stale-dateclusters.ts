@@ -28,6 +28,7 @@
  *                        passerade filmer datumet 2026-10-14.
  *
  * Påfyllt 1/11 (sb-jazzimalmo-com 23/11, wisby-strand 26/11 — se CLUSTERS).
+ * Påfyllt 29/11 (destination-uppsala 26/12 — se CLUSTERS).
  *
  * Klusterdagar som redan passerat hoppas över (kartan visar dem inte, och
  * dagens riktiga event ska inte döljas).
@@ -61,6 +62,12 @@ const CLUSTERS: { sourceId: string; hostName: string; badDay: string; configOver
     // Strand — eventlistan FÖRE artikeln gav 32 av 33 event första kortets dag.
     { sourceId: 'sb-jazzimalmo-com', hostName: 'Jazzimalmo', badDay: '2026-11-23' },
     { sourceId: 'wisby-strand', hostName: 'Wisby Strand', badDay: '2026-11-26' },
+    // 29/11 2026: Destination Uppsalas nya månadsväljare ("november 2026 december
+    // 2026") lästes som "26 december 2026": 161 synliga event på 26/12. Rättat i
+    // swedishDate (dagen får inte vara slutet av ett årtal). maxUrls över
+    // sitemapens ~1 520 eventsidor; kör med SCRAPE_FORCE_REFRESH=1 så att
+    // datumminnet inte hoppar över sidor som då skulle räknas som borta.
+    { sourceId: 'destination-uppsala', hostName: 'Destination Uppsala', badDay: '2026-12-26', configOverride: { maxUrls: 1700 } },
 ];
 
 const norm = (u: string) => u.replace(/\/+$/, '');

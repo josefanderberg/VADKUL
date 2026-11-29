@@ -114,7 +114,7 @@ export function parseSwedishDate(dateStr: string, now: Date = new Date()): Date 
 
     // "(weekday)? DD month (YYYY)? (kl)? HH:MM"
     const re = new RegExp(
-        `(?:${WEEKDAY_PATTERN})?\\s*(\\d{1,2})\\s+(${MONTH_PATTERN})(?:,?\\s+(\\d{4}))?(?:[\\s,]+(?:kl\\.?\\s*|·\\s*)?(\\d{1,2})[:.](\\d{2}))?`,
+        `(?:${WEEKDAY_PATTERN})?\\s*(?<!\\d)(\\d{1,2})\\s+(${MONTH_PATTERN})(?:,?\\s+(\\d{4}))?(?:[\\s,]+(?:kl\\.?\\s*|·\\s*)?(\\d{1,2})[:.](\\d{2}))?`,
     );
     const m = s.match(re);
     if (m) {
@@ -229,9 +229,11 @@ export function findFirstDateInText(text: string, now: Date = new Date()): Date 
         if (d) pushDated(d);
     }
 
-    // 2. "DD MONTH YYYY [HH:MM]"
+    // 2. "DD MONTH YYYY [HH:MM]". Dagen får inte vara slutet av ett tal: en
+    //    månadsväljare "november 2026 december 2026" gav annars "26 december 2026"
+    //    (Destination Uppsala 28/11 2026: 161 event på 26/12).
     const yearRe = new RegExp(
-        `(\\d{1,2})\\s+(${MONTH_PATTERN}),?\\s+(\\d{4})(?:[\\s,]+(?:kl\\.?\\s*)?(\\d{1,2})[:.](\\d{2}))?`,
+        `(?<!\\d)(\\d{1,2})\\s+(${MONTH_PATTERN}),?\\s+(\\d{4})(?:[\\s,]+(?:kl\\.?\\s*)?(\\d{1,2})[:.](\\d{2}))?`,
         'g',
     );
     let y: RegExpExecArray | null;
@@ -272,7 +274,7 @@ export function findFirstDateInText(text: string, now: Date = new Date()): Date 
     // kandidaten om ingen närliggande årgång stämmer — ett event på fel dag är
     // värre än ett event mindre. Saknas veckodag är beteendet oförändrat.
     const noYearRe = new RegExp(
-        `(?:(${WEEKDAY_PATTERN})(?:en)?\\s+(?:den\\s+)?)?(\\d{1,2})\\s+(${MONTH_PATTERN})(?:[\\s,]+(?:kl\\.?\\s*)?(\\d{1,2})[:.](\\d{2}))?`,
+        `(?:(${WEEKDAY_PATTERN})(?:en)?\\s+(?:den\\s+)?)?(?<!\\d)(\\d{1,2})\\s+(${MONTH_PATTERN})(?:[\\s,]+(?:kl\\.?\\s*)?(\\d{1,2})[:.](\\d{2}))?`,
         'g',
     );
     let n: RegExpExecArray | null;
