@@ -759,6 +759,9 @@ export function firstWordPlaceQuery(cleaned: string, city: string): string | nul
     if (words.length < 2) return null;
     const w = words[0].replace(/[^\p{L}\-]/gu, '');
     if (w.length < 4 || FIRST_WORD_STOP.test(w)) return null;
+    // Studentnationer heter efter en ort men ligger i Uppsala och Lund:
+    // "Kalmar nation, Uppsala" gav Kalmar, 360 km fel (23 event, #298).
+    if (/\bnation(?:en|s)?$/i.test(head)) return null;
     // Stadens eget namn — även i genitiv ("Linköpings huvudbibliotek") — är
     // ingen by: tätortsuppslaget gav stadscentroiden märkt som ort-centroid,
     // och 48 Götabibliotek-event låg kvar mitt i stan (2/10).

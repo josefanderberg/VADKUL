@@ -106,6 +106,9 @@ export function deriveExpectedCity(
     for (const src of [locationName, geocodedQuery]) {
         if (!src) continue;
         for (const part of src.split(',').map(s => s.trim()).reverse()) {
+            // Studentnationer heter efter en ort men ligger i Uppsala och Lund:
+            // "Kalmar nation" flyttades till Kalmar, 360 km fel (29/11 2026, #298).
+            if (/\bnation(?:en|s)?$/i.test(part)) continue;
             const hit = findKnownCity(part);
             if (hit) return hit;
         }

@@ -2,6 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { deriveExpectedCity, deriveExpectedCityWithSource, sitsInOwnTown } from './repair-misplaced-geo';
 
 describe('deriveExpectedCity', () => {
+    it('studentnationer är ingen ort (#298: Kalmar nation i Uppsala flyttades till Kalmar)', () => {
+        expect(deriveExpectedCity('Kalmar nation', 'Kalmar nation', 'Kalmar nation, Uppsala')).toBe('Uppsala');
+        expect(deriveExpectedCity('Stockholms nation', 'Stockholms nation', null)).toBeNull();
+    });
+
     it('församlings-mönstret vinner: "kyrka, X församling" → ort', () => {
         expect(deriveExpectedCity('S:t Nikolai kyrka, Halmstads församling', null, null)).toBe('Halmstad');
         expect(deriveExpectedCity('Vasa församlingshem, Göteborgs Vasa församling', null, null)).toBe('Göteborg');

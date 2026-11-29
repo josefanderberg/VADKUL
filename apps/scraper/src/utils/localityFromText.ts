@@ -30,7 +30,7 @@ const MAX_KM = 40;
 const MIN_KM = 1.5;
 
 /** Segment som namnger en församling, ett pastorat eller en förening, inte en plats. */
-const ORG_SEGMENT = /\b(?:församling|pastorat|distrikt|samfällighet|stift|kommun)\s*$|^(?:PRO|SPF(?:\s+Seniorerna)?|Korpen|ABF|SV|Studieförbundet|Studiefrämjandet|Bilda|Sensus|Medborgarskolan|Vuxenskolan|Folkuniversitetet|Röda\s+Korset|Lions|Rotary|Friluftsfrämjandet|Naturskyddsföreningen|Svenska\s+kyrkan)\b/i;
+const ORG_SEGMENT = /\b(?:församling|pastorat|distrikt|samfällighet|stift|kommun|nation(?:en)?)\s*$|^(?:PRO|SPF(?:\s+Seniorerna)?|Korpen|ABF|SV|Studieförbundet|Studiefrämjandet|Bilda|Sensus|Medborgarskolan|Vuxenskolan|Folkuniversitetet|Röda\s+Korset|Lions|Rotary|Friluftsfrämjandet|Naturskyddsföreningen|Svenska\s+kyrkan)\b/i;
 
 /** Tätortsnamn som också är vanliga ord eller lokaldelar. */
 const STOP = new Set(['Centrum', 'Hamnen', 'Torget', 'Parken', 'Kyrkan', 'Skolan', 'Ön', 'Strand', 'Viken', 'Berga', 'Backa', 'Sand']);

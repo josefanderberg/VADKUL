@@ -31,6 +31,8 @@ describe('findLocalityInText', () => {
     it('församlings- och föreningsnamn räknas inte', () => {
         expect(findLocalityInText({ venueName: 'Tungelsta församlingshem, Västerhaninge-Muskö församling' }, 59.1217, 18.1027, idx)).toBeNull();
         expect(findLocalityInText({ venueName: 'PRO Vattholma' }, 59.8586, 17.6389, idx)).toBeNull();
+        // Studentnationen heter efter en ort men ligger i Uppsala.
+        expect(findLocalityInText({ venueName: 'Vattholma nation' }, 59.8586, 17.6389, idx)).toBeNull();
         // Sammansättning med bindestreck: "Uppsala-Vattholma" pekar inte ut någon av dem.
         expect(findLocalityInText({ venueName: 'Uppsala-Vattholma' }, 59.95, 17.0, idx)).toBeNull();
     });
