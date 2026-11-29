@@ -223,6 +223,15 @@ describe('refreshEventTime', () => {
         expect(mockedSetEventTime).toHaveBeenLastCalledWith('https://t.se/e', '2027-01-29T12:00:00.000Z', false);
     });
 
+    it('ett event i dag flyttas inte till en senare dag (Tyresö 29/11 → 24/12)', async () => {
+        const now = new Date('2026-11-29T15:40:00.000Z');
+        mockedGetSqliteEvent.mockReturnValue(row('2026-11-29T10:00:00.000Z', 1));
+        expect(await refreshEventTime('https://t.se/e', new Date('2026-12-24T10:00:00.000Z'), true, now)).toBe(false);
+        // Klockslaget samma dag rättas fortfarande, och i morgon får dagen flyttas.
+        expect(await refreshEventTime('https://t.se/e', new Date('2026-11-29T13:00:00.000Z'), true, now)).toBe(true);
+        expect(await refreshEventTime('https://t.se/e', new Date('2026-12-24T10:00:00.000Z'), true, new Date('2026-11-30T05:00:00.000Z'))).toBe(true);
+    });
+
     it('Firestore får flaggan tillsammans med tiden (annars återställer syncen den)', async () => {
         mockedGetSqliteEvent.mockReturnValue(row('2026-10-13T23:13:00.000Z', 1));   // Uu: 01:13 lokal
         expect(await refreshEventTime('https://t.se/e', new Date('2026-10-14T11:15:00.000Z'), true)).toBe(true);

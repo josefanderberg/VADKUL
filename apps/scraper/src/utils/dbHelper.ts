@@ -104,11 +104,17 @@ export async function getEventFromDb(url: string): Promise<any | null> {
  *    och utan detta låste skyddet ovan fast dem på "kl 00/02" för alltid.
  *  - Flaggan skrivs till Firestore TILLSAMMANS med tiden — annars skriver
  *    nästa sync tillbaka den gamla flaggan i SQLite.
+ *  - Ett event som är I DAG flyttas inte till en senare dag (#298, 29/11 2026).
+ *    Datumtolken hoppar över dagens datum när sidan har ett senare (dagens
+ *    datum är ofta publiceringsdagen), så en omläsning samma dag flyttade
+ *    pågående event till sidans nästa datum: Tyresös julmarknad 29/11 → 24/12,
+ *    Vetlandas → 1/12. Har eventet verkligen flyttats tar nästa dags körning det.
  */
 export async function refreshEventTime(
     url: string,
     newTime: Date,
     newHasSpecificTime: boolean,
+    now: Date = new Date(),
 ): Promise<boolean> {
     const row = getSqliteEvent(url);
     if (!row?.time) return false;
@@ -121,6 +127,8 @@ export async function refreshEventTime(
     if (Math.abs(stored.getTime() - newTime.getTime()) < 60_000) return false;
 
     const sameLocalDay = stored.toLocaleDateString('sv-SE') === newTime.toLocaleDateString('sv-SE');
+    const today = now.toLocaleDateString('sv-SE');
+    if (stored.toLocaleDateString('sv-SE') === today && newTime.toLocaleDateString('sv-SE') > today) return false;
     const storedIsMidnight = (stored.getHours() === 0 && stored.getMinutes() === 0)
         || (stored.getUTCHours() === 0 && stored.getUTCMinutes() === 0);
     const storedHasTime = !storedIsMidnight && (row.hasSpecificTime === 1 || row.hasSpecificTime == null);
