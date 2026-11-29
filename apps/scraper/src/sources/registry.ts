@@ -40,6 +40,21 @@ const TICKSTER_TOWNS: Array<{ city: string; region: string; slug?: string }> = [
     { city: 'Skövde', region: 'skovde-tickster' },
     { city: 'Laholm', region: 'laholm-tickster' },
     { city: 'Höör', region: 'hoor-tickster' },
+    // 29/11 (#298): biograferna som säljer via Tickster och saknades mot Runt knuten
+    // (438 av deras 1 025 Tickster-event, mest visningar). Antal på ortssidan 29/11
+    // inom parentes. Älvdalen (2) utelämnad.
+    { city: 'Hudiksvall', region: 'hudiksvall-tickster' },     // 75
+    { city: 'Ystad', region: 'ystad-tickster' },               // 67
+    { city: 'Katrineholm', region: 'katrineholm-tickster' },   // 67
+    { city: 'Strängnäs', region: 'strangnas-tickster' },       // 66
+    { city: 'Söderhamn', region: 'soderhamn-tickster' },       // 63
+    { city: 'Söderköping', region: 'soderkoping-tickster' },   // 51
+    { city: 'Kiruna', region: 'kiruna-tickster' },             // 46
+    { city: 'Vimmerby', region: 'vimmerby-tickster' },         // 28
+    { city: 'Norrtälje', region: 'norrtalje-tickster' },       // 18
+    { city: 'Filipstad', region: 'filipstad-tickster' },       // 17
+    { city: 'Sjöbo', region: 'sjobo-tickster' },               // 14
+    { city: 'Alvesta', region: 'alvesta-tickster' },           // 13
 ];
 
 /**
