@@ -1354,6 +1354,20 @@ function stripRelatedBlocks($: cheerio.CheerioAPI): void {
     });
 }
 
+/**
+ * Sidans etiketterade datum ("Datum: 13 november Tid: 10:00", "När: lördag 5
+ * december"), om det är ett ENSAMT datum. Intervall ("13 nov – 18 dec") och
+ * listor lämnas åt den vanliga tolkningen. Exporterad för test.
+ */
+export function labeledSingleDate(text: string, now: Date = new Date()): Date | null {
+    const flat = text.replace(/\s+/g, ' ');
+    const m = flat.match(/(?:^|[\s>|])(?:Datum|När)\s*:\s*(.{3,60}?)(?=\s+(?:Tid|Klockan|Plats|Pris|Kostnad|Ålder|Arrangör|Målgrupp|Lokal|Adress)\s*:|\s*$)/i);
+    if (!m) return null;
+    const seg = m[1];
+    if (/\d\s*[–—-]\s*\d|[–—]|\btill\b|\boch\b|,\s*\d/i.test(seg)) return null;
+    return findFirstDateInText(seg, now);
+}
+
 /** Är lokalnamnet bara stadens namn ("Göteborg", "Göteborg, Göteborg")? Exporterad för test. */
 export function venueIsJustCity(venue: string, ...cities: (string | undefined)[]): boolean {
     const v = venue.trim().toLowerCase().replace(/\s*,\s*/g, ',');
@@ -1516,7 +1530,11 @@ export function cheerioFallback(html: string, url: string, defaultCity?: string,
             stripChrome(html),
             $('body').text(),
         ].join('\n').slice(0, 8000); // cap för parser-prestanda
-        const parsed = findFirstDateInText(candidateText);
+        // 2a) Etiketterat datum ("Datum: 13 november", "När: …") är sidans eget och
+        //     vinner över löptextens första framtida datum: "Varje helgfri fredag
+        //     fram till 18 december" gav Tekniska museets sex fredagar samma dag
+        //     (29/11 2026, #298). Bara ett ensamt datum, inte ett intervall.
+        const parsed = labeledSingleDate(candidateText) ?? findFirstDateInText(candidateText);
         if (parsed) {
             // Om vi inte hade något strukturerat datum: använd text rakt av.
             // Om det strukturerade var förflutet: föredra text BARA om den ger

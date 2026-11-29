@@ -4,7 +4,7 @@
  * ur riktiga Tickster-detaljsidor (probade 2026-07-02).
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement, pickStartClock, rangeClocks, venueIsJustCity } from './sitemap';
+import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement, pickStartClock, rangeClocks, venueIsJustCity, labeledSingleDate } from './sitemap';
 import type { RawEvent } from '../types';
 import { SOURCES } from '../registry';
 import { placeFromDetailHtml } from './wp-rest';
@@ -1468,5 +1468,23 @@ describe('venueIsJustCity (#298: Bio Roy och Form/Design Center hade staden som 
         expect(venueIsJustCity('malmö', undefined, 'Malmö')).toBe(true);
         expect(venueIsJustCity('Bio Roy', 'Göteborg')).toBe(false);
         expect(venueIsJustCity('Göteborgs konserthus', 'Göteborg')).toBe(false);
+    });
+});
+
+describe('labeledSingleDate (#298: Tekniska museets fredagar)', () => {
+    const NOW = new Date(2026, 10, 29, 16, 0);
+    it('"Datum: 4 december" vinner över "fram till 18 december" i ingressen', () => {
+        const text = 'Varje helgfri fredag fram till 18 december kan föräldralediga upptäcka museet. Praktisk information Datum: 4 december Tid: 10:00-13:00 Plats: Tekniska museet';
+        const d = labeledSingleDate(text, NOW)!;
+        expect([d.getMonth(), d.getDate()]).toEqual([11, 4]);
+    });
+    it('passerat etiketterat datum stannar i det förflutna (eventet har varit)', () => {
+        const d = labeledSingleDate('Datum: 13 november Tid: 10:00-13:00', NOW)!;
+        expect([d.getFullYear(), d.getMonth(), d.getDate()]).toEqual([2026, 10, 13]);
+    });
+    it('intervall och listor lämnas åt den vanliga tolkningen', () => {
+        expect(labeledSingleDate('Datum: 13 november – 18 december Tid: 10:00', NOW)).toBeNull();
+        expect(labeledSingleDate('Datum: 4 och 11 december', NOW)).toBeNull();
+        expect(labeledSingleDate('Inget datum här', NOW)).toBeNull();
     });
 });

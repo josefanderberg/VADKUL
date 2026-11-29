@@ -1275,8 +1275,11 @@ export const SOURCES: Source[] = [
         region: 'stockholm',
         engine: 'sitemap',
         config: {
-            sitemapUrl: 'https://www.tekniskamuseet.se/calendar-event-sitemap.xml',
-            urlPatterns: [/\/pa-gang\/[^/]+\/?$/i],
+            // 29/11 2026 (#298): sajten bytte sajtkarta (calendar-event-sitemap.xml
+            // gav 404 sedan 22/11, 0 event tre körningar i rad). Eventen ligger nu
+            // under /event/ i event-sitemap.xml.
+            sitemapUrl: 'https://www.tekniskamuseet.se/event-sitemap.xml',
+            urlPatterns: [/\/event\/[^/]+\/?$/i],
             defaultCity: 'Stockholm',
             // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
             // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
