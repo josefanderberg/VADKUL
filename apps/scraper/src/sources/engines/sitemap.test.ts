@@ -4,7 +4,7 @@
  * ur riktiga Tickster-detaljsidor (probade 2026-07-02).
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement, pickStartClock, rangeClocks } from './sitemap';
+import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement, pickStartClock, rangeClocks, venueIsJustCity } from './sitemap';
 import type { RawEvent } from '../types';
 import { SOURCES } from '../registry';
 import { placeFromDetailHtml } from './wp-rest';
@@ -1458,5 +1458,15 @@ describe('SiteVisions Svelte-mall: slutet i datumelementet (Vetlanda)', () => {
         const ev = extractFromHtml(html, 'https://vetlanda.se/evenemang/2099-11-09-julmarknad', 'Vetlanda')!;
         expect(ev.startDate.getFullYear()).toBe(2099);
         expect([ev.startDate.getMonth(), ev.startDate.getDate(), ev.startDate.getHours(), ev.startDate.getMinutes()]).toEqual([10, 29, 14, 0]);
+    });
+});
+
+describe('venueIsJustCity (#298: Bio Roy och Form/Design Center hade staden som plats)', () => {
+    it('staden, också dubblerad, är ingen lokal', () => {
+        expect(venueIsJustCity('Göteborg', 'Göteborg')).toBe(true);
+        expect(venueIsJustCity('Göteborg, Göteborg', 'Göteborg')).toBe(true);
+        expect(venueIsJustCity('malmö', undefined, 'Malmö')).toBe(true);
+        expect(venueIsJustCity('Bio Roy', 'Göteborg')).toBe(false);
+        expect(venueIsJustCity('Göteborgs konserthus', 'Göteborg')).toBe(false);
     });
 });

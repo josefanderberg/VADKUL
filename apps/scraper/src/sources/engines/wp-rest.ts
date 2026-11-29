@@ -659,7 +659,12 @@ export const wpRestEngine = async (
                 .filter((x): x is RawEvent => !!x);
         // En-venue-sajt: platsen sist, bara där API/detaljsida inte gav någon.
         if (config.defaultVenue) {
-            for (const ev of evs) if (!ev.venueName) ev.venueName = config.defaultVenue;
+            // Också när "platsen" bara är staden (Stora Teatern: "Göteborg", #298).
+            const city = (config.defaultCity || '').trim().toLowerCase();
+            for (const ev of evs) {
+                const v = (ev.venueName || '').trim().toLowerCase();
+                if (!v || (city && (v === city || v === (ev.city || '').trim().toLowerCase()))) ev.venueName = config.defaultVenue;
+            }
         }
         results.push(...evs);
 

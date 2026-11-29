@@ -1350,6 +1350,15 @@ function stripRelatedBlocks($: cheerio.CheerioAPI): void {
     });
 }
 
+/** Är lokalnamnet bara stadens namn ("Göteborg", "Göteborg, Göteborg")? Exporterad för test. */
+export function venueIsJustCity(venue: string, ...cities: (string | undefined)[]): boolean {
+    const v = venue.trim().toLowerCase().replace(/\s*,\s*/g, ',');
+    return cities.some((c) => {
+        const cc = (c || '').trim().toLowerCase();
+        return !!cc && (v === cc || v === `${cc},${cc}`);
+    });
+}
+
 /** Meningen före position `at` (högst 120 tecken), för att läsa vad ett klockslag hör till. */
 function sentenceBefore(text: string, at: number): string {
     const before = text.slice(Math.max(0, at - 120), at);
@@ -2161,7 +2170,10 @@ export const sitemapEngine = async (
                 if (d) ev.description = d;
             }
             if (config.titlePlaces) applyTitlePlaces(ev, config.titlePlaces, config.defaultCity);
-            if (!ev.venueName && config.defaultVenue) ev.venueName = config.defaultVenue;
+            // Sidans "plats" kan vara bara staden ("Göteborg" hos Bio Roy och
+            // Form/Design Center, #298): då är det ingen lokal, och en-venue-
+            // sajtens egen lokal gäller.
+            if (config.defaultVenue && (!ev.venueName || venueIsJustCity(ev.venueName, config.defaultCity, ev.city))) ev.venueName = config.defaultVenue;
             // Plats-endpoint (Kulturbiljetter-mönstret): separat kart-sida bär
             // venue/adress/stad som detaljsidan saknar. Bara vid venue-miss.
             if (config.placeUrlReplace && !ev.venueName && !ev.coords) {

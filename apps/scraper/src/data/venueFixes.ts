@@ -527,6 +527,37 @@ export const VENUE_FIXES: VenueFix[] = [
         note: 'Öresund Cruise Line (Nortic-lokal "Öresund" utan adress), postnummer 261 29 Landskrona — Nortic gav Kinna (17/11, #258)',
         precision: 'gata',
     },
+    // ── Staplarna på stadsmitten (#298, 29/11 2026). Precisionsgranskningen mot
+    // Runt knuten: biograferna nedan stod på Stockholms och Göteborgs mittpunkt
+    // (Nominatim hittar inte namnen). Punkten är gatuadressen (Nominatim),
+    // märkt 'gata'; withinKm så att namnar i andra städer inte dras hit.
+    {
+        names: ['Bio Skandia'],
+        city: 'Stockholm',
+        lat: 59.33545,
+        lng: 18.05995,
+        note: 'Biografen Skandia, Drottninggatan 82, Stockholm — 23 event på stadsmitten (#298)',
+        precision: 'gata',
+        withinKm: 15,
+    },
+    {
+        names: ['Klarabiografen'],
+        city: 'Stockholm',
+        lat: 59.33232,
+        lng: 18.06574,
+        note: 'Klarabiografen i Kulturhuset, Sergels torg 3, Stockholm — på stadsmitten (#298)',
+        precision: 'gata',
+        withinKm: 15,
+    },
+    {
+        names: ['Bio Roy', 'Bio Roy, Kungsportsavenyen 45'],
+        city: 'Göteborg',
+        lat: 57.69783,
+        lng: 11.97816,
+        note: 'Bio Roy, Kungsportsavenyen 45, Göteborg — 18 event på stadsmitten (#298)',
+        precision: 'gata',
+        withinKm: 15,
+    },
 ];
 
 /** Exakt (trim + case-okänslig) matchning av ett locationName mot fixarna. */

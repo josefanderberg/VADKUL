@@ -304,6 +304,9 @@ export const SOURCES: Source[] = [
             sitemapUrl: 'https://www.dramaten.se/sitemap.xml',
             urlPatterns: [/\/repertoar\/[a-z0-9-]{4,}/i],
             defaultCity: 'Stockholm',
+            // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
+            // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
+            defaultVenue: 'Dramaten',
         },
         updateFrequency: 'every-3d',
         status: 'experimental',
@@ -1198,6 +1201,9 @@ export const SOURCES: Source[] = [
             baseUrl: 'https://storateatern.se',
             variant: 'wp-v2',
             defaultCity: 'Göteborg',
+            // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
+            // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
+            defaultVenue: 'Stora Teatern',
             fetchDetailPage: true,
             // 12/10: helsides-skanningen tog "På gång"-hjulets första kort
             // ("15 okt 2026") på passerade föreställningar — 70 av 106 på
@@ -1236,6 +1242,9 @@ export const SOURCES: Source[] = [
             sitemapUrl: 'https://liljevalchs.se/tribe_events-sitemap.xml',
             urlPatterns: [/\/kalender\/[^/]+\/?$/i],
             defaultCity: 'Stockholm',
+            // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
+            // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
+            defaultVenue: 'Liljevalchs konsthall',
         },
         updateFrequency: 'every-3d',
         notes: 'Probe 2026-06-08: Tribe Events Calendar sitemap, svensk text-datum.',
@@ -1269,6 +1278,9 @@ export const SOURCES: Source[] = [
             sitemapUrl: 'https://www.tekniskamuseet.se/calendar-event-sitemap.xml',
             urlPatterns: [/\/pa-gang\/[^/]+\/?$/i],
             defaultCity: 'Stockholm',
+            // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
+            // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
+            defaultVenue: 'Tekniska museet',
         },
         updateFrequency: 'every-3d',
         notes: 'Probe 2026-06-08: calendar-event-sitemap, svensk text-datum.',
@@ -1401,6 +1413,9 @@ export const SOURCES: Source[] = [
             sitemapUrl: 'https://kalmarlansmuseum.se/events-sitemap.xml',
             urlPatterns: [/\/evenemang\/[^/]+\/?$/i],
             defaultCity: 'Kalmar',
+            // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
+            // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
+            defaultVenue: 'Kalmar läns museum',
         },
         // Fokusstad 2026-08-09.
         windowDays: 180,
@@ -1440,6 +1455,9 @@ export const SOURCES: Source[] = [
             // Samma event finns på /en/, /de/ och /da/ — bara svenska.
             urlBlacklist: [/\/(?:en|de|da)\//i],
             defaultCity: 'Kalmar',
+            // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
+            // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
+            defaultVenue: 'Kalmar slott',
             maxUrls: 200,
         },
         windowDays: 180,
@@ -1472,6 +1490,9 @@ export const SOURCES: Source[] = [
             sitemapUrl: 'https://dalarnasmuseum.se/ajde_events-sitemap.xml',
             urlPatterns: [/\/events\/[^/]+\/?$/i],
             defaultCity: 'Falun',
+            // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
+            // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
+            defaultVenue: 'Dalarnas museum',
         },
         updateFrequency: 'every-3d',
         notes: 'Probe 2026-06-08: ajde_events-sitemap.xml, /events/ (länsmuseum).',
@@ -1514,6 +1535,9 @@ export const SOURCES: Source[] = [
             sitemapUrl: 'https://vastmanlandslansmuseum.se/wp-sitemap-posts-evenemang-1.xml',
             urlPatterns: [/\/evenemang\/[^/]+\/?$/i],
             defaultCity: 'Västerås',
+            // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
+            // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
+            defaultVenue: 'Västmanlands läns museum, Karlsgatan 2',
         },
         updateFrequency: 'every-3d',
         notes: 'Probe 2026-06-08: wp-sitemap-posts-evenemang, /evenemang/ (länsmuseum).',
@@ -1578,6 +1602,9 @@ export const SOURCES: Source[] = [
             sitemapUrl: 'https://armemuseum.se/event-sitemap.xml',
             urlPatterns: [/\/event\/[^/]+\/?$/i],
             defaultCity: 'Stockholm',
+            // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
+            // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
+            defaultVenue: 'Armémuseum',
         },
         updateFrequency: 'every-3d',
         notes: 'Probe 2026-06-08: event-sitemap.xml, /event/ (museum).',
@@ -4970,6 +4997,9 @@ export const SOURCES: Source[] = [
             sitemapUrl: 'https://www.rohsska.se/sitemap.xml',
             urlPatterns: [/\/(?:sv\/)?aktivitet(?:er)?\/[^/]+\/?$/i],
             defaultCity: 'Göteborg',
+            // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
+            // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
+            defaultVenue: 'Röhsska museet',
         },
         updateFrequency: 'every-3d',
         notes: 'Probe-venues 2026-06-09: 323 event-URLs (aktivitet-mönster) — museum.',
@@ -5039,6 +5069,9 @@ export const SOURCES: Source[] = [
             sitemapUrl: 'https://www.varldskulturmuseet.se/sv/sitemap.xml',
             urlPatterns: [/\/(?:sv\/)?program\/[^/]+\/?$/i],
             defaultCity: 'Göteborg',
+            // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
+            // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
+            defaultVenue: 'Världskulturmuseet',
         },
         updateFrequency: 'every-3d',
         notes: 'Probe-venues 2026-06-09: 15 event-URLs (program-mönster) — museum.',
@@ -5630,6 +5663,9 @@ export const SOURCES: Source[] = [
             sitemapUrl: 'https://www.tradgarn.se/sitemap.xml',
             urlPatterns: [/\/(?:sv\/)?kalender\/[^/]+\/?$/i],
             defaultCity: 'Göteborg',
+            // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
+            // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
+            defaultVenue: 'Trädgår\'n',
         },
         updateFrequency: 'every-3d',
         status: 'active',
@@ -5661,6 +5697,9 @@ export const SOURCES: Source[] = [
             sitemapUrl: 'https://www.slaktkyrkan.se/wp-sitemap.xml',
             urlPatterns: [/\/(?:sv\/)?kalender\/[^/]+\/?$/i],
             defaultCity: 'Stockholm',
+            // En-venue-sajt (#298, 29/11 2026): eventen stod på stadens mittpunkt med
+            // staden som plats. Lokalen geokodas på egen punkt (kontrollerat).
+            defaultVenue: 'Slaktkyrkan',
         },
         updateFrequency: 'every-3d',
         status: 'active',
