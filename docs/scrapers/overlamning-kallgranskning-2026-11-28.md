@@ -140,8 +140,9 @@ Kvar på listan:
 - Granska nästa natts `🔄 tid uppdaterad` i loggen för sitemap-svepet.
 - 741 synliga kommande event står på 0,0 (ingen plats): U20 SM-slutspel 55, kyrkans församlingar. Syns
   inte på kartan.
-- Korpens företagsserier ("StruSoft – Elof Hansson", 664 av Korpen Stockholms 670) är matcher mellan lag,
-  inte öppna pass. Runt knuten visar inga Korpen-scheman. Fråga till Josef om de ska bort.
+- ~~Korpens seriematcher~~ **BESLUTAT 29/11 (Josef): "behåll bara de öppna passen".** `isLeagueMatch` i
+  Korpen-motorn (inget platsantal, ingen kurs, lag- eller racketsport, "Lag A - Lag B"); 1 156 matcher dolda
+  med `oneoff-hide-korpen-league-matches`. Kvar: 386 öppna pass. Göteborgs mittpunkt 295 → 96 event.
 - Mittpunkterna som är kvar (matchade event utom kyrkan: 31 %): PRO 1 250 av 1 765 och studieförbunden
   (ABF 175/192, SV 99/108, Medborgarskolan 63/65). Utan dem 22 %. PRO-texten har en plats i cirka 380 av
   1 433 mittpunktsevent ("Plats: Stora salen, Seniorcenter, Nygatan 5a", "Var: Gruvan, Grums"), brokigt.

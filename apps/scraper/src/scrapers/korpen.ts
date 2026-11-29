@@ -94,7 +94,32 @@ interface ZoeziWorkout {
     extra_title?: string | null;
     description?: string | null;
     resources?: ZoeziResource[];
+    /** Antal platser. Öppna pass har ett; seriematcher har null. */
+    space?: number | null;
+    courses?: unknown[];
 }
+
+/**
+ * Seriematch mellan två lag, inte ett öppet pass (ägarbeslut 29/11 2026, #298:
+ * "behåll bara de öppna passen"). Korpens serier i innebandy, innefotboll,
+ * bordtennis m.fl. ligger i samma schema: "HAJDUKSON - SWECO RONA",
+ * "K Alliansen  - Noppas PC" (1 142 av 1 462 Korpen-event i 30 dagar). De har
+ * inget platsantal och ingen kurs; öppna pass med bindestreck i namnet
+ * ("Vattenträning … Start V 36 - 49", "Gympa: Senior - Sportarenan") har
+ * alltid det ena eller det andra. Exporterad för test.
+ */
+export function isLeagueMatch(w: Pick<ZoeziWorkout, 'space' | 'courses' | 'extra_title' | 'workoutType'>): boolean {
+    if (w.space) return false;
+    if (Array.isArray(w.courses) && w.courses.length > 0) return false;
+    // Bara lag- och racketsporter: "Gympa - Kisa" är ett öppet pass i Kisa,
+    // "MediYoga - Falck" ett pass för ett företag (Kinda, Linköping).
+    const sub = (w.workoutType?.subcategory || '').toLowerCase();
+    const type = (w.workoutType?.name || '').toLowerCase();
+    if (sub !== 'bollsport' && sub !== 'racketsport' && !LEAGUE_SPORT.test(type)) return false;
+    return /\S\s+[-–]\s+\S/.test(w.extra_title || '');
+}
+
+const LEAGUE_SPORT = /innebandy|innefotboll|fotboll|futsal|bordtennis|badminton|volleyboll|basket|handboll|ishockey|hockey|bandy|boule|golf|bowling|curling|squash|tennis|padel|pickleball|dart/;
 
 /** "55.6963695,13.2013822" → [lat, lng] eller null. */
 export function parsePosition(pos: string | undefined): [number, number] | null {
@@ -127,6 +152,7 @@ export function isZoeziDateOnly(start: Date): boolean {
 /** Mappa ett Zoezi-pass → RawEvent. Exporterad för test. */
 export function mapWorkout(w: ZoeziWorkout, assoc: KorpenAssociation): RawEvent | null {
     if (w.status === 'Cancelled') return null;
+    if (isLeagueMatch(w)) return null;
     const startDate = parseZoeziTime(w.startTime);
     if (!startDate) return null;
 

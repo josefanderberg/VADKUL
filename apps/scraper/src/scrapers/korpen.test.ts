@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseAssociations, parsePosition, parseZoeziTime, mapWorkout } from './korpen';
+import { parseAssociations, parsePosition, parseZoeziTime, mapWorkout, isLeagueMatch } from './korpen';
 
 const CATALOG_SNIPPET = `
 <a href="/sok/" rel="" target="_self">Sök</a>
@@ -55,7 +55,8 @@ describe('mapWorkout', () => {
         startTime: '2026-06-15 17:30:00',
         endTime: '2026-06-15 18:30:00',
         status: 'Ok',
-        extra_title: 'Dynans FF - FC Bärselona',
+        extra_title: 'Fotboll för alla',
+        space: 22,
         resources: [{
             lastname: 'Korpvallen 1', resourceType: 'location',
             position: '55.6963695,13.2013822', address: 'Västanväg', city: 'Lund',
@@ -64,7 +65,7 @@ describe('mapWorkout', () => {
 
     it('mappar komplett pass', () => {
         const e = mapWorkout(workout as any, assoc);
-        expect(e?.title).toBe('Dynans FF - FC Bärselona');
+        expect(e?.title).toBe('Fotboll för alla');
         expect(e?.venueName).toBe('Korpvallen 1');
         expect(e?.coords?.[0]).toBeCloseTo(55.696, 2);
         expect(e?.city).toBe('Lund');
@@ -109,5 +110,26 @@ describe('mapWorkout', () => {
         expect(mapWorkout({ ...workout, startTime: '2026-10-17 10:00:00' } as any, assoc)?.hasSpecificTime).toBe(true);
         // 02:00 lokal VINTERTID är 01:00Z — inte platshållaren
         expect(mapWorkout({ ...workout, startTime: '2026-11-02 02:00:00' } as any, assoc)?.hasSpecificTime).toBe(true);
+    });
+});
+
+describe('isLeagueMatch (#298: bara de öppna passen)', () => {
+    it('lag mot lag utan platsantal och kurs är en seriematch', () => {
+        expect(isLeagueMatch({ extra_title: 'HAJDUKSON - SWECO RONA', space: null, courses: [], workoutType: { name: 'Innefotboll', subcategory: 'Bollsport' } })).toBe(true);
+        expect(isLeagueMatch({ extra_title: 'K Alliansen  - Noppas PC', space: null, courses: [], workoutType: { name: 'Bordtennis' } })).toBe(true);
+    });
+    it('öppna pass står kvar, också med bindestreck i namnet', () => {
+        expect(isLeagueMatch({ extra_title: 'Vattenträning måndag 9:00 Norremark Start V 36 - 49', space: 20, courses: [] })).toBe(false);
+        expect(isLeagueMatch({ extra_title: 'Senior - Sportarenan (måndag & torsdag)', space: null, courses: [{ id: 1 }] })).toBe(false);
+        expect(isLeagueMatch({ extra_title: null, space: null, courses: [] })).toBe(false);
+        expect(isLeagueMatch({ extra_title: 'Dam', space: null, courses: [], workoutType: { name: 'Ishockey' } })).toBe(false);
+        // Öppen gympa i Kisa och ett företagspass: ingen lagsport.
+        expect(isLeagueMatch({ extra_title: 'Gympa - Kisa', space: null, courses: [], workoutType: { name: 'Gympa' } })).toBe(false);
+        expect(isLeagueMatch({ extra_title: 'MediYoga - Falck', space: null, courses: [], workoutType: { name: 'Korpen Linköping' } })).toBe(false);
+    });
+    it('mapWorkout släpper inte in matchen', () => {
+        const assoc = { slug: 'korpenstockholm', name: 'Korpen Stockholm', ort: 'Stockholm' };
+        expect(mapWorkout({ id: 1, startTime: '2026-12-13 18:30:00', extra_title: 'Vega Boys - TRYZUB FC', workoutType: { name: 'Innefotboll', subcategory: 'Bollsport' }, space: null, courses: [] }, assoc)).toBeNull();
+        expect(mapWorkout({ id: 2, startTime: '2026-12-13 18:30:00', extra_title: null, workoutType: { name: 'Zumba' }, space: 25 }, assoc)?.title).toBe('Zumba');
     });
 });
