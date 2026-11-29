@@ -106,7 +106,7 @@ i SQLite är UTC, jämförelsen räknar om till svensk tid). Skripten ligger uta
 | Vetlanda 29 av 29 fel | Svelte-mallen bär SLUTET i datumelementets `datetime` | Klockan ur syskonet `<time datetime="14:00">` | 25/26 rätt |
 | Inget klockslag | Indraget åt 4 000-teckensbudgeten (Studiefrämjandet); `.content` utan tid (Kulturkvarteret) | Blanktecken ihop före kapning; läs vidare från rubriken | |
 | Visit Helsingborg +1 h | JSON-LD lokal tid märkt `+00:00` | `jsonLdUtcIsLocal` | 30/32 fel → rätt |
-| wp-rest utan tid | "Datum: … Tid: 13.00–18.00": datumtolken tar bara tid direkt efter datumet | `pickStartClock` på innehållet | se provet |
+| wp-rest utan tid | "Datum: … Tid: 13.00–18.00": datumtolken tar bara tid direkt efter datumet; Tribe märker allt heldag (Roslagen) | `pickStartClock`/`clockOnDay` på innehållet, också för Tribe-heldag | Eslöv 2→31/31, Alingsås 4→23/23, Roslagen 1→20/20, Ängelholm 1→8/8 |
 | SiteVision utan tid | Listan har bara datum | Nytt val `detailTime` på tio källor (`clockOnDay`: raden med eventets dag) | Järfälla 62/63, Gnesta 15/17, Visit Flen 27/27 |
 | `fix-times` | Tog första "klockan" i rå-HTML (telefontider, publiceringstid), 300/natt, flaggan skrevs inte till Firestore | Samma regler; flaggan med; kön körd i kväll | 319 sidor: 198 → 245 rätt, 62 → 24 fel |
 | Omläsning flyttade dagens event | Datumtolken hoppar över dagens datum (publiceringsdag) | `refreshEventTime`: ett event i dag flyttas inte till en senare dag | Tyresö 29/11→24/12, Vetlanda |
@@ -124,7 +124,8 @@ kön: 1 327 klockslag ifyllda): **samma tid som Runt knuten 93,5 % → 96,2 %**,
 fel klockslag 424 → 316. Det mesta som är kvar är källor där källan själv säger annat än Runt knuten (Visit
 Värmlands API, kyrkans kalender) och biografsidor med flera visningar. Event utan klockslag i 30 dagar:
 2 103 → 754. Alla sitemap-källor läser om sina sidor en gång vid nästa ordinarie körning
-(`ENGINE_SWEEP_VERSIONS.sitemap = '2026-11-29'`), så rättningen når resten under de närmaste nätterna.
+(`ENGINE_SWEEP_VERSIONS`: sitemap och wp-rest `'2026-11-29'`; de tio `detailTime`-källorna har egen
+`contentSweep`), så rättningen når resten under de närmaste nätterna.
 
 Dubbletter: 209 av 46 929 är samma titel och minut inom 1 km från två källor. Nattens `dedupe-cross`
 gömmer 320, bio.se-överlappen inräknad.
