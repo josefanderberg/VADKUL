@@ -17,7 +17,8 @@ import { buildingCandidatesOf } from '../utils/venueFromText';
 import { looksLikeCinema } from '../utils/cinema';
 import { ruleEmojiFor } from '../utils/emojiRules';
 import { validEventEnd } from '../utils/eventEnd';
-import { getSqliteEvent, lookupTatortNear, isPlaceName } from '../utils/sqliteHelper';
+import { getSqliteEvent, lookupTatortNear, isPlaceName, sqlite } from '../utils/sqliteHelper';
+import { buildLocalityIndex, findLocalityInText, LocalityIndex, TatortRow } from '../utils/localityFromText';
 import { isRefreshRun } from './schedule';
 import { geocodeVenueSweden, isCoarseSourceCoord, isInNordic, distanceKm, storedPrecisionOf, type GeoHit } from '../utils/venueCoordinates';
 import { firstPreciseHit, shouldMovePlace, precisionRank } from '../utils/geocodeChain';
@@ -163,6 +164,22 @@ export function tatortFloor(city: string | undefined): GeoHit | null {
     if (name.length < 2) return null;
     const t = lookupTatortNear(name);
     return t ? [t[0], t[1], 'stad-centroid'] : null;
+}
+
+let localityIndex: LocalityIndex | null = null;
+/**
+ * Mittpunkt → orten i eventets egen text (#298, 29/11 2026): "Biblioteket i
+ * Rockneby" på Kalmars mitt flyttas till Rockneby. Se utils/localityFromText.
+ * Registret läses en gång per process. null = ingen bättre ort.
+ */
+export function localityUpgrade(e: RawEvent, lat: number, lng: number): GeoHit | null {
+    try {
+        localityIndex ??= buildLocalityIndex(sqlite.prepare('SELECT name, lat, lng, kommun FROM tatorter').all() as TatortRow[]);
+    } catch {
+        return null;   // inget tätortsregister (t.ex. tom testdatabas)
+    }
+    const hit = findLocalityInText({ address: e.address, venueName: e.venueName, title: e.title, city: e.city }, lat, lng, localityIndex);
+    return hit ? [hit.lat, hit.lng, 'ort-centroid'] : null;
 }
 
 /** geocodedQuery för en grov källkoordinat (se isCoarseSourceCoord). */
@@ -545,6 +562,14 @@ export async function runSource(
                         lat = floor[0]; lng = floor[1];
                         geocodedQuery = `tätort: ${e.city}`; geoPrecision = floor[2];
                     }
+                }
+            }
+            // Mittpunkt: står en annan ort i adressen, lokalnamnet eller titeln?
+            if (!opts.dryRun && (lat || lng) && (geoPrecision === 'stad-centroid' || geoPrecision === 'ort-centroid')) {
+                const up = localityUpgrade(e, lat, lng);
+                if (up) {
+                    lat = up[0]; lng = up[1];
+                    geocodedQuery = `tätort i texten (${geocodedQuery || 'mittpunkt'})`; geoPrecision = up[2];
                 }
             }
 
