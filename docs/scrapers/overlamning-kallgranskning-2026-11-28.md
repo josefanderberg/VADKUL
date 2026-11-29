@@ -93,6 +93,55 @@ båda anropen nekades av behörighetsspärren. SPF har ingen gemensam datakälla
 inbäddade Google-kalendrar och egna sajter). Idrottens svenskalag/laget kräver urval av seniorlagens
 hemmamatcher ur klubbkalendrar med träningar. Nalen tar fel JSON-LD-nod.
 
+## Gjort 29/11 kväll: tider, staplar och spökevent
+
+Josef 29/11: "Viktigast är att kolla så det stämmer med runtknuten. Vi vill inte ha massa event på samma
+plats eller att de blir fel tid." Mätt mot de 23 694 matchade eventen, varje event räknat en gång (tiderna
+i SQLite är UTC, jämförelsen räknar om till svensk tid). Skript i sessionens scratchpad (`qa/tid2.py`,
+`qa/cmp_run.py`, `qa/dups.py`), provskripten `scout/qa-*.ts` är inte committade.
+
+| Fel | Orsak | Åtgärd | Mätt |
+|---|---|---|---|
+| Sluttiden som start | "Tid: 08.00 - 18.00": kvällsregeln (≥17) i sitemap-motorn tog slutet. Mullsjö, Tyresö, Upplands Väsby, Bollnäs, Norrtälje, Västervik | `utils/startClock`: intervallets start efter rubriken, inga öppet-/telefontider, ingen kvällsregel | 715 sidor: 507 → 597 rätt, 0 blev fel |
+| Vetlanda 29 av 29 fel | Svelte-mallen bär SLUTET i datumelementets `datetime` | Klockan ur syskonet `<time datetime="14:00">` | 25/26 rätt |
+| Inget klockslag | Indraget åt 4 000-teckensbudgeten (Studiefrämjandet); `.content` utan tid (Kulturkvarteret) | Blanktecken ihop före kapning; läs vidare från rubriken | |
+| Visit Helsingborg +1 h | JSON-LD lokal tid märkt `+00:00` | `jsonLdUtcIsLocal` | 30/32 fel → rätt |
+| wp-rest utan tid | "Datum: … Tid: 13.00–18.00": datumtolken tar bara tid direkt efter datumet | `pickStartClock` på innehållet | se provet |
+| SiteVision utan tid | Listan har bara datum | Nytt val `detailTime` på tio källor (`clockOnDay`: raden med eventets dag) | Järfälla 62/63, Gnesta 15/17, Visit Flen 27/27 |
+| `fix-times` | Tog första "klockan" i rå-HTML (telefontider, publiceringstid), 300/natt, flaggan skrevs inte till Firestore | Samma regler; flaggan med; kön körd i kväll | 319 sidor: 198 → 245 rätt, 62 → 24 fel |
+| Omläsning flyttade dagens event | Datumtolken hoppar över dagens datum (publiceringsdag) | `refreshEventTime`: ett event i dag flyttas inte till en senare dag | Tyresö 29/11→24/12, Vetlanda |
+| Kyrkans hus i Uppsala | "Kyrkans hus" utan ort gav kansliet: 87 event från hela landet | `GENERIC_HOUSE_RE`: generiskt hus bara mot en ort i frågan, inom 8 km | 82 flyttade, 5 utan ort av kartan |
+| Göta bibliotek | Borås stadsdel blev orten Göta i Lilla Edet (63 km) | Filialens ort måste ligga i en medlemskommun | 161 flyttade |
+| Scener på stadsmitten | En-venue-källor med staden som plats (Stora Teatern, Dramaten, Liljevalchs …) | `defaultVenue` på 13 källor; "plats = staden" räknas som saknad; `venueFixes` Bio Skandia, Klarabiografen, Bio Roy | 147 + 36 flyttade |
+| Faktaruta som platsnamn | ": Nya Allén 11, Trädgår'n Datum: … Ålder: 18+" | `stripLabelSoup` i `normalizeLocation` | 69 tvättade, 7 flyttade |
+| Spökevent | Passerat event, datum utan år gissat framåt ("JULSHOW 2025" i dec 2026, "Rytmus Jul 2024") | `titleNamesEarlierYear` i runnern; `oneoff-hide-past-year-titles` | 44 dolda |
+| Studentnationer | Nattens `repair-geo` läste "Kalmar" i "Kalmar nation" som stad och flyttade Uppsala-nationerna till Kalmar, Stockholm, Göteborg | "… nation" är ingen ort i repair-geo, första-ordsregeln och ortsregeln | 71 tillbaka |
+| Tekniska museet 0 event | Ny sajtkarta (`event-sitemap.xml`, `/event/`) | Config | 20 event |
+| Fel dag på flertillfällessidor | "fram till 18 december" i ingressen vann över sidans "Datum: 4 december" | `labeledSingleDate`: ett ensamt etiketterat datum vinner | 0 dagar ändrade på 715 provsidor |
+
+Resultat i spegeln efter körningarna (45 sitemap-källor omlästa, 488 tider rättade; `fix-times` över hela
+kön: 1 327 klockslag ifyllda): **samma tid som Runt knuten 93,5 % → 96,2 %**, vi saknar klockslag 572 → 118,
+fel klockslag 424 → 316. Det mesta som är kvar är källor där källan själv säger annat än Runt knuten (Visit
+Värmlands API, kyrkans kalender) och biografsidor med flera visningar. Event utan klockslag i 30 dagar:
+2 103 → 754. Alla sitemap-källor läser om sina sidor en gång vid nästa ordinarie körning
+(`ENGINE_SWEEP_VERSIONS.sitemap = '2026-11-29'`), så rättningen når resten under de närmaste nätterna.
+
+Dubbletter: 209 av 46 929 är samma titel och minut inom 1 km från två källor. Nattens `dedupe-cross`
+gömmer 320, bio.se-överlappen inräknad.
+
+Kvar på listan:
+- **Korpens scheman på stadsmitten** (146 i Göteborg, 83 i Umeå): Zoezi-passen bär hallen, motorn tar
+  den inte. Korpen visas bara inzoomat.
+- **Biografsidor med flera visningar** (Bio Röda Kvarn, Folkets Hus och Parker): en sida, många tider.
+  Hör till ägarbeslut 1.
+- **Melodifestivalen 2026** på Malmö Arena står i februari 2027. Sidan kräver JavaScript, inte
+  verifierat. Troligen spökevent.
+- Granska nästa natts `🔄 tid uppdaterad` i loggen för sitemap-svepet.
+- 741 synliga kommande event står på 0,0 (ingen plats): U20 SM-slutspel 55, kyrkans församlingar. Syns
+  inte på kartan.
+- Korpens företagsserier ("StruSoft – Elof Hansson", 664 av Korpen Stockholms 670) är matcher mellan lag,
+  inte öppna pass. Runt knuten visar inga Korpen-scheman. Fråga till Josef om de ska bort.
+
 ## Kontrollera först
 
 1. **Att nattkedjan gick och pushade.** `git status` ska vara rent från kod, och `git log origin/main..main`
@@ -245,7 +294,9 @@ Det som gjorde att felen inte syntes:
 
 ## Ägarbeslut som väntar
 
-1. **Återkommande event och speldatum.** De flesta motorer sparar bara första tillfället ("serie-dedup").
+1. **Återkommande event och speldatum.** Josef frågade 29/11 kväll vad det betyder; exemplet som gavs:
+   "En döing på drömsemester" på Wermland Opera har sex föreställningar (29/11, 2–6/12) hos Runt knuten,
+   en rad hos oss (29/11). De flesta motorer sparar bara första tillfället ("serie-dedup").
    Minst 12 % av det som saknades mot konkurrenten fanns hos oss, på en tidigare dag. BestEvent,
    biblioteken, Nacka, Haninge och Stockholm sparar redan en rad per tillfälle med egen adress. Ska det
    bli regeln? Det rör `url` som nyckel och ger fler rader.
@@ -255,6 +306,10 @@ Det som gjorde att felen inte syntes:
    fortfarande obesvarade.
 3. **Platsprecisionen.** Josef 29/11: "Runt knuten har bättre precision än oss. Så vi får komma på hur de
    har tänkt." Se "Precisionen mot Runt knuten" nedan.
+4. **AA-möten** (252 hos Runt knuten). Josef 29/11 kväll: "Kanske. Isf bara när man är inzoomad på
+   lekplatsnivå." Alltså samma regel som frikyrkor och PRO (#305) om de läggs in. Ingen källa byggd.
+5. **Kyrkans plats-API.** Josef 29/11 kväll: "Vi har redan väldigt många av deras event. Så vi hade kunnat
+   chilla med dem." Inte aktuellt nu; kyrkans event visas bara inzoomat.
 
 ## Precisionen mot Runt knuten (mätt 29/11)
 
@@ -283,7 +338,7 @@ Kvar, i storleksordning:
 1. **Kyrkans platser** (8 899 av 16 037 mittpunktsevent är kyrkans). Kyrkans webbplats hämtar platser från
    `api.svenskakyrkan.se/platser/v4/place?apikey=…&id=<plats-id>` med en nyckel ur sin publika JavaScript;
    vårt kalenderanrop har plats-id:t (`place.id`). Anropet nekades av behörighetsspärren i Claude Code.
-   Kräver Josefs ok.
+   Josef 29/11 kväll: inte nu (se ägarbeslut 5).
 2. **Förfiningssteget hinner inte:** 16 037 mittpunktsevent har aldrig provats av `geo-refine` (350 uppslag
    per natt), och Overpass gav upp efter 8 missar i natt. Några förfiningar ser fel ut (en workshop i Östra
    Göinge till Kristianstad, ett bryggeribesök i Hjo till kommunhuset): granska innan takten höjs.
