@@ -97,8 +97,8 @@ hemmamatcher ur klubbkalendrar med träningar. Nalen tar fel JSON-LD-nod.
 
 Josef 29/11: "Viktigast är att kolla så det stämmer med runtknuten. Vi vill inte ha massa event på samma
 plats eller att de blir fel tid." Mätt mot de 23 694 matchade eventen, varje event räknat en gång (tiderna
-i SQLite är UTC, jämförelsen räknar om till svensk tid). Skript i sessionens scratchpad (`qa/tid2.py`,
-`qa/cmp_run.py`, `qa/dups.py`), provskripten `scout/qa-*.ts` är inte committade.
+i SQLite är UTC, jämförelsen räknar om till svensk tid). Skripten ligger utanför repot i
+`~/3d/runtknuten-granskning/skript/qa-2026-11-29/` (LÄSMIG där).
 
 | Fel | Orsak | Åtgärd | Mätt |
 |---|---|---|---|
@@ -141,6 +141,9 @@ Kvar på listan:
   inte på kartan.
 - Korpens företagsserier ("StruSoft – Elof Hansson", 664 av Korpen Stockholms 670) är matcher mellan lag,
   inte öppna pass. Runt knuten visar inga Korpen-scheman. Fråga till Josef om de ska bort.
+- Mittpunkterna som är kvar (matchade event utom kyrkan: 31 %): PRO 1 250 av 1 765 och studieförbunden
+  (ABF 175/192, SV 99/108, Medborgarskolan 63/65). Utan dem 22 %. PRO-texten har en plats i cirka 380 av
+  1 433 mittpunktsevent ("Plats: Stora salen, Seniorcenter, Nygatan 5a", "Var: Gruvan, Grums"), brokigt.
 
 ## Kontrollera först
 
