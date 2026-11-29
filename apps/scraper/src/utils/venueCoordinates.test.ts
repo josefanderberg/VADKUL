@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     stripParishSegments, suffixQueries, firstWordPlaceQuery, standaloneVenueQuery, classifyQueryPrecision, isForeignAddress,
-    isCoarseSourceCoord, placeOnlyPrecision, isPlaceSegment, reconcileCityCentroid, isSettlementResult,
+    isCoarseSourceCoord, placeOnlyPrecision, isPlaceSegment, reconcileCityCentroid, isSettlementResult, GENERIC_HOUSE_RE,
 } from './venueCoordinates';
 import { isGenericLookupName, lookupVenueSmart, upsertKnownVenue } from './sqliteHelper';
 
@@ -28,6 +28,8 @@ describe('lookupVenueSmart utan stadskontext (Malmö Seriefest-incidenten)', () 
             expect(isGenericLookupName(n), n).toBe(true);
         }
         expect(isGenericLookupName('Tallgårdens bibliotek')).toBe(false);
+        // Kyrkans hus finns i varje socken: Uppsalas kansli fick Mullsjös, Rimbos och Lysekils event (29/11 2026).
+        expect(isGenericLookupName('Kyrkans hus')).toBe(true);
         expect(isGenericLookupName('Vida Arena')).toBe(false);
     });
 });
@@ -257,5 +259,18 @@ describe('isSettlementResult (#247: första-ordsorten måste vara en ort)', () =
         expect(isSettlementResult({ class: 'leisure', addresstype: 'park' })).toBe(false);
         expect(isSettlementResult({ class: 'aeroway', addresstype: 'aeroway' })).toBe(false);
         expect(isSettlementResult({})).toBe(false);
+    });
+});
+
+describe('GENERIC_HOUSE_RE (#298: Kyrkans hus i Uppsala fick 87 event från hela landet)', () => {
+    it('socknens hus utan eget namn', () => {
+        for (const n of ['Kyrkans hus', 'Kyrkans Hus', 'Församlingshemmet', 'Församlingsgården', 'Folkets hus', 'Bygdegården']) {
+            expect(GENERIC_HOUSE_RE.test(n), n).toBe(true);
+        }
+    });
+    it('hus med eget namn räknas inte', () => {
+        for (const n of ['Mörarps församlingshem', 'Kyrkans hus Löberöd', 'Folkets hus Säter', 'Uppsala domkyrka']) {
+            expect(GENERIC_HOUSE_RE.test(n), n).toBe(false);
+        }
     });
 });

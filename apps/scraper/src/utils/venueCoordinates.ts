@@ -173,6 +173,10 @@ const GENERIC_VENUE_TERMS = new Set([
     'stadshuset', 'filmstaden', 'hemvärnsgården', 'församlingshemmet',
 ]);
 
+/** Hus som finns i nästan varje socken: geokodas aldrig utan ort (se geocodeVenueSweden). */
+const GENERIC_HOUSE_MAX_KM = 8;
+export const GENERIC_HOUSE_RE = /^(?:kyrkans\s+hus|församlings(?:hem(?:met)?|gården|huset|salen)|prästgården|sockenstugan|bygdegården|folkets\s+hus|medborgarhuset|kyrkan|kyrkstugan|kapellet)$/i;
+
 /** Är termen specifik nog för substring-matchning mot known_venues? */
 function isSpecificVenueTerm(nameLower: string): boolean {
     return nameLower.length >= 6 && !GENERIC_VENUE_TERMS.has(nameLower.trim());
@@ -858,7 +862,36 @@ export async function geocodeVenueSweden(
         .replace(/^,\s*|\s*,\s*$/g, '')
         .replace(/,\s*,/g, ','));
     if (!cleaned) return null;
-    const nearCityRaw = (opts.nearCity || '').trim();
+    let nearCityRaw = (opts.nearCity || '').trim();
+
+    // Generiskt hus utan ort: "Kyrkans hus", "Församlingshemmet" finns i varje
+    // socken. Utan ort gav Nominatim Svenska kyrkans kansli i Uppsala, och 87
+    // event från Mullsjö, Rimbo, Lysekil, Eda m.fl. stod där (29/11 2026, #298).
+    // Står en ort i frågan (också i det strippade församlingsnamnet) blir den
+    // nearCity; annars gissar vi inte.
+    //    Huset ska dessutom ligga i orten (8 km): Uppsalas Kyrkans hus ligger
+    //    inom de vanliga 60 km från Enköping och Fjärdhundra. Annars blir det
+    //    ortens mittpunkt, ärligt märkt.
+    const houseHead = cleaned.split(',')[0].trim();
+    let houseTown: { name: string; lat: number; lng: number } | null = null;
+    if (!nearCityRaw && GENERIC_HOUSE_RE.test(houseHead)) {
+        houseTown = findTatortInText(cleaned.slice(houseHead.length))
+            ?? findTatortInText(rawQuery.replace(houseHead, ' '));
+        if (!houseTown) {
+            console.log(`[Geocoding/SE] "${rawQuery}": generiskt hus utan ort — geokodas inte`);
+            return null;
+        }
+        nearCityRaw = houseTown.name;
+    }
+    if (houseTown) {
+        const hit = await geocodeVenueSwedenInner(cleaned, nearCityRaw);
+        if (hit && distanceKm(hit[0], hit[1], houseTown.lat, houseTown.lng) <= GENERIC_HOUSE_MAX_KM) return hit;
+        return [houseTown.lat, houseTown.lng, 'ort-centroid'];
+    }
+    return geocodeVenueSwedenInner(cleaned, nearCityRaw);
+}
+
+async function geocodeVenueSwedenInner(cleaned: string, nearCityRaw: string): Promise<GeoHit | null> {
 
     // Ren ortsfråga ("Östersund, Östersund", "Vilhelmina", "Gemla, Växjö"):
     // svaret ÄR en mittpunkt. Slå upp den lokalt (tätortsregistret, cachade

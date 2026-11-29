@@ -585,7 +585,7 @@ const venueSmartUniqueStmt = sqlite.prepare(
  * incidenten 24/8: "Folkets Park" var unik i tabellen = Växjö-seedens rad,
  * och ett Malmö-event utan stadskontext kapades till Växjö).
  */
-export const GENERIC_LOOKUP_NAMES = /^(folkets (park|hus)|teatern|stadsteatern|konserthuset|domkyrkan|stadsbiblioteket|biblioteket|stadsparken|stortorget|rådhus(et|torget)|kårhuset|kulturhuset|residenset|stadshuset|filmstaden|palladium|prisma|samarkand|vattentorget|linnéparken|hemvärnsgården|församlingshemmet|bishops arms|elite hotel|folkan|sporthallen|ishallen|simhallen|medborgarhuset|missionskyrkan|pingstkyrkan|allianskyrkan|equmeniakyrkan|frälsningsarmén|nöjesfabriken)$/i;
+export const GENERIC_LOOKUP_NAMES = /^(folkets (park|hus)|teatern|stadsteatern|konserthuset|domkyrkan|stadsbiblioteket|biblioteket|stadsparken|stortorget|rådhus(et|torget)|kårhuset|kulturhuset|residenset|stadshuset|filmstaden|palladium|prisma|samarkand|vattentorget|linnéparken|hemvärnsgården|församlingshemmet|kyrkans hus|församlingsgården|församlingshuset|prästgården|bygdegården|bishops arms|elite hotel|folkan|sporthallen|ishallen|simhallen|medborgarhuset|missionskyrkan|pingstkyrkan|allianskyrkan|equmeniakyrkan|frälsningsarmén|nöjesfabriken)$/i;
 
 /** Är namnet för generiskt för uppslag utan stadskontext? Exporterad för test. */
 export function isGenericLookupName(name: string): boolean {
@@ -806,6 +806,11 @@ function tatortIdx(): { byName: Map<string, TatortRow[]>; kommuner: Set<string> 
     }
     return tatortIndex;
 }
+/** Alla tätorter med namnet (namnar i flera kommuner), med kommun. */
+export function lookupTatortRows(name: string): TatortRow[] {
+    return tatortRowsNamed(name);
+}
+
 function tatortRowsNamed(name: string): TatortRow[] {
     return tatortIdx().byName.get((name || '').trim().toLowerCase()) ?? [];
 }

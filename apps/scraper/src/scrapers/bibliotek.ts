@@ -27,7 +27,7 @@ import { RawEvent, Engine } from '../sources/types';
 import { mapPool } from '../utils/mapPool';
 import { decodeHtmlEntities, truncateAtBoundary, DEFAULT_DESCRIPTION_MAX } from '../utils/text';
 import { extractVenueFromText } from '../utils/venueFromText';
-import { lookupTownCentroid, lookupTatortNear } from '../utils/sqliteHelper';
+import { lookupTownCentroid, lookupTatortNear, lookupTatortRows } from '../utils/sqliteHelper';
 
 const API_BASE = 'https://api.axiell.com/event/api';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
@@ -276,6 +276,11 @@ function isTownInArea(name: string, cities: string[]): boolean {
     // ("Ekeby" finns tre gånger) slås upp i fel landsände.
     const own = lookupTownCentroid(name);
     if (!own) return false;
+    // Och i en av medlemsorternas KOMMUNER. Avståndet ensamt släppte in
+    // grannkommunernas orter: Borås stadsdelsfilial "Göta bibliotek" blev
+    // Göta i Lilla Edet, 63 km bort, med 161 event på en punkt (29/11 2026).
+    const kommuner = new Set(cities.flatMap((c) => lookupTatortRows(c).map((r) => r.kommun)).filter(Boolean));
+    if (!lookupTatortRows(name).some((r) => r.kommun && kommuner.has(r.kommun))) return false;
     return cities.some((c) => {
         const cc = lookupTownCentroid(c);
         return !!cc && !!lookupTatortNear(name, cc[0], cc[1], BRANCH_TOWN_KM);
