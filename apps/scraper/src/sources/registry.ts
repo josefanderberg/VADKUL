@@ -83,6 +83,84 @@ const TICKSTER_CITIES: Array<{ city: string; base: string; slug?: string; pages:
 ];
 
 /**
+ * Equmeniakyrkans församlingar på samfundets gemensamma WordPress (#246, #305;
+ * källgranskningen 29/11 2026). Varje församling har The Events Calendar under
+ * equmeniakyrkan.se/<slug>/ med öppet REST-API (wp-rest, variant tribe). Listan
+ * är de 65 som Runt knuten läser (813 kommande event hos dem, 16 hos oss).
+ *
+ * AVSTÄNGDA tills #305 är ute: ägarbeslut 29/11 (Josef) att frikyrkor bara ska
+ * synas inzoomat, inte i listorna. Slå på genom att ta bort `disabled`, efter
+ * att webben känner igen equmeniakyrkan.se som inzoom-källa.
+ */
+const EQUMENIA_FORSAMLINGAR: Array<{ slug: string; ort: string; kommun: string; namn: string }> = [
+    { slug: 'abybergskyrkan', ort: 'Vallentuna', kommun: 'Vallentuna', namn: 'Åbybergskyrkan (Equmeniakyrkan Vallentuna)' },
+    { slug: 'alstermo', ort: 'Alstermo', kommun: 'Uppvidinge', namn: 'Equmeniakyrkan Alstermo' },
+    { slug: 'alvangen', ort: 'Älvängen', kommun: 'Ale', namn: 'Equmeniakyrkan Älvängen' },
+    { slug: 'alvesta-moheda', ort: 'Alvesta', kommun: 'Alvesta', namn: 'Equmeniakyrkan Alvesta-Moheda' },
+    { slug: 'amal', ort: 'Åmål', kommun: 'Åmål', namn: 'Equmeniakyrkan Åmål' },
+    { slug: 'amtervik', ort: 'Amtervik', kommun: 'Sunne', namn: 'Equmeniakyrkan Amtervik' },
+    { slug: 'andreaskyrkanlulea', ort: 'Luleå', kommun: 'Luleå', namn: 'Andreaskyrkan Luleå (Equmeniakyrkan)' },
+    { slug: 'backefors', ort: 'Bäckefors', kommun: 'Bengtsfors', namn: 'Equmeniakyrkan Bäckefors' },
+    { slug: 'bodakyrkan', ort: 'Borås', kommun: 'Borås', namn: 'Bodakyrkan – Borås Baptistförsamling (Equmeniakyrkan)' },
+    { slug: 'borlange', ort: 'Borlänge', kommun: 'Borlänge', namn: 'Equmeniakyrkan Borlänge' },
+    { slug: 'braas', ort: 'Braås', kommun: 'Växjö', namn: 'Equmeniakyrkan Braås' },
+    { slug: 'brunflo', ort: 'Brunflo', kommun: 'Östersund', namn: 'Equmeniakyrkan Brunflo' },
+    { slug: 'by', ort: 'By', kommun: 'Avesta', namn: 'Equmeniakyrkan By (By missionsförsamling)' },
+    { slug: 'dalsed', ort: 'Dals-Ed', kommun: 'Dals-Ed', namn: 'Equmeniakyrkan Dals-Ed' },
+    { slug: 'djupvikskyrkan', ort: 'Piteå', kommun: 'Piteå', namn: 'Djupvikskyrkan' },
+    { slug: 'fors', ort: 'Fors', kommun: 'Avesta', namn: 'Equmeniakyrkan Fors (Fors missionskyrka)' },
+    { slug: 'forshaga', ort: 'Forshaga', kommun: 'Forshaga', namn: 'Equmeniakyrkan Forshaga' },
+    { slug: 'fridhemskyrkan', ort: 'Mora', kommun: 'Mora', namn: 'Fridhemskyrkan Mora' },
+    { slug: 'furulund', ort: 'Furulund', kommun: 'Kävlinge', namn: 'Equmeniakyrkan Furulund' },
+    { slug: 'gotland', ort: 'Gotland', kommun: 'Gotland', namn: 'Equmeniakyrkan Gotland' },
+    { slug: 'gotlunda', ort: 'Götlunda', kommun: 'Arboga', namn: 'Equmeniakyrkan Götlunda' },
+    { slug: 'gullspang', ort: 'Gullspång', kommun: 'Gullspång', namn: 'Equmeniakyrkan Gullspång' },
+    { slug: 'hallnas-skarplinge', ort: 'Tierp', kommun: 'Tierp', namn: 'Equmeniakyrkan Hållnäs-Skärplinge' },
+    { slug: 'hallstahammar', ort: 'Hallstahammar', kommun: 'Hallstahammar', namn: 'Equmeniakyrkan Hallstahammar' },
+    { slug: 'hassleholm', ort: 'Hässleholm', kommun: 'Hässleholm', namn: 'Missionskyrkan Hässleholm (Equmeniakyrkan)' },
+    { slug: 'hemse', ort: 'Hemse', kommun: 'Gotland', namn: 'Equmeniakyrkan Hemse' },
+    { slug: 'himmeta', ort: 'Himmeta', kommun: 'Köping', namn: 'Equmeniakyrkan Himmeta (Himmeta Missionsförsamling)' },
+    { slug: 'holmedalblomskog', ort: 'Årjäng', kommun: 'Årjäng', namn: 'Equmeniakyrkan Holmedal-Blomskog' },
+    { slug: 'hoor', ort: 'Höör', kommun: 'Höör', namn: 'Equmeniakyrkan Höör' },
+    { slug: 'hornsjo', ort: 'Nordmaling', kommun: 'Nordmaling', namn: 'Hörnsjö Missionsförsamling' },
+    { slug: 'kungalv', ort: 'Kungälv', kommun: 'Kungälv', namn: 'Equmeniakyrkan Kungälv' },
+    { slug: 'kvillsfors', ort: 'Kvillsfors', kommun: 'Vetlanda', namn: 'Equmeniakyrkan Kvillsfors' },
+    { slug: 'lillaedet', ort: 'Lilla Edet', kommun: 'Lilla Edet', namn: 'Equmeniakyrkan Lilla Edet' },
+    { slug: 'luleamissionskyrka', ort: 'Luleå', kommun: 'Luleå', namn: 'Luleå Missionskyrka (Equmeniakyrkan)' },
+    { slug: 'malmkoping', ort: 'Malmköping', kommun: 'Flen', namn: 'Equmeniakyrkan Malmköping' },
+    { slug: 'mariestad', ort: 'Mariestad', kommun: 'Mariestad', namn: 'Equmeniakyrkan Mariestad' },
+    { slug: 'mohed', ort: 'Mohed', kommun: 'Söderhamn', namn: 'Equmeniakyrkan Mohed' },
+    { slug: 'molkom', ort: 'Molkom', kommun: 'Karlstad', namn: 'Equmeniakyrkan Molkom' },
+    { slug: 'munktorp', ort: 'Munktorp', kommun: 'Köping', namn: 'Equmeniakyrkan Munktorp (Sorbykyrkan)' },
+    { slug: 'nora', ort: 'Nora', kommun: 'Nora', namn: 'Equmeniakyrkan Nora' },
+    { slug: 'ockelbo', ort: 'Ockelbo', kommun: 'Ockelbo', namn: 'Missionskyrkan Ockelbo' },
+    { slug: 'ostervala', ort: 'Östervåla', kommun: 'Heby', namn: 'Equmeniakyrkan Östervåla' },
+    { slug: 'rattvik', ort: 'Rättvik', kommun: 'Rättvik', namn: 'Equmeniakyrkan Rättvik (Missionskyrkan)' },
+    { slug: 'sabykyrkan', ort: 'Österåker', kommun: 'Österåker', namn: 'Säbykyrkan' },
+    { slug: 'skarblacka', ort: 'Skärblacka', kommun: 'Norrköping', namn: 'Equmeniakyrkan Skärblacka' },
+    { slug: 'smalandsstenar', ort: 'Smålandsstenar', kommun: 'Gislaved', namn: 'Equmeniakyrkan Smålandsstenar' },
+    { slug: 'sodertalje', ort: 'Södertälje', kommun: 'Södertälje', namn: 'Equmeniakyrkan Södertälje' },
+    { slug: 'strandkyrkan', ort: 'Lomma', kommun: 'Lomma', namn: 'Strandkyrkan Lomma (Equmeniakyrkan)' },
+    { slug: 'styrso', ort: 'Styrsö', kommun: 'Göteborg', namn: 'Equmeniakyrkan Styrsö' },
+    { slug: 'surte', ort: 'Surte', kommun: 'Ale', namn: 'Equmeniakyrkan i Surte' },
+    { slug: 'timmele', ort: 'Timmele', kommun: 'Ulricehamn', namn: 'Equmeniakyrkan Timmele' },
+    { slug: 'tocksfors', ort: 'Töcksfors', kommun: 'Årjäng', namn: 'Equmeniakyrkan Töcksfors' },
+    { slug: 'trollhattan', ort: 'Trollhättan', kommun: 'Trollhättan', namn: 'Equmeniakyrkan Trollhättan (Missionskyrkan)' },
+    { slug: 'tumba', ort: 'Tumba', kommun: 'Botkyrka', namn: 'Equmeniakyrkan Tumba (Centrumkyrkan)' },
+    { slug: 'ulricehamn', ort: 'Ulricehamn', kommun: 'Ulricehamn', namn: 'Equmeniakyrkan Ulricehamn' },
+    { slug: 'upplandsvasby', ort: 'Upplands Väsby', kommun: 'Upplands Väsby', namn: 'Equmeniakyrkan Upplands Väsby' },
+    { slug: 'vallakyrkan', ort: 'Degerfors', kommun: 'Degerfors', namn: 'Vallakyrkan Degerfors (Equmeniakyrkan)' },
+    { slug: 'vara', ort: 'Vara', kommun: 'Vara', namn: 'Equmeniakyrkan Vara' },
+    { slug: 'varberg', ort: 'Varberg – Håstenskyrkan', kommun: 'Varberg', namn: 'Equmeniakyrkan Varberg – Håstenskyrkan' },
+    { slug: 'vargarda', ort: 'Vårgårda', kommun: 'Vårgårda', namn: 'Equmeniakyrkan Vårgårda' },
+    { slug: 'varmlandsnas', ort: 'Värmlandsnäs', kommun: 'Säffle', namn: 'Equmeniakyrkan Värmlandsnäs' },
+    { slug: 'varsas', ort: 'Skövde', kommun: 'Skövde', namn: 'Värsås Missionsförsamling (Equmeniakyrkan)' },
+    { slug: 'varstakyrkan', ort: 'Botkyrka', kommun: 'Botkyrka', namn: 'Vårstakyrkan (Grödinge-Tumba Baptistförsamling)' },
+    { slug: 'vinslov', ort: 'Hässleholm', kommun: 'Hässleholm', namn: 'Vinslövs Missionsförsamling (Equmeniakyrkan)' },
+    { slug: 'visnum', ort: 'Visnum', kommun: 'Kristinehamn', namn: 'Equmeniakyrkan Visnum' },
+];
+
+/**
  * Ticksters riktiga beskrivning står i #event-description. Meta-description
  * är en mall per sida ("Billy Opel - Växjö Teater på Växjö Teater i Växjö den
  * 20 november - Tickster.com") och var allt 3 712 av 3 723 Tickster-event
@@ -9344,6 +9422,18 @@ export const SOURCES: Source[] = [
         lastVerified: '2026-11-29',
         discovery: { method: 'manual', probeUrl: 'https://bio.se/api/cinemas/slug/folkets-bio-vaxjo-2', date: '2026-11-29', rawEventCount: 2434 },
     },
+    ...EQUMENIA_FORSAMLINGAR.map(({ slug, ort, kommun, namn }): Source => ({
+        id: `equmenia-${slug}`,
+        hostName: namn,
+        region: kommun.toLowerCase().replace(/å|ä/g, 'a').replace(/ö/g, 'o').replace(/[^a-z0-9]+/g, '-'),
+        engine: 'wp-rest',
+        config: { baseUrl: `https://equmeniakyrkan.se/${slug}`, defaultCity: ort },
+        updateFrequency: 'every-3d',
+        status: 'experimental',
+        disabled: true,
+        notes: `${namn} (${kommun}). Avstängd tills #305 (frikyrkor bara inzoomat) är ute.`,
+        lastVerified: '2026-11-29',
+    })),
     {
         id: 'solna-stad',
         hostName: 'Solna Stad',
