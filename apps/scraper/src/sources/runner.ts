@@ -46,10 +46,23 @@ const AUDIT_ENABLED = process.env.AUDIT_ENABLED === 'true';
 export const CONTENT_SWEEP_VERSION = '2026-09-03';
 const sweepKey = (sourceId: string): string => `contentSweep.${sourceId}`;
 
-/** Svep-versionen som gäller för källan: den globala eller källans egen, den nyaste. */
-export function sweepVersionFor(source: Pick<Source, 'contentSweep'>): string {
-    const own = source.contentSweep;
-    return own && own > CONTENT_SWEEP_VERSION ? own : CONTENT_SWEEP_VERSION;
+/**
+ * Svep per motor: när en motors tolkning ändras läser alla dess källor om sina
+ * kända sidor en gång, vid sin nästa ordinarie körning (lasten sprids över
+ * källornas egna intervall).
+ *  - sitemap 2026-11-29 (#298): starttiden. Sluttiden ur "08.00 - 18.00"
+ *    valdes som start, Vetlandas mall bar slutet i datumelementet, och
+ *    klockslag efter 4 000 tecken indrag kom aldrig med. Mätt mot Runt
+ *    knuten: 507 → 597 rätt av 715 sidor.
+ */
+export const ENGINE_SWEEP_VERSIONS: Partial<Record<string, string>> = {
+    sitemap: '2026-11-29',
+};
+
+/** Svep-versionen som gäller för källan: den globala, motorns eller källans egen, den nyaste. */
+export function sweepVersionFor(source: Pick<Source, 'contentSweep'> & { engine?: string }): string {
+    const candidates = [CONTENT_SWEEP_VERSION, source.contentSweep, source.engine ? ENGINE_SWEEP_VERSIONS[source.engine] : undefined];
+    return candidates.filter((v): v is string => !!v).sort().pop()!;
 }
 
 // 30 dagar. Håller databasen lean — events längre fram fångas ändå senare när

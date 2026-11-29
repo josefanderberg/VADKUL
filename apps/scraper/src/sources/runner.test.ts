@@ -113,7 +113,7 @@ beforeEach(() => {
     existsMock.mockResolvedValue(false);
     geocodeMock.mockResolvedValue(null);
     // Default: svepet är redan gjort — övriga tester ska inte köra i refresh-läge.
-    syncMetaGetMock.mockReturnValue(CONTENT_SWEEP_VERSION);
+    syncMetaGetMock.mockReturnValue(sweepVersionFor({ engine: 'sitemap' }));
 });
 
 describe('runSource — innehålls-svep (engångs full-refresh per källa)', () => {
@@ -128,7 +128,7 @@ describe('runSource — innehålls-svep (engångs full-refresh per källa)', () 
         const c = capture();
         await run(c.engine);
         expect(c.refreshKnown()).toBe(true);
-        expect(syncMetaSetMock).toHaveBeenCalledWith('contentSweep.test-source', CONTENT_SWEEP_VERSION);
+        expect(syncMetaSetMock).toHaveBeenCalledWith('contentSweep.test-source', sweepVersionFor({ engine: 'sitemap' }));
     });
 
     it('gammal stämpel räknas som ostämplad', async () => {
@@ -167,6 +167,10 @@ describe('runSource — per-källa-svep (contentSweep)', () => {
         expect(sweepVersionFor({})).toBe(CONTENT_SWEEP_VERSION);
         expect(sweepVersionFor({ contentSweep: '2026-01-01' })).toBe(CONTENT_SWEEP_VERSION);
         expect(sweepVersionFor({ contentSweep: '2099-01-01' })).toBe('2099-01-01');
+        // Motorns svep gäller alla dess källor, men en nyare egen vinner.
+        expect(sweepVersionFor({ engine: 'sitemap' })).toBe('2026-11-29');
+        expect(sweepVersionFor({ engine: 'sitemap', contentSweep: '2099-01-01' })).toBe('2099-01-01');
+        expect(sweepVersionFor({ engine: 'wp-rest' })).toBe(CONTENT_SWEEP_VERSION);
     });
 
     it('nyare contentSweep än stämpeln → full-refresh, stämplas med källans datum', async () => {
@@ -774,7 +778,7 @@ describe('runSource — sparat tillfälle har passerat, källan visar nästa', (
 
     beforeEach(() => {
         existsMock.mockResolvedValue(true);
-        syncMetaGetMock.mockReturnValue(CONTENT_SWEEP_VERSION);   // inget svep → vanlig körning
+        syncMetaGetMock.mockReturnValue(sweepVersionFor({ engine: 'sitemap' }));   // inget svep → vanlig körning
         timeMock.mockResolvedValue(true);
     });
 

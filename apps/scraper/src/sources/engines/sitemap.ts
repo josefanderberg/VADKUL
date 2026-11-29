@@ -1350,6 +1350,89 @@ function stripRelatedBlocks($: cheerio.CheerioAPI): void {
     });
 }
 
+/** Meningen före position `at` (högst 120 tecken), för att läsa vad ett klockslag hör till. */
+function sentenceBefore(text: string, at: number): string {
+    const before = text.slice(Math.max(0, at - 120), at);
+    const cut = [...before.matchAll(/[.!?]\s+(?=\p{Lu})/gu)].pop();
+    return cut ? before.slice((cut.index ?? 0) + cut[0].length) : before;
+}
+
+/** Öppet-, telefon- och besökstider, veckodagsspann ("Måndag–fredag klockan 10–16"). */
+const OPENING_HOURS = /(?:öpp(?:et|en|ettider|nar)|telefontid(?:er)?|besökstid(?:er)?|expeditionstid(?:er)?|besök:)|(?:mån|tis|ons|tors|fre|lör|sön)(?:dag(?:ar)?)?\s*[-–]\s*(?:mån|tis|ons|tors|fre|lör|sön)(?:dag(?:ar)?)?\b/i;
+/** Sidans publiceringstid ("Publicerad: 26 november, 2026 kl 11:49"). */
+const PUBLISH_TIME = /(?:publicerad|uppdaterad|ändrad|skapad|senast)\b[^.]*$/i;
+
+/**
+ * Tidsintervall i texten ("14.00 – 18.00", "14.00 – till 18.00", "09:30 till
+ * 11:00") i textordning, som minuter efter midnatt. `opening` = intervallet
+ * hör till lokalens öppettider, inte eventet. Exporterad för test.
+ */
+export function rangeClocks(text: string): { start: number; end: number; opening: boolean; at: number }[] {
+    const out: { start: number; end: number; opening: boolean; at: number }[] = [];
+    const re = /\b(\d{1,2})[:.](\d{2})\s*(?:[-–—‐]\s*(?:till\s+)?|till\s+)(?:kl\.?\s*)?(\d{1,2})[:.](\d{2})\b/gi;
+    for (const m of text.matchAll(re)) {
+        const [h1, m1, h2, m2] = [m[1], m[2], m[3], m[4]].map((x) => parseInt(x, 10));
+        if (h1 > 23 || h2 > 23 || m1 > 59 || m2 > 59) continue;
+        const at = m.index ?? 0;
+        out.push({ start: h1 * 60 + m1, end: h2 * 60 + m2, opening: OPENING_HOURS.test(sentenceBefore(text, at)), at });
+    }
+    return out;
+}
+
+/** Fristående klockslag i texten, utan sidans publiceringstid. */
+function textClocks(text: string): { h: number; m: number }[] {
+    const out: { h: number; m: number }[] = [];
+    for (const mt of text.matchAll(/(?:kl[.\s]*)?\b(\d{1,2})[:.](\d{2})\b/gi)) {
+        const h = parseInt(mt[1], 10), m = parseInt(mt[2], 10);
+        if (h > 23 || m > 59) continue;
+        if (PUBLISH_TIME.test(text.slice(Math.max(0, (mt.index ?? 0) - 40), mt.index ?? 0))) continue;
+        out.push({ h, m });
+    }
+    return out;
+}
+
+/**
+ * Startklockan för en sida vars datum saknar klockslag (#298, mätt mot Runt
+ * knutens tider 29/11 2026: 507 → 5xx rätt av 715 sidor).
+ *
+ *  1. Ett tidsintervall efter rubriken ger sin START: "Tid: 15.00–17.00"
+ *     (Norrtälje; längre ner "Cafeterian öppen från 13:00"). Öppettider och
+ *     telefontider räknas inte (Avestas kontaktcenter står före eventet).
+ *  2. Annars första klockslaget: <time>-element före texten, utan intervallens
+ *     SLUT och sidans publiceringstid. Den gamla regeln "kvällstid först" tog
+ *     sluttiden ur "08.00 - 18.00" (Mullsjö, Tyresö, Upplands Väsby, Bollnäs)
+ *     och föreställningar längre ner på sidan (Operan).
+ *  3. Huvudinnehållet först; saknar det klockslag läses texten från rubriken
+ *     (Kulturkvarteret: tiden står i rubrikraden utanför .content; Motala:
+ *     "Tid: 15 december klockan 09.30-11.00" i en sidoruta).
+ */
+export function pickStartClock(opts: {
+    timeEls: { h: number; m: number }[];
+    semantic: string;
+    anchored: () => string;
+    title: string;
+}): { h: number; m: number } | null {
+    const primary = (opts.semantic || '').replace(/\s+/g, ' ').slice(0, 4000);
+    const texts = primary.trim() ? [primary] : [];
+    let anchoredText: string | null = null;
+    const anchored = () => (anchoredText ??= opts.anchored());
+    const t40 = opts.title.replace(/\s+/g, ' ').slice(0, 40);
+    const rangeIn = (text: string) => {
+        const titleAt = t40 ? text.indexOf(t40) : -1;
+        return rangeClocks(text).find((r) => !r.opening && (titleAt < 0 || r.at >= titleAt));
+    };
+    for (const text of [...texts, anchored()]) {
+        const r = rangeIn(text);
+        if (r) return { h: Math.floor(r.start / 60), m: r.start % 60 };
+    }
+    for (const text of [...texts, anchored()]) {
+        const ends = new Set(rangeClocks(text).map((r) => r.end));
+        const pool = [...opts.timeEls, ...textClocks(text)].filter((c) => !ends.has(c.h * 60 + c.m));
+        if (pool.length) return pool[0];
+    }
+    return opts.timeEls[0] ?? null;
+}
+
 /** Lokal "YYYY-MM-DDTHH:MM" — samma zonlösa form som JSON-propsen använder. */
 function localIsoMinute(d: Date): string {
     const p = (n: number) => String(n).padStart(2, '0');
@@ -1462,6 +1545,26 @@ export function cheerioFallback(html: string, url: string, defaultCity?: string,
         }
     }
 
+    // 1c) SiteVisions Svelte-mall (Vetlanda m.fl., 29/11 2026): datumelementets
+    //     datetime är eventets SLUT, och klockslagen står som egna syskon:
+    //         <time datetime="2026-11-29T17:00:00.000Z">29 november 2026</time>
+    //         klockan <time datetime="14:00">14.00</time> – till <time datetime="18:00">
+    //     Alla Vetlandas event visades vid sluttiden (29 av 29 mot Runt knuten).
+    //     Dagen tas ur elementets text, klockan ur första syskonet.
+    const firstTimeEl = $('time[datetime]').first();
+    if (startDate && microStr && firstTimeEl.attr('datetime') === microStr && /T\d{2}:\d{2}/.test(microStr)) {
+        const clocks = firstTimeEl.parent().find('time[datetime]').toArray()
+            .map((el) => ($(el).attr('datetime') || '').match(/^(\d{1,2}):(\d{2})$/))
+            .filter((m): m is RegExpMatchArray => !!m);
+        if (clocks.length) {
+            const textDay = findFirstDateInText(firstTimeEl.text());
+            const d = new Date(textDay ?? startDate);
+            d.setHours(parseInt(clocks[0][1], 10), parseInt(clocks[0][2], 10), 0, 0);
+            startDate = d;
+            hasSpecificTime = true;
+        }
+    }
+
     // 2) Svensk text-fallback — skanna body-text efter datumtext.
     //    Körs när (a) ingen strukturerad datum hittades, ELLER (b) den
     //    strukturerade datumen ligger i DET FÖRFLUTNA. Många SiteVision-
@@ -1530,20 +1633,25 @@ export function cheerioFallback(html: string, url: string, defaultCity?: string,
         //    konserter fick midnatt/heldag trots att "20:00" stod på sidan.
         //    Då: meny-strippad text ANKRAD vid rubriken, så vi läser eventets
         //    egen ingress och inte husets öppettider längre upp på sidan.
+        //    Blanktecknen slås ihop FÖRE kapningen: Studiefrämjandets <main> har
+        //    10 000 tecken indrag före faktarutan, och "18:30 - 21:30" hamnade
+        //    efter de 4 000 (65 % av deras event utan klockslag, 29/11 2026).
+        //    Blanktecknen slås ihop FÖRE kapningen: Studiefrämjandets <main> har
+        //    10 000 tecken indrag före faktarutan, och "18:30 - 21:30" hamnade
+        //    efter de 4 000 (65 % av deras event utan klockslag, 29/11 2026).
+        //    Regler för vilket klockslag som är starten: se pickStartClock.
         const semantic = $('main, article, .content, .event-info, .single-event, .program, .evenemang').first().text();
-        let content = (semantic || '').slice(0, 4000);
-        if (!content.trim()) {
-            const stripped = stripChrome(html).replace(/\s+/g, ' ');
-            const anchor = stripped.indexOf(title.replace(/\s+/g, ' ').slice(0, 40));
-            content = stripped.slice(anchor >= 0 ? anchor : 0, (anchor >= 0 ? anchor : 0) + 2500);
-        }
-        for (const mt of content.matchAll(/(?:kl[.\s]*)?\b(\d{1,2})[:.](\d{2})\b/gi)) push(parseInt(mt[1], 10), parseInt(mt[2], 10));
-        if (cands.length) {
-            // Heuristik: kvällstid (>=17) först (konserter); annars tidigaste kronologiskt.
-            const evening = cands.find(c => c.h >= 17);
-            const pick = evening || cands.slice().sort((a, b) => (a.h * 60 + a.m) - (b.h * 60 + b.m))[0];
-            startDate.setHours(pick.h, pick.m, 0, 0);
-        }
+        const pick = pickStartClock({
+            timeEls: cands,
+            semantic,
+            anchored: () => {
+                const stripped = stripChrome(html).replace(/\s+/g, ' ');
+                const anchor = stripped.indexOf(title.replace(/\s+/g, ' ').slice(0, 40));
+                return stripped.slice(anchor >= 0 ? anchor : 0, (anchor >= 0 ? anchor : 0) + 2500);
+            },
+            title,
+        });
+        if (pick) startDate.setHours(pick.h, pick.m, 0, 0);
     }
 
     // decodeHtmlEntities: cheerio avkodar EN nivå — dubbelkodade sajter

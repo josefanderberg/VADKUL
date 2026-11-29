@@ -6054,6 +6054,10 @@ export const SOURCES: Source[] = [
             urlPatterns: [/\/(?:sv\/)?event\/[^/]+\/?$/i],
             defaultCity: 'Helsingborg',
             maxUrls: 250,
+            // Samma plattform som helsingborg.se: JSON-LD skriver lokal tid med
+            // "+00:00" ("Sofiero Novent" 12.00 stod som 13.00). 30 av 32 event en
+            // timme fel mot Runt knuten 29/11 2026 (#298).
+            jsonLdUtcIsLocal: true,
         },
         updateFrequency: 'every-3d',
         status: 'active',

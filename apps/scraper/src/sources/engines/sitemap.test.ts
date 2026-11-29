@@ -4,7 +4,7 @@
  * ur riktiga Tickster-detaljsidor (probade 2026-07-02).
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement } from './sitemap';
+import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement, pickStartClock, rangeClocks } from './sitemap';
 import type { RawEvent } from '../types';
 import { SOURCES } from '../registry';
 import { placeFromDetailHtml } from './wp-rest';
@@ -1402,5 +1402,61 @@ describe('dateFromDetailSelector — intervall utan årtal och "klockan"', () =>
     it('"klockan 15.00" läses som klockslag (Götene)', () => {
         const r = dateFromDetailSelector(field('29 november klockan 15.00'), '.datum', NOW)!;
         expect([r.date.getDate(), r.date.getHours(), r.date.getMinutes()]).toEqual([29, 15, 0]);
+    });
+});
+
+describe('starttiden när datumet saknar klockslag (#298, mot Runt knuten 29/11)', () => {
+    const pick = (semantic: string, title = 'Eventet', anchored = '', timeEls: { h: number; m: number }[] = []) =>
+        pickStartClock({ timeEls, semantic, anchored: () => anchored, title });
+
+    it('intervallets start, inte slut (Mullsjö, Tyresö, Upplands Väsby)', () => {
+        expect(pick('Eventet Datum: 1 december Tid: 08.00 - 18.00')).toEqual({ h: 8, m: 0 });
+        expect(pick('Eventet söndag 29 november Kl. 11.00 – 18.00')).toEqual({ h: 11, m: 0 });
+        expect(pick('Eventet Tisdagen den 1 december klockan 16.30 - 18.00')).toEqual({ h: 16, m: 30 });
+        // SiteVisions skärmläsartext: "14.00 – till 18.00".
+        expect(pick('Eventet 29 november 2026 klockan 14.00 – till 18.00')).toEqual({ h: 14, m: 0 });
+    });
+
+    it('intervallet vinner över lösa klockslag längre ner (Norrtälje)', () => {
+        expect(pick('Eventet Datum: 29 november Tid: 15.00–17.00 Cafeterian kommer att vara öppen från 13:00'))
+            .toEqual({ h: 15, m: 0 });
+    });
+
+    it('öppettider och telefontider räknas inte (Avesta)', () => {
+        const avesta = 'Telefontider: Måndag–tisdag, torsdag–fredag klockan 08.00–16.30, onsdag klockan 09.00–16.30. '
+            + 'Besök: Kungsgatan 18, Avesta. Måndag–fredag klockan 10.00 – 16.00. Luciakonsert Datum: 2026-12-12, kl 18.00 - 19.00';
+        expect(pick(avesta, 'Luciakonsert')).toEqual({ h: 18, m: 0 });
+        expect(rangeClocks('Öppet 10.00–16.00').map((r) => r.opening)).toEqual([true]);
+    });
+
+    it('första klockslaget, inte kvällstiden längre ner (Operan, Nygatan 6)', () => {
+        expect(pick('Eventet Program 17.45: Huset och Nyfiket öppnar 18.30–19.30: Dansstuga')).toEqual({ h: 17, m: 45 });
+        expect(pick('Eventet Från kl 10.00 lekar och visningar. Föreställning 19.30')).toEqual({ h: 10, m: 0 });
+    });
+
+    it('publiceringstiden är inte eventets (Motala)', () => {
+        expect(pick('Publicerad: 26 november, 2026 kl 11:49 Eventet', 'Eventet', 'Eventet Tid: 15 december klockan 09.30-11.00'))
+            .toEqual({ h: 9, m: 30 });
+    });
+
+    it('huvudrutan utan klockslag: läs från rubriken (Kulturkvarteret)', () => {
+        expect(pick('Välkommen till en kväll med vintermusik.', 'Vinterkonsert', 'Vinterkonsert Lilla salen | 18:00 Biljetter'))
+            .toEqual({ h: 18, m: 0 });
+    });
+
+    it('<time>-elementens start före texten (Bollnäs)', () => {
+        expect(pick('Jul i Hå 11:00 – till 17:00', 'Jul i Hå', '', [{ h: 11, m: 0 }, { h: 17, m: 0 }])).toEqual({ h: 11, m: 0 });
+    });
+});
+
+describe('SiteVisions Svelte-mall: slutet i datumelementet (Vetlanda)', () => {
+    it('tar klockan ur första syskonet', () => {
+        const html = `<html><head><title>Julmarknad - Vetlanda</title></head><body><main><h1>Julmarknad</h1>
+            <dl><dt>Datum</dt><dd class="time"><time datetime="2099-11-29T17:00:00.000Z">29 november 2099</time>
+            <span>klockan</span> <time datetime="14:00">14.00</time> <span>–</span> <span class="sr-only">till</span>
+            <time datetime="18:00">18.00</time></dd></dl></main></body></html>`;
+        const ev = extractFromHtml(html, 'https://vetlanda.se/evenemang/2099-11-09-julmarknad', 'Vetlanda')!;
+        expect(ev.startDate.getFullYear()).toBe(2099);
+        expect([ev.startDate.getMonth(), ev.startDate.getDate(), ev.startDate.getHours(), ev.startDate.getMinutes()]).toEqual([10, 29, 14, 0]);
     });
 });
