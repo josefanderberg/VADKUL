@@ -2109,6 +2109,8 @@ export const SOURCES: Source[] = [
             rawEventCount: 357,
             notes: '"Visa fler evenemang"-knappens XHR avslöjade appresource-endpointen; num=100 funkar (server-default 18/sida).',
         },
+        // Läser om kända event en gång så detailTime når dem (#298, 29/11 2026).
+        contentSweep: '2026-11-29',
     },
     {
         id: 'visitlund',
@@ -2203,6 +2205,8 @@ export const SOURCES: Source[] = [
         engine: 'sitevision',
         config: { urls: ['https://www.taby.se/evenemang'], defaultCity: 'Täby', detailTime: true },
         updateFrequency: 'every-3d',
+        // Läser om kända event en gång så detailTime når dem (#298, 29/11 2026).
+        contentSweep: '2026-11-29',
     },
     {
         id: 'nynashamn',
@@ -2244,6 +2248,8 @@ export const SOURCES: Source[] = [
         },
         updateFrequency: 'every-3d',
         lastVerified: '2026-11-28',
+        // Läser om kända event en gång så detailTime når dem (#298, 29/11 2026).
+        contentSweep: '2026-11-29',
     },
     {
         id: 'vetlanda',
@@ -3481,6 +3487,8 @@ export const SOURCES: Source[] = [
         updateFrequency: 'every-3d',
         notes: 'Probe-sitemap 2026-06-04: 66 event-URLs (kalender-mönster).',
         lastVerified: '2026-11-28',
+        // Läser om kända event en gång så detailTime når dem (#298, 29/11 2026).
+        contentSweep: '2026-11-29',
     },
     {
         id: 'tyreso',
@@ -7848,6 +7856,8 @@ export const SOURCES: Source[] = [
         notes: 'Server-renderad SiteVision-kalender, 19 framtida event. Venue-fältet bär ofta hela gatuadressen ("Storgatan 39, 56730 Vaggeryd") — bra för geokodningen. Täcker både Vaggeryd och Skillingaryd.',
         lastVerified: '2026-08-26',
         discovery: { method: 'probe-sitevision', probeUrl: 'https://www.vaggeryd.se/uppleva-och-gora/upplev-vaggeryds--kommun.html', date: '2026-08-26', rawEventCount: 19 },
+        // Läser om kända event en gång så detailTime når dem (#298, 29/11 2026).
+        contentSweep: '2026-11-29',
     },
     {
         id: 'astorp-kommun',
@@ -8213,6 +8223,8 @@ export const SOURCES: Source[] = [
             + '15/11: calendarListApi (Consids calendar-list-app, /getPages) i stället för Puppeteer: 69 event mot 11.',
         lastVerified: '2026-11-15',
         discovery: { method: 'probe-xhr', probeUrl: 'https://www.vallentuna.se/api/v1/eventsselection?CurrentPageId=c36b6e1a-5da0-4719-9b5e-c586df601ec6', date: '2026-08-26', rawEventCount: 82, notes: 'CurrentPageId sniffat med apps/scraper/scout/deep-scout.cjs. Prova samma endpoint på andra Optimizely-kommuner.' },
+        // Läser om kända event en gång så detailTime når dem (#298, 29/11 2026).
+        contentSweep: '2026-11-29',
     },
     {
         id: 'kinda-turism',

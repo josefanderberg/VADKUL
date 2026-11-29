@@ -170,7 +170,7 @@ describe('runSource — per-källa-svep (contentSweep)', () => {
         // Motorns svep gäller alla dess källor, men en nyare egen vinner.
         expect(sweepVersionFor({ engine: 'sitemap' })).toBe('2026-11-29');
         expect(sweepVersionFor({ engine: 'sitemap', contentSweep: '2099-01-01' })).toBe('2099-01-01');
-        expect(sweepVersionFor({ engine: 'wp-rest' })).toBe(CONTENT_SWEEP_VERSION);
+        expect(sweepVersionFor({ engine: 'sitevision' })).toBe(CONTENT_SWEEP_VERSION);
     });
 
     it('nyare contentSweep än stämpeln → full-refresh, stämplas med källans datum', async () => {

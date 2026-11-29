@@ -57,6 +57,9 @@ const sweepKey = (sourceId: string): string => `contentSweep.${sourceId}`;
  */
 export const ENGINE_SWEEP_VERSIONS: Partial<Record<string, string>> = {
     sitemap: '2026-11-29',
+    // wp-rest 2026-11-29 (#298): klockslaget ur texten när datumet saknar det
+    // (wp-v2) och när Tribe märker eventet heldag (Roslagen, Eslöv, Alingsås …).
+    'wp-rest': '2026-11-29',
 };
 
 /** Svep-versionen som gäller för källan: den globala, motorns eller källans egen, den nyaste. */

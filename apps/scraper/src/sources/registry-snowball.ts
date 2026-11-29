@@ -213,6 +213,8 @@ export const SNOWBALL_SOURCES: Source[] = [
         },
         notes: 'web-snöboll 2026-08-23: sitevision-cal, smoke 121 event ok. Manuell kandidatlista (stads-svep).',
         lastVerified: '2026-08-23',
+        // Läser om kända event en gång så detailTime når dem (#298, 29/11 2026).
+        contentSweep: '2026-11-29',
     },
     {
         id: 'sb-ydre-se',
@@ -247,7 +249,7 @@ export const SNOWBALL_SOURCES: Source[] = [
                 address: /vbg-event-info__heading">\s*Plats\s*<\/h2>\s*<ul>\s*<li>[\s\S]*?<\/li>\s*<li>\s*([^<]*\d[^<]*?)\s*<\/li>/,
             },
         },
-        contentSweep: '2026-11-14',
+        contentSweep: '2026-11-29',
         updateFrequency: 'every-3d' as const,
         status: 'experimental' as const,
         discovery: {
@@ -364,6 +366,8 @@ export const SNOWBALL_SOURCES: Source[] = [
         },
         notes: 'web-snöboll 2026-08-23: sitevision-cal, smoke 6 event ok. Manuell kandidatlista (stads-svep).',
         lastVerified: '2026-11-28',
+        // Läser om kända event en gång så detailTime når dem (#298, 29/11 2026).
+        contentSweep: '2026-11-29',
     },
     {
         id: 'sb-visitoxelosund-se',
@@ -616,6 +620,8 @@ export const SNOWBALL_SOURCES: Source[] = [
         },
         notes: 'web-snöboll 2026-08-23: sitevision-cal, smoke 29 event ok. Manuell kandidatlista (stads-svep).',
         lastVerified: '2026-08-23',
+        // Läser om kända event en gång så detailTime når dem (#298, 29/11 2026).
+        contentSweep: '2026-11-29',
     },
     {
         id: 'sb-visitlindesberg-se',
