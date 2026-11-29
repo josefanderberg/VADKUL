@@ -200,7 +200,7 @@ export type EngineName =
     | 'friluftsframjandet' | 'pro' | 'korpen' | 'riksteatern' | 'bibliotek' | 'raceid'
     | 'bilda' | 'medborgarskolan' | 'abf' | 'slagthuset' | 'sv-vuxenskolan' | 'nortic' | 'cbis' | 'skordefest' | 'fhp'
     | 'goteborgstad' | 'gotlandcom' | 'bergmancenter' | 'turid' | 'hbgevent' | 'bestevent' | 'stockholm-kalendarium' | 'accentfeed' | 'optimizely-events' | 'sportality' | 'sportomedia' | 'svenskjazz'
-    | 'gotevent' | 'visitlulea' | 'swehockey' | 'hockeyallsvenskan' | 'nationsguiden';
+    | 'gotevent' | 'visitlulea' | 'swehockey' | 'hockeyallsvenskan' | 'nationsguiden' | 'bio-se';
 
 /**
  * Skickas in i engine vid körning — tid, loggning, fetch.

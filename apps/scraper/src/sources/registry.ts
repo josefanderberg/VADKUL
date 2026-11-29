@@ -9325,6 +9325,26 @@ export const SOURCES: Source[] = [
         discovery: { method: 'manual', probeUrl: 'https://start.stockholm/aktuellt/?t=event&sida=1', date: '2026-11-28', rawEventCount: 405 },
     },
     {
+        id: 'bio-se',
+        hostName: 'bio.se',
+        region: 'national',
+        // 29/11 (#298): biografernas visningar på bio.se, cirka 260 biografer (mest
+        // Folkets Bio och föreningsbiografer). Runt knuten läste 1 552 visningar
+        // härifrån i jämförelsefönstret; vi hade 0. En rad per visning med egen
+        // bokningsadress, biografens koordinater och adress ur sajtens API.
+        // Provkört: 258 biografer, 182 med program, 2 434 visningar i 30 dagar,
+        // lokal och klockslag på alla. Cirka 13 minuter per körning.
+        engine: 'bio-se',
+        config: {},
+        updateFrequency: 'daily',
+        status: 'experimental',
+        maxSavedPerRun: 4000,
+        expectedMinEvents: 1000,
+        notes: 'bio.se: GET /api/cinemas/slug/<slug> (koordinater, adress) och POST /api/cinemas/films {cinemaId} (filmer med visningar). Slugs ur /sitemap.xml. robots.txt stänger bara /api/session/.',
+        lastVerified: '2026-11-29',
+        discovery: { method: 'manual', probeUrl: 'https://bio.se/api/cinemas/slug/folkets-bio-vaxjo-2', date: '2026-11-29', rawEventCount: 2434 },
+    },
+    {
         id: 'solna-stad',
         hostName: 'Solna Stad',
         region: 'solna',
