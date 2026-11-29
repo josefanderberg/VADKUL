@@ -75,6 +75,24 @@ flera olika titlar från samma källa är tecknet.
 - **Flen**: kalendern har 60 event, så taket på 120 kostar inget i dag.
 - **Kil** fick inte datumrutan: Kils ruta saknar klockslag, och fritexten ger rätt tid på alla 15.
 
+## Gjort 29/11
+
+| Område | Vad | Mätt |
+|---|---|---|
+| Nattkörningen 29/11 | Klar 07:07, exit 0, alla 29 commits pushade. Spärren höll: 245 framflyttningar, ingen längre än 35 dagar. | 52 393 synliga från 29/11 00:00 |
+| Datumtolken | `(?<!\d)` före dagen i tre mönster: Destination Uppsalas månadsväljare ("…2026 december 2026") gav 161 event på 26/12. Klustret dolt med `oneoff-hide-stale-dateclusters` (159 dolda, 2 riktiga kvar). | |
+| Ny mätning mot Runt knuten | Se "Precisionen mot Runt knuten". | 43 % → 56,5 % |
+| Ortsregeln | `utils/localityFromText` i runnern + `repair-centroids-from-text`. | 519 event till rätt ort |
+| bio.se | Ny motor `bio-se`: ~260 biografer, en rad per visning, biografens koordinater. | 2 434 visningar i 30 dagar, 0 → 2 434 |
+| Tickster-orter | Tolv orter till i `TICKSTER_TOWNS` (Hudiksvall, Ystad, Katrineholm, Strängnäs, Söderhamn, Söderköping, Kiruna, Vimmerby, Norrtälje, Filipstad, Sjöbo, Alvesta). | ~500 event på ortssidorna |
+| Equmeniakyrkan | 65 församlingar som avstängda poster (`EQUMENIA_FORSAMLINGAR`), väntar på #305. | Borlänge provkörd: 13 i fönstret |
+| Webbticket #305 | Frikyrkor och SPF bara inzoomat; listan under kortet visar inzoom-källan när man kommit via dess markör. | |
+
+**Inte gjort, med skäl:** Hoodin och kyrkans plats-API kräver en nyckel ur sajtens publika JavaScript;
+båda anropen nekades av behörighetsspärren. SPF har ingen gemensam datakälla (föreningarnas kalendrar är
+inbäddade Google-kalendrar och egna sajter). Idrottens svenskalag/laget kräver urval av seniorlagens
+hemmamatcher ur klubbkalendrar med träningar. Nalen tar fel JSON-LD-nod.
+
 ## Kontrollera först
 
 1. **Att nattkedjan gick och pushade.** `git status` ska vara rent från kod, och `git log origin/main..main`
@@ -231,13 +249,46 @@ Det som gjorde att felen inte syntes:
    Minst 12 % av det som saknades mot konkurrenten fanns hos oss, på en tidigare dag. BestEvent,
    biblioteken, Nacka, Haninge och Stockholm sparar redan en rad per tillfälle med egen adress. Ska det
    bli regeln? Det rör `url` som nyckel och ger fler rader.
-2. **Vad som ska synas direkt.** Kyrkan, PRO och Korpen är dolda som förval. Frågan är obesvarad för
-   frikyrkor och SPF. Den gäller i praktiken också det som kom in i dag: seniorgympa ur Stockholms
-   kalendarium, disputationer ur Umeå universitet (29 av 124 är dessutom online) och kyrkans julottor och
-   morgonböner, som det befintliga filtret släpper igenom.
-3. **Platsprecisionen.** Flera nya källor lägger många event på ortens mittpunkt: Sigtuna 102 av 162,
-   Knallebiblioteken 186 av 398 ("Göta bibliotek" geokodas inte). Det behöver rader i
-   `data/venueFixes.ts` (#247).
+2. ~~Vad som ska synas direkt~~ **BESLUTAT 29/11 (Josef):** frikyrkor och PRO bara inzoomat ("lekplatsnivå"),
+   inte i listorna, utom listan under kortet när man kommit via en sådan markör. SPF behandlas som PRO
+   (Claudes förslag, inte bekräftat). Webbticket #305. Seniorgympa, disputationer och julottor är
+   fortfarande obesvarade.
+3. **Platsprecisionen.** Josef 29/11: "Runt knuten har bättre precision än oss. Så vi får komma på hur de
+   har tänkt." Se "Precisionen mot Runt knuten" nedan.
+
+## Precisionen mot Runt knuten (mätt 29/11)
+
+Ny mätning med samma skript som granskningen (deras 290 kommunsidor hämtade på nytt, 41 911 event i
+jämförbara fönster): **56,5 % finns hos oss** (28/11: 43 %). Kyrkan 63 % (42 %), PRO 91 % (88 %), allt annat
+49 % (41 %). Störst kvar utanför kyrkan/PRO: bio.se 1 367 (åtgärdat samma dag), Tickster-biografer 438,
+Equmeniakyrkan 316 och SPF 291 (väntar på #305), svenskalag/laget 469, AA-möten 252.
+
+Fält för fält på de 23 694 matchade eventen:
+- **Klockslag:** samma i 91 %, annat i 5 %, vi saknar i 3 %. Inget problem.
+- **Lokalnamn:** vi saknar det i 5 %. Inget problem.
+- **Platsen:** en tredjedel står på en mittpunkt hos oss (stad 18 %, ort 15 %). När Runt knuten anger en by
+  inom kommunen ligger vår punkt mer än 5 km därifrån i 25 % av fallen.
+
+Hur Runt knuten har tänkt: ingen karta, så de hittar aldrig på en punkt. Varje rad har lokal och ORT inom
+kommunen ("Villie församlingshem · Skurup · Villie"), och JSON-LD har `geo` bara när de vet den (63 % av ett
+stickprov på 103 eventsidor). Kyrkans event har exakt punkt hos dem i 40 av 46: de läser en kyrkvy med
+platsernas koordinater (källänkar `svenskakyrkan.se/kalender?eventId=<32 hex>&webId=…`).
+
+Gjort 29/11:
+- **Ortsregeln** (`utils/localityFromText`, i runnern och `repair-centroids-from-text`): en mittpunkt flyttas
+  till den tätort som står i adressen, lokalnamnet eller titeln. 519 lagrade event flyttade.
+- **bio.se** som ny motor: visningarna har biografens egna koordinater.
+
+Kvar, i storleksordning:
+1. **Kyrkans platser** (8 899 av 16 037 mittpunktsevent är kyrkans). Kyrkans webbplats hämtar platser från
+   `api.svenskakyrkan.se/platser/v4/place?apikey=…&id=<plats-id>` med en nyckel ur sin publika JavaScript;
+   vårt kalenderanrop har plats-id:t (`place.id`). Anropet nekades av behörighetsspärren i Claude Code.
+   Kräver Josefs ok.
+2. **Förfiningssteget hinner inte:** 16 037 mittpunktsevent har aldrig provats av `geo-refine` (350 uppslag
+   per natt), och Overpass gav upp efter 8 missar i natt. Några förfiningar ser fel ut (en workshop i Östra
+   Göinge till Kristianstad, ett bryggeribesök i Hjo till kommunhuset): granska innan takten höjs.
+3. **Lokalregistret** (`repair-centroids-from-register`) skulle flytta 218, men registret bär skräpnamn
+   ("Information Tid Den 13 december kl. 11.00 …") och rena ortnamn. Städa registret först.
 
 ## Fällor som kostade tid
 
