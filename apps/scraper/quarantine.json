@@ -43,13 +43,19 @@
       "lastRetry": "2026-11-26",
       "emptyRetries": 14
     },
+    "karlskoga": {
+      "since": "2026-11-29",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "kulturen": {
       "since": "2026-11-22",
       "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "liseberg": {
       "since": "2026-11-20",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-11-29",
+      "emptyRetries": 1
     },
     "ortraskbygdens-intresse-och-hembygdsfor": {
       "since": "2026-08-19",
@@ -78,14 +84,8 @@
     "sollero-hembygdsforening": {
       "since": "2026-09-06",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-22",
-      "emptyRetries": 10
-    },
-    "staffanstorp": {
-      "since": "2026-08-19",
-      "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-18",
-      "emptyRetries": 12
+      "lastRetry": "2026-11-29",
+      "emptyRetries": 11
     },
     "storsjoyran": {
       "since": "2026-09-18",
@@ -104,12 +104,6 @@
       "reason": "4 raka tomma körningar (found=0, inga skips)",
       "lastRetry": "2026-11-27",
       "emptyRetries": 5
-    },
-    "tickster-ort-jonkoping-3": {
-      "since": "2026-11-15",
-      "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-22",
-      "emptyRetries": 1
     },
     "tickster-ort-linkoping-2": {
       "since": "2026-11-04",
