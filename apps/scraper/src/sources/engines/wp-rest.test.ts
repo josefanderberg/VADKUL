@@ -215,6 +215,22 @@ describe('wpRestEngine — klockslaget ur texten (#298, Visit Ängelholm/Roslage
     });
 });
 
+describe('tribeToRawEvent — heldag med klockslag i texten (#298, Visit Roslagen)', () => {
+    it('tiden ur beskrivningen, raden med eventets dag först', () => {
+        const ev = tribeToRawEvent({
+            id: 9, title: 'Julmarknad', start_date: '2026-11-29 00:00:00', end_date: '2026-11-29 23:59:59', all_day: true,
+            description: '<p>Datum: 29 november Tid: 10.00-15.00</p><p>Samtliga tillfällen: 2026-11-28 10.00-16.00 2026-11-29 10.00-15.00</p>',
+        })!;
+        expect([ev.startDate.getDate(), ev.startDate.getHours(), ev.startDate.getMinutes()]).toEqual([29, 10, 0]);
+        expect(ev.hasSpecificTime).toBe(true);
+    });
+    it('heldag utan klockslag förblir heldag', () => {
+        const ev = tribeToRawEvent({ id: 10, title: 'Utställning', start_date: '2026-11-29 00:00:00', all_day: true, description: '<p>Pågår hela veckan.</p>' })!;
+        expect(ev.startDate.getHours()).toBe(0);
+        expect(ev.hasSpecificTime).toBeUndefined();
+    });
+});
+
 describe('tribeToRawEvent — defaultCity', () => {
     const base = { id: 1, title: 'Lunchvisning', start_date: '2026-10-22 11:30:00', url: 'https://www.gotlandsmuseum.se/event/x/' };
 

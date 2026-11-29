@@ -24,7 +24,7 @@
 import { RawEvent, EngineContext } from '../types';
 import { domainLimiter } from '../rateLimiter';
 import { findFirstDateInText, rangeToStartText } from '../../utils/swedishDate';
-import { pickStartClock } from '../../utils/startClock';
+import { pickStartClock, clockOnDay } from '../../utils/startClock';
 import { fetchWithRetry } from '../../utils/fetchWithRetry';
 import { cleanDescription, decodeHtmlEntities } from '../../utils/text';
 import { postalTown } from '../../utils/swedishAddress';
@@ -294,8 +294,24 @@ function parseTribeDate(s: string | undefined): Date | null {
 
 export function tribeToRawEvent(e: any, defaultCity?: string): RawEvent | null {
     if (!e?.title || !e?.start_date) return null;
-    const start = parseTribeDate(e.start_date);
+    let start = parseTribeDate(e.start_date);
     if (!start) return null;
+    // Heldag i Tribe men klockslaget i texten (#298, 29/11 2026): Visit Roslagen
+    // märker alla event all_day och skriver "Datum: 29 november Tid: 10.00-15.00"
+    // i beskrivningen (19 av 20 utan tid mot Runt knuten). Raden med eventets
+    // egen dag först ("Samtliga tillfällen: 2026-11-29 10.00-15.00"), sedan
+    // samma regler som sitemap-motorn.
+    let clockFromText = false;
+    if ((e.all_day === true || (start.getHours() === 0 && start.getMinutes() === 0)) && e.description) {
+        const text = visibleText(String(e.description));
+        const title = decodeEntities(String(e.title)).trim();
+        const c = clockOnDay(text, start) ?? pickStartClock({ timeEls: [], semantic: text, anchored: () => '', title });
+        if (c && !(c.h === 0 && c.m === 0)) {
+            start = new Date(start);
+            start.setHours(c.h, c.m, 0, 0);
+            clockFromText = true;
+        }
+    }
     const end = parseTribeDate(e.end_date) || undefined;
 
     const venue = Array.isArray(e.venue) ? e.venue[0] : e.venue;
@@ -314,6 +330,7 @@ export function tribeToRawEvent(e: any, defaultCity?: string): RawEvent | null {
         title: decodeEntities(String(e.title)).trim(),
         startDate: start,
         endDate: end || undefined,
+        ...(clockFromText ? { hasSpecificTime: true } : {}),
         url: e.url || e.website || '',
         venueName: venue?.venue,
         city,
