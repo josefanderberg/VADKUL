@@ -202,7 +202,7 @@ export const SNOWBALL_SOURCES: Source[] = [
         hostName: 'Järfälla Kommun',
         region: 'jarfalla',
         engine: 'sitevision' as const,
-        config: { urls: ["https://www.jarfalla.se/evenemang"], defaultCity: 'Järfälla' },
+        config: { urls: ["https://www.jarfalla.se/evenemang"], defaultCity: 'Järfälla', detailTime: true },
         updateFrequency: 'every-3d' as const,
         status: 'experimental' as const,
         discovery: {
@@ -237,6 +237,8 @@ export const SNOWBALL_SOURCES: Source[] = [
         region: 'varberg',
         engine: 'sitevision' as const,
         config: {
+            // Klockslaget ur detaljsidan: listan visar bara datumet (#298, mot Runt knuten 29/11).
+            detailTime: true,
             urls: ["https://www.varberg.se/kalender"], defaultCity: 'Varberg',
             // Platslistan: lokalen (ofta en länk) och på nästa rad adressen
             // "Engelbrektsgatan 7, 432 41 Varberg" (#229).
@@ -322,6 +324,8 @@ export const SNOWBALL_SOURCES: Source[] = [
         // /filter-rutten är bättre (se ticketen). Tid och lokal står bara på detaljsidan.
         engine: 'sitevision' as const,
         config: {
+            // Klockslaget ur detaljsidan: listan visar bara datumet (#298, mot Runt knuten 29/11).
+            detailTime: true,
             urls: [
                 'https://visitflen.se/evenemang?page=0',
                 'https://visitflen.se/evenemang?page=1',
@@ -601,7 +605,7 @@ export const SNOWBALL_SOURCES: Source[] = [
         hostName: 'Visit Kumla',
         region: 'kumla',
         engine: 'sitevision' as const,
-        config: { urls: ["https://visitkumla.se/evenemang"], defaultCity: 'Kumla' },
+        config: { urls: ["https://visitkumla.se/evenemang"], defaultCity: 'Kumla', detailTime: true },
         updateFrequency: 'every-3d' as const,
         status: 'experimental' as const,
         discovery: {

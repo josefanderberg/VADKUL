@@ -27,6 +27,7 @@ import * as cheerio from 'cheerio';
 import { decodeHtmlEntities, truncateAtBoundary, DEFAULT_DESCRIPTION_MAX } from '../../utils/text';
 import { findFirstDateInText } from '../../utils/swedishDate';
 import { getSharedBrowser, applyDetailPlaceRegex } from './sitemap';
+import { clockFromDetailHtml } from '../../utils/startClock';
 
 const DEFAULT_UA =
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 ' +
@@ -192,6 +193,13 @@ export interface SiteVisionConfig {
      * Porslinsmuseum"; Varberg 73 av 73.
      */
     detailPlace?: { venue?: RegExp; address?: RegExp };
+    /**
+     * Event utan klockslag hämtar sin detaljsida och tar tiden därifrån (#298,
+     * 29/11 2026): listan visar bara datumet medan sidan har "Tisdag 1 December
+     * 15:00 - 20:00" (Järfälla, 50 av 63 utan tid mot Runt knuten). Raden med
+     * eventets egen dag först, annars samma regler som sitemap-motorn.
+     */
+    detailTime?: boolean;
     /**
      * SiteVision RESTApp "EventService" (Dalarna-mallen — vansbro.se,
      * morakommun.se, orsa.se, alvdalen.se; upptäckt 2026-08-26):
@@ -1537,7 +1545,9 @@ async function backfillDetails(
     const wantDesc = !!(config.fetchDetailDesc || config.detailBodyDesc);
     const wantOrganizer = !!config.detailOrganizer;
     const wantPlace = !!config.detailPlace;
-    if (!wantDesc && !wantOrganizer && !wantPlace) return;
+    const wantTime = !!config.detailTime;
+    if (!wantDesc && !wantOrganizer && !wantPlace && !wantTime) return;
+    let timed = 0;
     let placed = 0;
     let filled = 0;
     let retitled = 0;
@@ -1551,9 +1561,26 @@ async function backfillDetails(
             && (!!ctx.refreshKnown || !ctx.isKnownUrl || !(await ctx.isKnownUrl(ev.url)));
         const needsPlace = wantPlace && !ev.venueName && !ev.coords
             && (!!ctx.refreshKnown || !ctx.isKnownUrl || !(await ctx.isKnownUrl(ev.url)));
-        if (!needsDesc && !needsTitle && !needsOrganizer && !needsPlace) continue;
+        // Datum utan klockslag: lokal ELLER UTC-midnatt (SiteVision ger 00:00Z = 01:00).
+        const atMidnight = (ev.startDate.getHours() === 0 && ev.startDate.getMinutes() === 0)
+            || (ev.startDate.getUTCHours() === 0 && ev.startDate.getUTCMinutes() === 0);
+        const lacksClock = ev.hasSpecificTime === false || (ev.hasSpecificTime === undefined && atMidnight);
+        const needsTime = wantTime && lacksClock
+            && (!!ctx.refreshKnown || !ctx.isKnownUrl || !(await ctx.isKnownUrl(ev.url)));
+        if (!needsDesc && !needsTitle && !needsOrganizer && !needsPlace && !needsTime) continue;
         const html = await fetchHtml(ev.url, config);
         if (!html) continue;
+
+        if (needsTime) {
+            const clock = clockFromDetailHtml(html, ev.title, ev.startDate);
+            if (clock) {
+                const d = new Date(ev.startDate);
+                d.setHours(clock.h, clock.m, 0, 0);
+                ev.startDate = d;
+                ev.hasSpecificTime = true;
+                timed++;
+            }
+        }
 
         if (needsPlace && applyDetailPlaceRegex(html, config.detailPlace!, ev)) placed++;
 
@@ -1585,6 +1612,7 @@ async function backfillDetails(
         }
     }
     if (placed) ctx.log(`  detalj-plats: ${placed} platser ur detaljsidan`);
+    if (timed) ctx.log(`  detalj-tid: ${timed} klockslag ur detaljsidan`);
     if (filled) ctx.log(`  detalj-desc: ${filled} beskrivningar ur ${config.detailBodyDesc ? 'brödtexten' : 'meta-taggar'}`);
     if (retitled) ctx.log(`  detalj-titel: ${retitled} kapade titlar lagade ur og:title`);
     if (organized || noOrganizer) {

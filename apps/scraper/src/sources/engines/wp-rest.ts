@@ -24,6 +24,7 @@
 import { RawEvent, EngineContext } from '../types';
 import { domainLimiter } from '../rateLimiter';
 import { findFirstDateInText, rangeToStartText } from '../../utils/swedishDate';
+import { pickStartClock } from '../../utils/startClock';
 import { fetchWithRetry } from '../../utils/fetchWithRetry';
 import { cleanDescription, decodeHtmlEntities } from '../../utils/text';
 import { postalTown } from '../../utils/swedishAddress';
@@ -584,12 +585,37 @@ async function wpV2ToRawEvent(
     // via classifyHints — INTE in i beskrivningen (läckte som taggsoppa på korten).
     const termsHint = categoryFromTerms(e);
 
+    // Datumet utan klockslag: klockan ur texten (#298, mot Runt knuten 29/11
+    // 2026). Datumtolken tar bara en tid som står direkt efter datumet, så
+    // "Datum: Söndag 29 november 2026 Tid: 13.00–18.00" (Visit Ängelholm,
+    // Roslagen) gav heldag. Samma regler som sitemap-motorn (utils/startClock).
+    let clockSet = false;
+    if (acfHasTime === undefined && start.getHours() === 0 && start.getMinutes() === 0) {
+        const own = visibleText([String(e.excerpt?.rendered || ''), String(e.content?.rendered || '')].join(' '));
+        const pick = pickStartClock({
+            timeEls: [],
+            semantic: own,
+            anchored: () => {
+                if (!detailHtml) return '';
+                const vis = visibleText(detailHtml);
+                const at = vis.indexOf(title.slice(0, 40));
+                return vis.slice(at >= 0 ? at : 0, (at >= 0 ? at : 0) + 2500);
+            },
+            title,
+        });
+        if (pick) {
+            start = new Date(start);
+            start.setHours(pick.h, pick.m, 0, 0);
+            clockSet = true;
+        }
+    }
+
     return {
         externalId: e.id ? String(e.id) : undefined,
         title,
         startDate: start,
         ...(acfEnd && acfEnd > start ? { endDate: acfEnd } : {}),
-        ...(acfHasTime !== undefined ? { hasSpecificTime: acfHasTime } : {}),
+        ...(acfHasTime !== undefined ? { hasSpecificTime: acfHasTime } : clockSet ? { hasSpecificTime: true } : {}),
         url: e.link || cfg.baseUrl,
         venueName: place.venueName || venueName,
         city: place.city || cfg.defaultCity,

@@ -2084,6 +2084,8 @@ export const SOURCES: Source[] = [
         region: 'malmo',
         engine: 'sitevision',
         config: {
+            // Klockslaget ur detaljsidan: listan visar bara datumet (#298, mot Runt knuten 29/11).
+            detailTime: true,
             urls: ['https://malmo.se/evenemangskalender'],
             defaultCity: 'Malmö',
             // Soleil items-API (2026-07-09): HTML-listan server-renderar bara
@@ -2196,7 +2198,7 @@ export const SOURCES: Source[] = [
         hostName: 'Täby Kommun',
         region: 'taby',
         engine: 'sitevision',
-        config: { urls: ['https://www.taby.se/evenemang'], defaultCity: 'Täby' },
+        config: { urls: ['https://www.taby.se/evenemang'], defaultCity: 'Täby', detailTime: true },
         updateFrequency: 'every-3d',
     },
     {
@@ -2220,6 +2222,8 @@ export const SOURCES: Source[] = [
         // (utanför fönstret), klockslaget tappas och ortsbrickan blir lokal.
         engine: 'sitevision',
         config: {
+            // Klockslaget ur detaljsidan: listan visar bara datumet (#298, mot Runt knuten 29/11).
+            detailTime: true,
             urls: [
                 'https://www.gnesta.se/kulturfritid/evenemang.4.490d4736114bc27b92980007758.html?lp-page=1',
                 'https://www.gnesta.se/kulturfritid/evenemang.4.490d4736114bc27b92980007758.html?lp-page=2',
@@ -3461,6 +3465,8 @@ export const SOURCES: Source[] = [
         // Samma adresser som sitemap-posten sparade.
         engine: 'sitevision',
         config: {
+            // Klockslaget ur detaljsidan: listan visar bara datumet (#298, mot Runt knuten 29/11).
+            detailTime: true,
             urls: ['https://vingaker.se/visit-vingaker/evenemangskalender'],
             limeListApi: { portletId: '12.3bd80ad31932973acc5cab9' },
             detailPlace: {
@@ -7825,6 +7831,8 @@ export const SOURCES: Source[] = [
         region: 'vaggeryd',
         engine: 'sitevision',
         config: {
+            // Klockslaget ur detaljsidan: listan visar bara datumet (#298, mot Runt knuten 29/11).
+            detailTime: true,
             urls: ['https://www.vaggeryd.se/uppleva-och-gora/upplev-vaggeryds--kommun.html'],
             defaultCity: 'Vaggeryd',
             // Korten renderar rubriken som "Evenemang <titel> <venue>" —
@@ -8184,6 +8192,8 @@ export const SOURCES: Source[] = [
         region: 'vallentuna',
         engine: 'sitevision',
         config: {
+            // Klockslaget ur detaljsidan: listan visar bara datumet (#298, mot Runt knuten 29/11).
+            detailTime: true,
             // 1/11: kommunen bytte Optimizely → SiteVision; /api/v1/eventsselection
             // ger 404. 15/11: sidan bär bara de nio första korten och resten
             // laddas med "Visa fler" — Puppeteer såg 11 av 69. Kalenderappens

@@ -187,6 +187,34 @@ describe('wpRestEngine — defaultVenue (en-venue-sajt)', () => {
     });
 });
 
+describe('wpRestEngine — klockslaget ur texten (#298, Visit Ängelholm/Roslagen mot Runt knuten)', () => {
+    afterEach(() => { vi.unstubAllGlobals(); });
+    const ctx: EngineContext = { windowStart: new Date(2026, 9, 12), windowEnd: new Date(2026, 11, 31), log: () => {} };
+    const stubApi = (items: unknown[]) => vi.stubGlobal('fetch', vi.fn(async () => new Response(
+        JSON.stringify(items), { status: 200, headers: { 'content-type': 'application/json' } },
+    )));
+
+    it('"Datum: …  Tid: 13.00–18.00" ger starten, inte heldag', async () => {
+        stubApi([{
+            id: 3, date: '2026-01-01T10:00:00', link: 'https://angel.test/evenemang/konst/', title: { rendered: 'Konst &amp; glögg' },
+            content: { rendered: '<p><strong>Datum:</strong> Söndag 29 november 2026</p><p><strong>Tid:</strong> 13.00–18.00</p>' },
+        }]);
+        const [ev] = await wpRestEngine({ baseUrl: 'https://angel.test', variant: 'wp-v2', embed: false, defaultCity: 'Ängelholm' }, ctx);
+        expect([ev.startDate.getDate(), ev.startDate.getHours(), ev.startDate.getMinutes()]).toEqual([29, 13, 0]);
+        expect(ev.hasSpecificTime).toBe(true);
+    });
+
+    it('utan klockslag i texten förblir det heldag', async () => {
+        stubApi([{
+            id: 4, date: '2026-01-01T10:00:00', link: 'https://angel.test/evenemang/utst/', title: { rendered: 'Utställning' },
+            content: { rendered: '<p>Datum: 29 november 2026</p>' },
+        }]);
+        const [ev] = await wpRestEngine({ baseUrl: 'https://angel.test', variant: 'wp-v2', embed: false }, ctx);
+        expect([ev.startDate.getHours(), ev.startDate.getMinutes()]).toEqual([0, 0]);
+        expect(ev.hasSpecificTime).toBeUndefined();
+    });
+});
+
 describe('tribeToRawEvent — defaultCity', () => {
     const base = { id: 1, title: 'Lunchvisning', start_date: '2026-10-22 11:30:00', url: 'https://www.gotlandsmuseum.se/event/x/' };
 

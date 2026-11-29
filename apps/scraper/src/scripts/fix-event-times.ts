@@ -28,6 +28,7 @@ import { db } from '../config/firebase';
 // (hasSpecificTime/timeFixAttempts-kolumnerna) innan vi frågar på dem.
 import { sqlite } from '../utils/sqliteHelper';
 import { stamped } from '../utils/firestoreStamp';
+import { clockFromDetailHtml } from '../utils/startClock';
 
 const APPLY = process.argv.includes('--apply');
 const LIMIT_ARG = process.argv.find(a => a.startsWith('--limit='));
@@ -45,37 +46,16 @@ interface Row {
     timeFixAttempts: number | null;
 }
 
-/** Plocka första start-tid (HH:MM) från detail-sidans text. Returnerar null om inget hittas. */
-function extractTime(html: string): { hh: number; mm: number } | null {
-    // Strippa taggar + normalisera whitespace
-    const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-
-    const patterns = [
-        // "klockan 18.30" eller "klockan 18:30"
-        /klockan\s+(\d{1,2})[.:](\d{2})/i,
-        // "kl 18.30" eller "kl. 18:30"
-        /\bkl\.?\s+(\d{1,2})[.:](\d{2})/i,
-        // "Tid: 18.30" (vanlig kommun-/föreningslayout)
-        /\btid:?\s+(\d{1,2})[.:](\d{2})/i,
-        // "18.30 – 21.00" eller "18:30 - 21:00" (intervall, ta första)
-        /(\d{1,2})[.:](\d{2})\s*[–\-—]\s*\d{1,2}[.:]\d{2}/,
-        // Sista utvägen: HTML time-element som är ren tid (om sitevision sparat tid också)
-        /<time[^>]*datetime="(\d{1,2}):(\d{2})"/,
-    ];
-
-    for (const re of patterns) {
-        const m = (re.source.startsWith('<time') ? html : text).match(re);
-        if (m) {
-            const hh = parseInt(m[1], 10);
-            const mm = parseInt(m[2], 10);
-            // 00:00 i text är nästan alltid layout-brus, inte ett klockslag.
-            if (hh === 0 && mm === 0) continue;
-            if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
-                return { hh, mm };
-            }
-        }
-    }
-    return null;
+/**
+ * Starttiden ur detaljsidan (#298, 29/11 2026): utils/startClock. Förut togs
+ * första "klockan HH.MM" var som helst i rå-HTML:en, också kontaktcentrets
+ * telefontider och sidans publiceringstid.
+ */
+function extractTime(html: string, title: string, storedIso: string): { hh: number; mm: number } | null {
+    const day = new Date(`${localDayOf(storedIso)}T12:00:00`);
+    const c = clockFromDetailHtml(html, title, day);
+    if (!c || (c.h === 0 && c.m === 0)) return null;
+    return { hh: c.h, mm: c.m };
 }
 
 /** Bygg en UTC-Date för givet datum + Stockholm-tid. Hanterar DST automatiskt. */
@@ -111,10 +91,10 @@ async function fetchHtml(url: string): Promise<string | null> {
     }
 }
 
-async function updateFirestoreTime(firestoreId: string | null, newDate: Date): Promise<'ok' | 'gone' | 'fail'> {
+async function updateFirestoreTime(firestoreId: string | null, newDate: Date, hasTime: boolean): Promise<'ok' | 'gone' | 'fail'> {
     if (!firestoreId || !db) return 'ok';
     try {
-        await db.collection('linkEvents').doc(firestoreId).update(stamped({ time: newDate }));
+        await db.collection('linkEvents').doc(firestoreId).update(stamped({ time: newDate, hasSpecificTime: hasTime }));
         return 'ok';
     } catch (e) {
         const err = e as Error & { code?: number };
@@ -159,7 +139,7 @@ async function main() {
             fetchFail++;
             if (fetchFail <= 5) console.log(`  ${tag} 🚫 fetch fail: ${r.title.slice(0, 50)}`);
         } else {
-            time = extractTime(html);
+            time = extractTime(html, r.title, r.time);
         }
 
         if (!time) {
@@ -178,7 +158,7 @@ async function main() {
             if (isUtcMidnight && !isLocalMidnight) {
                 const localMidnight = new Date(`${localDayOf(r.time)}T00:00:00`);
                 normalizeTime.run(localMidnight.toISOString(), new Date().toISOString(), r.url);
-                await updateFirestoreTime(r.firestoreId, localMidnight);
+                await updateFirestoreTime(r.firestoreId, localMidnight, false);
                 normalized++;
             }
             continue;
@@ -200,7 +180,8 @@ async function main() {
         }
 
         // Firestore
-        const fsResult = await updateFirestoreTime(r.firestoreId, newDate);
+        // Flaggan följer med tiden — annars återställer nästa sync "saknar tid" i SQLite.
+        const fsResult = await updateFirestoreTime(r.firestoreId, newDate, true);
         if (fsResult === 'ok') fixed++;
         else if (fsResult === 'gone') { gone++; fixed++; }
         else {
