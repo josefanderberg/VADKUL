@@ -90,10 +90,45 @@ export function normalizeDescription(description: unknown): string {
  * postadress, telefon) → address om tom, så geokodningen får nytta av dem
  * i stället för att de skräpar ner kartkortet. Cap 120 tecken.
  */
+/** Datum- och tidsord som kan stå efter "Datum:"/"Tid:" i ett platsfält. */
+const DT_TOKEN = String.raw`(?:\d{1,4}(?:[.:]\d{2})?(?:\s*[-–]\s*\d{1,2}(?:[.:]\d{2})?)?\+?|(?:mån|tis|ons|tors|fre|lör|sön)\p{L}*|(?:jan|feb|mar|apr|maj|jun|jul|aug|sep|okt|nov|dec)\p{L}*\.?|den|och|samt|till|mellan|varannan|varje|klockan|kl\.?|programstart|[,/–&.-])`;
+const LEADING_DT_RE = new RegExp(String.raw`^\s*(?:datum|tid|när)\s*:?\s*(?:${DT_TOKEN}\s*)+`, 'iu');
+/** Etiketter i en faktaruta: allt från den första är inte platsen. */
+const FACT_LABEL_RE = /\s*(?:\b(?:datum|tid|när|ålder|pris|kostnad|entré|längd|info|anmälan|start|biljetter|dörrar öppnar)\s*:|\b(?:tid|datum)\s+(?=den\b|\d|(?:mån|tis|ons|tors|fre|lör|sön)\p{L}*\s)|\bbiljetter\b|\bköp biljett|\bboka\s*$)/iu;
+
+/**
+ * Platsfält som fått med sidans faktaruta (#298, 29/11 2026: 80 kommande event):
+ * ": Nya Allén 11, Trädgår'n Datum: 13 December Ålder: 25+ Dörrar öppnar: 22:00",
+ * "Datum: 9 november och 7 decemberTid: 16.30–18.30Konstmuseet, Skövde Kulturhus",
+ * "Information Tid 17 och 18 februari kl. 13.00 Inre borggården Biljetter … Boka, Kalmar".
+ * Ledande datum/tid bort, sedan klipps texten vid första kvarvarande etikett.
+ * Ett avslutande ortsled (", Kalmar") behålls. Exporterad för test.
+ */
+export function stripLabelSoup(name: string): string {
+    if (!/(?:datum|tid|när|ålder|pris|kostnad|biljetter|dörrar öppnar)\s*:|^\s*:|^\s*information\b|\btid\s+(?:den\b|\d)|köp biljett/iu.test(name)) return name;
+    const tailCity = name.match(/,\s*(\p{Lu}[\p{L} -]{1,24})\s*$/u)?.[1]?.trim();
+    let s = name
+        .replace(/(\d)(?=\p{Lu}\p{Ll})/gu, '$1 ')                         // "18.30Konstmuseet"
+        .replace(/(\p{Ll})(?=(?:Tid|Datum|Pris|Ålder|Köp|Start|Anmäl|Entré)(?!\p{L}))/gu, '$1 ')    // "decemberTid", "KulturhusKöp"
+        .replace(/^\s*(?:plats\s*)?:\s*/iu, '')
+        .replace(/^\s*information\s*:?\s*/iu, '');
+    for (let i = 0; i < 3; i++) {
+        const next = s.replace(LEADING_DT_RE, '');
+        if (next === s) break;
+        s = next;
+    }
+    const cut = s.search(FACT_LABEL_RE);
+    if (cut >= 0) s = s.slice(0, cut);
+    s = collapse(s.replace(/\s+,/g, ',').replace(/^[\s,:.–&-]+|[\s,:.–&-]+$/g, ''));
+    if (s.length < 3) return '';
+    if (tailCity && !s.toLowerCase().includes(tailCity.toLowerCase()) && !FACT_LABEL_RE.test(tailCity)) s = `${s}, ${tailCity}`;
+    return s;
+}
+
 export function normalizeLocation(venueName: string | undefined, address: string | undefined): { venueName?: string; address?: string } {
     if (!venueName) return { venueName, address };
     const decoded = decodeHtmlEntities(String(venueName)).replace(/<[^>]+>/g, ' ');
-    const lines = decoded.split(/\r?\n/).map(collapse).filter(Boolean);
+    const lines = decoded.split(/\r?\n/).map(collapse).map(stripLabelSoup).filter(Boolean);
     if (lines.length === 0) return { venueName: undefined, address };
     let venue = lines[0];
     let addr = address;

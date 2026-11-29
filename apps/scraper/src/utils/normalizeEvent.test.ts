@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeTitle, normalizeDescription, normalizeLocation, normalizeRawEvent, sanitizePriceField, isTruncationOf, isCancelledTitle, isOfferTitle, titleNamesEarlierYear } from './normalizeEvent';
+import { normalizeTitle, normalizeDescription, normalizeLocation, normalizeRawEvent, sanitizePriceField, isTruncationOf, isCancelledTitle, isOfferTitle, titleNamesEarlierYear, stripLabelSoup } from './normalizeEvent';
 
 describe('isOfferTitle — butikserbjudanden i en eventkalender (Åre 28/11)', () => {
     it('titel som börjar med en procentsats är ett erbjudande', () => {
@@ -179,5 +179,20 @@ describe('titleNamesEarlierYear (#298: passerade event med framgissat år)', () 
         expect(titleNamesEarlierYear('Ett ljus i mörkret - ljuständning för alla som gått bort i suicid 2025', d('2026-12-20T18:00'))).toBe(false);
         // Mer än fem år bakåt är ett ämne, inte ett passerat event.
         expect(titleNamesEarlierYear('Föreläsning - Golden Globe 2018', d('2026-12-16T18:00'))).toBe(false);
+    });
+});
+
+describe('stripLabelSoup (#298: faktarutan i platsfältet)', () => {
+    it('lokalen blir kvar, etiketterna går', () => {
+        expect(stripLabelSoup(": Nya Allén 11, Trädgår'n Datum: 13 December Ålder: 25+ Dörrar öppnar: 22:00")).toBe("Nya Allén 11, Trädgår'n");
+        expect(stripLabelSoup('Datum: 9 november och 7 decemberTid: 16.30–18.30Konstmuseet, Skövde Kulturhus')).toBe('Konstmuseet, Skövde Kulturhus');
+        expect(stripLabelSoup('Information Tid 17 och 18 februari kl. 13.00 Inre borggården Biljetter Barn 95 kr Vuxen 95 kr Boka, Kalmar')).toBe('Inre borggården, Kalmar');
+        expect(stripLabelSoup('Tid: 2026-12-15 14.30Norrby Tvärgata 34, Borås')).toBe('Norrby Tvärgata 34, Borås');
+        expect(stripLabelSoup('Datum: Lördag 19 december kl 11.00 & 14.00 Stadsteatern, Skövde KulturhusKöp biljett >>')).toBe('Stadsteatern, Skövde Kulturhus');
+        expect(stripLabelSoup('Tid: Varannan tisdag kl. 17.30–19.00 Prubbasalen, Nya biblioteketStart: september.')).toBe('Prubbasalen, Nya biblioteket');
+        expect(stripLabelSoup('Tid: Klockan 18.00 Ishallen, SannerudsvallenEntré: Fri')).toBe('Ishallen, Sannerudsvallen');
+    });
+    it('vanliga platsnamn rörs inte', () => {
+        for (const n of ['Stora Teatern', 'Tidö slott', 'Datumgatan 3, Lund', 'Kulturhuset Tiden, Borås']) expect(stripLabelSoup(n)).toBe(n);
     });
 });
