@@ -142,6 +142,29 @@ export function isCancelledTitle(title: string): boolean {
 }
 
 /**
+ * Titeln anger ett TIDIGARE år än eventets datum: sidan gäller ett passerat
+ * event vars datum saknar år och gissades framåt (#298, mot Runt knuten
+ * 29/11 2026: "JULSHOW 2025" på 3/12 2026, Stora Teaterns "Rytmus Jul 2024"
+ * på 18/12 2026, "Melodifestivalen 2026" i februari 2027, Dansens Hus
+ * program från 2023). Undantag: år inom parentes (filmår "Black Dog
+ * (2024)"), spann ("2025/26", "från 1988 till 2025") och "-talet".
+ */
+export function titleNamesEarlierYear(title: string, start: Date): boolean {
+    const t = title || '';
+    const y = start.getFullYear();
+    if (/\b(?:19|20)\d{2}\s*(?:[/–—-]|till|och)\s*(?:19|20)?\d{2}\b/i.test(t)) return false;
+    const years = [...t.matchAll(/(?<![\d(/–-])(20\d{2})(?![\d)]|-?talet|\s*[/–-]\s*\d)/g)]
+        // Året som ämne: "gått bort i suicid 2025", "minnen från 2024".
+        .filter((m) => !/\b(?:i|under|efter|sedan|från|till|född|år|anno)\s+(?:[\p{L}-]+\s+)?$/iu.test(t.slice(Math.max(0, (m.index ?? 0) - 25), m.index ?? 0)))
+        .map((m) => parseInt(m[1], 10));
+    // Året före är tvetydigt i början av året: "Retro- & Antikmässa 2026" går
+    // 6–7 februari 2027 och "Stipendiater 2026" visas till januari 2027. Från
+    // april är det ett passerat event (Julshow 2025 i december 2026).
+    const prevYearIsPast = start.getMonth() >= 3;
+    return years.length > 0 && years.every((x) => x <= y - 2 ? x >= y - 5 : x === y - 1 && prevYearIsPast);
+}
+
+/**
  * Butikserbjudande som ligger i en eventkalender: "25% på Houdini", "30 % på
  * Odlo" (Åre Destination 28/11, 11 av 180 tillfällen, och API:ts kategorier
  * skiljer dem inte ut). Bara titlar som BÖRJAR med en procentsats, så

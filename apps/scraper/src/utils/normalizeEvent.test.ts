@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeTitle, normalizeDescription, normalizeLocation, normalizeRawEvent, sanitizePriceField, isTruncationOf, isCancelledTitle, isOfferTitle } from './normalizeEvent';
+import { normalizeTitle, normalizeDescription, normalizeLocation, normalizeRawEvent, sanitizePriceField, isTruncationOf, isCancelledTitle, isOfferTitle, titleNamesEarlierYear } from './normalizeEvent';
 
 describe('isOfferTitle — butikserbjudanden i en eventkalender (Åre 28/11)', () => {
     it('titel som börjar med en procentsats är ett erbjudande', () => {
@@ -155,5 +155,29 @@ describe('normalizeRawEvent', () => {
         expect(e.venueName).toBe('V');
         expect(e.address).toBe('adr 1');
         expect(e.url).toBe('u');
+    });
+});
+
+describe('titleNamesEarlierYear (#298: passerade event med framgissat år)', () => {
+    const d = (iso: string) => new Date(iso);
+    it('titelns år före eventets: spökevent', () => {
+        expect(titleNamesEarlierYear('JULSHOW 2025', d('2026-12-03T18:00'))).toBe(true);
+        expect(titleNamesEarlierYear('Rytmus Jul 19:00 2024', d('2026-12-18T18:00'))).toBe(true);
+        expect(titleNamesEarlierYear('Halloween 2023', d('2026-12-03T20:00'))).toBe(true);
+        expect(titleNamesEarlierYear('Rytmus legends 17/12 2024', d('2026-12-17T19:00'))).toBe(true);
+    });
+    it('samma eller senare år, filmår, spann och årtal i historik räknas inte', () => {
+        expect(titleNamesEarlierYear('JULSHOW 2026 - 2 DECEMBER', d('2026-12-02T18:00'))).toBe(false);
+        expect(titleNamesEarlierYear('Inför valet 2027', d('2026-12-02T18:00'))).toBe(false);
+        expect(titleNamesEarlierYear('Filmklubb - Black Dog (2024)', d('2026-12-09T18:00'))).toBe(false);
+        expect(titleNamesEarlierYear('Säsongen 2026/27', d('2027-01-09T18:00'))).toBe(false);
+        expect(titleNamesEarlierYear('Meetings in Vietnam - En resa från 1988 till 2025', d('2026-12-05T13:00'))).toBe(false);
+        expect(titleNamesEarlierYear('Musik från 2010-talet', d('2026-12-05T13:00'))).toBe(false);
+        expect(titleNamesEarlierYear('Julkonsert', d('2026-12-05T13:00'))).toBe(false);
+        // Året före i början av året är tvetydigt (Retro- & Antikmässa 2026 går i februari 2027).
+        expect(titleNamesEarlierYear('Retro- & Antikmässa 2026', d('2027-02-07T10:00'))).toBe(false);
+        expect(titleNamesEarlierYear('Ett ljus i mörkret - ljuständning för alla som gått bort i suicid 2025', d('2026-12-20T18:00'))).toBe(false);
+        // Mer än fem år bakåt är ett ämne, inte ett passerat event.
+        expect(titleNamesEarlierYear('Föreläsning - Golden Globe 2018', d('2026-12-16T18:00'))).toBe(false);
     });
 });

@@ -25,7 +25,7 @@ import { firstPreciseHit, shouldMovePlace, precisionRank } from '../utils/geocod
 import { cleanLocationName } from '../utils/text';
 import { classifyEvent } from '../utils/classify';
 import { normalizeCategory } from '../utils/categoryNormalize';
-import { normalizeRawEvent, isCancelledTitle, isOfferTitle } from '../utils/normalizeEvent';
+import { normalizeRawEvent, isCancelledTitle, isOfferTitle, titleNamesEarlierYear } from '../utils/normalizeEvent';
 import { uploadEventImage, isOurStorageUrl } from '../utils/storageHelper';
 import { isLikelyLogoOrPlaceholderImage, normalizeImagePort, publishableImageUrl } from '../utils/imageFilter';
 import { recordScrapeRun, setEventAudit, getSyncMeta, setSyncMeta } from '../utils/sqliteHelper';
@@ -370,6 +370,11 @@ export async function runSource(
             normalizeRawEvent(e, source.hostName);
             if (isCancelledTitle(e.title) || isOfferTitle(e.title)) {
                 result.skipped.invalid++;
+                continue;
+            }
+            // Titeln säger ett tidigare år: ett passerat event med framgissat år.
+            if (titleNamesEarlierYear(e.title, e.startDate)) {
+                result.skipped.outsideWindow++;
                 continue;
             }
             // Ett event som började före i dag men pågår hör hemma i fönstret
