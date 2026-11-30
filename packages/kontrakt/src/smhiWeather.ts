@@ -18,7 +18,7 @@
  * lib/useStadsVader.
  */
 
-import { precipitationForSymbol, type Precipitation } from './weatherPrecip';
+import { precipitationForSymbol, weatherSweepSteps, type Precipitation } from './weatherPrecip';
 
 export interface WeatherStep {
     /** Prognosens tid (ms). */
@@ -180,6 +180,14 @@ export interface CityWeather {
      * prognos ('fresh'). Förra ortens väder ska inte snöa över den nya.
      */
     precip?: Precipitation | null;
+    /** SMHI-symbolen (molnens tjocklek, #308) - bara på 'fresh'. */
+    symbol?: number;
+    /**
+     * Dygnssvepet (#308): timme för timme från morgonen fram till chipets
+     * timme, som webben/appen spelar upp snabbt vid dagbyte. Sista steget ÄR
+     * chipets värde. Bara på 'fresh'; tom = inget att spela.
+     */
+    sweep?: WeatherStep[];
 }
 
 /** Utfyllnaden medan första prognosen hämtas - samma bredd som ett vanligt väder. */
@@ -207,6 +215,9 @@ export function cityWeatherFor(
         text: weatherText(w.symbol),
         state: shown.state,
         precip: shown.state === 'fresh' ? precipitationForSymbol(w.symbol) : null,
+        ...(shown.state === 'fresh'
+            ? { symbol: w.symbol, sweep: weatherSweepSteps(shown.steps, w, dayOffset, now) }
+            : {}),
     };
 }
 

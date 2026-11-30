@@ -69,6 +69,9 @@ import { useSaveUserCity } from '@/hooks/useSaveUserCity';
 import { useSidePanelMode } from '@/hooks/useSidePanelMode';
 import { useCityWeather } from '@/hooks/useCityWeather';
 import MapPrecipitation from '@/components/v2/MapPrecipitation';
+import WeatherTestButton from '@/components/v2/WeatherTestButton';
+import { useWeatherSweep } from '@/hooks/useWeatherSweep';
+import { cloudThicknessForSymbol } from '@/utils/smhiWeather';
 import { SIDE_PANEL_W } from '@/utils/sidePanel';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -3998,6 +4001,19 @@ export default function HomePage() {
         dayOffset,
         !mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0,
     );
+    // VÄDRET ÖVER KARTAN (#308): dygnssvepet vid dagbyte (klockan under
+    // plattan, chipet, molnen, nederbörden och solen följer timme för timme)
+    // och sedan dagchipets eget väder. Testknappen (bara npm run dev) går före.
+    const sweptWeather = useWeatherSweep(plattaWeather, dayOffset);
+    const [testWeather, setTestWeather] = useState<{ symbol: number; timeMs: number } | null>(null);
+    const mapWeatherSymbol = testWeather?.symbol ?? sweptWeather.symbol;
+    const mapWeatherTime = testWeather?.timeMs ?? sweptWeather.timeMs;
+    const handleTestWeather = (symbol: number | null) => {
+        // Testet visar vädret mitt på dagen, så solen syns även en kväll.
+        const noon = new Date();
+        noon.setHours(12, 0, 0, 0);
+        setTestWeather(symbol == null ? null : { symbol, timeMs: noon.getTime() });
+    };
 
     // ── Var kartan LANDAR ────────────────────────────────────────────────────
     // I staden du är i, inte Stockholm (Josef 9/8). Ligger här nere för att
@@ -5266,11 +5282,22 @@ export default function HomePage() {
                                 className={`transition-opacity duration-300 ${plattaWeather.state === 'pending' ? 'opacity-0' : plattaWeather.state === 'stale' ? 'opacity-50' : ''}`}
                             >
                                 {' · '}
-                                <span aria-hidden className="normal-case">{plattaWeather.emoji}</span>
-                                {' '}{plattaWeather.temp}
+                                <span aria-hidden className="normal-case">{sweptWeather.emoji ?? plattaWeather.emoji}</span>
+                                {' '}<span className="tabular-nums">{sweptWeather.temp ?? plattaWeather.temp}</span>
                             </span>
                         )}
                     </span>
+                    {/* DIGITALA KLOCKAN (#308): tickar fram genom dygnet vid
+                        dagbyte och står kvar en stund på sista timmen.
+                        Absolut under chipet - plattan ändrar aldrig storlek. */}
+                    {sweptWeather.clock && (
+                        <span
+                            aria-hidden
+                            className="absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-10 rounded-full bg-slate-900/85 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-white shadow-md animate-in fade-in duration-150"
+                        >
+                            {sweptWeather.clock}
+                        </span>
+                    )}
                 </span>
             </span>
             <span className="sr-only">{cityLink.label}</span>
@@ -5849,11 +5876,13 @@ export default function HomePage() {
                 chromeHidden={chromeHidden}
                 onUserInteraction={handleMapUserInteraction}
                 startPlats={startPlats}
+                cloudThickness={cloudThicknessForSymbol(mapWeatherSymbol)}
             />
 
             {/* Snö/regn över kartan när dagchipets väder säger det (#308).
                 Direkt ovanför kartan (z-0), under kromet; klick går igenom. */}
-            <MapPrecipitation precip={plattaWeather?.precip} />
+            <MapPrecipitation symbol={mapWeatherSymbol} timeMs={mapWeatherTime} />
+            <WeatherTestButton symbol={testWeather?.symbol ?? null} onChange={handleTestWeather} />
 
 
 

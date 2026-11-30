@@ -727,6 +727,9 @@ interface V2MapProps {
     /** ?plats= som sidan fångade när den monterades (null = ingen eller inte
      *  fångad än). Läses BARA vid map-init - se där varför. */
     startPlats?: string | null;
+    /** Molnens tjocklek efter dagchipets väder (#308, weatherPrecip.
+     *  cloudThicknessForSymbol): 1 = som vanligt. */
+    cloudThickness?: number;
 }
 
 export default function V2Map({
@@ -771,6 +774,7 @@ export default function V2Map({
     onCityLandingDone,
     chromeHidden = false,
     startPlats,
+    cloudThickness = 1,
 }: V2MapProps) {
     const mapContainerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
@@ -846,6 +850,10 @@ export default function V2Map({
     useEffect(() => {
         cloudsRef.current?.setPoints(events);
     }, [mapInstance, events]);
+    // Vädret tätar eller tunnar molnen (#308) - lagret tonar själv dit.
+    useEffect(() => {
+        cloudsRef.current?.setThickness(cloudThickness);
+    }, [mapInstance, cloudThickness]);
     const selectedLat = selectedEvent?.lat;
     const selectedLng = selectedEvent?.lng;
     useEffect(() => {

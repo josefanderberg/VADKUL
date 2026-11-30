@@ -90,9 +90,89 @@ function make(type: 'flake' | 'drop', count: number, seed: number): PrecipPartic
         dur: Math.round((minDur + rnd() * (maxDur - minDur)) * 100) / 100,
         delay: -Math.round(rnd() * maxDur * 100) / 100,
         sway: flake ? Math.round((rnd() * 2 - 1) * 40) : 0,
-        // Regnet halvgenomskinligt (Josef 1/12: "mer genomskinligt regn").
-        opacity: Math.round((flake ? 0.85 + rnd() * 0.15 : 0.2 + rnd() * 0.15) * 100) / 100,
+        // Regnet nästan genomskinligt (Josef 1/12: "mer genomskinligt regn", sedan "inte så mycket genomskinligt, men nästan").
+        opacity: Math.round((flake ? 0.85 + rnd() * 0.15 : 0.3 + rnd() * 0.15) * 100) / 100,
     }));
+}
+
+/**
+ * Molnens tjocklek efter SMHI-symbolen (#308, Josef 1/12: "de molnen man ser
+ * ... övergå till att vara tjockare eller lättare. men bara subtilt"). 1 =
+ * molnen som vanligt; klart väder tunnar ut dem, mulet och nederbörd gör dem
+ * lite tätare. Klienten tonar mjukt mellan värdena. Okänt väder = 1.
+ */
+export function cloudThicknessForSymbol(symbol: number | null | undefined): number {
+    switch (symbol) {
+        case 1: return 0.6;
+        case 2: return 0.72;
+        case 3: return 0.85;
+        case 4: return 0.92;
+        case 5: return 1.05;
+        case 6: return 1.15;
+        case 7: return 1.1;
+        default:
+            return typeof symbol === 'number' && symbol >= 8 && symbol <= 27 ? 1.12 : 1;
+    }
+}
+
+/**
+ * Solglöden (#308, Josef 1/12: "om det blir riktigt solit så kan vi väl göra
+ * en sån skön solkänsla på kartan"): 0 = ingen, 1 = full. Bara klart eller
+ * nästan klart väder, och bara dagtid (7-18 lokal tid, samma natt-gräns som
+ * dagchipets måne).
+ */
+export function sunGlowForSymbol(symbol: number | null | undefined, timeMs: number): number {
+    const h = new Date(timeMs).getHours();
+    if (h < 7 || h >= 18) return 0;
+    if (symbol === 1) return 1;
+    if (symbol === 2) return 0.65;
+    if (symbol === 3) return 0.3;
+    return 0;
+}
+
+/** Ett steg i prognosen (samma form som smhiWeather.WeatherStep). */
+interface SweepStep { time: number; temp: number; symbol: number }
+
+/** Dygnssvepet börjar här (lokal tid). */
+export const SWEEP_START_HOUR = 6;
+/** Ett prognossteg får ligga högst så här långt från svepets timme. */
+const SWEEP_MAX_GAP_MS = 3 * 3600_000;
+
+/**
+ * Dygnssvepet (#308, Josef 1/12: "vi kan gå snabbt genom vädret hur det är.
+ * så kommer vi fram till kl 12 på dagen typ ... så det sker lite mer när man
+ * byter dag"): en ram per hel timme från SWEEP_START_HOUR fram till `target`
+ * (chipets steg - mitt på dagen, eller just nu idag), där varje ram är det
+ * närmaste prognossteget. Sista ramen ÄR `target`, så svepet landar exakt på
+ * chipets väder. Före kl 6 idag, eller utan steg i närheten, blir det tomt.
+ */
+export function weatherSweepSteps<T extends SweepStep>(
+    steps: readonly T[],
+    target: T,
+    dayOffset: number,
+    now: Date,
+): T[] {
+    if (steps.length === 0 || !Number.isInteger(dayOffset) || dayOffset < 0) return [];
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() + dayOffset);
+    start.setHours(SWEEP_START_HOUR);
+    // Idag slutar svepet NU (chipets "just nu"), andra dagar på chipets timme.
+    const end = dayOffset === 0 ? now.getTime() : target.time;
+    if (end <= start.getTime()) return [];
+    const frames: T[] = [];
+    for (let t = start.getTime(); t < end; t += 3600_000) {
+        let best: T | null = null;
+        let gap = Infinity;
+        for (const s of steps) {
+            const g = Math.abs(s.time - t);
+            if (g < gap) { best = s; gap = g; }
+        }
+        // Ramen bär svepets egen timme (klockan), stegets väder.
+        if (best && gap <= SWEEP_MAX_GAP_MS) frames.push({ ...best, time: t });
+    }
+    frames.push(dayOffset === 0 ? { ...target, time: now.getTime() } : target);
+    return frames;
 }
 
 /**

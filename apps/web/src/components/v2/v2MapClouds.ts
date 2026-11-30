@@ -49,12 +49,18 @@ export interface EventClouds {
     /** Där man senast tryckte på en pekskärm (#195) - molnen skingras där
      *  som runt muspekaren på datorn. null = inget tryck. */
     setTouchPoint(point: CloudPoint | null): void;
+    /** Molnens tjocklek efter vädret (#308): 1 = som vanligt, under 1 tunnare
+     *  (klart), över 1 tätare (mulet). Tonas mjukt dit. */
+    setThickness(thickness: number): void;
     destroy(): void;
 }
 
 /** Tidskonstant för uttunningen när något står tätt intill ett moln. Själva
  *  knuffen är en glidning med fart (eventClouds.glideStep). */
 const PUSH_TAU_MS = 420;
+/** Tidskonstant för vädrets tjockleksbyte (#308) - en mjuk övergång, även när
+ *  dygnssvepet stegar fram timme för timme. */
+const THICKNESS_TAU_MS = 450;
 /** Hur länge två uppsättningar tonar över i varandra vid ett zoomsteg. */
 const SET_FADE_MS = 420;
 /** Vilotakten: driften är så långsam att tätare ritning inte syns. */
@@ -258,6 +264,9 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
     let points: readonly CloudPoint[] = [];
     let focus: CloudPoint | null = null;
     let touchPoint: CloudPoint | null = null;
+    // Vädrets tjocklek (#308): nuvarande värde tonas mot målet i ritloopen.
+    let thickness = 1;
+    let thicknessTarget = 1;
     let pointer: { x: number; y: number } | null = null;
     // En zoomning knuffar inte (#210): när kartan zoomas ut krymper den kring
     // pekaren och drar in molnen under den, fast den står still. Zoomen
@@ -396,6 +405,12 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
         const focusPx = focus ? map.project([focus.lng, focus.lat]) : null;
         const touchPx = touchPoint ? map.project([touchPoint.lng, touchPoint.lat]) : null;
         const ease = 1 - Math.exp(-dt / PUSH_TAU_MS);
+        if (Math.abs(thicknessTarget - thickness) > 0.003) {
+            thickness += (thicknessTarget - thickness) * (1 - Math.exp(-dt / THICKNESS_TAU_MS));
+            moving = true;
+        } else {
+            thickness = thicknessTarget;
+        }
         const t = reducedMotion ? 0 : now / 1000;
         // SOLEN STÅR MITT I BILDEN (#218): markskuggorna faller utåt från
         // skärmens mitt. Den följde pekaren först, men då ryckte skuggorna när
@@ -457,7 +472,8 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
                 st.fade += (tf - st.fade) * ease;
                 if (Math.abs(tf - st.fade) > 0.01) moving = true;
 
-                const alpha = c.alpha * zoomOpacity * set.alpha * st.vis * (1 - st.fade);
+                // Vädret (#308) tätar eller tunnar molnet, aldrig över fullt.
+                const alpha = Math.min(1, c.alpha * thickness) * zoomOpacity * set.alpha * st.vis * (1 - st.fade);
                 if (alpha <= 0.004) continue;
 
                 // Driften: en långsam, egen bana per moln.
@@ -468,7 +484,8 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
 
                 const x = p.x + st.ox * scale + dx;
                 const y = p.y + st.oy * scale + dy;
-                const w = r * 2;
+                // ...och gör det en aning större eller mindre (subtilt).
+                const w = r * 2 * (0.92 + 0.08 * thickness);
                 const h = w * (SPRITE_H / SPRITE_W);
                 cloudStamps.push({ img: sprite.img, x: x - w / 2, y: y - h * sprite.anchorY, w, h, a: alpha });
                 // Markskuggan (#215): följer molnets toning, knuff och drift.
@@ -615,6 +632,15 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
         setTouchPoint(next) {
             touchPoint = next;
             touchArmed = true;
+            dirty = true;
+            schedule();
+        },
+        setThickness(next) {
+            const v = Number.isFinite(next) ? Math.max(0.4, Math.min(1.3, next)) : 1;
+            if (v === thicknessTarget) return;
+            thicknessTarget = v;
+            // Med reducerad rörelse hoppar molnen direkt till det nya värdet.
+            if (reducedMotion) thickness = v;
             dirty = true;
             schedule();
         },

@@ -21,5 +21,5 @@ export {
 export type { CityWeather, WeatherShown, WeatherStep } from '@vadkul/kontrakt';
 
 // Snö och regn över kartan (#308) - samma tolkning som dagchipet.
-export { precipitationForSymbol, precipParticles } from '@vadkul/kontrakt';
+export { cloudThicknessForSymbol, precipitationForSymbol, precipParticles, sunGlowForSymbol, weatherSweepSteps } from '@vadkul/kontrakt';
 export type { Precipitation, PrecipKind, PrecipIntensity, PrecipParticle } from '@vadkul/kontrakt';

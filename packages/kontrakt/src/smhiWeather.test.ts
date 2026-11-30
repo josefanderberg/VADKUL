@@ -142,8 +142,8 @@ describe('cityWeatherFor', () => {
     const KALMAR = 'https://smhi.invalid/kalmar';
 
     it('ortens egen prognos: symbol, temperatur och text', () => {
-        expect(cityWeatherFor(VAXJO, { url: VAXJO, steps }, 0, nu)).toEqual({
-            emoji: '☁️', temp: '2°', text: 'Mulet', state: 'fresh', precip: null,
+        expect(cityWeatherFor(VAXJO, { url: VAXJO, steps }, 0, nu)).toMatchObject({
+            emoji: '☁️', temp: '2°', text: 'Mulet', state: 'fresh', precip: null, symbol: 6,
         });
     });
 

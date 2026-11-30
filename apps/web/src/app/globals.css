@@ -953,3 +953,14 @@ body:has([data-start-screen]) [data-install-prompt] {
 @media (prefers-reduced-motion: reduce) {
   .map-precip { display: none; }
 }
+
+/* Solglöden över kartan (#308): varmt ljus från skyn uppe i mitten och en
+   svag gyllene ton över hela kartan. Styrkan (opacity) sätts av komponenten
+   och tonar mjukt. Ingen filter/blend: sådant ovanpå WebGL-kartan är dyrt på
+   svaga mobiler (samma skäl som välkomstrutan saknar backdrop-blur). */
+.map-sun {
+  background:
+    radial-gradient(ellipse 90% 60% at 50% -8%, rgba(255, 210, 110, 0.38), rgba(255, 196, 90, 0.12) 45%, rgba(255, 190, 90, 0) 75%),
+    linear-gradient(to bottom, rgba(255, 200, 100, 0.07), rgba(255, 200, 100, 0.02));
+  transition: opacity 900ms ease;
+}
