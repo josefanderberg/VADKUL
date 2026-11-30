@@ -68,6 +68,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useSaveUserCity } from '@/hooks/useSaveUserCity';
 import { useSidePanelMode } from '@/hooks/useSidePanelMode';
 import { useCityWeather } from '@/hooks/useCityWeather';
+import MapPrecipitation from '@/components/v2/MapPrecipitation';
 import { SIDE_PANEL_W } from '@/utils/sidePanel';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -5849,6 +5850,10 @@ export default function HomePage() {
                 onUserInteraction={handleMapUserInteraction}
                 startPlats={startPlats}
             />
+
+            {/* Snö/regn över kartan när dagchipets väder säger det (#308).
+                Direkt ovanför kartan (z-0), under kromet; klick går igenom. */}
+            <MapPrecipitation precip={plattaWeather?.precip} />
 
 
 

@@ -22,7 +22,9 @@
  *    julevent för det tillfälliga 🎄 Jul-chippet, 22/11 2026, cameraTilt.ts =
  *    kartans lutning nära inpå och 3D-husen: kurvan lutning-per-zoom och
  *    fill-extrusion-lagret, 24/11 2026, directions.ts = vägbeskrivningen till
- *    eventets plats: länken och när positionen är för ungefärlig, 30/11 2026)
+ *    eventets plats: länken och när positionen är för ungefärlig, 30/11 2026,
+ *    weatherPrecip.ts = snö och regn över kartan efter dagchipets väder,
+ *    30/11 2026)
  *
  * REGLER: paketet får aldrig bero på firebase, react eller node-API:er —
  * det ska gå att importera oförändrat i Next, Cloud Functions och React
@@ -49,3 +51,4 @@ export * from './mapTitles';
 export * from './julevent';
 export * from './cameraTilt';
 export * from './directions';
+export * from './weatherPrecip';

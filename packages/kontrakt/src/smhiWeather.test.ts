@@ -143,13 +143,24 @@ describe('cityWeatherFor', () => {
 
     it('ortens egen prognos: symbol, temperatur och text', () => {
         expect(cityWeatherFor(VAXJO, { url: VAXJO, steps }, 0, nu)).toEqual({
-            emoji: '☁️', temp: '2°', text: 'Mulet', state: 'fresh',
+            emoji: '☁️', temp: '2°', text: 'Mulet', state: 'fresh', precip: null,
         });
+    });
+
+    it('snö i ortens prognos följer med som nederbörd (#308)', () => {
+        const snö = steps.map(s => ({ ...s, symbol: 26 }));
+        expect(cityWeatherFor(VAXJO, { url: VAXJO, steps: snö }, 0, nu)?.precip)
+            .toEqual({ kind: 'snow', intensity: 2 });
+    });
+
+    it('förra ortens regn faller inte över den nya orten', () => {
+        const regn = steps.map(s => ({ ...s, symbol: 19 }));
+        expect(cityWeatherFor(KALMAR, { url: VAXJO, steps: regn }, 0, nu)?.precip).toBeNull();
     });
 
     it('på väg till en ny ort ritas förra ortens väder som gammalt', () => {
         expect(cityWeatherFor(KALMAR, { url: VAXJO, steps }, 0, nu)).toEqual({
-            emoji: '☁️', temp: '2°', text: 'Mulet', state: 'stale',
+            emoji: '☁️', temp: '2°', text: 'Mulet', state: 'stale', precip: null,
         });
     });
 

@@ -18,6 +18,8 @@
  * lib/useStadsVader.
  */
 
+import { precipitationForSymbol, type Precipitation } from './weatherPrecip';
+
 export interface WeatherStep {
     /** Prognosens tid (ms). */
     time: number;
@@ -173,6 +175,11 @@ export interface CityWeather {
      * Läs `state` innan värdet används som fakta (skärmläsartext, tooltip).
      */
     state: 'fresh' | 'stale' | 'pending';
+    /**
+     * Snö/regn för samma timme (weatherPrecip, #308) - bara på ortens egen
+     * prognos ('fresh'). Förra ortens väder ska inte snöa över den nya.
+     */
+    precip?: Precipitation | null;
 }
 
 /** Utfyllnaden medan första prognosen hämtas - samma bredd som ett vanligt väder. */
@@ -194,7 +201,13 @@ export function cityWeatherFor(
     const w = pickWeatherForDay(shown.steps, dayOffset, now);
     // Förra orten saknar timmen för den här dagen: håll platsen tills den nya kommit.
     if (!w) return shown.state === 'stale' ? WEATHER_PENDING : null;
-    return { emoji: weatherEmoji(w.symbol, w.time), temp: formatTemp(w.temp), text: weatherText(w.symbol), state: shown.state };
+    return {
+        emoji: weatherEmoji(w.symbol, w.time),
+        temp: formatTemp(w.temp),
+        text: weatherText(w.symbol),
+        state: shown.state,
+        precip: shown.state === 'fresh' ? precipitationForSymbol(w.symbol) : null,
+    };
 }
 
 // ── Minnet kring hämtningen ──────────────────────────────────────────────────

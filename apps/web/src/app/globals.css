@@ -923,3 +923,33 @@ body:has([data-start-screen]) [data-install-prompt] {
     border-radius: 12px;
     box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
 }
+
+/* ── Snö och regn över kartan (#308): dagchipets SMHI-väder. Partiklarna
+   (antal, storlek, fart, drift) räknas i kontraktets weatherPrecip; här
+   bara fallet. Med reducerad rörelse döljs lagret helt. ── */
+@keyframes map-precip-fall {
+  0%   { transform: translate(0, -30px); }
+  100% { transform: translate(var(--precip-sway, 0px), calc(100dvh + 30px)); }
+}
+.map-precip-flake,
+.map-precip-drop {
+  position: absolute;
+  top: 0;
+  animation-name: map-precip-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+.map-precip-flake {
+  border-radius: 9999px;
+  background: #ffffff;
+  /* Mörk kant så flingan syns även över ljusa kartytor. */
+  box-shadow: 0 0 2px rgba(15, 23, 42, 0.35);
+}
+.map-precip-drop {
+  border-radius: 9999px;
+  background: linear-gradient(to bottom, rgba(71, 105, 150, 0), rgba(71, 105, 150, 0.9));
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-precip { display: none; }
+}
