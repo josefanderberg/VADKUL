@@ -62,7 +62,9 @@ export interface PrecipParticle {
 
 /** Hur många partiklar varje styrka ger. Lagom glest - kartan ska synas. */
 const FLAKES: Record<PrecipIntensity, number> = { 1: 28, 2: 50, 3: 80 };
-const DROPS: Record<PrecipIntensity, number> = { 1: 35, 2: 65, 3: 110 };
+// Regnet glesare än första varvet (35/65/110 - Josef 1/12: "det regnar för
+// mycket. jag vill att det ska vara lättare skurar").
+const DROPS: Record<PrecipIntensity, number> = { 1: 14, 2: 26, 3: 42 };
 
 function seeded(seed: number): () => number {
     let s = seed >>> 0;
@@ -75,10 +77,10 @@ function seeded(seed: number): () => number {
 function make(type: 'flake' | 'drop', count: number, seed: number): PrecipParticle[] {
     const rnd = seeded(seed);
     const flake = type === 'flake';
-    // Snö: 5-10 px, 8-15 s per fall, driver upp till 40 px. Regn: 14-28 px
+    // Snö: 5-10 px, 8-15 s per fall, driver upp till 40 px. Regn: 12-22 px
     // långa streck, 0,6-1,1 s per fall, rakt ner. (Första varvet 3-7 px
     // flingor syntes knappt över kartan - Josef 30/11: "jag ser det inte?")
-    const [minSize, maxSize] = flake ? [5, 10] : [14, 28];
+    const [minSize, maxSize] = flake ? [5, 10] : [12, 22];
     const [minDur, maxDur] = flake ? [8, 15] : [0.6, 1.1];
     return Array.from({ length: count }, (_, i) => ({
         type,
@@ -88,7 +90,7 @@ function make(type: 'flake' | 'drop', count: number, seed: number): PrecipPartic
         dur: Math.round((minDur + rnd() * (maxDur - minDur)) * 100) / 100,
         delay: -Math.round(rnd() * maxDur * 100) / 100,
         sway: flake ? Math.round((rnd() * 2 - 1) * 40) : 0,
-        opacity: Math.round((flake ? 0.85 + rnd() * 0.15 : 0.55 + rnd() * 0.3) * 100) / 100,
+        opacity: Math.round((flake ? 0.85 + rnd() * 0.15 : 0.4 + rnd() * 0.25) * 100) / 100,
     }));
 }
 
