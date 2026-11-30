@@ -90,7 +90,8 @@ function make(type: 'flake' | 'drop', count: number, seed: number): PrecipPartic
         dur: Math.round((minDur + rnd() * (maxDur - minDur)) * 100) / 100,
         delay: -Math.round(rnd() * maxDur * 100) / 100,
         sway: flake ? Math.round((rnd() * 2 - 1) * 40) : 0,
-        opacity: Math.round((flake ? 0.85 + rnd() * 0.15 : 0.4 + rnd() * 0.25) * 100) / 100,
+        // Regnet halvgenomskinligt (Josef 1/12: "mer genomskinligt regn").
+        opacity: Math.round((flake ? 0.85 + rnd() * 0.15 : 0.2 + rnd() * 0.15) * 100) / 100,
     }));
 }
 
