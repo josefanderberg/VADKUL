@@ -75,9 +75,10 @@ function seeded(seed: number): () => number {
 function make(type: 'flake' | 'drop', count: number, seed: number): PrecipParticle[] {
     const rnd = seeded(seed);
     const flake = type === 'flake';
-    // Snö: 3-7 px, 8-15 s per fall, driver upp till 40 px. Regn: 10-22 px
-    // långa streck, 0,6-1,1 s per fall, rakt ner.
-    const [minSize, maxSize] = flake ? [3, 7] : [10, 22];
+    // Snö: 5-10 px, 8-15 s per fall, driver upp till 40 px. Regn: 14-28 px
+    // långa streck, 0,6-1,1 s per fall, rakt ner. (Första varvet 3-7 px
+    // flingor syntes knappt över kartan - Josef 30/11: "jag ser det inte?")
+    const [minSize, maxSize] = flake ? [5, 10] : [14, 28];
     const [minDur, maxDur] = flake ? [8, 15] : [0.6, 1.1];
     return Array.from({ length: count }, (_, i) => ({
         type,
@@ -87,7 +88,7 @@ function make(type: 'flake' | 'drop', count: number, seed: number): PrecipPartic
         dur: Math.round((minDur + rnd() * (maxDur - minDur)) * 100) / 100,
         delay: -Math.round(rnd() * maxDur * 100) / 100,
         sway: flake ? Math.round((rnd() * 2 - 1) * 40) : 0,
-        opacity: Math.round((flake ? 0.7 + rnd() * 0.25 : 0.35 + rnd() * 0.25) * 100) / 100,
+        opacity: Math.round((flake ? 0.85 + rnd() * 0.15 : 0.55 + rnd() * 0.3) * 100) / 100,
     }));
 }
 

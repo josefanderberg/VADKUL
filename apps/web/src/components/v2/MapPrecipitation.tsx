@@ -23,18 +23,15 @@ import { precipParticles, type PrecipIntensity, type Precipitation } from '@/uti
 
 const TEST_KIND: Record<string, Precipitation['kind']> = { sno: 'snow', regn: 'rain', snoblandat: 'sleet' };
 
-/** Dev-växelns värde ur adressen, som sträng (stabil snapshot). Läses EN
- *  gång per sidladdning: kartans adress-synk skriver om adressen strax efter
- *  start och tar då bort ?vader=. */
-let testParam: string | null = null;
-function readTestParam(): string {
-    if (process.env.NODE_ENV === 'production') return '';
-    if (testParam === null) {
-        const q = new URLSearchParams(window.location.search);
-        testParam = `${q.get('vader') ?? ''}:${q.get('styrka') ?? ''}`;
-    }
-    return testParam;
-}
+/** Dev-växelns värde ur adressen. Läses när modulen laddas, innan sidan
+ *  hunnit starta: kartans adress-synk skriver om adressen direkt efter start
+ *  och tar då bort ?vader=. */
+const TEST_PARAM: string = (() => {
+    if (process.env.NODE_ENV === 'production' || typeof window === 'undefined') return '';
+    const q = new URLSearchParams(window.location.search);
+    return `${q.get('vader') ?? ''}:${q.get('styrka') ?? ''}`;
+})();
+const readTestParam = () => TEST_PARAM;
 const noSubscribe = () => () => {};
 
 function testPrecip(raw: string): Precipitation | null {
@@ -65,7 +62,7 @@ export default function MapPrecipitation({ precip: fromWeather }: { precip: Prec
                     className={p.type === 'flake' ? 'map-precip-flake' : 'map-precip-drop'}
                     style={{
                         left: `${p.left}%`,
-                        width: p.type === 'flake' ? p.size : 1.5,
+                        width: p.type === 'flake' ? p.size : 2,
                         height: p.size,
                         opacity: p.opacity,
                         animationDuration: `${p.dur}s`,
