@@ -1556,12 +1556,16 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     useLayoutEffect(() => { chooserActiveRef.current = chooserActive; }, [chooserActive]);
 
     // SÖKARKET (7/10 kväll): filterknappen uppe till höger öppnar kortet UTAN
-    // event — bara sökfältet + chipsen, listan först när man söker. Samma
+    // event. SEDAN 30/11 (#307, Josef: "det ska dyka upp event i den listan
+    // så fort man klickar på den ... man ska inte behöver söka för att se
+    // något", som listan under ett multievent) står eventlistan framme
+    // direkt - förr bara sökfältet + chipsen tills man sökt. Samma
     // ark/gester som vanliga kortet; ref-spegel av samma skäl som chooserns.
     const searchOnly = searchSheet && !selectedEvent;
     const searchOnlyRef = useRef(searchOnly);
     useLayoutEffect(() => { searchOnlyRef.current = searchOnly; }, [searchOnly]);
-    // Sökarkets öppningshöjd: sökraden + chipsraden, inget mer ("inga event").
+    // Sökarkets LÄGSTA stopp: sökraden + chipsraden. Arket öppnar på
+    // listhöjden (nedan) sedan 30/11; hit kommer man bara genom att dra ner.
     const SEARCH_SHEET_PX = 190;
     const searchSheetVh = () =>
         Math.max(PEEK_HEIGHT_VH, Math.min(60, Math.round((SEARCH_SHEET_PX / window.innerHeight) * 100)));
@@ -1987,8 +1991,9 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     // CHOOSER_DEFAULT_PX följa med: väljarlistan ska öppna lika högt som
     // ett vanligt event.
     const measureDefaultHeight = (): number => {
-        // SÖKARKET: fast öppningshöjd (sökrad + chips) — inget event att mäta.
-        if (searchOnlyRef.current) return searchSheetVh();
+        // SÖKARKET: öppnar på listhöjden med listan framme (#307) - inget
+        // event att mäta.
+        if (searchOnlyRef.current) return searchListVh();
         const sc = scrollContainerRef.current;
         if (!sc) return OPEN_HEIGHT_VH;
         // VÄLJARLISTAN (multievent): ingen peek-markör — öppna på
@@ -2022,11 +2027,11 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     const sheetStopsNow = (): number[] => sheetStops([
         measureCompactHeight() ?? NaN,
         measureDefaultHeight(),
-        // Väljarlistan har ingen tapp-höjd (ingen beskrivning); sökarket har
-        // i stället LISTHÖJDEN som mellanstopp (11/10) - samma höjd som
-        // träfflistan öppnar på, så drag/hjul stannar där kartan ännu syns.
+        // Väljarlistan har ingen tapp-höjd (ingen beskrivning). Sökarkets
+        // default ÄR listhöjden sedan 30/11 (#307); dess extra stopp är den
+        // låga höjden med bara sök + chips, dit man drar ner för kartan.
         ...(chooserActiveRef.current ? []
-            : searchOnlyRef.current ? [searchListVh()]
+            : searchOnlyRef.current ? [searchSheetVh()]
             : [measureOpenHeight()]),
         maxVhRef.current,
     ], SNAP_TOLERANCE_VH);
@@ -2625,10 +2630,10 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedEvent, searchSheet]);
-    // SÖKARKETS ÖPPNING (7/10 kväll): fast höjd (sökrad + chips), chipsen
-    // framme direkt ("att vi visa filterna"), INGEN autofokus — mobil-
-    // tangentbordet ska inte ligga över chipsen (samma skäl som 6/10-
-    // filterknappens skipFocus).
+    // SÖKARKETS ÖPPNING: chipsen framme direkt ("att vi visa filterna"),
+    // INGEN autofokus - mobiltangentbordet ska inte ligga över chipsen (samma
+    // skäl som 6/10-filterknappens skipFocus). Höjden är LISTHÖJDEN med
+    // eventlistan framme (#307, 30/11 - förr sökrad + chips tills man sökt).
     useEffect(() => {
         if (!searchOnly) return;
         // Tillbaka till sökningen (← ☰, 8/10): samma höjd som när man valde
@@ -2638,29 +2643,26 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         if (!back) setCardView('info');
         setIsAnimating(true);
         const raf = requestAnimationFrame(() => {
-            // Är kartfiltret redan på visas träfflistan direkt (7/10 kväll)
-            // - då öppnar arket på LISTHÖJDEN (11/10, inte fullhöjt som
-            // 7/10-9/10: "man vill ju kanske se lite av kartan fortfarande").
-            updateHeightVh(back?.heightVh ?? (cardFilterOn ? searchListVh() : searchSheetVh()));
+            // LISTHÖJDEN (11/10, inte fullhöjt: "man vill ju kanske se lite
+            // av kartan fortfarande").
+            updateHeightVh(back?.heightVh ?? searchListVh());
             if (!back && scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
         });
         return () => cancelAnimationFrame(raf);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [searchOnly]);
     // KATEGORIVAL I SÖKARKET (7/10 kväll, Josef: "om jag klickar på filter
     // knappen och sedan en kategori. då ska ju listan med de eventen visas
     // under. nu ändras det ju bara på kartan"): ett chipval växer arket till
     // LISTHÖJDEN (11/10 - inte taket, kartan ska synas ovanför) så träff-
-    // listan syns; har man själv dragit högre står arket kvar. Släpps sista
-    // filtret (och ingen sökterm står kvar) krymper arket tillbaka.
+    // listan syns; har man själv dragit högre står arket kvar. Listan står
+    // framme även utan filter sedan 30/11 (#307), så arket krymper inte
+    // längre när sista filtret släpps.
     useEffect(() => {
         if (!searchOnlyRef.current) return;
         setIsAnimating(true);
         if (cardFilterOn) updateHeightVh(Math.max(heightVhRef.current, searchListVh()));
-        else if (!cardSearchQ.trim()) updateHeightVh(searchSheetVh());
         // Bara filterväxlingen ska styra här — söktermen har sin egen väg
         // (handleCardSearch/handleToggleView).
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cardFilterOn]);
     const cardQNorm = cardSearchQ.trim().toLowerCase();
     // GAMLA SÖKETS MATCHNING (11/10, Josef: "det blir som den sök vi hade
@@ -2721,12 +2723,12 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         // knappraden är BORTTAGEN (6/10), så rensningen är vägen tillbaka.
         if (!value.trim() && cardSearchQ.trim()) {
             if (cardView === 'nearby') setCardView('info');
-            // Sökarket: tillbaka till arkets egen höjd (listhöjden om ett
-            // filter fortfarande visar träfflistan) — utan event finns
-            // inget kort att stå kvar fullhöjt på.
+            // Sökarket: tillbaka till listhöjden, där hela listan står
+            // framme utan sökning (#307) - utan event finns inget kort att
+            // stå kvar fullhöjt på.
             if (searchOnlyRef.current) {
                 setIsAnimating(true);
-                updateHeightVh(cardFilterOn ? searchListVh() : searchSheetVh());
+                updateHeightVh(searchListVh());
             }
         }
     };
@@ -3901,13 +3903,12 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
 
     // Listan under kortet visas i: väljarläget (7/10: "listan går att
     // fortsätta bläddra i, utan att välja dem i början"), vanliga kortet
-    // (utom chatt-vyn) och sökarket SÅ FORT man sökt ELLER valt ett filter
-    // (Josef 7/10 kväll: "om jag klickar på filter knappen och sedan en
-    // kategori. då ska ju listan med de eventen visas under") — "inga event"
-    // gäller bara det orörda arket. viewEvents är redan kartfiltrerade, så
-    // listan visar precis kategorins event.
+    // (utom chatt-vyn) och sökarket ALLTID sedan 30/11 (#307, Josef: "man
+    // ska inte behöver söka för att se något" - ersätter 7/10 där listan kom
+    // först när man sökt eller valt ett filter). viewEvents är redan
+    // kartfiltrerade, så ett chipval smalnar listan till kategorins event.
     const listVisible = chooserActive
-        || (selectedEvent ? cardView !== 'chat' : searchOnly && (!!cardQNorm || cardFilterOn));
+        || (selectedEvent ? cardView !== 'chat' : searchOnly);
     // SIDONAVEN (ägarbeslut 7/10 kväll, Josef: "den nästa knappen när man är
     // på en dator. den kan vara åt höger om den fönstret som är åt vänster.
     // längst ner. sen de andra knapparna ... de kan vara ovanpå nästaknappen"):
