@@ -17,8 +17,12 @@
  * TESTVÄXEL (bara `npm run dev`, aldrig i produktion): `?vader=sno`,
  * `?vader=regn` eller `?vader=snoblandat` (+ `&styrka=1|2|3`) visar
  * nederbörden oavsett SMHI, så den går att se en dag utan snö.
+ * TILLFÄLLIG TESTKNAPP (Josef 30/11: "det är så jobbigt att leta efter båda
+ * vädrena"): också bara i dev, vänsterkanten mitt på skärmen. Varje tryck
+ * stegar SMHI -> snö 1-3 -> regn 1-3 -> snöblandat 1-3 -> SMHI. Tas bort
+ * innan #308 stängs.
  */
-import { useMemo, useSyncExternalStore, type CSSProperties } from 'react';
+import { useMemo, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { precipParticles, type PrecipIntensity, type Precipitation } from '@/utils/smhiWeather';
 
 const TEST_KIND: Record<string, Precipitation['kind']> = { sno: 'snow', regn: 'rain', snoblandat: 'sleet' };
@@ -34,6 +38,15 @@ const TEST_PARAM: string = (() => {
 const readTestParam = () => TEST_PARAM;
 const noSubscribe = () => () => {};
 
+const IS_DEV = process.env.NODE_ENV !== 'production';
+/** Testknappens lägen i tur och ordning; null = SMHI:s riktiga väder. */
+const TEST_STEPS: (Precipitation | null)[] = [
+    null,
+    ...(['snow', 'rain', 'sleet'] as const).flatMap(kind =>
+        ([1, 2, 3] as const).map(intensity => ({ kind, intensity }))),
+];
+const KIND_LABEL: Record<Precipitation['kind'], string> = { snow: 'Snö', rain: 'Regn', sleet: 'Snöblandat' };
+
 function testPrecip(raw: string): Precipitation | null {
     const [v, s] = raw.split(':');
     const kind = TEST_KIND[v];
@@ -46,15 +59,30 @@ function testPrecip(raw: string): Precipitation | null {
 export default function MapPrecipitation({ precip: fromWeather }: { precip: Precipitation | null | undefined }) {
     // Servern och första renderingen ser ingen adress ('') - ingen hydreringsskillnad.
     const testRaw = useSyncExternalStore(noSubscribe, readTestParam, () => '');
-    const precip = testPrecip(testRaw) ?? fromWeather;
+    // Testknappens val (index i TEST_STEPS); null = inget tryck än, adressen gäller.
+    const [step, setStep] = useState<number | null>(null);
+    const picked = step === null ? testPrecip(testRaw) : TEST_STEPS[step];
+    const precip = picked ?? fromWeather;
     const kind = precip?.kind ?? null;
     const intensity = precip?.intensity ?? null;
     const particles = useMemo(
         () => (kind && intensity ? precipParticles({ kind, intensity }) : []),
         [kind, intensity],
     );
-    if (particles.length === 0) return null;
+    const testButton = IS_DEV ? (
+        <button
+            type="button"
+            onClick={() => setStep(i => ((i ?? 0) + 1) % TEST_STEPS.length)}
+            className="fixed left-3 top-1/2 -translate-y-1/2 z-[1400] rounded-full bg-black/75 px-3 py-2 text-xs font-bold text-white shadow-lg"
+            title="Testknapp (bara npm run dev): växla väder över kartan"
+        >
+            Väder: {picked ? `${KIND_LABEL[picked.kind]} ${picked.intensity}` : 'SMHI'}
+        </button>
+    ) : null;
+    if (particles.length === 0) return testButton;
     return (
+        <>
+        {testButton}
         <div className="map-precip absolute inset-0 z-[1] overflow-hidden pointer-events-none" aria-hidden="true">
             {particles.map((p, i) => (
                 <span
@@ -72,5 +100,6 @@ export default function MapPrecipitation({ precip: fromWeather }: { precip: Prec
                 />
             ))}
         </div>
+        </>
     );
 }
