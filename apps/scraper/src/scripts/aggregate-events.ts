@@ -87,7 +87,8 @@ interface CardLayer {
      * (även stadssidornas BOKA-knapp: isAffiliateUrl(card.url ?? id)).
      */
     url?: string;
-    /** true = koordinaten är stadens mittpunkt (geoPrecision='stad-centroid'). */
+    /** true = koordinaten är stadens eller ortens mittpunkt (geoPrecision
+     *  'stad-centroid'/'ort-centroid'). Webben döljer då vägbeskrivningen (#306). */
     approxGeo?: true;
 }
 
@@ -271,7 +272,7 @@ export async function runAggregation(opts: { includeUnpublished?: boolean } = {}
             // Positionen är stadens mittpunkt, inte platsen — låter webben visa
             // "ungefär i {stad}" i stället för att låtsas vara en exakt nål.
             // Utelämnas helt annars (bytes × 47k event i aggregatet).
-            approxGeo: row.geoPrecision === 'stad-centroid' ? true : undefined,
+            approxGeo: (row.geoPrecision === 'stad-centroid' || row.geoPrecision === 'ort-centroid') ? true : undefined,
         });
 
         descriptions[id] = row.description || '';

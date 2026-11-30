@@ -12,6 +12,7 @@
  */
 import * as maplibregl from 'maplibre-gl';
 import { POI_SIGN_HIT, POI_SIGN_LAYER_IDS, pickPoiSignHit, poiSignInfo, type PoiSignInfo } from '@/utils/mapPoiSigns';
+import { directionsHref } from '@/utils/directions';
 
 export interface PoiSignPopup {
     /** Ett tryck på kartan som inte tog en eventbricka. true = en skylt träffades. */
@@ -52,7 +53,7 @@ function findSign(map: maplibregl.Map, point: { x: number; y: number }): Hit | n
     return index == null ? null : hits[index];
 }
 
-function content(info: PoiSignInfo): HTMLElement {
+function content(info: PoiSignInfo, lngLat: [number, number]): HTMLElement {
     const el = document.createElement('div');
     el.className = 'text-center leading-tight';
     const type = document.createElement('div');
@@ -66,6 +67,21 @@ function content(info: PoiSignInfo): HTMLElement {
         name.className = 'text-sm font-bold text-slate-900';
         name.textContent = info.name;
         el.appendChild(name);
+    }
+    // Vägbeskrivning dit i kartappen (#306). Skyltarna står på OSM-platsens
+    // egen punkt, så positionen är alltid exakt.
+    const href = directionsHref({ lat: lngLat[1], lng: lngLat[0] });
+    if (href) {
+        const link = document.createElement('a');
+        link.href = href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.title = 'Vägbeskrivning i kartappen';
+        link.className = 'mt-1.5 inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-[#006AA7] hover:bg-sky-100';
+        // Lucides Navigation-pil, samma ikon som eventkortets Hitta hit.
+        link.innerHTML = '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>';
+        link.appendChild(document.createTextNode('Hitta hit'));
+        el.appendChild(link);
     }
     return el;
 }
@@ -91,7 +107,7 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
                 className: 'vadkul-skylt-popup',
             })
                 .setLngLat(hit.lngLat)
-                .setDOMContent(content(hit.info))
+                .setDOMContent(content(hit.info, hit.lngLat))
                 .addTo(map);
             return true;
         },

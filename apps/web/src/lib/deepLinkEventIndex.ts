@@ -21,6 +21,8 @@ export type DeepLinkEvent = {
     attendees?: number;
     isLocationVerified?: boolean;
     isHostVerified?: boolean;
+    /** true = koordinaten är bara stadens/ortens mittpunkt (#306). */
+    approxGeo?: boolean;
     /** Kortets utlänk (cards-lagret) — saknas den är id:t självt url:en. */
     url?: string;
     /** HELA beskrivningen (descriptions-lagret) — det här är fältet som gör
@@ -91,6 +93,7 @@ export function buildDeepLinkEventIndex(
         if (typeof card?.attendees === 'number' && card.attendees > 0) event.attendees = card.attendees;
         if (card?.isLocationVerified === true || e.isLocationVerified === true) event.isLocationVerified = true;
         if (card?.isHostVerified === true) event.isHostVerified = true;
+        if (card?.approxGeo === true) event.approxGeo = true;
         if (typeof card?.url === 'string' && card.url) event.url = card.url;
         if (typeof desc === 'string' && desc.trim()) event.description = desc;
         index.set(e.id, event);

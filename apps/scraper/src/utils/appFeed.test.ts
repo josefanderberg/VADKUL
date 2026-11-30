@@ -132,6 +132,21 @@ describe('buildAppFeeds', () => {
         expect(JSON.stringify(byId.get(utan))).not.toContain('price');
     });
 
+    it('mittpunkts-flaggan följer med ur cards, och utelämnas annars (#306)', () => {
+        const torget = 'https://ex.se/pa-torget';
+        const exakt = 'https://ex.se/pa-adressen';
+        const regions = buildAppFeeds([
+            dest({ id: torget }),
+            dest({ id: exakt }),
+        ], [
+            { h: eventKey(torget), approxGeo: true },
+            { h: eventKey(exakt) },
+        ], CITIES, now);
+        const byId = new Map(regions.get('stockholm')!.map(e => [e.id, e]));
+        expect(byId.get(torget)?.approxGeo).toBe(true);
+        expect(JSON.stringify(byId.get(exakt))).not.toContain('approxGeo');
+    });
+
     it('tomma valfria fält utelämnas (bytes × tusentals event)', () => {
         const regions = buildAppFeeds([dest({ id: 'ren', emoji: '', endDate: '', locationName: '' })], [], CITIES, now);
         const ev = regions.get('stockholm')![0];

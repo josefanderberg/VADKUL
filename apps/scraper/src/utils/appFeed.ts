@@ -67,6 +67,11 @@ export interface AppFeedEvent {
      * källan inte angav något.
      */
     price?: string;
+    /**
+     * true = koordinaten är bara stadens/ortens mittpunkt (cards `approxGeo`).
+     * Appen visar då ingen vägbeskrivning (#306, kontraktets directions.ts).
+     */
+    approxGeo?: true;
 }
 
 /** 60 dagar — hur långt fram appens dagväljare når (se huvudkommentaren). */
@@ -148,6 +153,7 @@ export interface AppFeedCardInput {
     url?: string;
     hostName?: string;
     price?: string;
+    approxGeo?: true;
 }
 
 /**
@@ -170,7 +176,9 @@ export function buildAppFeeds(
     const urlByKey = new Map<string, string>();
     const hostByKey = new Map<string, string>();
     const priceByKey = new Map<string, string>();
+    const approxKeys = new Set<string>();
     for (const c of cards) {
+        if (c.approxGeo) approxKeys.add(c.h);
         if (c.coverImage) imgByKey.set(c.h, c.coverImage);
         if (c.url) urlByKey.set(c.h, c.url);
         if (c.hostName) hostByKey.set(c.h, c.hostName);
@@ -203,6 +211,7 @@ export function buildAppFeeds(
             url: urlByKey.get(h),
             hostName: host && organizerPageSlug(host, d.id) ? host : undefined,
             price: priceByKey.get(h),
+            approxGeo: approxKeys.has(h) ? true : undefined,
         };
         const list = regions.get(region);
         if (list) list.push(ev); else regions.set(region, [ev]);

@@ -112,6 +112,9 @@ export type ListedEvent = {
      *  Visas vid radens hjärta; egna tryck justeras optimistiskt i klienten
      *  (utils/likeCount) eftersom bakningen är upp till ett dygn gammal. */
     likes?: number;
+    /** Koordinaten är bara stadens/ortens mittpunkt: utfällningen visar
+     *  ingen vägbeskrivning (#306). */
+    approxGeo?: boolean;
     /** Dagens dubbletter (samma titel eller omslagsbild — groupDups): ÖVRIGA tillfällen utöver
      *  radens representant. Det som skiljer (tid & plats) radas upp bakom
      *  radens utfällning; representanten bär bild, status och hjärta. */
@@ -137,6 +140,7 @@ function seedMapHandoff(e: ListedEvent): void {
         price: e.price ?? undefined,
         attendees: e.attendees,
         description: e.description ?? undefined,
+        approxGeo: e.approxGeo || undefined,
     });
 }
 

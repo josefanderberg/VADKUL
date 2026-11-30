@@ -593,6 +593,8 @@ function mergeCardsWithDestinations(destEvents: LinkEvent[], cards: any[]): Link
             price: card.price ?? '',
             isLocationVerified: !!card.isLocationVerified,
             isHostVerified: !!card.isHostVerified,
+            // Mittpunkts-positioner får ingen vägbeskrivning (#306).
+            ...(card.approxGeo ? { approxGeo: true } : {}),
             url: card.url || evt.url
         };
     });

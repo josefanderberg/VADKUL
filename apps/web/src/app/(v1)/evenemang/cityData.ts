@@ -71,6 +71,9 @@ export type CityEvent = {
      *  minst en gillning. Upp till ett dygn gammalt; radernas hjärtan
      *  justerar egna tryck optimistiskt (utils/likeCount). */
     likes?: number;
+    /** true = koordinaten är bara stadens/ortens mittpunkt: ingen
+     *  vägbeskrivning i utfällningen (#306). */
+    approxGeo?: boolean;
 };
 
 type RawDest = {
@@ -87,7 +90,7 @@ type RawDest = {
     emoji?: string;
 };
 /** Kortlagret i något av sina två format: `h` = slankt (hash), `id` = gammalt. */
-type RawCard = { id?: string; h?: string; hostName?: string; coverImage?: string; price?: string; attendees?: number; url?: string };
+type RawCard = { id?: string; h?: string; hostName?: string; coverImage?: string; price?: string; attendees?: number; url?: string; approxGeo?: boolean };
 
 // Speglas av normTitlePop i apps/scraper/src/utils/popularEvent.ts (🔥-
 // klassningens repeatCount) — ändras den ena måste den andra med.
@@ -261,6 +264,7 @@ async function upcomingCityEvents(city: City, assigned: Map<string, RawDest[]>):
                 pop: e.pop || undefined,
                 bookUrl: isAffiliateUrl(href) ? href : undefined,
                 likes: e.likes || undefined,
+                approxGeo: card?.approxGeo || undefined,
             };
         });
     return { events, updatedAt };

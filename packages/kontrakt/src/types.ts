@@ -225,6 +225,9 @@ export interface LinkEvent {
   description?: string;
   price?: number | string;
   isLocationVerified?: boolean;
+  /** true = koordinaten är bara stadens/ortens mittpunkt (aggregatets
+   *  approxGeo, #306). Då visas ingen vägbeskrivning (directions.ts). */
+  approxGeo?: boolean;
   attendees?: number;
   /** Per-event-emoji från AI-audit (🧘/🏃 osv) — föredras framför kategori-default på kartpinnen. */
   emoji?: string;
@@ -393,6 +396,9 @@ export interface AppFeedEvent {
     /** Priset som källans råtext ("160:-", "Fri entré") - etiketten görs i
      *  visningen, som webbens normalizePriceLabel. Saknas = okänt pris. */
     price?: string;
+    /** true = koordinaten är bara stadens/ortens mittpunkt. Då visas ingen
+     *  vägbeskrivning (#306, directions.ts). */
+    approxGeo?: true;
 }
 
 /** Svarskroppen från /api/events/app-<region>. */

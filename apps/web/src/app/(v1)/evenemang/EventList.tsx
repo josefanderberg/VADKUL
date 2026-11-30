@@ -238,6 +238,8 @@ export function buildListedDays(events: CityEvent[], cityName: string): { days: 
         ...(e.bookUrl ? { bookUrl: e.bookUrl } : {}),
         // Gilla-antalet bara när det finns - samma mindre-HTML-mönster.
         ...(e.likes ? { likes: e.likes } : {}),
+        // Mittpunkts-positioner: ingen vägbeskrivning (#306).
+        ...(e.approxGeo ? { approxGeo: true } : {}),
     });
     const buildDay = (k: string, list: CityEvent[], beyond: boolean): ListedDay => {
         // ALLA dagens event listas (ingen budget). Dagens dubbletter

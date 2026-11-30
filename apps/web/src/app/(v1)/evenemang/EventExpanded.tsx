@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, CalendarDays, Check, Lock, MapPin, Map as MapIcon, MessageCircle, Share2, Ticket, UserPlus, Users, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, Lock, MapPin, Map as MapIcon, MessageCircle, Navigation, Share2, Ticket, UserPlus, Users, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { LinkEvent, EventRsvpStatus } from '@/types';
 import { fetchDeepLinkEvent } from '@/utils/eventSeed';
@@ -18,6 +18,7 @@ import { useEventRsvp } from '@/hooks/useEventRsvp';
 import { hostedAttendeeAction, hostedRegisterAction, inviteUrl, nextRsvp, outlinkRsvpPress } from '@/utils/rsvpTransition';
 import EventChatPanel from '@/components/v2/EventChatPanel';
 import HScrollRow from '@/components/ui/HScrollRow';
+import DirectionsLink from '@/components/ui/DirectionsLink';
 import LinkedText from '@/components/ui/LinkedText';
 import { usableImageUrl } from '@/lib/deepLinkEventIndex';
 import type { ListedEvent } from './DayFilteredList';
@@ -295,6 +296,15 @@ export default function EventExpanded({ e, isDup, dayLabel, onClose, onMapClick,
                     <MapIcon size={14} />
                     Karta
                 </Link>
+                {/* Vägbeskrivning i kartappen (#306) - bara när positionen är
+                    platsen och inte stadens mittpunkt. */}
+                <DirectionsLink
+                    target={e}
+                    className="h-8 pl-2.5 pr-3 rounded-full border flex items-center gap-1.5 shrink-0 text-[11px] font-black uppercase tracking-wider transition-all active:scale-[0.97] bg-white border-slate-200 text-slate-600 hover:text-[#006AA7] hover:border-sky-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-sky-400 dark:hover:border-sky-900/50"
+                >
+                    <Navigation size={14} />
+                    Hitta hit
+                </DirectionsLink>
                 <span className="flex-1" />
                 <button type="button" onClick={onClose} aria-label="Stäng" title="Stäng" className={roundBtn}>
                     <X size={15} />

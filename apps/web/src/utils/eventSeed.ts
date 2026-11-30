@@ -50,6 +50,8 @@ export type EventSeedRaw = {
     /** Stadssidornas är kapad vid ~300 tecken (schema.org-trimmen) — API:t/
      *  descriptions-lagret fyller på med hela texten i efterhand. */
     description?: string;
+    /** Koordinaten är bara stadens/ortens mittpunkt: ingen vägbeskrivning (#306). */
+    approxGeo?: boolean;
 };
 
 const validCoords = (lat: unknown, lng: unknown): lat is number =>
@@ -84,6 +86,7 @@ function seedRawToLinkEvent(raw: EventSeedRaw): LinkEvent {
         attendees: raw.attendees ?? 0,
         hasSpecificTime: raw.hasSpecificTime ?? !(time.getHours() === 0 && time.getMinutes() === 0),
         isLocationVerified: false,
+        ...(raw.approxGeo === true ? { approxGeo: true } : {}),
     };
 }
 
@@ -155,6 +158,7 @@ export function apiEventToLinkEvent(ev: unknown, id: string): LinkEvent | null {
     });
     if (typeof e.url === 'string' && e.url) base.url = e.url;
     if (e.isLocationVerified === true) base.isLocationVerified = true;
+    if (e.approxGeo === true) base.approxGeo = true;
     const end = typeof e.endDate === 'string' ? new Date(e.endDate) : null;
     if (end && !isNaN(end.getTime()) && end.getTime() > base.time.getTime()) base.endDate = end;
     return base;
@@ -184,6 +188,9 @@ export function mergeDeepLinkEvent(base: LinkEvent, extra: LinkEvent | null | un
         lng: baseCoords ? base.lng : extra.lng,
         hasSpecificTime: base.hasSpecificTime ?? extra.hasSpecificTime,
         category: base.category && base.category !== 'other' ? base.category : (extra.category ?? base.category),
+        // Mittpunkts-märkningen vinner åt båda hållen: hellre ingen
+        // vägbeskrivning än en till torget (#306).
+        ...(base.approxGeo || extra.approxGeo ? { approxGeo: true } : {}),
     };
 }
 

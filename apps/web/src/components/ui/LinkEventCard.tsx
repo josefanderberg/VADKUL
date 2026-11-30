@@ -8,6 +8,8 @@ import { normalizePriceLabel } from '../../utils/priceLabel';
 import { hostLabelFor } from '../../utils/hostLabel';
 import { organizerHref, organizerPageSlug } from '../../utils/organizerPages';
 import HScrollRow from './HScrollRow';
+import DirectionsLink from './DirectionsLink';
+import { hasExactPosition } from '@/utils/directions';
 import { boostedUntilLabel } from '../../utils/boostLabel';
 import { seriesLabel } from '../../utils/weeklySeries';
 import { EVENT_CATEGORIES, EventCategoryType } from '../../utils/categories';
@@ -665,7 +667,22 @@ export default function LinkEventCard({ linkEvent, isAdmin = false, distance, on
                     </div>
                     {/* Avstånd från användarens plats (kartans blå prick) — visas
                         bara när positionen är känd (distance-propen satt). */}
-                    {typeof distance === 'number' && (
+                    {/* HITTA HIT (#306): vägbeskrivning i kartappen, på
+                        avståndets plats så den syns utan att raden rullas.
+                        Avståndet följer med i pillret när det är känt. Bara
+                        när positionen är platsen - för stadens mittpunkt
+                        (approxGeo) står avståndet kvar som förut. */}
+                    {hasExactPosition(linkEvent) ? (
+                        <DirectionsLink
+                            target={linkEvent}
+                            className="flex items-center gap-1.5 shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 leading-none text-primary hover:bg-sky-100 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-sky-950/70 transition-colors active:scale-[0.97]"
+                        >
+                            <Navigation size={12} className="shrink-0" />
+                            <span className="whitespace-nowrap">
+                                {typeof distance === 'number' ? `${formatDistanceKm(distance)} · ` : ''}Hitta hit
+                            </span>
+                        </DirectionsLink>
+                    ) : typeof distance === 'number' && (
                         <div className="flex items-center gap-1.5 shrink-0" title="Avstånd från din plats">
                             <Navigation size={13} className="text-primary" />
                             <span className="whitespace-nowrap">{formatDistanceKm(distance)}</span>
