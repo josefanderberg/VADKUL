@@ -94,16 +94,18 @@ const ALPHA_MAX = 0.78;
 
 /** Hur långt utanför molnets kant pekaren börjar knuffa (px). */
 export const PUSH_MARGIN_PX = 110;
-/** Hålet runt pekaren (eller trycket på mobil) där molnen skingras och
+/** Hålet runt klicket eller trycket (#309: inte längre muspekaren) där molnen skingras och
  *  eventen under tänds (px). Samma mått som knuffens räckvidd utanför
  *  molnkanten, så det som tänds är det man ser genom hålet. */
 export const CLOUD_REVEAL_RADIUS_PX = PUSH_MARGIN_PX;
-/** Så många event tänds som mest i hålet - de NÄRMASTE pekaren. Var 50 först
+/** Så många event tänds som mest i hålet - de NÄRMASTE punkten. Var 50 först
  *  samma dag; Josef 13/11: "Det blir kanske för stökigt att 50st händer med
  *  när man hovrar. det rör sig lite för mycket. Kanske bara att 3 event ska
  *  visas där man hovrar istället." Sedan 19/11 (#261) fem, på webben och i
- *  appen: "där man klickar/håller. så ska de 5 närmsta synas". */
-export const CLOUD_REVEAL_MAX = 5;
+ *  appen: "där man klickar/håller. så ska de 5 närmsta synas". Sedan 1/12
+ *  (#309) tio, och hålet följer inte längre muspekaren utan flyttas bara där
+ *  man klickar eller håller: "de 10 närmsta där man är nu". */
+export const CLOUD_REVEAL_MAX = 10;
 /** Hur långt ett moln som mest flyttar sig, som andel av räckvidden. */
 const PUSH_STRENGTH = 0.55;
 /** Hur mycket ett knuffat moln som mest tunnas ut. */
@@ -330,7 +332,7 @@ export interface CloudRevealPoint extends CloudPoint {
 }
 
 /**
- * De event som tänds i hålet runt pekaren: de `max` NÄRMASTE inom `radiusPx`
+ * De event som tänds i hålet runt klicket: de `max` NÄRMASTE inom `radiusPx`
  * från `center` vid den här zoomen. Ligger hålet i havet blir listan tom - de
  * närmaste långt bort tänds aldrig. Returen är sorterad på avstånd.
  */

@@ -321,12 +321,12 @@ describe('pickCloudRevealKeys', () => {
             .toEqual(['n1', 'n2', 'n3']);
     });
 
-    it('tänder bara några få när man hovrar, inte en hel stad', () => {
+    it('tänder bara några få där man klickar, inte en hel stad', () => {
         const many = Array.from({ length: 40 }, (_, i) => pt(`e${i}`, i));
         expect(pickCloudRevealKeys(many, STOCKHOLM, zoom, CLOUD_REVEAL_RADIUS_PX, CLOUD_REVEAL_MAX))
-            .toEqual(['e0', 'e1', 'e2', 'e3', 'e4']);
-        // Josef 19/11 (#261): "där man klickar/håller. så ska de 5 närmsta synas".
-        expect(CLOUD_REVEAL_MAX).toBe(5);
+            .toEqual(['e0', 'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9']);
+        // Josef 1/12 (#309): "de 10 närmsta där man är nu" (var 5, #261).
+        expect(CLOUD_REVEAL_MAX).toBe(10);
     });
 
     it('radien räknas i skärmpixlar, så samma plats är utanför vid högre zoom', () => {

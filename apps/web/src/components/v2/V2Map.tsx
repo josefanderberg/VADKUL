@@ -37,7 +37,7 @@ import {
     titleAnchorOffsetsBySide, wishLabels,
 } from './v2MapLabel';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
-import { attachEventClouds, cloudsCanHover, type EventClouds } from './v2MapClouds';
+import { attachEventClouds, type EventClouds } from './v2MapClouds';
 import { attachPoiSignImages } from './v2MapPoiSignImages';
 import { createPoiSignPopup, type PoiSignPopup } from './v2MapPoiSignPopup';
 import {
@@ -49,6 +49,7 @@ import {
 import {
     CLOUD_REVEAL_MAX, CLOUD_REVEAL_RADIUS_PX, pickCloudRevealKeys,
 } from '../../utils/eventClouds';
+import { CLOUD_HOLE_STEP_MS, planHoleSwap, sameHoleKeys } from '../../utils/cloudHoleSwap';
 // Multi-event-listan (panelen som öppnas vid brickor med flera event).
 import CitySignposts, { type SignpostCity } from './CitySignposts';
 
@@ -464,10 +465,13 @@ const REVEAL_STREAM_MS_MAX = 50;    // restid (ms) för LÅNGT hopp (hela skärm
 // Antal samtidigt TÄNDA reveal-markörer ska normalt ligga ≤ seed (50) / ≤ N-kring-tap
 // (50). Fler än så = något läcker (strandade brickor o.dyl.) → console.warn så man
 // ser direkt att det behöver korrigeras. (Logg + ev. varning via reportRevealCount.)
-// Hålet runt pekaren (#195) lägger bara till de CLOUD_REVEAL_MAX (5, #261) närmaste ovanpå seedet.
+// Molnhålet (#195) lägger bara till de CLOUD_REVEAL_MAX (10 sedan #309) närmaste ovanpå seedet.
 const REVEAL_VISIBLE_WARN = 80;
-// Molnhålet (#195) räknas om högst så här ofta när muspekaren rör sig (ms).
-const CLOUD_HOVER_THROTTLE_MS = 60;
+// Molnhålet flyttas där man klickar eller HÅLLER (#309): så länge (ms) ska
+// fingret eller musknappen ligga still innan hålet flyttas dit, och så långt
+// (px) får den glida utan att det räknas som en dragning av kartan.
+const CLOUD_HOLE_HOLD_MS = 350;
+const CLOUD_HOLE_HOLD_SLOP_PX = 8;
 
 // ── Streamad utritning av eventmarkörerna ────────────────────────────────────
 // Den INITIALA påfyllnaden (källan tom → tusentals features) portioneras i
@@ -1462,12 +1466,18 @@ export default function V2Map({
     const revealStickyRef = useRef<Set<string>>(new Set());
     // MOLNHÅLET (#195, Josef 13/11: "där man hovrar ... ska också visas de 50
     // event som är över där ... bara där molnen skingrar sig"): brickorna i
-    // hålet där molnen viker undan - runt muspekaren på datorn, runt senaste
-    // trycket på pekskärm. Gäller på ALLA zoomar (Josef 13/11: "även om det
-    // inte finns några moln", "även mobil"). Tänds av pumpReveal som seedet.
+    // hålet där molnen viker undan. Gäller på ALLA zoomar (Josef 13/11: "även
+    // om det inte finns några moln", "även mobil"). Tänds av pumpReveal som
+    // seedet. SEDAN 1/12 (#309) följer hålet INTE muspekaren - det flyttas bara
+    // där man klickar eller håller, på datorn och mobilen, och bytet går en och
+    // en (utils/cloudHoleSwap). Mängden är i tändordning, närmast först.
     const revealHoverRef = useRef<Set<string>>(new Set());
-    const cloudPointerPxRef = useRef<{ x: number; y: number } | null>(null);
-    const cloudTouchPtRef = useRef<{ lng: number; lat: number } | null>(null);
+    // Hålets punkt och zoomen när den sattes: radien räknas på DEN zoomen, så
+    // urvalet står still när man sedan zoomar eller panorerar.
+    const cloudHolePtRef = useRef<{ lng: number; lat: number; zoom: number } | null>(null);
+    // Det senast uträknade hålet (närmast först) och timern för bytet mot det.
+    const cloudHoleTargetRef = useRef<string[]>([]);
+    const cloudHoleSwapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const revealCoordsRef = useRef<{ key: string; lng: number; lat: number; pop: boolean; fav: boolean }[]>([]); // platt lista för avstånd + populärrank
     const revealWrittenRef = useRef<Map<string, number>>(new Map());      // senast skrivet opacitetsvärde (skippa redundanta skrivningar)
     const revealRafRef = useRef<number | null>(null);
@@ -2541,39 +2551,61 @@ export default function V2Map({
     }, [nearestKeysTo, pickRevealKeys, reportRevealCount, writeReveal]);
     startRevealTravelRef.current = startRevealTravel;
 
-    // MOLNHÅLET (#195): de CLOUD_REVEAL_MAX (5 sedan #261) brickorna närmast muspekaren
-    // (datorn) eller senaste trycket (pekskärm), inom hålets radie.
-    // Ligger hålet i havet blir mängden tom - de närmaste långt bort tänds
-    // aldrig. Hålet finns på alla zoomar, med eller utan moln.
-    const cloudHoverKeys = useCallback((): Set<string> => {
-        const map = mapRef.current;
-        if (!map) return new Set();
-        const zoom = map.getZoom();
-        // Hålet tänder på ALLA zoomar, även inzoomat där molnen är borta
-        // (Josef 13/11: "så att de syns när man hovrar och är lite närmare
-        // inzoomat. även om det inte finns några moln" - och "även mobil"):
-        // runt muspekaren på datorn, runt senaste trycket på pekskärm.
-        let origin = cloudTouchPtRef.current;
-        const px = cloudPointerPxRef.current;
-        if (px) {
-            const ll = map.unproject([px.x, px.y]);
-            origin = { lng: ll.lng, lat: ll.lat };
-        }
-        if (!origin) return new Set();
-        return new Set(pickCloudRevealKeys(revealCoordsRef.current, origin, zoom, CLOUD_REVEAL_RADIUS_PX, CLOUD_REVEAL_MAX));
+    // MOLNHÅLET (#195): de CLOUD_REVEAL_MAX (10 sedan #309) brickorna närmast
+    // senaste klicket eller hållet, inom hålets radie, närmast först.
+    // Ligger hålet i havet blir listan tom - de närmaste långt bort tänds
+    // aldrig. Hålet finns på alla zoomar, med eller utan moln (Josef 13/11:
+    // "även om det inte finns några moln" - och "även mobil").
+    const cloudHoleKeys = useCallback((): string[] => {
+        const hole = cloudHolePtRef.current;
+        if (!hole) return [];
+        return pickCloudRevealKeys(revealCoordsRef.current, hole, hole.zoom, CLOUD_REVEAL_RADIUS_PX, CLOUD_REVEAL_MAX);
     }, []);
-    // Räkna om bara hålet (pekaren rörde sig) - billigare än hela seedet.
-    const refreshCloudHover = useCallback(() => {
-        const next = cloudHoverKeys();
-        const cur = revealHoverRef.current;
-        if (next.size === cur.size) {
-            let same = true;
-            for (const k of next) if (!cur.has(k)) { same = false; break; }
-            if (same) return;
+    // Ställ hålet efter sin punkt. `animate` (ett nytt klick/håll, #309): förra
+    // hålets brickor släcks en och en och det nyas tänds en och en, närmast
+    // först. Utan (ny data, seed-omräkning) byts det direkt. Ändrades inte
+    // urvalet får ett pågående byte gå klart i lugn och ro.
+    const applyCloudHole = useCallback((animate: boolean) => {
+        const next = cloudHoleKeys();
+        if (sameHoleKeys(next, cloudHoleTargetRef.current)) return;
+        cloudHoleTargetRef.current = next;
+        if (cloudHoleSwapTimerRef.current != null) {
+            clearTimeout(cloudHoleSwapTimerRef.current);
+            cloudHoleSwapTimerRef.current = null;
         }
-        revealHoverRef.current = next;
-        ensureRevealPumpRef.current();
-    }, [cloudHoverKeys]);
+        const reduced = typeof window !== 'undefined'
+            && typeof window.matchMedia === 'function'
+            && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!animate || reduced) {
+            revealHoverRef.current = new Set(next);
+            ensureRevealPumpRef.current();
+            return;
+        }
+        const hole = revealHoverRef.current;
+        const plan = planHoleSwap(
+            [...hole], next,
+            k => revealSeedRef.current.has(k) || revealStickyRef.current.has(k),
+        );
+        plan.immediateRemove.forEach(k => hole.delete(k));
+        plan.immediateAdd.forEach(k => hole.add(k));
+        let i = 0;
+        const step = () => {
+            cloudHoleSwapTimerRef.current = null;
+            // Mängden kan ha bytts ut (direktbyte) - då är det här bytet dött.
+            if (revealHoverRef.current !== hole) return;
+            const s = plan.steps[i++];
+            if (s) {
+                if (s.remove) hole.delete(s.remove);
+                if (s.add) hole.add(s.add);
+            }
+            ensureRevealPumpRef.current();
+            if (i < plan.steps.length) cloudHoleSwapTimerRef.current = setTimeout(step, CLOUD_HOLE_STEP_MS);
+        };
+        step(); // första brickan direkt
+    }, [cloudHoleKeys]);
+    useEffect(() => () => {
+        if (cloudHoleSwapTimerRef.current != null) clearTimeout(cloudHoleSwapTimerRef.current);
+    }, []);
 
     // Välj seed = de REVEAL_SEED_COUNT markörerna närmast utgångspunkten. Körs
     // vid dataändring, på 'load', när GPS-positionen dyker upp och (throttlat)
@@ -2594,8 +2626,10 @@ export default function V2Map({
         // (#195) läggs OVANPÅ, det ersätter inget.
         const seedKeys: string[] = origin ? pickRevealKeysRef.current(origin.lng, origin.lat) : [];
         const newSeed = new Set(seedKeys);
-        const newHover = cloudHoverKeys();
-        revealHoverRef.current = newHover;
+        // Hålet står still vid panorering och zoom (#309) - bara ny data kan
+        // ändra det, och då direkt. Ett pågående en-och-en-byte får gå klart.
+        applyCloudHole(false);
+        const newHover = revealHoverRef.current;
         // Göm gamla seed-nycklar som inte längre är seed (men aldrig klickade/sticky
         // eller i molnhålet).
         if (map && layerExists(map, 'plain-events')) {
@@ -2609,58 +2643,70 @@ export default function V2Map({
         revealSeedRef.current = newSeed;
         reapplyAllRevealRef.current();
         ensureRevealPumpRef.current();
-    }, [cloudHoverKeys]);
+    }, [applyCloudHole]);
     recomputeRevealSeedRef.current = recomputeRevealSeed;
 
-    // Muspekaren och trycket styr molnhålet (#195). Pekaren throttlas - urvalet
-    // är billigt men mousemove kommer i varje bildruta. På pekskärm finns ingen
-    // hovring: där flyttar ett tryck hålet (och molnen skingras där, se
-    // v2MapClouds.setTouchPoint), och det ligger kvar tills nästa tryck.
+    // Klick och HÅLL flyttar molnhålet (#309, ägarbeslut 1/12, Josef: "så att
+    // det inte vandrar så där att de ändrar 5 på vägen hela vägen när man drar.
+    // utan gör istället där man klickar eller håller"). Muspekaren styr inte
+    // längre vilka brickor som tänds - molnen viker fortfarande undan för den
+    // (v2MapClouds), men eventen tänds bara där man klickat eller hållit. Hållet
+    // räknas när fingret/musknappen ligger still CLOUD_HOLE_HOLD_MS; drar man
+    // kartan i stället händer inget. Molnen skingras också kring punkten
+    // (setTouchPoint), så det som tänts inte ligger kvar under ett moln när
+    // pekaren gått vidare. Hålet ligger kvar tills nästa klick eller håll.
     useEffect(() => {
         const map = mapInstance;
         if (!map) return;
-        const canHover = cloudsCanHover();
-        let lastAt = 0;
-        let timer: ReturnType<typeof setTimeout> | null = null;
-        const run = () => {
-            timer = null;
-            lastAt = performance.now();
-            refreshCloudHover();
+        const moveHole = (lng: number, lat: number) => {
+            cloudHolePtRef.current = { lng, lat, zoom: map.getZoom() };
+            cloudsRef.current?.setTouchPoint({ lng, lat });
+            applyCloudHole(true);
         };
-        const onMove = (e: maplibregl.MapMouseEvent) => {
-            if (!canHover) return;
-            cloudPointerPxRef.current = { x: e.point.x, y: e.point.y };
-            const wait = CLOUD_HOVER_THROTTLE_MS - (performance.now() - lastAt);
-            if (wait <= 0) run();
-            else if (timer == null) timer = setTimeout(run, wait);
+        const onClick = (e: maplibregl.MapMouseEvent) => moveHole(e.lngLat.lng, e.lngLat.lat);
+        const canvas = map.getCanvas();
+        const down = new Set<number>();
+        let hold: { id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null = null;
+        const cancelHold = () => {
+            if (hold) { clearTimeout(hold.timer); hold = null; }
         };
-        const onOut = (e: maplibregl.MapMouseEvent) => {
-            // Pekaren gick bara upp på en DOM-bricka i kartan - inte ut ur den.
-            const to = (e.originalEvent as MouseEvent | undefined)?.relatedTarget as Node | null | undefined;
-            if (to && map.getContainer().contains(to)) return;
-            cloudPointerPxRef.current = null;
-            if (timer != null) { clearTimeout(timer); timer = null; }
-            refreshCloudHover();
+        const onPointerDown = (e: PointerEvent) => {
+            down.add(e.pointerId);
+            cancelHold();
+            // Två fingrar = nyp, inget håll. Bara vänster musknapp.
+            if (down.size > 1) return;
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            const rect = canvas.getBoundingClientRect();
+            const ll = map.unproject([e.clientX - rect.left, e.clientY - rect.top]);
+            const timer = setTimeout(() => {
+                hold = null;
+                moveHole(ll.lng, ll.lat);
+            }, CLOUD_HOLE_HOLD_MS);
+            hold = { id: e.pointerId, x: e.clientX, y: e.clientY, timer };
         };
-        const onTap = (e: maplibregl.MapMouseEvent) => {
-            if (canHover) return;
-            const pt = { lng: e.lngLat.lng, lat: e.lngLat.lat };
-            cloudTouchPtRef.current = pt;
-            cloudsRef.current?.setTouchPoint(pt);
-            refreshCloudHover();
+        const onPointerMove = (e: PointerEvent) => {
+            if (!hold || e.pointerId !== hold.id) return;
+            if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > CLOUD_HOLE_HOLD_SLOP_PX) cancelHold();
         };
-        map.on('mousemove', onMove);
-        map.on('mouseout', onOut);
-        map.on('click', onTap);
+        const onPointerEnd = (e: PointerEvent) => {
+            down.delete(e.pointerId);
+            if (hold && hold.id === e.pointerId) cancelHold();
+        };
+        map.on('click', onClick);
+        canvas.addEventListener('pointerdown', onPointerDown);
+        // Uppsläpp och rörelser kan hamna utanför kanvasen - lyssna på fönstret.
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerEnd);
+        window.addEventListener('pointercancel', onPointerEnd);
         return () => {
-            if (timer != null) clearTimeout(timer);
-            try {
-                map.off('mousemove', onMove);
-                map.off('mouseout', onOut);
-                map.off('click', onTap);
-            } catch { /* kartan är redan riven */ }
+            cancelHold();
+            canvas.removeEventListener('pointerdown', onPointerDown);
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerEnd);
+            window.removeEventListener('pointercancel', onPointerEnd);
+            try { map.off('click', onClick); } catch { /* kartan är redan riven */ }
         };
-    }, [mapInstance, refreshCloudHover]);
+    }, [mapInstance, applyCloudHole]);
 
     // GPS-platsen kommer asynkront efter laddning. När den dyker upp (och man inte
     // redan tryckt på kartan) → räkna om seedet; stadshoppet som följer flyttar
@@ -2927,7 +2973,7 @@ export default function V2Map({
                     revealSeedRef.current.add(k);
                 }
                 // Molnhålet (#195) förtänds på samma sätt.
-                for (const k of cloudHoverKeys()) {
+                for (const k of cloudHoleKeys()) {
                     try { map.setFeatureState({ source: 'plain-events', id: k }, { reveal: 1 }); } catch { /* källan ej redo */ }
                     revealWrittenRef.current.set(k, 1);
                     revealHoverRef.current.add(k);
@@ -2936,7 +2982,7 @@ export default function V2Map({
             return;
         }
         reconcileRevealWithData();
-    }, [plainData, reconcileRevealWithData, nearestKeysTo, cloudHoverKeys]);
+    }, [plainData, reconcileRevealWithData, nearestKeysTo, cloudHoleKeys]);
 
     // Tvinga fram det VALDA eventets GL-bricka oavsett var den ligger (även när
     // den inte är bland de N närmaste senaste tappet, t.ex. efter Nästa till ett
