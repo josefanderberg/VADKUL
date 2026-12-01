@@ -7,6 +7,7 @@ import { wishService, WISH_LIFETIME_DAYS, WISH_POLL_MS } from '@/services/wishSe
 import { startEventBoostCheckout, confirmEventBoost, logBoostPurchase, applyBoostCreditDays, type BoostChoice } from '@/services/boostService';
 import FloatingNavbar, { getDayLabel } from '@/components/v2/FloatingNavbar';
 import CreateEventButton from '@/components/v2/CreateEventButton';
+import WeeksAheadBadge from '@/components/v2/WeeksAheadBadge';
 import CategoryChipRow, { SOURCE_EMOJI } from '@/components/v2/CategoryChipRow';
 import { categoryLabel } from '@/components/v2/v2MapLabel';
 import AuthModal from '@/components/v2/AuthModal';
@@ -5556,9 +5557,11 @@ export default function HomePage() {
                                     }`}
                                 >
                                     <span
-                                        className={`whitespace-nowrap text-[11px] font-black uppercase tracking-[0.12em] leading-none transition-colors duration-300 ${active ? 'text-slate-900' : tourHint === 'toggle' ? 'text-white/90' : 'text-white/45 group-hover/seg:text-white/90'}`}
+                                        className={`relative whitespace-nowrap text-[11px] font-black uppercase tracking-[0.12em] leading-none transition-colors duration-300 ${active ? 'text-slate-900' : tourHint === 'toggle' ? 'text-white/90' : 'text-white/45 group-hover/seg:text-white/90'}`}
                                     >
                                         {row.label}
+                                        {/* "1v+" upphöjt efter dagen från 7 dagar fram (#311). */}
+                                        {row.days === 1 && <WeeksAheadBadge dayOffset={dayOffset} active={active} />}
                                     </span>
                                     <span
                                         className={`shrink-0 tabular-nums text-base font-extrabold leading-none transition-colors duration-300 ${active ? 'text-slate-900' : tourHint === 'toggle' ? 'text-white/90' : 'text-white/55 group-hover/seg:text-white/90'}`}
