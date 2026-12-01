@@ -24,7 +24,8 @@
  *    fill-extrusion-lagret, 24/11 2026, directions.ts = vägbeskrivningen till
  *    eventets plats: länken och när positionen är för ungefärlig, 30/11 2026,
  *    weatherPrecip.ts = snö och regn över kartan efter dagchipets väder,
- *    30/11 2026)
+ *    30/11 2026, cloudCover.ts = molnigheten per trakt ur SMHI:s rutnät, som
+ *    gör molnen tätare där det är mulet och tunnare där det är klart, 1/12 2026)
  *
  * REGLER: paketet får aldrig bero på firebase, react eller node-API:er —
  * det ska gå att importera oförändrat i Next, Cloud Functions och React
@@ -52,3 +53,4 @@ export * from './julevent';
 export * from './cameraTilt';
 export * from './directions';
 export * from './weatherPrecip';
+export * from './cloudCover';

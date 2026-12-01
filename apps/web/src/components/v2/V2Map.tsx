@@ -38,6 +38,7 @@ import {
 } from './v2MapLabel';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
 import { attachEventClouds, type EventClouds } from './v2MapClouds';
+import { useCloudCover } from '../../hooks/useCloudCover';
 import { attachPoiSignImages } from './v2MapPoiSignImages';
 import { createPoiSignPopup, type PoiSignPopup } from './v2MapPoiSignPopup';
 import {
@@ -737,6 +738,9 @@ interface V2MapProps {
     /** Molnens tjocklek efter dagchipets väder (#308, weatherPrecip.
      *  cloudThicknessForSymbol): 1 = som vanligt. */
     cloudThickness?: number;
+    /** Plattans dag (0 = idag) för molnigheten per trakt (#314, hooks/
+     *  useCloudCover); null = ingen enskild dag, då gäller cloudThickness. */
+    cloudCoverDay?: number | null;
 }
 
 export default function V2Map({
@@ -782,6 +786,7 @@ export default function V2Map({
     chromeHidden = false,
     startPlats,
     cloudThickness = 1,
+    cloudCoverDay = null,
 }: V2MapProps) {
     const mapContainerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
@@ -861,6 +866,12 @@ export default function V2Map({
     useEffect(() => {
         cloudsRef.current?.setThickness(cloudThickness);
     }, [mapInstance, cloudThickness]);
+    // ...och utzoomat molnigheten där varje moln står (#314): SMHI:s rutnät
+    // för plattans dag, hämtat först när kartan varit utzoomad.
+    const cloudCover = useCloudCover(mapInstance, cloudCoverDay);
+    useEffect(() => {
+        cloudsRef.current?.setCover(cloudCover);
+    }, [mapInstance, cloudCover]);
     const selectedLat = selectedEvent?.lat;
     const selectedLng = selectedEvent?.lng;
     useEffect(() => {

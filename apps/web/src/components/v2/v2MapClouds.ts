@@ -42,6 +42,7 @@ import {
     type CloudPoint,
 } from '@/utils/eventClouds';
 import { CLOUD_HIT_MIN_ALPHA, CLOUD_POOF_MS, poofLook, topCloudHit } from '@/utils/cloudPoof';
+import { blendCloudThickness, cloudCoverAt, cloudCoverWeight, cloudThicknessForCover } from '@/utils/cloudCover';
 
 export interface EventClouds {
     /** Eventens platser (dagens/veckans filtrerade urval). */
@@ -54,6 +55,10 @@ export interface EventClouds {
     /** Molnens tjocklek efter vädret (#308): 1 = som vanligt, under 1 tunnare
      *  (klart), över 1 tätare (mulet). Tonas mjukt dit. */
     setThickness(thickness: number): void;
+    /** Molnigheten per trakt (#314): SMHI:s rutnät i oktas (utils/cloudCover),
+     *  null = ingen. Utzoomat blir varje moln tätare där det är mulet och
+     *  tunnare där det är klart; inzoomat tar setThickness över. */
+    setCover(grid: readonly number[] | null): void;
     /** Klick på ett moln (#313, Josef 1/12: "om man klickar på ett moln så ska
      *  det försvinna"): träffar skärmpunkten (kartans px) ett synligt moln
      *  pyser det bort och håller sig borta tills molnen tonat bort helt
@@ -66,7 +71,8 @@ export interface EventClouds {
  *  knuffen är en glidning med fart (eventClouds.glideStep). */
 const PUSH_TAU_MS = 420;
 /** Tidskonstant för vädrets tjockleksbyte (#308) - en mjuk övergång, även när
- *  dygnssvepet stegar fram timme för timme. */
+ *  dygnssvepet stegar fram timme för timme, och när molnigheten per trakt byts
+ *  med dagen (#314). */
 const THICKNESS_TAU_MS = 450;
 /** Hur länge två uppsättningar tonar över i varandra vid ett zoomsteg. */
 const SET_FADE_MS = 420;
@@ -147,6 +153,10 @@ interface CloudState {
     present: boolean;
     /** Klickat bort (#313): 0 = helt, 0-1 = pyser bort, 1 = borta. */
     poof: number;
+    /** Tjockleken efter molnigheten där molnet står (#314), null = ingen data. */
+    coverT: number | null;
+    /** Molnets nuvarande tjocklek, tonas mot målet (NaN = inte ritat än). */
+    thick: number;
 }
 
 interface CloudSet {
@@ -289,9 +299,11 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
     let points: readonly CloudPoint[] = [];
     let focus: CloudPoint | null = null;
     let touchPoint: CloudPoint | null = null;
-    // Vädrets tjocklek (#308): nuvarande värde tonas mot målet i ritloopen.
-    let thickness = 1;
+    // Vädrets tjocklek (#308): ortens värde. Varje moln tonar sin egen
+    // tjocklek mot det, blandat med molnigheten där det står (#314).
     let thicknessTarget = 1;
+    let cover: readonly number[] | null = null;
+    const coverFor = (c: Cloud) => cloudThicknessForCover(cloudCoverAt(cover, c.lat, c.lng));
     let pointer: { x: number; y: number } | null = null;
     // En zoomning knuffar inte (#210): när kartan zoomas ut krymper den kring
     // pekaren och drar in molnen under den, fast den står still. Zoomen
@@ -358,7 +370,10 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
                 const prev = old.get(cloud.id);
                 next.push(prev
                     ? { ...prev, cloud, present: true }
-                    : { cloud, ox: 0, oy: 0, vx: 0, vy: 0, fade: 0, vis: 0, present: true, poof: dismissed.has(cloud.id) ? 1 : 0 });
+                    : {
+                        cloud, ox: 0, oy: 0, vx: 0, vy: 0, fade: 0, vis: 0, present: true,
+                        poof: dismissed.has(cloud.id) ? 1 : 0, coverT: coverFor(cloud), thick: NaN,
+                    });
                 old.delete(cloud.id);
             }
             for (const st of old.values()) if (st.vis > 0.01) next.push({ ...st, present: false });
@@ -371,7 +386,7 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
                 // Hela uppsättningen tonar in via set.alpha - molnen själva står fullt.
                 states: built.map(cloud => ({
                     cloud, ox: 0, oy: 0, vx: 0, vy: 0, fade: 0, vis: 1, present: true,
-                    poof: dismissed.has(cloud.id) ? 1 : 0,
+                    poof: dismissed.has(cloud.id) ? 1 : 0, coverT: coverFor(cloud), thick: NaN,
                 })),
                 // Allra första uppsättningen tonar också in - inget poppar.
                 alpha: 0,
@@ -437,12 +452,9 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
         const focusPx = focus ? map.project([focus.lng, focus.lat]) : null;
         const touchPx = touchPoint ? map.project([touchPoint.lng, touchPoint.lat]) : null;
         const ease = 1 - Math.exp(-dt / PUSH_TAU_MS);
-        if (Math.abs(thicknessTarget - thickness) > 0.003) {
-            thickness += (thicknessTarget - thickness) * (1 - Math.exp(-dt / THICKNESS_TAU_MS));
-            moving = true;
-        } else {
-            thickness = thicknessTarget;
-        }
+        const thickEase = 1 - Math.exp(-dt / THICKNESS_TAU_MS);
+        // Utzoomat gäller molnigheten där molnet står, inzoomat ortens väder (#314).
+        const coverWeight = cloudCoverWeight(zoom);
         const t = reducedMotion ? 0 : now / 1000;
         // SOLEN STÅR MITT I BILDEN (#218): markskuggorna faller utåt från
         // skärmens mitt. Den följde pekaren först, men då ryckte skuggorna när
@@ -484,6 +496,17 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
                     poofS = look.scale;
                     moving = true;
                 }
+                // Vädret (#308, #314): tonar mjukt mot målet, även vid dagbyte.
+                const thickTarget = blendCloudThickness(thicknessTarget, st.coverT, coverWeight);
+                if (!Number.isFinite(st.thick) || reducedMotion) {
+                    st.thick = thickTarget;
+                } else if (Math.abs(thickTarget - st.thick) > 0.003) {
+                    st.thick += (thickTarget - st.thick) * thickEase;
+                    moving = true;
+                } else {
+                    st.thick = thickTarget;
+                }
+                const thickness = st.thick;
                 const p = map.project([c.lng, c.lat]);
                 const spriteIndex = Math.floor(c.seed * sprites.length) % sprites.length;
                 const sprite = sprites[spriteIndex];
@@ -694,8 +717,13 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
             const v = Number.isFinite(next) ? Math.max(0.4, Math.min(1.3, next)) : 1;
             if (v === thicknessTarget) return;
             thicknessTarget = v;
-            // Med reducerad rörelse hoppar molnen direkt till det nya värdet.
-            if (reducedMotion) thickness = v;
+            dirty = true;
+            schedule();
+        },
+        setCover(next) {
+            if (next === cover) return;
+            cover = next;
+            for (const set of sets) for (const st of set.states) st.coverT = coverFor(st.cloud);
             dirty = true;
             schedule();
         },
