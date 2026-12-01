@@ -19,7 +19,8 @@
 
 import crypto from 'crypto';
 import { bucket, STORAGE_BUCKET } from '../config/firebase';
-import { optimizeImageBuffer } from './imageOptimize';
+import { optimizeImageBuffer, makeCoverThumb } from './imageOptimize';
+import { coverThumbPath } from './coverThumb';
 
 const STORAGE_FOLDER = 'scraped-events';
 const SHARED_FOLDER = 'scraped-events/shared';
@@ -70,6 +71,8 @@ export const uploadStats = {
     tooSmall: 0,           // <1KB
     storageError: 0,
     ok: 0,
+    thumbOk: 0,            // miniatyr lagd bredvid (#316)
+    thumbFailed: 0,        // sips eller uppladdning gick fel - originalet ligger ändå
 };
 export function resetUploadStats() {
     Object.keys(uploadStats).forEach(k => { (uploadStats as any)[k] = 0; });
@@ -148,11 +151,46 @@ export async function uploadEventImage(
         });
         await file.makePublic();
         uploadStats.ok++;
+        // Miniatyren bredvid (#316). Går den fel ligger originalet ändå, och
+        // nattens cover-thumbs fyller i det som fattas.
+        if (await uploadCoverThumb(path, buf)) uploadStats.thumbOk++;
+        else uploadStats.thumbFailed++;
         return publicUrlFor(path);
     } catch (e) {
         uploadStats.storageError++;
         console.error(`[Storage] upload failed for ${eventUrl.slice(0, 60)}: ${(e as Error).message}`);
         return null;
+    }
+}
+
+/**
+ * Lägg omslagets 96 px-miniatyr bredvid originalet
+ * (`<sha1>.png` -> `<sha1>-t96.jpg`, se utils/coverThumb). Samma årslånga
+ * immutable-cache som originalet: namnet följer originalet, som aldrig byter
+ * innehåll. Skriver över en befintlig miniatyr. false när sökvägen inte har
+ * någon miniatyr, när sips inte klarade bilden eller när uppladdningen föll.
+ */
+export async function uploadCoverThumb(originalPath: string, originalBuf: Buffer): Promise<boolean> {
+    if (!bucket) return false;
+    const thumbPath = coverThumbPath(originalPath);
+    if (!thumbPath) return false;
+    const thumb = makeCoverThumb(originalBuf);
+    if (!thumb) return false;
+    try {
+        const file = bucket.file(thumbPath);
+        await file.save(thumb, {
+            contentType: 'image/jpeg',
+            metadata: {
+                metadata: { thumbOf: originalPath, uploadedAt: new Date().toISOString() },
+                cacheControl: 'public, max-age=31536000, immutable',
+            },
+            resumable: false,
+        });
+        await file.makePublic();
+        return true;
+    } catch (e) {
+        console.error(`[Storage] miniatyr misslyckades för ${originalPath}: ${(e as Error).message}`);
+        return false;
     }
 }
 

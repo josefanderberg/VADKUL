@@ -482,6 +482,21 @@ if [ "$JOB_NAME" = "nightly" ]; then
     fi
 fi
 
+# ─── Omslagens miniatyrer (#316, bara nightly) ─────────────────────────────
+# Nya omslag får sin 96 px-miniatyr redan vid uppladdningen. Det här fyller i
+# det som föll där (sips- eller nätfel) för kommande event: en listning av
+# bucketen plus en nedladdning per saknad miniatyr. Fel stoppar aldrig kedjan;
+# saknas en miniatyr visar webben och appen originalet.
+if [ "$JOB_NAME" = "nightly" ]; then
+    echo "" >> "$LOG_FILE"
+    echo "── OMSLAGENS MINIATYRER ──" >> "$LOG_FILE"
+    if npm run cover-thumbs -- --apply >> "$LOG_FILE" 2>&1; then
+        echo "Miniatyrerna OK" >> "$LOG_FILE"
+    else
+        echo "⚠️ Miniatyrerna misslyckades - fortsätter ändå." >> "$LOG_FILE"
+    fi
+fi
+
 # ─── Badplatsfilen (#279, bara nightly: måndagar eller när filen saknas) ────
 # Sveriges badplatser ur OSM (Overpass) till apps/web/public/badplatser.json,
 # som kartan ritar badskylten ur från zoom 9 (webb och app). OSM ändras

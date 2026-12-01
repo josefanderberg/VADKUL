@@ -58,6 +58,7 @@
     "audit-daemon": "ts-node src/scripts/audit-pending-daemon.ts",
     "smoke": "ts-node src/scripts/smoke.ts",
     "cleanup-images": "ts-node src/scripts/cleanup-storage-images.ts",
+    "cover-thumbs": "ts-node src/scripts/cover-thumbs.ts",
     "setup-telegram": "ts-node src/scripts/setup-telegram.ts",
     "health": "ts-node src/scripts/health.ts",
     "alerts": "ts-node src/scripts/scraper-alerts.ts && node scripts/print-alerts.mjs --all",

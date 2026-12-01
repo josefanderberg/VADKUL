@@ -12,7 +12,8 @@
  * scraped-events/ (inkl. shared/) som INGET event i spegeln refererar
  * och som är äldre än GRACE_DAYS raderas. Det är så delade bilder
  * (shared/, hashade på bild-URL, kan ha många ägare) städas — de rörs
- * aldrig av per-event-raderingen ovan.
+ * aldrig av per-event-raderingen ovan. En miniatyr (`<sha1>-t96.jpg`, #316)
+ * räknas som refererad så länge dess original är det.
  *
  * Användning:
  *   npx ts-node src/scripts/cleanup-storage-images.ts                # dry-run
@@ -25,6 +26,7 @@ import path from 'path';
 import Database from 'better-sqlite3';
 import { db } from '../config/firebase';
 import { deleteEventImage, isOurStorageUrl } from '../utils/storageHelper';
+import { coverThumbPath } from '../utils/coverThumb';
 import { stamped } from '../utils/firestoreStamp';
 
 const args = (() => {
@@ -94,6 +96,13 @@ async function main() {
             ).all() as any[]).map(r =>
                 String(r.coverImage).replace(/^https:\/\/storage\.googleapis\.com\/[^/]+\//, '')),
         );
+        // Miniatyren (#316) lever lika länge som sitt original: refererat
+        // original = refererad miniatyr. Försvinner originalet blir
+        // miniatyren föräldralös och städas här på samma sätt.
+        for (const p of [...referenced]) {
+            const thumb = coverThumbPath(p);
+            if (thumb) referenced.add(thumb);
+        }
         const { bucket } = await import('../config/firebase');
         if (!bucket) throw new Error('Ingen bucket');
         const ageCutoff = Date.now() - GRACE_DAYS * 86400000;

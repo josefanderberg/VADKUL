@@ -55,6 +55,14 @@ Hoppar man över syncen aggregerar man gammal data och undrar var de nya eventen
 - **Biblioteken (Axiell) har inget prisfält**, varken i sökningen eller i detaljanropet. ÄGARBESLUT (Josef 15/11 2026, #249): ett biblioteksevent utan någon kostnadsuppgift (belopp, avgift, kostnad, biljett, betalning) visas som "Gratis", se `libraryDefaultPrice` i `scrapers/bibliotek.ts`. Ändra inte utan att fråga Josef.
 - **Null-ön (0,0, locationName "Sverige")** = källan gav varken venue, ort eller kandidater. Platsblock rad för rad ("Venue, Gata" + "123 45 Ort"): `detailPlaceSelector` (sitemap, NBV) / `detailPlace` (wp-rest wp-v2, Vemdalen — även kartans koordinater). Tribe utan venue använder `defaultCity`. Läk kända event med `contentSweep: '<datum>'` på källan (eller `SCRAPE_FORCE_REFRESH=1`) — `backfill-geocode` hoppar över "Sverige".
 
+## Omslagen i bucketen och deras miniatyrer (#316, 1/12 2026)
+
+- Varje omslag pipelinen laddar upp (`scraped-events/[shared/]<sha1>.<ext>`) får en 96x96 px mittbeskuren JPEG q60 bredvid sig: `<sha1>-t96.jpg`, 3-5 kB mot originalets ~110 kB. Den görs med sips (`makeCoverThumb` i `utils/imageOptimize.ts`), inte sharp: sharp i workspacet fällde deployerna i augusti.
+- Namnformen bor i `packages/kontrakt/src/coverThumb.ts` (`coverThumbUrl`, som webben och appen använder) med en kopia i `apps/scraper/src/utils/coverThumb.ts`. Ändras den ena utan den andra går `coverThumb.test.ts` rött, och då letar klienterna där pipelinen inte lagt något.
+- Orphan-svepet i `cleanup-storage-images.ts` räknar en miniatyr som refererad så länge originalet är det. Ett nytt skript som städar bucketen måste göra likadant, annars raderas alla miniatyrer.
+- `npm run cover-thumbs` (torrkörning, `--apply` skapar) fyller i saknade miniatyrer för kommande event. Det körs i nattkedjan och listar bucketen med bara namnen (`fields`), ungefär en minut för 99 000 objekt.
+- Klienterna ska alltid falla tillbaka på originalet om miniatyren inte laddar.
+
 ## Verktyg för felsökning
 
 - `npm run sources -- --ids=<id> --dry-run` — kör källan mot live-sajten utan att skriva något. Första steget vid varje "källan ger 0".

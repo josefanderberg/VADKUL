@@ -15,6 +15,11 @@
  *   - png MED alfa → bara resampling (behåll transparensen)
  *   - resultatet används BARA om det är ≥15 % mindre och avkodbart —
  *     sips FÖRSTORAR gärna redan välpackade småbilder.
+ *
+ * MINIATYREN (#316, 1/12 2026): makeCoverThumb gör en 96x96 px mittbeskuren
+ * JPEG q60 (~3 kB, stickprov 12 omslag) som läggs bredvid originalet. sips
+ * kan inte skriva WebP; AVIF hade gett ~2 kB men JPEG visas överallt (äldre
+ * iPhones, appens karta). Genomskinligt läggs på vitt av sips.
  */
 
 import { execFileSync } from 'child_process';
@@ -22,11 +27,14 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
+import { COVER_THUMB_SIZE } from './coverThumb';
 
 export const MAX_WIDTH = 900;
 export const JPEG_QUALITY = 75;
 /** Under den här vinsten behåller vi originalet (omkodning ska löna sig). */
 export const MIN_SAVING = 0.15;
+/** Miniatyrens JPEG-kvalitet. q60 i 96 px syns inte mot q70 men är ~25 % mindre. */
+export const THUMB_JPEG_QUALITY = 60;
 
 export interface OptimizeResult {
     buf: Buffer;
@@ -93,5 +101,50 @@ export function optimizeImageBuffer(buf: Buffer, contentType: string): OptimizeR
         return orig;
     } finally {
         try { fs.unlinkSync(tmp); } catch { /* borta är borta */ }
+    }
+}
+
+function readSize(file: string): { width: number; height: number } | null {
+    try {
+        const out = sips(['-g', 'pixelWidth', '-g', 'pixelHeight', file]);
+        const width = parseInt(out.match(/pixelWidth: (\d+)/)?.[1] ?? '0', 10);
+        const height = parseInt(out.match(/pixelHeight: (\d+)/)?.[1] ?? '0', 10);
+        return width && height ? { width, height } : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Miniatyren till ett omslag: kortsidan ner till COVER_THUMB_SIZE, mitten
+ * beskuren till en kvadrat, JPEG q60. Mindre bilder förstoras aldrig, de
+ * beskärs bara till en kvadrat av kortsidan. null vid minsta tveksamhet
+ * (fel plattform, oläsbar bild, sips-fel) - då finns ingen miniatyr och
+ * klienterna visar originalet.
+ */
+export function makeCoverThumb(buf: Buffer): Buffer | null {
+    if (process.platform !== 'darwin') return null;
+    const id = crypto.randomBytes(6).toString('hex');
+    const tmp = path.join(os.tmpdir(), `vadkul-thumb-${id}`);
+    const out = path.join(os.tmpdir(), `vadkul-thumb-${id}.jpg`);
+    try {
+        fs.writeFileSync(tmp, buf);
+        const size = readSize(tmp);
+        if (!size) return null;
+        const short = Math.min(size.width, size.height);
+        if (short > COVER_THUMB_SIZE) {
+            sips([size.width >= size.height ? '--resampleHeight' : '--resampleWidth', String(COVER_THUMB_SIZE), tmp]);
+        }
+        const side = String(Math.min(COVER_THUMB_SIZE, short));
+        sips(['-c', side, side, tmp]);
+        sips(['-s', 'format', 'jpeg', '-s', 'formatOptions', String(THUMB_JPEG_QUALITY), tmp, '--out', out]);
+        const thumb = fs.readFileSync(out);
+        const got = readSize(out);
+        if (!got || got.width !== got.height || got.width > COVER_THUMB_SIZE || thumb.length < 200) return null;
+        return thumb;
+    } catch {
+        return null;
+    } finally {
+        for (const f of [tmp, out]) { try { fs.unlinkSync(f); } catch { /* borta är borta */ } }
     }
 }

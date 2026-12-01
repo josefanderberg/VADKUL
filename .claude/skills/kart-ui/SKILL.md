@@ -150,6 +150,7 @@ Dessa är etablerade beslut. Ifrågasätt dem inte i förbifarten och "återstä
 - **Kategorikolumnen** (lagerknappen + emoji-cirklarna med antal i vyn, 10/8–15/9; `CategoryFilter.tsx` RADERAD) — "funkar sådär". Bygg ingen ny kategoriväljare på kartan utan att fråga; opt-in-källorna bor i profilpanelen. **Filtret kom tillbaka 16/9 — i sökpanelen**, se punkten om kategoriraden.
 - **Den flytande info-knappen** nere till höger (31/8–15/9) — 🔥 äger hörnet.
 - **Kartans attributions-ⓘ** (MapLibre `AttributionControl` + collapse-observern, t.o.m. 15/9) — källorna står i välkomstrutan, se botten-dockans punkt.
+- **Foton i brickorna** (ägarbeslut 1/12 2026, #316, Josef: "Inget, behåll emoji"): prövat som skiss över Växjö 1-7/12 med eventets bild i nål-droppen, i lägena foto, foto + emoji-hörn och större bricka. Inget av dem. Brickan bär emojin och kategorifärgen. Samma dag togs bildstapeln bort ur sökpillen (f1e50e79), så omslagens 96 px-miniatyrer (#316) har ingen användare på kartan.
 
 ## Stadssidorna och vägen in till kartan
 
