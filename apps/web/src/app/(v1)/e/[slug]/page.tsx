@@ -1,7 +1,10 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { getShareEvent, shareTimeLabel } from './shareData';
+import { getShareEvent, shareTimeLabel, type ShareEvent } from './shareData';
 import MapRedirect from './MapRedirect';
+import { safeJsonLd } from '@/utils/jsonLd';
+import { SITE, buildEventJsonLd } from '@/utils/eventJsonLd';
+import { organizerHref } from '@/utils/organizerPages';
 
 // Delnings-landningssida: /e/<slug> är URL:en dela-knappen sprider. Skrapare
 // (FB/Messenger/iMessage) läser eventets EGEN titel/beskrivning/OG-bild här;
@@ -29,6 +32,29 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
             type: 'website',
         },
         twitter: { card: 'summary_large_image', title: event.title, description },
+    };
+}
+
+// Full Event-markup på detaljsidan (#319): list-sidornas ItemList pekar hit,
+// och Googles mönster för event-rich results är översiktssida + detaljsida
+// med komplett Event-objekt. Sidan är (än så länge) noindex, men markupen
+// gör den läsbar som eventsida för skrapare och Rich Results Test.
+function buildShareEventLd(event: ShareEvent, slug: string) {
+    return {
+        '@context': 'https://schema.org',
+        ...buildEventJsonLd({
+            title: event.title,
+            time: event.time,
+            hasSpecificTime: event.hasSpecificTime,
+            url: `${SITE}/e/${slug}`,
+            locationName: event.locationName || undefined,
+            lat: event.lat,
+            lng: event.lng,
+            coverImage: event.coverImage,
+            hostName: event.hostName,
+            hostUrl: event.hostSlug ? `${SITE}${organizerHref(event.hostSlug)}` : undefined,
+            price: event.price,
+        }),
     };
 }
 
@@ -60,6 +86,7 @@ export default async function EventSharePage({ params }: { params: Promise<{ slu
 
     return (
         <main className="min-h-screen bg-slate-50 text-slate-800 flex items-center justify-center px-5">
+            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(buildShareEventLd(event, slug)) }} />
             <MapRedirect event={event} />
             <div className="text-center max-w-sm">
                 <div className="text-5xl" aria-hidden>{event.emoji}</div>

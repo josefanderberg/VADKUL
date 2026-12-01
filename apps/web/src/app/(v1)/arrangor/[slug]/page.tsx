@@ -9,6 +9,7 @@ import CityMapHero, { cityMapHref } from '../../evenemang/CityMapHero';
 import { DayFilterProvider } from '../../evenemang/dayFilter';
 import { getOrganizer, getNationalUpcomingCountRuntime, type Organizer } from '../organizerData';
 import { ORGANIZER_PAGE_INDEX_MIN, organizerHref, withOrganizerFilter } from '@/utils/organizerPages';
+import { organizerTitle, organizerDescription } from '@/utils/organizerMeta';
 
 // Arrangörssidan (29/9): alla kommande event från en arrangör, för besökarna
 // (och Google). Statistiken för arrangören visas ALDRIG här - besökssiffror
@@ -31,9 +32,11 @@ function siteUrl(o: Organizer): string | null {
     return d ? `https://${d}` : null;
 }
 
+// Titel och beskrivning bor i utils/organizerMeta (#319): staden in i titeln
+// och beskrivningen leder med nästa konkreta event och datum - snippeten ska
+// ge något som arrangörens egen träff inte ger.
 function description(o: Organizer): string {
-    const where = o.cities.length ? ` i ${svList(o.cities.map(c => c.name))}` : '';
-    return `${o.events.length} kommande evenemang från ${o.name}${where}. Se datum, tider och platser - gratis på VADKUL-kartan.`;
+    return organizerDescription(o.name, o.events, o.cities.length ? svList(o.cities.map(c => c.name)) : '');
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -42,7 +45,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     if (!o) return { title: 'Arrangör', robots: { index: false } };
     const desc = description(o);
     return {
-        title: `${o.name}: evenemang och program`,
+        title: organizerTitle(o.name, o.cities[0]?.name),
         description: desc,
         // Tunna sidor finns (länkarna ska inte 404:a) men bjuds inte ut.
         ...(o.events.length < ORGANIZER_PAGE_INDEX_MIN ? { robots: { index: false, follow: true } } : {}),
