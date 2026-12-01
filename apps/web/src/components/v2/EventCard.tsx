@@ -32,7 +32,7 @@ import { SIDE_PANEL_QUERY, SIDE_PANEL_W } from '@/utils/sidePanel';
 import { normalizeSearchQuery, splitCityFromQuery, eventSearchTier, CITY_SEARCH_RADIUS_KM, parseCategoryQuery, isFilterQuery, searchEvents, sortNearestFirst } from '@/utils/eventSearch';
 import type { CityPoint } from '@/utils/cityPoints';
 import type { CityHit } from './SearchResults';
-import { ArrowRight, ArrowLeft, ChevronRight, ChevronDown, CalendarDays, MapPin, Sun, LocateFixed, Clock, Ticket, Users, Image as ImageIcon, ImageOff, Heart, List, ZoomOut, SearchX } from 'lucide-react';
+import { ArrowRight, ArrowLeft, ChevronRight, ChevronDown, CalendarDays, MapPin, Sun, LocateFixed, Clock, Ticket, Users, Heart, List, ZoomOut, SearchX } from 'lucide-react';
 
 // Listflikarnas horisont (LIST_HORIZON_DAYS, utils/popularList). Kartan laddar
 // bara tidsfönstret (14 dagar, utils/timelineWindow); resten hämtas när man
@@ -44,7 +44,6 @@ const DEFAULT_EVENT_MS = 60 * 60 * 1000;
 const SOON_WINDOW_MS = 60 * 60 * 1000;
 const NEARBY_PAGE_SIZE = 20;
 // Kommer ihåg om användaren stängt av bilderna i närhetslistan (kompakt läge).
-const NEARBY_IMAGES_KEY = 'vadkul_narhetslista_bilder';
 // Börjar eventet inom 1 timme (Pågår/Snart) hinner man inte längre än så här —
 // då döljer vi event som ligger längre bort (7 mil = 70 km).
 const MAX_IMMINENT_DISTANCE_KM = 70;
@@ -243,10 +242,6 @@ interface NearbyEventsListProps {
      *  toggeln göms) och rader vars bild saknas ELLER inte går att ladda
      *  göms helt. Lista-toggeln i headern visar ALLA event. */
     imagesOnly?: boolean;
-    /** Bildtoggeln i listhuvudet — state ägs av EventCard (persisteras i
-     *  localStorage). Ignoreras i bildflödes-läget (imagesOnly). */
-    showImages: boolean;
-    onToggleImages: () => void;
     /** FLIKARNA (Josef 23/9, 24/9): "Närmsta månaden" = alla event i kartans
      *  ruta de närmaste 30 dagarna (hette "Alla"/"2 veckor" en stund 24/9),
      *  "🔥 Populärt" = de populära av dem — båda från den visade dagen och
@@ -622,8 +617,8 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
      *  <button> (absolut positionerat) — knapp-i-knapp är ogiltig HTML. */
     saved?: boolean;
     onToggleSave?: () => void;
-    /** False = användaren har slagit av bilderna i listhuvudet → alla rader
-     *  renderas i den kompakta bildlösa layouten. */
+    /** True = den stora bildlayouten (bara bildflödet, imagesOnly); annars
+     *  den kompakta raden med bilden till vänster (#334). */
     showImages?: boolean;
     /** Bildflödes-läget (listvyn): en rad utan visningsbar bild — saknad
      *  ELLER trasig länk — renderas inte alls i stället för att falla
@@ -662,8 +657,17 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
 
     // EN inforad (avstånd, plats, klocka, pris, kommer) — delas av båda
     // layouterna; platsnamnet är det enda som trunkeras när det blir trångt.
-    const infoRow = (
+    // KATEGORIN FÖRST, före avståndet, i den kompakta raden (#334, Josef 1/12:
+    // "gärna vilken kategori det är åt vänster om hur långt det är till
+    // eventet") - kortformen, samma ord som under markörerna på kartan
+    // (categoryLabel). Den stora bildlayouten har den redan på bilden.
+    const infoRow = (withCategory: boolean) => (
         <div className="flex items-center gap-x-2 text-[11px] font-bold text-slate-500 dark:text-zinc-400 overflow-hidden">
+            {withCategory && (
+                <span className="shrink-0 rounded-full bg-slate-200/80 dark:bg-zinc-800 px-1.5 py-px text-[9px] font-black uppercase tracking-wider text-slate-600 dark:text-zinc-300 whitespace-nowrap">
+                    {categoryLabel(evt.category)}
+                </span>
+            )}
             <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
                 <MapPin size={11} className="text-primary" />
                 {distanceKm !== null ? formatDistanceKm(distanceKm) : 'Okänt avstånd'}
@@ -761,7 +765,7 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                         </div>
                     </div>
                     <div className="px-4 md:px-6 py-2 flex items-center gap-2">
-                        <div className="flex-1 min-w-0">{infoRow}</div>
+                        <div className="flex-1 min-w-0">{infoRow(false)}</div>
                         <ChevronRight size={16} className="text-slate-400 shrink-0" />
                     </div>
                 </button>
@@ -774,50 +778,76 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
         );
     }
 
-    // Rad UTAN bild: kompakt som förut — emoji-bricka till vänster, titel +
-    // badges, inforaden under. Höger padding lämnar plats åt hjärtat.
+    // KOMPAKT RAD (listan i sökarket och listvyn under kortet - alltid sedan
+    // #334, "Visa bilder"-knappen är riven):
+    // SAMMA STRUKTUR SOM FÖRUT, MEN BILDEN STÅR DÄR SYMBOLEN STOD - längst
+    // till vänster i radens hela höjd (#334, ägarbeslut 1/12, Josef: "i den listan
+    // som kommer upp med event när man klickar sök. den bilden ska vara
+    // längst åt vänster. täcka 100% av höjden, om de inte har en bild så ska
+    // de bara visa sin symbol" + "så de blir flera bilder på varandra utan
+    // padding eller margin mellan varje event"). Ersätter den runda emoji-
+    // cirkeln. Bildkolumnen (w-16) ligger kant i kant mot listans vänsterkant
+    // och raderna står tätt: listans divide-y-linje går INTE genom kolumnen
+    // (!border-t-0 på raden) utan står överst i textdelen (inte på första
+    // raden), så bilderna ligger direkt på varandra. Kolumnen täcker hela
+    // raden, även utfällda tillfällen, och tar inga tryck (pointer-events-
+    // none - trycket går till radknappen under). Bildlösa event, och bilder
+    // som inte laddar, visar eventets emoji i samma ruta, så raden aldrig
+    // byter form. Höger padding lämnar plats åt hjärtat.
+    const thumb = evt.coverImage && imgFailed === 'no' ? evt.coverImage : null;
     return (
-        <li ref={rowRef} className="relative">
+        <li ref={rowRef} className="relative group/row !border-t-0">
             <button
                 type="button"
                 onClick={() => onSelect(evt)}
-                className={`w-full text-left pl-4 md:pl-6 py-2.5 flex items-center gap-3 hover:bg-white dark:hover:bg-zinc-800/60 transition-colors ${onToggleSave ? 'pr-11 md:pr-12' : 'pr-4 md:pr-6'}`}
+                className="w-full text-left pl-16 flex hover:bg-white dark:hover:bg-zinc-800/60 transition-colors"
             >
-                <span
-                    className={`relative shrink-0 w-9 h-9 rounded-full flex items-center justify-center text-lg leading-none ${
-                        isVadkulHostedEvent(evt)
-                            ? 'bg-emerald-50 dark:bg-emerald-900/30 ring-2 ring-emerald-400/80'
-                            : 'bg-slate-100 dark:bg-zinc-800'
-                    }`}
-                    aria-hidden
-                >
-                    {eventEmoji(evt)}
-                    {boosted && <BoostStar small className="absolute -top-1 -left-1.5" />}
-                </span>
-                <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
-                        <h4 className="font-black text-sm text-black dark:text-white truncate">
-                            {evt.title}
-                        </h4>
-                        {dups && dups.length > 0 && (
-                            <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] font-black text-slate-500 dark:text-zinc-400 tabular-nums" title={`${dups.length + 1} tillfällen`}>
-                                ×{dups.length + 1}
-                            </span>
-                        )}
-                        {isVadkulHostedEvent(evt) && (
-                            <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-emerald-500 text-white">
-                                VADKUL
-                            </span>
-                        )}
-                        <StatusBadge status={status} />
+                <div className={`flex-1 min-w-0 flex items-center gap-3 pl-3 py-2.5 border-t border-border group-first/row:border-t-0 ${onToggleSave ? 'pr-11 md:pr-12' : 'pr-4 md:pr-6'}`}>
+                    <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-0.5">
+                            <h4 className="font-black text-sm text-black dark:text-white truncate">
+                                {evt.title}
+                            </h4>
+                            {dups && dups.length > 0 && (
+                                <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] font-black text-slate-500 dark:text-zinc-400 tabular-nums" title={`${dups.length + 1} tillfällen`}>
+                                    ×{dups.length + 1}
+                                </span>
+                            )}
+                            {isVadkulHostedEvent(evt) && (
+                                <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-emerald-500 text-white">
+                                    VADKUL
+                                </span>
+                            )}
+                            <StatusBadge status={status} />
+                        </div>
+                        {infoRow(true)}
                     </div>
-                    {infoRow}
+                    <ChevronRight size={16} className="text-slate-400 shrink-0" />
                 </div>
-                <ChevronRight size={16} className="text-slate-400 shrink-0" />
             </button>
             {dups && dups.length > 0 && (
-                <NearbyDupList dups={dups} repTitle={evt.title} onSelect={onSelect} className="pl-16 pr-4 md:pl-[4.5rem] md:pr-6 pb-2.5 -mt-1" />
+                <NearbyDupList dups={dups} repTitle={evt.title} onSelect={onSelect} className="pl-[4.75rem] pr-4 md:pr-6 pb-2.5 -mt-1" />
             )}
+            <span
+                className={`pointer-events-none absolute left-0 inset-y-0 w-16 overflow-hidden flex items-center justify-center text-2xl leading-none ${
+                    isVadkulHostedEvent(evt)
+                        ? 'bg-emerald-50 dark:bg-emerald-900/30'
+                        : 'bg-slate-100 dark:bg-zinc-800'
+                }`}
+                aria-hidden
+            >
+                {thumb ? (
+                    <img
+                        src={thumb}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        className="absolute inset-0 w-full h-full object-cover"
+                        onError={() => { failedCoverImages.add(thumb); setImgFailed('fallback'); }}
+                    />
+                ) : eventEmoji(evt)}
+                {boosted && <BoostStar small className="absolute top-1 left-1" />}
+            </span>
         </li>
     );
 }
@@ -859,7 +889,7 @@ function EvaporatingFilterChip({ filter: f, onRemove }: { filter: ActiveFilter; 
     );
 }
 
-function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastItems, now, onSelect, onLoadMore, coachMarkerRef, imagesOnly = false, showImages, onToggleImages, tab = 'all', onTabChange, allCount = 0, popularCount = 0, days = [], rankedRows, boostedRows, segmentCounts, fromToday, listZoom, daysHasMore = false, onLoadMoreDays, onLoadLaterDays, savedIds, onToggleSave, activeFilters = [], onRemoveFilter, filterChips }: NearbyEventsListProps) {
+function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastItems, now, onSelect, onLoadMore, coachMarkerRef, imagesOnly = false, tab = 'all', onTabChange, allCount = 0, popularCount = 0, days = [], rankedRows, boostedRows, segmentCounts, fromToday, listZoom, daysHasMore = false, onLoadMoreDays, onLoadLaterDays, savedIds, onToggleSave, activeFilters = [], onRemoveFilter, filterChips }: NearbyEventsListProps) {
     const [showPast, setShowPast] = useState(false);
     // Kategoriraden utfälld under flikraden (filtersymbolen, 7/10 sent).
     const [chipsOpen, setChipsOpen] = useState(false);
@@ -876,8 +906,11 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
         ro.observe(el);
         return () => ro.disconnect();
     }, [chipsShown]);
-    // I bildflödes-läget (imagesOnly) ignoreras valet — bilderna är PÅ.
-    const effectiveShowImages = imagesOnly || showImages;
+    // STORA BILDRADER BARA I BILDFLÖDET (imagesOnly, infovyns lista). Listan
+    // och sökarket har ALLTID den kompakta raden med bilden till vänster -
+    // "Visa bilder"-knappen är RIVEN (#334, ägarbeslut 1/12, Josef: "ta bort
+    // den visa bilder knappen och ha de längst åt vänster sådär hela tiden").
+    const effectiveShowImages = imagesOnly;
     // Ankaret sätts efter det 4:e eventet (0-indexerat: 3) — eller sista raden
     // om listan är kortare — så "ser minst 4"-villkoret blir sant först när man
     // scrollat ända ner hit.
@@ -979,27 +1012,6 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
                         }`}
                     >
                         <FilterIcon size={13} strokeWidth={2.5} aria-hidden />
-                    </button>
-                )}
-                {!imagesOnly && (
-                    <button
-                        type="button"
-                        onClick={onToggleImages}
-                        aria-pressed={showImages}
-                        title={showImages ? 'Dölj bilderna — kompakt lista' : 'Visa bilderna'}
-                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-widest transition-colors ${
-                            showImages
-                                ? 'bg-[#006AA7] text-white'
-                                : 'bg-slate-200 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400'
-                        }`}
-                    >
-                        {showImages ? <ImageIcon size={12} /> : <ImageOff size={12} />}
-                        {/* Klartext på knappen (Josef 27/9: "skriv visa bilder
-                            på den knappen, så blir det tydligare" — river
-                            24/9-beslutet att bara ikonen får plats bredvid
-                            flikraden; flikraden scrollar i sidled om det blir
-                            trångt). */}
-                        <span className="whitespace-nowrap">{showImages ? 'Dölj bilder' : 'Visa bilder'}</span>
                     </button>
                 )}
                 </div>
@@ -1590,22 +1602,6 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     // vyskiftes-läget). Kortet växer samtidigt till full höjd och scrollas
     // till toppen — ett riktigt vyskifte, inte en scroll-genväg.
     const [cardView, setCardView] = useState<'info' | 'chat' | 'nearby'>('info');
-    // Bilder AV som default i listan (Josef 26/8) — 'on' i storage slår på dem.
-    const [showImages, setShowImages] = useState(false);
-    useEffect(() => {
-        try {
-            if (localStorage.getItem(NEARBY_IMAGES_KEY) === 'on') setShowImages(true);
-        } catch { /* privat läge / blockad storage — kör vidare med bilder av */ }
-    }, []);
-    const toggleImages = () => {
-        setShowImages(prev => {
-            const next = !prev;
-            try {
-                localStorage.setItem(NEARBY_IMAGES_KEY, next ? 'on' : 'off');
-            } catch { /* ignorera */ }
-            return next;
-        });
-    };
     // heightVh (state) är bara RENDER-TRIGGER + tröskelvakt (cardExpanded).
     // heightVhRef är SANNINGEN och läses direkt i style-objektet — så en render
     // som råkar ske mitt i en gest aldrig skriver tillbaka ett gammalt värde.
@@ -4564,8 +4560,6 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                             onLoadMore={() => setNearbyVisibleCount(c => c + NEARBY_PAGE_SIZE)}
                             coachMarkerRef={coachMarkerRef}
                             imagesOnly={imagesOnlyList}
-                            showImages={showImages}
-                            onToggleImages={toggleImages}
                             tab={listTab}
                             onTabChange={viewEvents ? handleListTab : undefined}
                             allCount={tabDays.all.count}
