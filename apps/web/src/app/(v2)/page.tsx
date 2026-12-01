@@ -9,8 +9,6 @@ import FloatingNavbar, { getDayLabel } from '@/components/v2/FloatingNavbar';
 import CreateEventButton from '@/components/v2/CreateEventButton';
 import CategoryChipRow, { SOURCE_EMOJI } from '@/components/v2/CategoryChipRow';
 import { categoryLabel } from '@/components/v2/v2MapLabel';
-import HoverLabel from '@/components/v2/HoverLabel';
-import SmokeHint from '@/components/v2/SmokeHint';
 import AuthModal from '@/components/v2/AuthModal';
 import EventCard, { type ActiveFilter } from '@/components/v2/EventCard';
 import ProfilePanel from '@/components/v2/ProfilePanel';
@@ -893,15 +891,8 @@ export default function HomePage() {
     // Ingen localStorage → inget null-läge och ingen hydreringsblink.
     const [toggleHintDone, setToggleHintDone] = useState(false);
     const markToggleHintDone = useCallback(() => setToggleHintDone(true), []);
-    // "Gå till stadssidan" under stadsplattan STÅR KVAR tills man trycker på
-    // den - då blåses den bort som ett rökmoln (#268, ägarbeslut 21/11, Josef:
-    // "se stadssida uppe den info texten till man antingen klickar på den
-    // texten och det försvinner som ett rökmoln"). PER BESÖK, som växla-
-    // skylten ovan: varje sidladdning börjar med tipset uppe. Det ersätter
-    // 15/9-regeln att texten bara syntes 4 s i visningsrundan. Bortblåst
-    // tips kommer inte tillbaka under besöket, inte heller i rundan - kvar
-    // är bara muspekarens vanliga hover-etikett.
-    const [cityHintGone, setCityHintGone] = useState(false);
+    // ("Gå till stadssidan"-tipset under stadsplattan, #268, är RIVET sedan
+    // 1/12 (#317) - se plattan.)
 
     // Onboarding-rutan. Startar STÄNGD i servern/HTML:n.
     const [welcomeOpen, setWelcomeOpen] = useState(false);    // Onboarding vid start IGEN (Josef 11/8, ersätter 9/8-beslutet): utloggade
@@ -1201,8 +1192,8 @@ export default function HomePage() {
     // "Tryck för att växla" lite större och det EJ valda segmentet ("Hela
     // veckan") står i sitt hover-läge, också 4 s.
     // Fjärde och sista ('city'): 1 s senare står stadsknappen överst i sitt
-    // hover-läge i 4 s, med pillen "Gå till stadssidan" under (Josef 15/9 —
-    // steget var bara en effekt utan text fram till dess).
+    // hover-läge i 4 s. (Pillen "Gå till stadssidan" under, 15/9, är RIVEN
+    // 1/12, #317 - steget är en ren effekt igen.)
     const [tourHint, setTourHint] = useState<'create' | 'toggle' | 'city' | null>(null);
     const tourHintPlayedRef = useRef(false);
     const tourHintTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -4001,8 +3992,8 @@ export default function HomePage() {
         dayOffset,
         !mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0,
     );
-    // VÄDRET ÖVER KARTAN (#308): dygnssvepet vid dagbyte (klockan under
-    // plattan, chipet, molnen, nederbörden och solen följer timme för timme)
+    // VÄDRET ÖVER KARTAN (#308): dygnssvepet vid dagbyte (plattans väderrad,
+    // molnen, nederbörden och solen följer timme för timme; klockan RIVEN #317)
     // och sedan dagchipets eget väder. Testknappen (bara npm run dev) går före.
     const sweptWeather = useWeatherSweep(plattaWeather, dayOffset);
     const [testWeather, setTestWeather] = useState<{ symbol: number; timeMs: number } | null>(null);
@@ -5207,7 +5198,7 @@ export default function HomePage() {
             mitten är full kapas namnet med …. */}
         <div className="w-full px-4">
         <div className="max-w-[1400px] mx-auto grid grid-cols-[minmax(52px,1fr)_minmax(0,auto)_minmax(52px,1fr)]">
-        <div className={`col-start-2 min-w-0 relative flex flex-col items-center transition-[padding] duration-300 ${cityHintGone ? '' : 'pb-8'}`}>
+        <div className="col-start-2 min-w-0 relative flex flex-col items-center">
         <a
             key={cityTourTarget?.key ?? 0}
             href={cityLink.href}
@@ -5227,7 +5218,7 @@ export default function HomePage() {
             // jätte konstig ut" → nu EN kapsel med dagchipet inuti, se
             // kommentaren vid blocket nedan). Hela blocket är länken till
             // stadssidan; stadsraden är h-11 (44 px som profilknappen).
-            className={`peer relative pointer-events-auto animate-in fade-in slide-in-from-top-2 duration-500 flex flex-col items-center min-w-0 max-w-full transition-transform active:scale-[0.99] outline-none group/platta ${
+            className={`relative pointer-events-auto animate-in fade-in slide-in-from-top-2 duration-500 flex flex-col items-center min-w-0 max-w-full transition-transform active:scale-[0.99] outline-none group/platta ${
                 tourHint === 'city' ? 'scale-105' : 'hover:scale-105'
             }`}
             style={{ transitionDuration: '200ms' }}
@@ -5263,7 +5254,7 @@ export default function HomePage() {
                         {liveCityName ?? 'Sverige'}
                     </span>
                 </span>
-                <span className="relative w-full flex items-center justify-center rounded-b-2xl bg-white/10 px-3 pt-1 pb-1.5">
+                <span className="relative w-full flex flex-col items-center justify-center gap-1 rounded-b-2xl bg-white/10 px-3 pt-1.5 pb-1.5">
                     {dayFlashNonce > 0 && (
                         <span key={`ring-${dayFlashNonce}`} aria-hidden className="day-flash-ring absolute inset-0 rounded-b-2xl pointer-events-none" />
                     )}
@@ -5272,58 +5263,34 @@ export default function HomePage() {
                         className={`block whitespace-nowrap text-[11px] font-black uppercase tracking-wider text-white/90 leading-none${dayFlashNonce > 0 ? ' day-flash-text' : ''}`}
                     >
                         {plattaDayLabel}
-                        {/* Vädret behåller sin plats medan en ny ort laddas (#221):
-                            förra ortens värde nedtonat, eller en osynlig utfyllnad
-                            före första svaret - annars hoppar dagen i sidled. */}
-                        {plattaWeather && (
-                            <span
-                                title={plattaWeather.state === 'fresh' ? `${plattaWeather.text}, ${plattaWeather.temp} - väder från SMHI` : undefined}
-                                aria-hidden={plattaWeather.state === 'fresh' ? undefined : true}
-                                className={`transition-opacity duration-300 ${plattaWeather.state === 'pending' ? 'opacity-0' : plattaWeather.state === 'stale' ? 'opacity-50' : ''}`}
-                            >
-                                {' · '}
-                                <span aria-hidden className="normal-case">{sweptWeather.emoji ?? plattaWeather.emoji}</span>
-                                {' '}<span className="tabular-nums">{sweptWeather.temp ?? plattaWeather.temp}</span>
-                            </span>
-                        )}
                     </span>
-                    {/* DIGITALA KLOCKAN (#308): tickar fram genom dygnet vid
-                        dagbyte och står kvar en stund på sista timmen.
-                        Absolut under chipet - plattan ändrar aldrig storlek. */}
-                    {sweptWeather.clock && (
+                    {/* VÄDRET PÅ EGEN RAD UNDER DAGEN, STÖRRE (#317, Josef 1/12:
+                        "ha temperaturen under dagen. alltså så man ser den lite
+                        större och tydligare") - satt förut efter dagen i samma
+                        lilla versalrad. Vid dagbyte tickar svepet (#308) fram
+                        här timme för timme; den digitala klockan under plattan
+                        är RIVEN samma dag ("vi behöver inte visa den klockan").
+                        Raden behåller sin plats medan en ny ort laddas (#221):
+                        förra ortens värde nedtonat, eller en osynlig utfyllnad
+                        före första svaret - annars hoppar plattan i höjd. */}
+                    {plattaWeather && (
                         <span
-                            aria-hidden
-                            className="absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-10 rounded-full bg-slate-900/85 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-white shadow-md animate-in fade-in duration-150"
+                            title={plattaWeather.state === 'fresh' ? `${plattaWeather.text}, ${plattaWeather.temp} - väder från SMHI` : undefined}
+                            aria-hidden={plattaWeather.state === 'fresh' ? undefined : true}
+                            className={`flex items-center gap-1 whitespace-nowrap text-lg font-black text-white leading-none transition-opacity duration-300 ${plattaWeather.state === 'pending' ? 'opacity-0' : plattaWeather.state === 'stale' ? 'opacity-50' : ''}`}
                         >
-                            {sweptWeather.clock}
+                            <span aria-hidden>{sweptWeather.emoji ?? plattaWeather.emoji}</span>
+                            <span className="tabular-nums">{sweptWeather.temp ?? plattaWeather.temp}</span>
                         </span>
                     )}
                 </span>
             </span>
             <span className="sr-only">{cityLink.label}</span>
         </a>
-        {/* TIPSET UNDER PLATTAN säger vad plattan gör (Josef 15/9: "skriva
-            gå till stadssida typ") och står kvar tills man trycker på det -
-            då blåses det bort som ett rökmoln (#268, se cityHintGone).
-            Visningsrundans sista steg ('city') gör det lite större i 4 s.
-            Bortblåst: bara hover-etiketten kvar (peer på länken, desktop). */}
-        {/* absolute under plattan: i flödet gjorde den (osynlig, 126 px)
-            gridets mittkolumn bredare än plattan och knuffade den ur mitten.
-            Platsen den tar reserveras av kolumnens pb-8 ovan, så filter-
-            brickorna och arrangörsbannern hamnar under tipset, inte bakom. */}
-        {cityHintGone ? (
-            <HoverLabel className="absolute top-full mt-1.5 left-1/2 -translate-x-1/2">Gå till stadssidan</HoverLabel>
-        ) : (
-            <SmokeHint
-                className="absolute top-full -mt-[26px] left-1/2 -translate-x-1/2"
-                emphasized={tourHint === 'city'}
-                dismissLabel="Dölj tipset Gå till stadssidan"
-                delayMs={450}
-                onGone={() => setCityHintGone(true)}
-            >
-                Gå till stadssidan
-            </SmokeHint>
-        )}
+        {/* TIPSET "GÅ TILL STADSSIDAN" under plattan (15/9, rökmolnet #268)
+            och dess hover-etikett är RIVNA (#317, Josef 1/12: "kan vi ta
+            bort den gå till stadssidor") - bygg inte tillbaka dem. Plattan
+            är fortfarande länken dit (title + aria-label ovan). */}
         </div>
         </div>
         </div>
