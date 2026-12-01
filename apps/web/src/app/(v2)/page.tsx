@@ -23,10 +23,7 @@ import { setRsvpStatus } from '@/services/rsvpService';
 import { RSVP_LOGIN_PROMPT_KEY, rsvpLoginPromptText, shouldPromptRsvpLogin } from '@/utils/rsvpLoginPrompt';
 import { inviteUrl, nextRsvp, parseRsvpLocal, rsvpCountDeltas, rsvpShareId, RSVP_EVENTS_KEY, hostedAttendeeAction } from '@/utils/rsvpTransition';
 import { X, ImagePlus, ChevronLeft, ChevronRight, CalendarDays, RotateCcw, MapPin, Plus } from 'lucide-react';
-import SearchPeekButton from '@/components/v2/SearchPeekButton';
-import { pickSearchPeek } from '@/utils/searchPeek';
-import { usableImageUrl } from '@/lib/deepLinkEventIndex';
-import { isFeaturedAt } from '@/utils/featured';
+import SearchPill from '@/components/v2/SearchPill';
 import { EVENT_CATEGORIES, EventCategoryType, SPECIAL_CATEGORY_KEYS } from '@/utils/categories';
 import { classifySource, SOURCE_DEFS } from '@/utils/sources';
 import { mapEventsFor, optInSourcesOnMapAt, withInzoomSources } from '@/utils/optInZoom';
@@ -46,7 +43,7 @@ import { familyIsOptIn } from '@/utils/familyFilter';
 import { defaultSpecialCategories, specialDefaultsKey } from '@/utils/categoryDefaults';
 import { toggleCategory, keepOptInCategories } from '@/utils/categoryToggle';
 import { readMapFilter, writeMapFilter } from '@/utils/mapFilter';
-import { isFavoriteEvent, readFavoriteCategories, writeFavoriteCategories } from '@/utils/favoriteCategories';
+import { readFavoriteCategories, writeFavoriteCategories } from '@/utils/favoriteCategories';
 import { normalizePriceLabel } from '@/utils/priceLabel';
 import { searchCities, nearestCityPoint, type CityPoint } from '@/utils/cityPoints';
 import { normalizeSearchQuery, filterSearchMatches, rankSearchResults, splitCityFromQuery, CITY_SEARCH_RADIUS_KM, parseCategoryQuery, nearestOrigin } from '@/utils/eventSearch';
@@ -3359,7 +3356,7 @@ export default function HomePage() {
         const t = setTimeout(() => setSettledMapBounds(mapBounds), 600);
         return () => clearTimeout(t);
     }, [mapBounds]);
-    // Pillens bredd (SearchPeekButton mäter sig själv) - stadsplattans
+    // Pillens bredd (SearchPill mäter sig själv) - stadsplattans
     // högerkolumn hålls minst så bred, se gridet vid 1b1a.
     const [searchPillW, setSearchPillW] = useState(44);
     const listViewEvents = useMemo(
@@ -3922,42 +3919,6 @@ export default function HomePage() {
     const listOrigin = useMemo(
         () => nearestOrigin(searchCity, userPos, settledMapBounds),
         [searchCity, userPos, settledMapBounds],
-    );
-    // SÖKPILLENS BILDSTAPEL (#310, Josef 1/12: "de som har bilder. så när
-    // man klickar på sök alltså de som visas i listan"): bilderna på de
-    // översta eventen MED bild i sökarkets lista, i listans ordning
-    // (utils/searchPeek bygger den med listans egna hjälpare). Samma
-    // underlag som listan (listViewEvents): den LUGNADE kartrutan +
-    // matchesFilter, så bilderna byts en gång när kameran stannat. Kartrutan
-    // gäller även under en sökning. Närmast först inom dagen när kartans
-    // filter är på, som sökarkets filterlista (EventCard nearestFirstFrom).
-    // Två extra i reserv: en bild som inte laddar ersätts av nästa.
-    const searchPeek = useMemo(
-        () => {
-            const b = settledMapBounds;
-            if (!b) return [];
-            const now = new Date();
-            const nowMs = now.getTime();
-            const filterOn = popularOnly || julOnly || mapCategories.size > 0 || mapSource !== null;
-            return pickSearchPeek(
-                events.filter(e => hasValidCoords(e)
-                    && e.lat! >= b.south && e.lat! <= b.north
-                    && e.lng! >= b.west && e.lng! <= b.east
-                    && matchesFilter(e)),
-                {
-                    now,
-                    fromDayOffset: dayOffset,
-                    max: 5,
-                    isPast: e => isEventPast(e, nowMs),
-                    isFeatured: e => isFeaturedAt(e.featuredUntil, nowMs),
-                    isFavorite: e => isFavoriteEvent(e, favoriteCategories),
-                    imageOf: e => usableImageUrl(e.coverImage),
-                    nearestFrom: filterOn ? listOrigin : null,
-                    exclude: e => discardedEventIds.has(e.id),
-                },
-            );
-        },
-        [events, settledMapBounds, matchesFilter, dayOffset, favoriteCategories, popularOnly, julOnly, mapCategories, mapSource, listOrigin, discardedEventIds],
     );
     // Kategoriordet går före ett kartfilter som säger något annat (🔥,
     // en källa, andra kategorier) - chipsen lyser ju fortfarande, så säg
@@ -5185,21 +5146,22 @@ export default function HomePage() {
             )}
 
             {/* 1b. SÖKPILLEN i ÖVRE HÖGRA hörnet (#310, ägarbeslut 1/12:
-                "så man fattar att det är både sök och filter" + "den ska
-                alltid visa bilder eventen som är under"): [bildstapel] Sök
-                [filtersymbol] i en vit pill, se SearchPeekButton. Ersätter
+                "så man fattar att det är både sök och filter ... kanske bara
+                stå sök vänster om den symbolen som är nu. minimalistisk"):
+                "Sök" + filtersymbolen i en vit pill, se SearchPill. Ersätter
                 den runda 44px-filterknappen (7/10 kväll: "ha en vanlig
                 filtersymbol där. om man klickar på den öppnar eventkortet,
                 men bara med sök och att vi visa filterna"), som i sin tur
                 ersatte "+ Lägg till"-pillen (nu en rund + vid dagväljaren,
-                se 1b1b). Öppnar sökarket som förut; blå prick när kartans
+                se 1b1b). Bildstapeln som stod till vänster om "Sök" några
+                timmar 1/12 är RIVEN ("vi behöver inte ha några 3 bilder som
+                ändras där"). Öppnar sökarket som förut; blå prick när kartans
                 filter är på (6/10-receptet — arrangörsfiltret räknas inte,
                 det har sin banner). Ligger under eventkortet (z-1090). */}
             {!uiHidden && (
             <div className="fixed inset-x-0 top-6 px-4 z-[1090] pointer-events-none">
                 <div className="max-w-[1400px] mx-auto flex justify-end">
-                    <SearchPeekButton
-                        peek={searchPeek}
+                    <SearchPill
                         filterOn={popularOnly || julOnly || mapCategories.size > 0 || mapSource !== null}
                         onClick={openSearchSheet}
                         onWidthChange={setSearchPillW}
@@ -5231,8 +5193,8 @@ export default function HomePage() {
             i ett tredelat grid. Sidokolumnerna delar luften lika (plattan står
             mitt på skärmen) men blir aldrig smalare än knappen i sitt hörn +
             8 px luft: vänster 52 = profilen 44 + 8, höger = SÖKPILLENS
-            uppmätta bredd + 8 (#310, `searchPillW` - pillen med bildstapel
-            och "Sök" är bredare än 44px-cirkeln den ersatte). Är pillen
+            uppmätta bredd + 8 (#310, `searchPillW` - pillen med "Sök" är
+            bredare än 44px-cirkeln den ersatte). Är pillen
             bredare än luften räcker till knuffas plattan lite åt vänster.
             Ett långt stadsnamn knuffar plattan i sidled i stället för in
             under knappen (som iOS-titlar); först när hela mitten är full
