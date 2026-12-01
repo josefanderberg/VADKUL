@@ -121,8 +121,9 @@ export function weatherEmoji(symbol: number, timeMs: number): string {
     if (symbol === 1 || symbol === 2) return isNight(timeMs) ? '🌙' : symbol === 1 ? '☀️' : '🌤️';
     if (symbol === 3 || symbol === 4) return '⛅';
     if (symbol === 5) return '🌥️';
-    if (symbol === 6) return '☁️';
-    if (symbol === 7) return '🌫️';
+    // Dimma visas som moln (#324, Josef 1/12 om 🌫️: "det ser bara ut som en vit
+    // fyrkant"). Texten för skärmläsare säger fortfarande Dimma.
+    if (symbol === 6 || symbol === 7) return '☁️';
     if (symbol === 8 || symbol === 9) return '🌦️';
     if (symbol === 11 || symbol === 21) return '⛈️';
     if (symbol === 10 || (symbol >= 18 && symbol <= 20)) return '🌧️';

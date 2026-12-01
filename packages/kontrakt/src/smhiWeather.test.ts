@@ -95,6 +95,13 @@ describe('weatherEmoji och weatherText', () => {
         expect(weatherEmoji(26, dag)).toBe('❄️');
         expect(weatherText(6)).toBe('Mulet');
     });
+
+    it('dimma visas som moln, aldrig 🌫️ (#324), men texten säger Dimma', () => {
+        expect(weatherEmoji(7, dag)).toBe('☁️');
+        expect(weatherEmoji(7, natt)).toBe('☁️');
+        expect(weatherText(7)).toBe('Dimma');
+        for (let s = 1; s <= 27; s++) expect(weatherEmoji(s, dag)).not.toBe('🌫️');
+    });
 });
 
 describe('formatTemp', () => {
