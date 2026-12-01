@@ -870,6 +870,49 @@ body:has([data-start-screen]) [data-install-prompt] {
   100% { box-shadow: 0 1px 4px rgba(0,0,0,0.35), 0 0 0 0 rgba(29,155,240,0); }
 }
 
+/* === Glitter över dagens mest öppnade event (#318, v2MapGlitter) ===
+   Lagret ligger direkt efter kartans canvas. Varje bricka är en 0x0-punkt i
+   kroppens mitt som skalas med brickan; stjärnorna tänds och slocknar i egen
+   takt (längd och start sätts per stjärna i JS). Bara transform och opacity
+   animeras, så webbläsaren sköter det utan att kartan ritas om. Med
+   reducerad rörelse står stjärnorna stilla. */
+.vadkul-hot-glitter {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hot-glitter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+@keyframes hot-glitter-twinkle {
+  0%, 100% { opacity: 0;   transform: scale(0.35) rotate(0deg); }
+  45%      { opacity: 1;   transform: scale(1) rotate(18deg); }
+  65%      { opacity: 0.9; transform: scale(0.85) rotate(24deg); }
+}
+.hot-glitter-star {
+  position: absolute;
+  display: block;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 236, 160, 0.75) 0%, rgba(255, 214, 90, 0) 70%);
+  animation: hot-glitter-twinkle 2.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.hot-glitter-star svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hot-glitter-star { animation: none; opacity: 0.9; }
+}
+
 /* Scroll-nudge: subtil animation som påminner om att man kan scrolla.
    Animerar HÖJDEN (från kortets --sheet-h) i stället för translateY så
    botten förblir förankrad mot skärmkanten — inget gap mot kartan där

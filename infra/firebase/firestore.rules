@@ -749,10 +749,13 @@ service cloud.firestore {
       // likes (27/9): gilla-räknaren vid hjärtat på eventkortet.
       // going/interested (6/10): Kommer/Intresserad-räknarna i kortets footer
       // (deltan från utils/rsvpTransition; svaret själv bor i eventRsvps nedan).
+      // viewsByDay (#318, 1/12): kortöppningar per dag (svensk tid) - bär
+      // glittret över dagens mest öppnade event på kartan (/api/events/hett).
       allow create: if request.resource.data.keys()
-          .hasOnly(['views', 'eventId', 'clicks', 'clicksByMonth', 'clicksByDay', 'hostName', 'domain', 'title', 'likes', 'going', 'interested'])
+          .hasOnly(['views', 'viewsByDay', 'eventId', 'clicks', 'clicksByMonth', 'clicksByDay', 'hostName', 'domain', 'title', 'likes', 'going', 'interested'])
         && request.resource.data.eventId is string
         && (!('views' in request.resource.data) || request.resource.data.views is number)
+        && (!('viewsByDay' in request.resource.data) || request.resource.data.viewsByDay is map)
         && (!('likes' in request.resource.data) || request.resource.data.likes is number)
         && (!('going' in request.resource.data) || request.resource.data.going is number)
         && (!('interested' in request.resource.data) || request.resource.data.interested is number)
@@ -763,9 +766,10 @@ service cloud.firestore {
         && (!('domain' in request.resource.data) || request.resource.data.domain is string)
         && (!('title' in request.resource.data) || request.resource.data.title is string);
       allow update: if request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['views', 'eventId', 'clicks', 'clicksByMonth', 'clicksByDay', 'hostName', 'domain', 'title', 'likes', 'going', 'interested'])
+          .hasOnly(['views', 'viewsByDay', 'eventId', 'clicks', 'clicksByMonth', 'clicksByDay', 'hostName', 'domain', 'title', 'likes', 'going', 'interested'])
         && request.resource.data.eventId is string
         && (!('views' in request.resource.data) || request.resource.data.views is number)
+        && (!('viewsByDay' in request.resource.data) || request.resource.data.viewsByDay is map)
         && (!('likes' in request.resource.data) || request.resource.data.likes is number)
         && (!('going' in request.resource.data) || request.resource.data.going is number)
         && (!('interested' in request.resource.data) || request.resource.data.interested is number)

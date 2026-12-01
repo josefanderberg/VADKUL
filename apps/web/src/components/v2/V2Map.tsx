@@ -39,6 +39,9 @@ import {
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
 import { attachEventClouds, type EventClouds } from './v2MapClouds';
 import { useCloudCover } from '../../hooks/useCloudCover';
+import { attachHotGlitter, type HotGlitter } from './v2MapGlitter';
+import { useHotToday } from '../../hooks/useHotToday';
+import { hotGlitterTargets } from '../../utils/hotToday';
 import { attachPoiSignImages } from './v2MapPoiSignImages';
 import { createPoiSignPopup, type PoiSignPopup } from './v2MapPoiSignPopup';
 import {
@@ -879,6 +882,22 @@ export default function V2Map({
             selectedLat && selectedLng ? { lat: selectedLat, lng: selectedLng } : null,
         );
     }, [mapInstance, selectedLat, selectedLng]);
+    // ── Glitter över dagens mest öppnade event (#318) ──────────────────────
+    // Eget DOM-lager direkt efter GL-canvasen (v2MapGlitter) - skapas efter
+    // molnen, så det hamnar under dem som brickorna. Rör varken källor, lager
+    // eller reveal-systemet; läser bara brickornas reveal-state. Målen sätts
+    // efter plainData nedan.
+    const hotIds = useHotToday();
+    const hotGlitterRef = useRef<HotGlitter | null>(null);
+    useEffect(() => {
+        if (!mapInstance) return;
+        const glitter = attachHotGlitter(mapInstance, 'plain-events');
+        hotGlitterRef.current = glitter;
+        return () => {
+            glitter.destroy();
+            hotGlitterRef.current = null;
+        };
+    }, [mapInstance]);
     const markersRef = useRef<Map<string, { marker: maplibregl.Marker; element: HTMLElement; lastStateKey: string }>>(new Map());
     // Grupp-nycklar som någon gång visats som bricka via att vara markerade.
     // En gång avslöjad → brickan visas alltid direkt (ingen staggered kö), så
@@ -1334,6 +1353,17 @@ export default function V2Map({
         // minuter kortsluts av samePlainFeatures-vakten → ingen onödig setData.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [groups, isSpecialGroup, selectedEvent, savedEventIds, discardedEventIds, starredEventIds, wishes, minuteTick, highlightEmoji, favoriteCategories]);
+    // Glittrets mål (#318): brickorna i lagret vars grupp har ett av dagens
+    // mest öppnade event som inte varit, mest öppnade först. Den valda gruppen
+    // glittrar inte (den är den stora DOM-brickan). minuteTick räknar om
+    // plainData varje minut, så passerade event faller bort av sig själva.
+    const selectedEventId = selectedEvent?.id ?? null;
+    useEffect(() => {
+        const nowMs = Date.now();
+        hotGlitterRef.current?.setTargets(
+            hotGlitterTargets(plainData.features, groups, hotIds, selectedEventId, e => !isEventPast(e, nowMs)),
+        );
+    }, [mapInstance, plainData, groups, hotIds, selectedEventId]);
     const plainFeaturesRef = useRef<PlainFeature[]>([]);
     // Nyckel → feature-uppslag för klick-/hover-träffar (pickHoverKey): byggs en
     // gång per databygge så träffbedömningen kan gå via de ~50 tända nycklarna

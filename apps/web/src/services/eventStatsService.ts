@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc, increment, collection, query, where, documentId, g
 import { db } from '../lib/firebase';
 import { eventShareSlug } from '../utils/eventShareSlug';
 import { track } from './analyticsService';
+import { stockholmDay, VIEWS_BY_DAY_FIELD } from '../utils/hotToday';
 
 /**
  * Visningsräknare per event: eventStats/{slug} med fältet `views`.
@@ -20,9 +21,17 @@ export function recordEventView(eventId: string): void {
         const ref = doc(db, 'eventStats', eventShareSlug(eventId));
         // Fire-and-forget setDoc-merge + increment (samma mönster som
         // users.inviteCount): räknaren är best-effort och får aldrig störa UI:t.
-        setDoc(ref, { views: increment(1), eventId }, { merge: true }).catch(() => {
-            /* nätverk/regler nere → släpp visningen */
-        });
+        // Dagshinken (#318) åker med i SAMMA skrivning - noll extra kostnad -
+        // och bär glittret över dagens mest öppnade event på kartan. Nästlad
+        // map, inte punktnotation (se recordEventClick).
+        const base = { views: increment(1), eventId };
+        setDoc(ref, { ...base, [VIEWS_BY_DAY_FIELD]: { [stockholmDay(new Date())]: increment(1) } }, { merge: true })
+            .catch((err: unknown) => {
+                // Reglerna utan viewsByDay (före rules-deployen) nekar HELA
+                // skrivningen - räkna då åtminstone visningen som förut.
+                if ((err as { code?: string })?.code !== 'permission-denied') return;
+                setDoc(ref, base, { merge: true }).catch(() => { /* släpp visningen */ });
+            });
     } catch {
         /* defensivt — en trasig räknare ska inte fälla kartan */
     }
