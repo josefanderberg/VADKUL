@@ -3701,6 +3701,11 @@ export default function V2Map({
                 onGlMarkerClick(e as unknown as maplibregl.MapLayerMouseEvent);
                 return;
             }
+            // Ett moln under klicket pyser bort (#313, Josef 1/12: "om man
+            // klickar på ett moln så ska det försvinna"). Bara här, efter
+            // brickan: ett klick på en synlig bricka öppnar den och rör inte
+            // molnen. Klicket flyttar molnhålet som vanligt (#309).
+            cloudsRef.current?.poofAt(e.point.x, e.point.y);
             // Platsskylt under trycket (#225): visa vad den är. Resten av
             // tomt-klickets beteende (stäng kortet) gäller som vanligt.
             poiSignPopupRef.current?.handleClick(e.point);

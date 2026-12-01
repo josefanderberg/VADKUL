@@ -22,7 +22,8 @@
  *     slingan helt still.
  *
  * Canvasen tar aldrig emot pekaren (pointer-events: none) - kartans gester
- * och brickornas klick går rakt igenom.
+ * och brickornas klick går rakt igenom. Ett klick på tom karta frågar lagret
+ * om det träffade ett moln (poofAt, #313): då pyser just det molnet bort.
  */
 import type * as maplibregl from 'maplibre-gl';
 import {
@@ -40,6 +41,7 @@ import {
     type Cloud,
     type CloudPoint,
 } from '@/utils/eventClouds';
+import { CLOUD_HIT_MIN_ALPHA, CLOUD_POOF_MS, poofLook, topCloudHit } from '@/utils/cloudPoof';
 
 export interface EventClouds {
     /** Eventens platser (dagens/veckans filtrerade urval). */
@@ -52,6 +54,11 @@ export interface EventClouds {
     /** Molnens tjocklek efter vädret (#308): 1 = som vanligt, under 1 tunnare
      *  (klart), över 1 tätare (mulet). Tonas mjukt dit. */
     setThickness(thickness: number): void;
+    /** Klick på ett moln (#313, Josef 1/12: "om man klickar på ett moln så ska
+     *  det försvinna"): träffar skärmpunkten (kartans px) ett synligt moln
+     *  pyser det bort och håller sig borta tills molnen tonat bort helt
+     *  inzoomat, som knuffarna. true = ett moln träffades. */
+    poofAt(x: number, y: number): boolean;
     destroy(): void;
 }
 
@@ -119,6 +126,9 @@ interface CloudSprite {
     anchorY: number;
     /** Sedd uppifrån (TOP_PUFFS) - bara de växer fortare än kartan vid zoom. */
     top: boolean;
+    /** Formens puffar och om den är spegelvänd - klickets träff (#313). */
+    puffs: ReadonlyArray<readonly [number, number, number]>;
+    mirror: boolean;
 }
 
 interface CloudState {
@@ -135,6 +145,8 @@ interface CloudState {
     vis: number;
     /** Finns i senaste bygget - annars tonar molnet ut och släpps. */
     present: boolean;
+    /** Klickat bort (#313): 0 = helt, 0-1 = pyser bort, 1 = borta. */
+    poof: number;
 }
 
 interface CloudSet {
@@ -243,7 +255,10 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
         const img = makeSprite(puffs, top);
         const shadow = makeShadowSprite(puffs);
         const anchorY = top ? TOP_ANCHOR_Y : SIDE_ANCHOR_Y;
-        return [{ img, shadow, anchorY, top }, { img: mirrorSprite(img), shadow: mirrorSprite(shadow), anchorY, top }];
+        return [
+            { img, shadow, anchorY, top, puffs, mirror: false },
+            { img: mirrorSprite(img), shadow: mirrorSprite(shadow), anchorY, top, puffs, mirror: true },
+        ];
     };
     const sprites: CloudSprite[] = [
         ...SPRITE_PUFFS.flatMap(p => form(p, false)),
@@ -254,6 +269,16 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
     type Stamp = { img: HTMLCanvasElement; x: number; y: number; w: number; h: number; a: number };
     const shadowStamps: Stamp[] = [];
     const cloudStamps: Stamp[] = [];
+    // Var molnen ritades i senaste bildrutan, i ritordning - klickets träff
+    // (#313). Ett moln med flera puffar (banker) har en ruta per stämpel.
+    type HitRegion = {
+        id: string; x: number; y: number; w: number; h: number; mirror: boolean;
+        puffs: ReadonlyArray<readonly [number, number, number]>;
+    };
+    let hitRegions: HitRegion[] = [];
+    // Molnen som klickats bort (#313), per nyckel (nivå + ruta). Ett moln som
+    // byggs på nytt (panorerats ut och in) är fortfarande borta.
+    const dismissed = new Set<string>();
     const reducedMotion =
         typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Pekskärmar saknar hovring. Webbläsaren skickar ändå en låtsad musrörelse
@@ -333,7 +358,7 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
                 const prev = old.get(cloud.id);
                 next.push(prev
                     ? { ...prev, cloud, present: true }
-                    : { cloud, ox: 0, oy: 0, vx: 0, vy: 0, fade: 0, vis: 0, present: true });
+                    : { cloud, ox: 0, oy: 0, vx: 0, vy: 0, fade: 0, vis: 0, present: true, poof: dismissed.has(cloud.id) ? 1 : 0 });
                 old.delete(cloud.id);
             }
             for (const st of old.values()) if (st.vis > 0.01) next.push({ ...st, present: false });
@@ -344,7 +369,10 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
             sets.push({
                 level: nextLevel,
                 // Hela uppsättningen tonar in via set.alpha - molnen själva står fullt.
-                states: built.map(cloud => ({ cloud, ox: 0, oy: 0, vx: 0, vy: 0, fade: 0, vis: 1, present: true })),
+                states: built.map(cloud => ({
+                    cloud, ox: 0, oy: 0, vx: 0, vy: 0, fade: 0, vis: 1, present: true,
+                    poof: dismissed.has(cloud.id) ? 1 : 0,
+                })),
                 // Allra första uppsättningen tonar också in - inget poppar.
                 alpha: 0,
                 leaving: false,
@@ -385,6 +413,9 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
             // Borta ur bild: nollställ övertoningen så nästa utzoomning börjar rent,
             // och ställ tillbaka varje knuffat moln på sin plats (Josef 13/11:
             // "zoomar man in och sen ut så återställs deras defaultplatser").
+            // De bortklickade molnen (#313) kommer tillbaka på samma sätt.
+            dismissed.clear();
+            hitRegions = [];
             for (const s of sets) {
                 s.alpha = s.leaving ? 0 : 1;
                 for (const st of s.states) {
@@ -393,6 +424,7 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
                     st.vx = 0;
                     st.vy = 0;
                     st.fade = 0;
+                    st.poof = 0;
                 }
             }
             sets = sets.filter(s => !s.leaving);
@@ -423,6 +455,7 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
 
         shadowStamps.length = 0;
         cloudStamps.length = 0;
+        const regions: HitRegion[] = [];
         for (const set of sets) {
             const scale = cloudScaleFor(zoom, set.level);
             const approach = cloudApproachFor(zoom, set.level);
@@ -439,6 +472,18 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
             if (gone) set.states = set.states.filter(st => st.present || st.vis > 0);
             for (const st of set.states) {
                 const c = st.cloud;
+                // Klickat bort (#313): pyset spelas en gång, sedan ritas molnet inte.
+                if (st.poof === 0 && dismissed.has(c.id)) st.poof = reducedMotion ? 1 : 1e-6;
+                if (st.poof >= 1) continue;
+                let poofA = 1;
+                let poofS = 1;
+                if (st.poof > 0) {
+                    st.poof = Math.min(1, st.poof + dt / CLOUD_POOF_MS);
+                    const look = poofLook(st.poof);
+                    poofA = look.alpha;
+                    poofS = look.scale;
+                    moving = true;
+                }
                 const p = map.project([c.lng, c.lat]);
                 const spriteIndex = Math.floor(c.seed * sprites.length) % sprites.length;
                 const sprite = sprites[spriteIndex];
@@ -473,8 +518,10 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
                 if (Math.abs(tf - st.fade) > 0.01) moving = true;
 
                 // Vädret (#308) tätar eller tunnar molnet, aldrig över fullt.
-                const alpha = Math.min(1, c.alpha * thickness) * zoomOpacity * set.alpha * st.vis * (1 - st.fade);
+                const alpha = Math.min(1, c.alpha * thickness) * zoomOpacity * set.alpha * st.vis * (1 - st.fade) * poofA;
                 if (alpha <= 0.004) continue;
+                // Bara moln som syns, står kvar och inte är på väg bort går att klicka på.
+                const hittable = st.poof === 0 && st.present && !set.leaving && alpha >= CLOUD_HIT_MIN_ALPHA;
 
                 // Driften: en långsam, egen bana per moln.
                 const phase = c.seed * Math.PI * 2;
@@ -484,10 +531,14 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
 
                 const x = p.x + st.ox * scale + dx;
                 const y = p.y + st.oy * scale + dy;
-                // ...och gör det en aning större eller mindre (subtilt).
-                const w = r * 2 * (0.92 + 0.08 * thickness);
+                // ...och gör det en aning större eller mindre (subtilt). Ett moln
+                // som pyser bort sväller dessutom lite.
+                const w = r * 2 * (0.92 + 0.08 * thickness) * poofS;
                 const h = w * (SPRITE_H / SPRITE_W);
                 cloudStamps.push({ img: sprite.img, x: x - w / 2, y: y - h * sprite.anchorY, w, h, a: alpha });
+                if (hittable) {
+                    regions.push({ id: c.id, x: x - w / 2, y: y - h * sprite.anchorY, w, h, mirror: sprite.mirror, puffs: sprite.puffs });
+                }
                 // Markskuggan (#215): följer molnets toning, knuff och drift.
                 const shadow = cloudShadow(c.seed, r, { x: x - sunPx.x, y: y - sunPx.y });
                 if (shadow) {
@@ -507,6 +558,9 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
                     const ey = y + Math.sin(a) * r * 0.3 - dy * 0.5;
                     const other = sprites[(Math.floor(c.seed * sprites.length) + i + 1) % sprites.length];
                     cloudStamps.push({ img: other.img, x: ex - ew / 2, y: ey - eh * other.anchorY, w: ew, h: eh, a: alpha * 0.8 });
+                    if (hittable) {
+                        regions.push({ id: c.id, x: ex - ew / 2, y: ey - eh * other.anchorY, w: ew, h: eh, mirror: other.mirror, puffs: other.puffs });
+                    }
                 }
             }
         }
@@ -519,6 +573,7 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
             ctx.drawImage(s.img, s.x, s.y, s.w, s.h);
         }
         ctx.globalAlpha = 1;
+        hitRegions = regions;
         animating = moving;
     };
 
@@ -643,6 +698,15 @@ export function attachEventClouds(map: maplibregl.Map): EventClouds {
             if (reducedMotion) thickness = v;
             dirty = true;
             schedule();
+        },
+        poofAt(x, y) {
+            if (destroyed || !visible()) return false;
+            const hit = topCloudHit(hitRegions, SPRITE_W, SPRITE_H, x, y);
+            if (!hit || dismissed.has(hit.id)) return false;
+            dismissed.add(hit.id);
+            dirty = true;
+            schedule();
+            return true;
         },
         destroy() {
             destroyed = true;
