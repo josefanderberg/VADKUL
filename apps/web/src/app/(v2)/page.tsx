@@ -8,6 +8,7 @@ import { startEventBoostCheckout, confirmEventBoost, logBoostPurchase, applyBoos
 import FloatingNavbar, { getDayLabel } from '@/components/v2/FloatingNavbar';
 import CreateEventButton from '@/components/v2/CreateEventButton';
 import WeeksAheadBadge from '@/components/v2/WeeksAheadBadge';
+import { weeksAheadLabel } from '@/utils/weeksAhead';
 import CategoryChipRow, { SOURCE_EMOJI } from '@/components/v2/CategoryChipRow';
 import { categoryLabel } from '@/components/v2/v2MapLabel';
 import AuthModal from '@/components/v2/AuthModal';
@@ -4021,6 +4022,12 @@ export default function HomePage() {
     const plattaDayLabel = mapOrganizer && organizerRange === 'all'
         ? 'Alla'
         : getDayLabel(dayOffset, mapOrganizer ? organizerDays : effectiveRangeDays);
+    // "1v+" vid dagen i plattan också (#311, Josef 1/12: "så ser man det även
+    // när eventkortet täcker datumväljaren där nere"). Bara när plattan visar
+    // EN dag, inte veckan, "Alla" eller arrangörens intervall.
+    const plattaWeeksAhead = !(mapOrganizer && organizerRange === 'all')
+        && (mapOrganizer ? organizerDays : effectiveRangeDays) === 1
+        && weeksAheadLabel(dayOffset) !== null;
 
     // VÄDRET I PLATTAN (#202, Josef 13/11: "hämta in vädret på den givna
     // platsen och tempratur. som vi kan visa uppe stadssida knappen"): SMHI:s
@@ -5304,15 +5311,20 @@ export default function HomePage() {
                         {liveCityName ?? 'Sverige'}
                     </span>
                 </span>
-                <span className="relative w-full flex flex-col items-center justify-center gap-1 rounded-b-2xl bg-white/10 px-3 pt-1.5 pb-1.5">
+                {/* px-7 med veckomärket: det sitter absolut efter dagen, så
+                    chipet ger det plats på båda sidor - dagen står kvar mitt
+                    över vädret och märket sticker aldrig ut över plattan. */}
+                <span className={`relative w-full flex flex-col items-center justify-center gap-1 rounded-b-2xl bg-white/10 ${plattaWeeksAhead ? 'px-7' : 'px-3'} pt-1.5 pb-1.5`}>
                     {dayFlashNonce > 0 && (
                         <span key={`ring-${dayFlashNonce}`} aria-hidden className="day-flash-ring absolute inset-0 rounded-b-2xl pointer-events-none" />
                     )}
                     <span
                         key={`day-${dayFlashNonce}`}
-                        className={`block whitespace-nowrap text-[11px] font-black uppercase tracking-wider text-white/90 leading-none${dayFlashNonce > 0 ? ' day-flash-text' : ''}`}
+                        className={`relative block whitespace-nowrap text-[11px] font-black uppercase tracking-wider text-white/90 leading-none${dayFlashNonce > 0 ? ' day-flash-text' : ''}`}
                     >
                         {plattaDayLabel}
+                        {/* "1v+" upphöjt efter dagen, som i dagväljaren (#311). */}
+                        {plattaWeeksAhead && <WeeksAheadBadge dayOffset={dayOffset} active={false} />}
                     </span>
                     {/* VÄDRET PÅ EGEN RAD UNDER DAGEN, STÖRRE (#317, Josef 1/12:
                         "ha temperaturen under dagen. alltså så man ser den lite
