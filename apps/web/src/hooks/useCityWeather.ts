@@ -9,6 +9,8 @@
  * En prognos per ort hålls i minnet en halvtimme (SMHI uppdaterar varje
  * timme), så att panorera fram och tillbaka mellan två orter inte hämtar om.
  * Svarar SMHI inte, eller ligger orten utanför deras område, visas inget.
+ * Hämtningen har en tidsgräns och ett serverfel räknas som nätfel
+ * (utils/smhiFetch, #323), och utan prognos frågas orten igen efter en minut.
  * Medan en ny ort hämtas står förra ortens väder kvar (state 'stale'), och före
  * allra första svaret ges en utfyllnad ('pending') - plattans dagchip ska inte
  * byta bredd och få dagen att hoppa (#221).
@@ -17,18 +19,20 @@ import { useEffect, useMemo, useState } from 'react';
 import {
     cityWeatherFor,
     createSmhiLoader,
+    SMHI_RETRY_MS,
     smhiPointUrl,
     type CityWeather,
     type WeatherStep,
 } from '@/utils/smhiWeather';
+import { fetchSmhiJson } from '@/utils/smhiFetch';
 
 export type { CityWeather };
 
 /** Plattan räknar om "just nu" så här ofta under ett långt besök. */
 const TICK_MS = 10 * 60_000;
 
-/** SMHI saknar orten (eller svarar med fel) = null; ett nätfel kastar och försöker snart igen. */
-const load = createSmhiLoader(url => fetch(url).then(r => (r.ok ? r.json() : null)));
+/** SMHI saknar orten (404) = null; serverfel, nätfel och tidsgräns kastar och försöker snart igen. */
+const load = createSmhiLoader(fetchSmhiJson);
 
 /**
  * Vädret för `point` på dag `dayOffset` (0 = idag), eller null. `point` null
@@ -48,10 +52,24 @@ export function useCityWeather(point: { lat: number; lng: number } | null, dayOf
     useEffect(() => {
         if (!url) return;
         let alive = true;
-        load(url).then(steps => {
-            if (alive) setLoaded({ url, steps });
-        });
-        return () => { alive = false; };
+        let again: ReturnType<typeof setTimeout> | undefined;
+        const run = () => {
+            load(url).then(steps => {
+                if (!alive) return;
+                // Minnet lämnar samma lista tillbaka tills prognosen hämtats om -
+                // då behålls tillståndet och plattan ritas inte om i onödan.
+                setLoaded(prev => (prev && prev.url === url && prev.steps === steps ? prev : { url, steps }));
+                // Ingen prognos (SMHI nere eller hängt, #323): fråga igen när
+                // laddaren släpper orten, inte först vid nästa tiominuterstick.
+                // En ort SMHI saknar ligger kvar i minnet - då är det bara ett uppslag.
+                if (steps.length === 0) again = setTimeout(run, SMHI_RETRY_MS);
+            });
+        };
+        run();
+        return () => {
+            alive = false;
+            clearTimeout(again);
+        };
     }, [url, tick]);
 
     return useMemo(

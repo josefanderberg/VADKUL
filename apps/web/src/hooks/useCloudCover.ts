@@ -24,16 +24,17 @@ import {
 } from '@/utils/cloudCover';
 import { CLOUD_FADE_ZOOM } from '@/utils/eventClouds';
 import { createSmhiLoader, smhiPointUrl, type WeatherStep } from '@/utils/smhiWeather';
+import { fetchSmhiJson } from '@/utils/smhiFetch';
 
 /** "Just nu" flyttar sig under ett långt besök. */
 const TICK_MS = 10 * 60_000;
 
 /**
  * SMHI svarar 404 när platsen eller tiden saknas (= ingen data). Allt annat
- * (nätfel, hastighetsspärren 406) kastar, så laddaren försöker igen snart.
+ * (nätfel, hastighetsspärren 406, tidsgränsen) kastar, så laddaren försöker
+ * igen snart. Samma hämtning som dagchipet (utils/smhiFetch, #323).
  */
-const fetchJson = (url: string) =>
-    fetch(url).then(r => (r.ok ? r.json() : r.status === 404 ? null : Promise.reject(new Error(`SMHI ${r.status}`))));
+const fetchJson = fetchSmhiJson;
 
 const loadSteps = createSmhiLoader(fetchJson);
 const loadCover = createCloudCoverLoader(fetchJson);
