@@ -1,6 +1,6 @@
 /**
- * Julsäsongen för välkomstrutans julvariant (#255): glittrande stjärnor,
- * snö bakom rutan och tomteluva på maskoten. Från första advent till och med
+ * Julsäsongen för välkomstrutans julvariant (#255): snö bakom rutan och
+ * tomteluva på maskoten (glittrande stjärnor fanns också, rivna 1/12). Från första advent till och med
  * trettondedag jul (6 januari). Startade först 15 november, men Josef drog
  * tillbaka den 17/11 2026: "Det är lite för tidigt kanske?" - första advent
  * är när julen börjar på riktigt i Sverige. Lokal tid: det är besökarens

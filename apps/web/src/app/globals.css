@@ -369,8 +369,8 @@ body:has([data-start-screen]) [data-install-prompt] {
 }
 
 
-/* ── Julvarianten (#255, första advent - 6/1): snö bakom välkomstrutan, glittrande
-   stjärnor i dess kvällshimmel. ── */
+/* ── Julvarianten (#255, första advent - 6/1): snö bakom välkomstrutan. (De
+   glittrande stjärnorna kring maskoten revs 1/12.) ── */
 
 /* Snön över hela skärmen bakom kortet: från ovanför kanten till under den.
    Med reducerad rörelse döljs lagret helt (stillastående prickar i en rad
@@ -388,21 +388,6 @@ body:has([data-start-screen]) [data-install-prompt] {
 }
 @media (prefers-reduced-motion: reduce) {
   .welcome-snow-screen { display: none; }
-}
-
-/* Glittrande stjärnor i kvällshimlen: tänds och slocknar i egen takt, med
-   glöd runt formen (drop-shadow följer konturen). Med reducerad rörelse
-   lyser de stilla. */
-@keyframes welcome-twinkle {
-  0%, 100% { opacity: 0.25; transform: scale(0.55) rotate(0deg); }
-  50%      { opacity: 1;    transform: scale(1.1) rotate(20deg); }
-}
-.welcome-twinkle {
-  filter: drop-shadow(0 0 3px rgba(255, 240, 180, 0.9));
-  animation-name: welcome-twinkle;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  pointer-events: none;
 }
 
 /* Ljusstråk som sveper över primärknappen med jämna mellanrum */

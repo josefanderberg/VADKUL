@@ -71,19 +71,6 @@ function snöflingor(antal: number, frö: number, maxTop: number, storlek: [numb
 }
 /** Över hela skärmen bakom texten (Josef 17/11: "mer snö"). */
 const SNÖ_UTE = snöflingor(48, 1225, 0, [3, 8], [9, 16], 40);
-/** Glittrande stjärnor (Josef 17/11: "massa glittrande stjärnor" i stället
- *  för julstjärnan). Samma fasta slump; top håller sig kring maskoten (rutans
- *  kvällshimmel revs med rutan i #268), dur = glittrets takt. */
-const STJÄRNOR = snöflingor(26, 2412, 62, [5, 12], [1.6, 3.6], 0);
-
-/** Fyruddig glittrande stjärna (#255). */
-function Glitter({ size, style }: { size: number; style: React.CSSProperties }) {
-    return (
-        <svg viewBox="0 0 24 24" width={size} height={size} className="welcome-twinkle absolute" style={style} aria-hidden>
-            <path d="M12 0 C12.9 7.6 16.4 11.1 24 12 C16.4 12.9 12.9 16.4 12 24 C11.1 16.4 7.6 12.9 0 12 C7.6 11.1 11.1 7.6 12 0 Z" fill="#FFF6C9" />
-        </svg>
-    );
-}
 
 /** Tomteluvan på maskoten (#255). Ritad för en 96 px stor maskot: rak,
  *  centrerad över molnets högsta topp, spetsen faller åt höger. */
@@ -336,17 +323,11 @@ export default function WelcomeOverlay({ onCreateAccount, todayEventCount, weekE
                     style={d(0)}
                     aria-hidden="true"
                 >
-                    {/* GLITTRANDE STJÄRNOR (#255) kring maskoten under jul.
-                        (En stor gul julstjärna prövades och togs bort samma
-                        dag, Josef 17/11. Snö i själva rutan likaså - snön
-                        faller bara över skärmen.) */}
-                    {jul && STJÄRNOR.map((s, i) => (
-                        <Glitter
-                            key={i}
-                            size={s.size}
-                            style={{ left: `${s.left}%`, top: s.top, animationDuration: `${s.dur}s`, animationDelay: `${s.delay}s` }}
-                        />
-                    ))}
+                    {/* (Glittrande stjärnor kring maskoten och bakom loggan
+                        RIVNA 1/12, Josef: "det behövs inte där längre". En
+                        stor gul julstjärna prövades och togs bort redan 17/11,
+                        snö i själva rutan likaså - snön faller bara över
+                        skärmen. #255) */}
                     {/* Med tomteluvan längre ner så luvan får luft uppåt
                         (Josef 17/11). */}
                     <div className={`absolute inset-x-0 ${jul ? 'top-7' : 'top-3'} flex justify-center`}>
