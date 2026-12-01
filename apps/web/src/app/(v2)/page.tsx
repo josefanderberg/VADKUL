@@ -72,6 +72,7 @@ import MapPrecipitation from '@/components/v2/MapPrecipitation';
 import WeatherTestButton from '@/components/v2/WeatherTestButton';
 import { useWeatherSweep } from '@/hooks/useWeatherSweep';
 import { cloudThicknessForSymbol } from '@/utils/smhiWeather';
+import { findPlaceMismatch, formatPinDistance, parsePhotonHits, photonSearchUrl, PLACE_CHECK_DEBOUNCE_MS, placeCheckQuery, type PlaceHit, type PlaceMismatch } from '@/utils/placeCheck';
 import { SIDE_PANEL_W } from '@/utils/sidePanel';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -654,6 +655,48 @@ export default function HomePage() {
     // "Ändra plats"-varvet: modalen göms, en center-pin + bekräfta-pill visas
     // och kartan kan panoreras. Bekräfta → pickedLocation = kartans mitt.
     const [repicking, setRepicking] = useState(false);
+    // PLATSKOLLEN (#326): platstexten och nålen sätts var för sig, och nålen
+    // står där kartan stod när plusset trycktes. En arrangör skrev
+    // "Torggatan 1 Smålandsstenar" men nålen blev kvar i Huddinge (#325).
+    // Texten slås därför upp (Photon, nålen som bias) en stund efter sista
+    // tangenttrycket, och nämner den en ort långt från nålen visas en varning
+    // under platsfältet. Svaret bär sin nyckel (text + nål): en gammal varning
+    // visas aldrig för en ny text eller nål. Varningen blockerar inte Skapa.
+    const placeQuery = creationMode === 'editing' && createKind === 'event' && pickedLocation
+        ? placeCheckQuery(newEventPlace) : null;
+    const placeCheckKey = placeQuery && pickedLocation
+        ? `${placeQuery.toLowerCase()}|${pickedLocation.lat.toFixed(4)},${pickedLocation.lng.toFixed(4)}` : null;
+    const [placeCheck, setPlaceCheck] = useState<{ key: string; mismatch: PlaceMismatch | null } | null>(null);
+    // "Nålen står rätt" gäller just den texten och nålen.
+    const [keptPlaceKey, setKeptPlaceKey] = useState<string | null>(null);
+    const placeHitsCacheRef = useRef(new Map<string, PlaceHit[]>());
+    useEffect(() => {
+        if (!placeCheckKey || !placeQuery || !pickedLocation) return;
+        const pin = pickedLocation;
+        const ctrl = new AbortController();
+        const timer = setTimeout(async () => {
+            const cache = placeHitsCacheRef.current;
+            let hits = cache.get(placeCheckKey);
+            if (!hits) {
+                // Tyst vid fel och efter 5 s: kollen är en hjälp, inget hinder.
+                const giveUp = setTimeout(() => ctrl.abort(), 5000);
+                try {
+                    const res = await fetch(photonSearchUrl(placeQuery, pin.lat, pin.lng), { signal: ctrl.signal });
+                    if (!res.ok) return;
+                    hits = parsePhotonHits(await res.json());
+                    cache.set(placeCheckKey, hits);
+                } catch {
+                    return;
+                } finally {
+                    clearTimeout(giveUp);
+                }
+            }
+            setPlaceCheck({ key: placeCheckKey, mismatch: findPlaceMismatch(placeQuery, pin, hits) });
+        }, PLACE_CHECK_DEBOUNCE_MS);
+        return () => { clearTimeout(timer); ctrl.abort(); };
+    }, [placeCheckKey, placeQuery, pickedLocation]);
+    const placeWarning = placeCheck && placeCheck.key === placeCheckKey && keptPlaceKey !== placeCheckKey
+        ? placeCheck.mismatch : null;
     // REDIGERING (Josef 6/9: "om man skapar ett event kan man inte redigera
     // det efteråt"): dokument-id:t på eventet som formuläret ändrar, null =
     // vanligt skapande. Samma modal och fält — Spara går till updateUserEvent
@@ -6152,6 +6195,37 @@ export default function HomePage() {
                                 maxLength={120}
                                 className="sm:col-span-2 w-full min-w-0 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-green-500 focus:outline-none"
                             />
+                            {/* Platskollen (#326): texten nämner en ort långt från nålen. */}
+                            {placeWarning && placeCheckKey && (
+                                <div role="status" className="sm:col-span-2 -mt-2 flex flex-col gap-2 rounded-xl bg-amber-50 dark:bg-amber-500/15 px-3 py-2.5 text-xs text-amber-900 dark:text-amber-100">
+                                    <p className="flex items-start gap-1.5 font-semibold">
+                                        <MapPin size={14} aria-hidden className="mt-px shrink-0" />
+                                        <span>
+                                            Nålen på kartan står {formatPinDistance(placeWarning.distanceKm)} från {placeWarning.town}.
+                                            Eventet visas där nålen står.
+                                        </span>
+                                    </p>
+                                    <div className="flex flex-wrap gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setPickedLocation({ lat: placeWarning.lat, lng: placeWarning.lng });
+                                                toast.success(`Nålen står nu i ${placeWarning.town}`);
+                                            }}
+                                            className="px-3 py-1.5 rounded-full bg-amber-500 text-white font-bold hover:bg-amber-400 transition-colors"
+                                        >
+                                            Flytta nålen till {placeWarning.town}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setKeptPlaceKey(placeCheckKey)}
+                                            className="px-3 py-1.5 rounded-full font-semibold text-amber-900/70 dark:text-amber-100/70 hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors"
+                                        >
+                                            Nålen står rätt
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                         {/* Entré/pris (valfritt). Fritext med flit: källorna
                             levererar allt från "Gratis" till "20-50" och
                             "Medlemmar halva priset", och normalizePriceLabel
