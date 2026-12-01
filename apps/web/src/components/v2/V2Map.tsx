@@ -472,6 +472,9 @@ const REVEAL_VISIBLE_WARN = 80;
 // (px) får den glida utan att det räknas som en dragning av kartan.
 const CLOUD_HOLE_HOLD_MS = 350;
 const CLOUD_HOLE_HOLD_SLOP_PX = 8;
+// På datorn flyttas hålet också när musen STANNAR över kartan så här länge
+// (ms) - men aldrig medan den rör sig (#309).
+const CLOUD_HOLE_DWELL_MS = 250;
 
 // ── Streamad utritning av eventmarkörerna ────────────────────────────────────
 // Den INITIALA påfyllnaden (källan tom → tusentals features) portioneras i
@@ -2648,13 +2651,17 @@ export default function V2Map({
 
     // Klick och HÅLL flyttar molnhålet (#309, ägarbeslut 1/12, Josef: "så att
     // det inte vandrar så där att de ändrar 5 på vägen hela vägen när man drar.
-    // utan gör istället där man klickar eller håller"). Muspekaren styr inte
-    // längre vilka brickor som tänds - molnen viker fortfarande undan för den
-    // (v2MapClouds), men eventen tänds bara där man klickat eller hållit. Hållet
-    // räknas när fingret/musknappen ligger still CLOUD_HOLE_HOLD_MS; drar man
-    // kartan i stället händer inget. Molnen skingras också kring punkten
-    // (setTouchPoint), så det som tänts inte ligger kvar under ett moln när
-    // pekaren gått vidare. Hålet ligger kvar tills nästa klick eller håll.
+    // utan gör istället där man klickar eller håller"). Hållet räknas när
+    // fingret/musknappen ligger still CLOUD_HOLE_HOLD_MS; drar man kartan i
+    // stället händer inget. PÅ DATORN räcker det att musen STANNAR över ett
+    // ställe (Josef samma kväll, efter första versionen som bara tog klick:
+    // "de flyttas inte till den nya när jag hovrar bara. nu måste jag klickar
+    // för något ska ändras"): ligger pekaren still CLOUD_HOLE_DWELL_MS flyttas
+    // hålet dit, men medan musen rör sig byts ingenting - det var vandringen.
+    // Molnen viker fortfarande undan för pekaren (v2MapClouds) och skingras
+    // också kring hålets punkt (setTouchPoint), så det som tänts inte ligger
+    // kvar under ett moln när pekaren gått vidare. Hålet ligger kvar tills
+    // nästa klick, håll eller stopp.
     useEffect(() => {
         const map = mapInstance;
         if (!map) return;
@@ -2670,9 +2677,35 @@ export default function V2Map({
         const cancelHold = () => {
             if (hold) { clearTimeout(hold.timer); hold = null; }
         };
+        // Musen som STANNAR över kartan (datorn). `fired` = hålet har redan
+        // flyttats hit, så stoppet inte avfyras igen förrän musen rört sig.
+        let dwell: { x: number; y: number; timer: ReturnType<typeof setTimeout> | null } | null = null;
+        const cancelDwell = () => {
+            if (dwell?.timer != null) clearTimeout(dwell.timer);
+            dwell = null;
+        };
+        const fireDwell = () => {
+            const d = dwell;
+            if (!d) return;
+            d.timer = null;
+            // Kartan glider fortfarande (efterglid, flyTo) under en stilla
+            // pekare - vänta tills den står still, annars vandrar hålet ändå.
+            if (map.isMoving()) { d.timer = setTimeout(fireDwell, CLOUD_HOLE_DWELL_MS); return; }
+            const ll = map.unproject([d.x, d.y]);
+            moveHole(ll.lng, ll.lat);
+        };
+        const onCanvasPointerMove = (e: PointerEvent) => {
+            if (e.pointerType !== 'mouse' || e.buttons !== 0) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left, y = e.clientY - rect.top;
+            if (dwell && Math.hypot(x - dwell.x, y - dwell.y) <= CLOUD_HOLE_HOLD_SLOP_PX) return;
+            cancelDwell();
+            dwell = { x, y, timer: setTimeout(fireDwell, CLOUD_HOLE_DWELL_MS) };
+        };
         const onPointerDown = (e: PointerEvent) => {
             down.add(e.pointerId);
             cancelHold();
+            cancelDwell();
             // Två fingrar = nyp, inget håll. Bara vänster musknapp.
             if (down.size > 1) return;
             if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -2694,13 +2727,19 @@ export default function V2Map({
         };
         map.on('click', onClick);
         canvas.addEventListener('pointerdown', onPointerDown);
+        canvas.addEventListener('pointermove', onCanvasPointerMove);
+        // Pekaren lämnade kartan (eller gick upp på en DOM-bricka) - inget stopp.
+        canvas.addEventListener('pointerleave', cancelDwell);
         // Uppsläpp och rörelser kan hamna utanför kanvasen - lyssna på fönstret.
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', onPointerEnd);
         window.addEventListener('pointercancel', onPointerEnd);
         return () => {
             cancelHold();
+            cancelDwell();
             canvas.removeEventListener('pointerdown', onPointerDown);
+            canvas.removeEventListener('pointermove', onCanvasPointerMove);
+            canvas.removeEventListener('pointerleave', cancelDwell);
             window.removeEventListener('pointermove', onPointerMove);
             window.removeEventListener('pointerup', onPointerEnd);
             window.removeEventListener('pointercancel', onPointerEnd);
