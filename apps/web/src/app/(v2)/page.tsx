@@ -5850,6 +5850,8 @@ export default function HomePage() {
                 onUserInteraction={handleMapUserInteraction}
                 startPlats={startPlats}
                 cloudThickness={cloudThicknessForSymbol(mapWeatherSymbol)}
+                // Molnigheten per trakt (#314): samma dag som dagchipets väder; testknappen går före.
+                cloudCoverDay={!testWeather && !mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0 ? dayOffset : null}
             />
 
             {/* Snö/regn över kartan när dagchipets väder säger det (#308).
@@ -5897,8 +5899,6 @@ export default function HomePage() {
                         >
                         {/* Läge: skapa på riktigt eller önska. Gömd när modalen öppnats
                             från en önskan ("Skapa det här eventet") — då skapar man —
-                // Molnigheten per trakt (#314): samma dag som dagchipets väder; testknappen går före.
-                cloudCoverDay={!testWeather && !mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0 ? dayOffset : null}
                             och vid redigering (ett event kan inte bli en önskan). */}
                         {!fulfillingWish && !editingEventId && (
                             <div className="flex rounded-full bg-slate-100 dark:bg-slate-800 p-1 text-sm font-bold" role="tablist" aria-label="Skapa eller önska">
