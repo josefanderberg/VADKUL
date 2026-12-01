@@ -6,8 +6,10 @@
  * klocka digital under där temperaturen visas ... den kan ju ticka supersnabbt
  * så ser man vädret").
  *
- * När plattans dag byts spelas dagens prognos upp timme för timme från kl 6
- * fram till chipets timme (kontraktets weatherSweepSteps) på ~1,6 s. Under
+ * När plattans dag byts spelas prognosen upp timme för timme från kl 12 dagen
+ * före fram till kl 12 (idag: fram till nu) - ett helt dygn, natten med
+ * (kontraktets weatherSweepSteps, Josef 1/12: "jag vill att det ändras 12:00
+ * till 12:00 nästa dag"). Ett helt dygn tar ~2,2 s, ett kortare svep mindre. Under
  * tiden följer chipets symbol och temperatur, molnen, nederbörden och solen
  * med, och en digital klocka tickar. Klockan står kvar en stund på sista
  * timmen och tonar sedan bort. Första laddningen och ortsbyten spelar inget
@@ -17,9 +19,9 @@ import { useEffect, useRef, useState } from 'react';
 import { formatTemp, weatherEmoji, type CityWeather, type WeatherStep } from '@/utils/smhiWeather';
 
 /** Hela svepet tar ungefär så här lång tid... */
-const SWEEP_TOTAL_MS = 1600;
+const SWEEP_TOTAL_MS = 2200;
 /** ...men varje timme står minst/högst så här länge. */
-const FRAME_MIN_MS = 90;
+const FRAME_MIN_MS = 80;
 const FRAME_MAX_MS = 230;
 /** Klockan står kvar så här länge på sista timmen innan den tonar bort. */
 const CLOCK_HOLD_MS = 1400;

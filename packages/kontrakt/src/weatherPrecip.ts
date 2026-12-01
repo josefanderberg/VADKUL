@@ -133,18 +133,25 @@ export function sunGlowForSymbol(symbol: number | null | undefined, timeMs: numb
 /** Ett steg i prognosen (samma form som smhiWeather.WeatherStep). */
 interface SweepStep { time: number; temp: number; symbol: number }
 
-/** Dygnssvepet börjar här (lokal tid). */
-export const SWEEP_START_HOUR = 6;
+/**
+ * Kommande dagars väder gäller den här timmen (lokal tid): dagchipet visar
+ * vädret då (smhiWeather.pickWeatherForDay) och dygnssvepet landar här.
+ */
+export const WEATHER_DAY_HOUR = 12;
 /** Ett prognossteg får ligga högst så här långt från svepets timme. */
 const SWEEP_MAX_GAP_MS = 3 * 3600_000;
 
 /**
  * Dygnssvepet (#308, Josef 1/12: "vi kan gå snabbt genom vädret hur det är.
  * så kommer vi fram till kl 12 på dagen typ ... så det sker lite mer när man
- * byter dag"): en ram per hel timme från SWEEP_START_HOUR fram till `target`
- * (chipets steg - mitt på dagen, eller just nu idag), där varje ram är det
- * närmaste prognossteget. Sista ramen ÄR `target`, så svepet landar exakt på
- * chipets väder. Före kl 6 idag, eller utan steg i närheten, blir det tomt.
+ * byter dag"): en ram per hel timme från kl 12 dagen före fram till chipets
+ * tid (kl 12, eller just nu idag), där varje ram är det närmaste
+ * prognossteget. Ett helt dygn, natten med (Josef 1/12: "nu ändras det ifrån
+ * 06:00 till 13:00, men jag vill att det ändras 12:00 till 12:00 nästa dag").
+ * Sista ramen bär `target`s väder på chipets tid, så svepet landar exakt på
+ * chipets väder och klockan på 12:00 även när närmaste steget ligger kl 13.
+ * Timmar utan steg i närheten hoppas över: prognosen börjar ungefär nu, så
+ * idag blir svepet bara de senaste timmarna.
  */
 export function weatherSweepSteps<T extends SweepStep>(
     steps: readonly T[],
@@ -153,12 +160,15 @@ export function weatherSweepSteps<T extends SweepStep>(
     now: Date,
 ): T[] {
     if (steps.length === 0 || !Number.isInteger(dayOffset) || dayOffset < 0) return [];
-    const start = new Date(now);
-    start.setHours(0, 0, 0, 0);
-    start.setDate(start.getDate() + dayOffset);
-    start.setHours(SWEEP_START_HOUR);
-    // Idag slutar svepet NU (chipets "just nu"), andra dagar på chipets timme.
-    const end = dayOffset === 0 ? now.getTime() : target.time;
+    const dayHour = new Date(now);
+    dayHour.setHours(0, 0, 0, 0);
+    dayHour.setDate(dayHour.getDate() + dayOffset);
+    dayHour.setHours(WEATHER_DAY_HOUR);
+    // Samma klockslag dagen före (setDate håller lokal tid, även över sommartidsbytet).
+    const start = new Date(dayHour);
+    start.setDate(start.getDate() - 1);
+    // Idag slutar svepet NU (chipets "just nu"), andra dagar kl 12.
+    const end = dayOffset === 0 ? now.getTime() : dayHour.getTime();
     if (end <= start.getTime()) return [];
     const frames: T[] = [];
     for (let t = start.getTime(); t < end; t += 3600_000) {
@@ -171,7 +181,7 @@ export function weatherSweepSteps<T extends SweepStep>(
         // Ramen bär svepets egen timme (klockan), stegets väder.
         if (best && gap <= SWEEP_MAX_GAP_MS) frames.push({ ...best, time: t });
     }
-    frames.push(dayOffset === 0 ? { ...target, time: now.getTime() } : target);
+    frames.push({ ...target, time: end });
     return frames;
 }
 

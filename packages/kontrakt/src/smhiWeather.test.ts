@@ -59,7 +59,7 @@ describe('pickWeatherForDay', () => {
         // Lokal tid i testmiljön kan vara vad som helst - räkna målet likadant som funktionen.
         const nu = new Date('2026-11-13T15:20:00Z');
         const imorgon = pickWeatherForDay(steps, 1, nu);
-        const mal = new Date(nu); mal.setHours(0, 0, 0, 0); mal.setDate(mal.getDate() + 1); mal.setHours(13);
+        const mal = new Date(nu); mal.setHours(0, 0, 0, 0); mal.setDate(mal.getDate() + 1); mal.setHours(12);
         if (Math.abs(Date.parse('2026-11-14T12:00:00Z') - mal.getTime()) <= 3 * 3600_000) {
             expect(imorgon?.temp).toBe(-0.4);
         } else {

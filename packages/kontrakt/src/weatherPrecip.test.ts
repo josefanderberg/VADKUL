@@ -85,38 +85,48 @@ describe('cloudThicknessForSymbol', () => {
 });
 
 describe('weatherSweepSteps', () => {
-    // Lokal tid: kl 6-14 imorgon, ett steg i timmen, symbolen = timmen.
+    // Lokal tid: ett steg i timmen från kl 10 idag till kl 14 imorgon, symbolen = timmen.
     const nu = new Date(2026, 11, 1, 9, 30);
+    const idag = (h: number) => new Date(2026, 11, 1, h).getTime();
     const imorgon = (h: number) => new Date(2026, 11, 2, h).getTime();
-    const steg = Array.from({ length: 12 }, (_, i) => ({ time: imorgon(4 + i), temp: i, symbol: 4 + i }));
+    const steg = Array.from({ length: 29 }, (_, i) => {
+        const time = idag(10) + i * 3600_000;
+        return { time, temp: i, symbol: new Date(time).getHours() };
+    });
 
-    it('en ram per timme från kl 6 fram till chipets timme, och landar på chipets steg', () => {
-        const mål = steg.find(s => s.time === imorgon(13))!;
+    it('ett helt dygn: en ram per timme från kl 12 dagen före till kl 12, och landar på chipets steg', () => {
+        const mål = steg.find(s => s.time === imorgon(12))!;
         const ramar = weatherSweepSteps(steg, mål, 1, nu);
-        expect(ramar.map(r => new Date(r.time).getHours())).toEqual([6, 7, 8, 9, 10, 11, 12, 13]);
-        expect(ramar[0].symbol).toBe(6);
+        const timmar = ramar.map(r => new Date(r.time).getHours());
+        expect(timmar).toEqual([12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+        expect(ramar[0]).toMatchObject({ time: idag(12), symbol: 12 });
         expect(ramar.at(-1)).toEqual(mål);
     });
 
-    it('idag slutar svepet nu', () => {
-        const idag = (h: number) => new Date(2026, 11, 1, h).getTime();
-        const s = Array.from({ length: 6 }, (_, i) => ({ time: idag(5 + i), temp: 0, symbol: 3 }));
-        const ramar = weatherSweepSteps(s, s[4], 0, nu);
-        expect(new Date(ramar[0].time).getHours()).toBe(6);
-        expect(ramar.at(-1)!.time).toBe(nu.getTime());
-        expect(ramar.length).toBe(5);
+    it('kommande dagar landar klockan på kl 12 även när chipets steg ligger kl 13', () => {
+        const mål = steg.find(s => s.time === imorgon(13))!;
+        const ramar = weatherSweepSteps(steg, mål, 1, nu);
+        expect(ramar.at(-1)).toEqual({ ...mål, time: imorgon(12) });
+        expect(ramar.filter(r => r.time === imorgon(12)).length).toBe(1);
     });
 
-    it('före kl 6 idag, eller utan prognos, blir det inget svep', () => {
-        const tidigt = new Date(2026, 11, 1, 4, 0);
-        expect(weatherSweepSteps(steg, steg[0], 0, tidigt)).toEqual([]);
+    it('idag: från kl 12 igår, så långt prognosen räcker, fram till nu', () => {
+        const s = Array.from({ length: 6 }, (_, i) => ({ time: idag(5 + i), temp: 0, symbol: 3 }));
+        const ramar = weatherSweepSteps(s, s[4], 0, nu);
+        // Prognosen börjar kl 5, så kl 2-9 ryms inom tre timmar. Sist: nu.
+        expect(ramar.map(r => new Date(r.time).getHours())).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 9]);
+        expect(ramar.at(-1)).toEqual({ ...s[4], time: nu.getTime() });
+    });
+
+    it('utan prognos, eller med en dag bakåt, blir det inget svep', () => {
         expect(weatherSweepSteps([], steg[0], 1, nu)).toEqual([]);
+        expect(weatherSweepSteps(steg, steg[0], -1, nu)).toEqual([]);
     });
 
     it('timmar utan steg i närheten hoppas över', () => {
         const glest = [{ time: imorgon(13), temp: 1, symbol: 5 }];
         const ramar = weatherSweepSteps(glest, glest[0], 1, nu);
-        expect(ramar.map(r => new Date(r.time).getHours())).toEqual([10, 11, 12, 13]);
+        expect(ramar.map(r => new Date(r.time).getHours())).toEqual([10, 11, 12]);
         expect(ramar.every(r => r.symbol === 5)).toBe(true);
     });
 });

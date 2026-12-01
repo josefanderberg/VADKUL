@@ -18,7 +18,7 @@
  * lib/useStadsVader.
  */
 
-import { precipitationForSymbol, weatherSweepSteps, type Precipitation } from './weatherPrecip';
+import { precipitationForSymbol, WEATHER_DAY_HOUR, weatherSweepSteps, type Precipitation } from './weatherPrecip';
 
 export interface WeatherStep {
     /** Prognosens tid (ms). */
@@ -56,8 +56,11 @@ export function parseSmhiForecast(json: unknown): WeatherStep[] {
 const HOUR = 3600_000;
 /** Idag: närmaste timme, högst så här långt bort. */
 const NOW_MAX_GAP_MS = 1.5 * HOUR;
-/** Kommande dagar: vädret mitt på dagen (lokal tid)... */
-const DAY_HOUR = 13;
+/**
+ * Kommande dagar: vädret kl 12 lokal tid, samma timme som dygnssvepet landar
+ * på (var kl 13 före 1/12)...
+ */
+const DAY_HOUR = WEATHER_DAY_HOUR;
 /** ...från närmaste prognossteg inom så här långt (de sena dagarna har glesare steg). */
 const DAY_MAX_GAP_MS = 3 * HOUR;
 
@@ -183,9 +186,9 @@ export interface CityWeather {
     /** SMHI-symbolen (molnens tjocklek, #308) - bara på 'fresh'. */
     symbol?: number;
     /**
-     * Dygnssvepet (#308): timme för timme från morgonen fram till chipets
-     * timme, som webben/appen spelar upp snabbt vid dagbyte. Sista steget ÄR
-     * chipets värde. Bara på 'fresh'; tom = inget att spela.
+     * Dygnssvepet (#308): timme för timme från kl 12 dagen före fram till
+     * chipets tid, som webben/appen spelar upp snabbt vid dagbyte. Sista
+     * steget ÄR chipets väder. Bara på 'fresh'; tom = inget att spela.
      */
     sweep?: WeatherStep[];
 }
