@@ -16,8 +16,8 @@
     "elin-sundbergs-vanforening": {
       "since": "2026-10-13",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-18",
-      "emptyRetries": 5
+      "lastRetry": "2026-12-01",
+      "emptyRetries": 6
     },
     "elitettan": {
       "since": "2026-11-19",
@@ -49,7 +49,9 @@
     },
     "kulturen": {
       "since": "2026-11-22",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-01",
+      "emptyRetries": 1
     },
     "liseberg": {
       "since": "2026-11-20",
@@ -113,7 +115,9 @@
     },
     "tickster-ort-lund-4": {
       "since": "2026-11-24",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-01",
+      "emptyRetries": 1
     },
     "tickster-ort-orebro-4": {
       "since": "2026-11-26",
@@ -128,8 +132,8 @@
     "tickster-ort-uppsala-4": {
       "since": "2026-11-10",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-18",
-      "emptyRetries": 1
+      "lastRetry": "2026-12-01",
+      "emptyRetries": 2
     }
   }
 }
