@@ -28,7 +28,8 @@
  *    gör molnen tätare där det är mulet och tunnare där det är klart, 1/12 2026,
  *    coverThumb.ts = var omslagens 96 px-miniatyrer ligger i bucketen, 1/12 2026,
  *    placeCheck.ts = skapa-flödets varning när nålen står långt från orten i
- *    platstexten, 1/12 2026)
+ *    platstexten, 1/12 2026, skyltbilder.ts = bilderna i matställenas
+ *    skyltkort och kaklens OSM-nyckel, 1/12 2026)
  *
  * REGLER: paketet får aldrig bero på firebase, react eller node-API:er —
  * det ska gå att importera oförändrat i Next, Cloud Functions och React
@@ -58,4 +59,5 @@ export * from './directions';
 export * from './weatherPrecip';
 export * from './cloudCover';
 export * from './coverThumb';
+export * from './skyltbilder';
 export * from './placeCheck';

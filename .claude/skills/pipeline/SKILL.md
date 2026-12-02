@@ -82,6 +82,7 @@ Hoppar man över syncen aggregerar man gammal data och undrar var de nya eventen
 - Ordning sedan 28/9: bespoke + Sources → aggregat → **Facebook sist** → slutaggregat. FB körs EN gång (today-sweden kör inte FB), FB-söket är av (`FB_SEARCH=1` slår på), och `fb-reject-memory.json` håller avfärdade sid-/seed-event borta. Kedjan tog ~21 h innan.
 - `run-daily.sh` exporterar `NODE_OPTIONS` med IPv4 först + längre anslutningsförsök — utan det ~200 "fetch failed"/natt mot Nominatim m.fl.
 - Ändra inte `run-daily.sh` medan kedjan kör (bash läser skriptet löpande) — kolla `pgrep -fl run-daily`.
+- **Skyltbildfilen (#328, tisdagar eller när filen saknas):** `npm run skyltbilder` läser matställenas delningsbilder (og:image) från deras egna sajter till `apps/web/public/skyltbilder.json`, nycklat på kaklens feature-id (`osmSkyltId` i kontraktet, kopia i `utils/skyltbilder.ts`). Ett ställe som vill slippa sin bild läggs i `apps/scraper/skyltbilder-sparr.json`. Filtren kom ur provkörningarna 1/12: kedjor, sajter som flera ställen delar, grafikformat, blogg- och videobilder hoppas över, och sidans titel måste nämna stället (en utgången restaurangdomän visade en casinoannons). Provkör en ruta med `-- --bbox=syd,väst,nord,öst`; den skriver aldrig filen. Overpass publika servrar är ofta fulla, skriptet försöker igen efter en minut.
 
 ## App-flödet (plattformsplanen fas 1, 25/9)
 

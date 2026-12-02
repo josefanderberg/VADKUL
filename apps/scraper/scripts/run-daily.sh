@@ -513,6 +513,22 @@ if [ "$JOB_NAME" = "nightly" ] && { [ "$(date +%u)" = "1" ] || [ ! -f "$BADPLATS
     fi
 fi
 
+# ─── Skyltbildfilen (#328, bara nightly: tisdagar eller när filen saknas) ────
+# Matställenas delningsbilder (og:image från deras egna sajter, hittade via OSM)
+# till apps/web/public/skyltbilder.json, som skyltkortet visar vid ett tryck.
+# Runt 6 000 sajter i lugn takt, en gång i veckan. Ett halvt svar skriver aldrig
+# över filen. Fel stoppar aldrig kedjan.
+SKYLTBILD_FIL="$REPO_ROOT/apps/web/public/skyltbilder.json"
+if [ "$JOB_NAME" = "nightly" ] && { [ "$(date +%u)" = "2" ] || [ ! -f "$SKYLTBILD_FIL" ]; }; then
+    echo "" >> "$LOG_FILE"
+    echo "── SKYLTBILDFILEN (OSM + ställenas sajter) ──" >> "$LOG_FILE"
+    if npm run skyltbilder >> "$LOG_FILE" 2>&1; then
+        echo "Skyltbildfilen OK" >> "$LOG_FILE"
+    else
+        echo "⚠️ Skyltbildfilen misslyckades - förra veckans fil ligger kvar." >> "$LOG_FILE"
+    fi
+fi
+
 # ─── Git-synk UT (bara nightly): committa nattens data + pusha ──────────────
 # BARA whitelistade paths (aldrig add -A): aggregat-JSON:erna, FB-körloggen
 # och den genererade FB-watchlisten (skrivs om av måndags-snöbollen; om den
@@ -535,6 +551,10 @@ if [ "$JOB_NAME" = "nightly" ]; then
     # filen finns inte förrän första måndagskörningen lyckats (#279).
     if [ -f "$BADPLATS_FIL" ]; then
         git -C "$REPO_ROOT" add apps/web/public/badplatser.json >> "$LOG_FILE" 2>&1
+    fi
+    # Skyltbildfilen likadant: finns inte förrän första körningen lyckats (#328).
+    if [ -f "$SKYLTBILD_FIL" ]; then
+        git -C "$REPO_ROOT" add apps/web/public/skyltbilder.json >> "$LOG_FILE" 2>&1
     fi
     if git -C "$REPO_ROOT" diff --cached --quiet; then
         echo "Inget nytt att committa (datafilerna oförändrade)." >> "$LOG_FILE"

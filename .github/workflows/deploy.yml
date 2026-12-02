@@ -30,6 +30,7 @@ on:
       - 'docs/**'
       - 'apps/web/public/events-*.json'
       - 'apps/web/public/badplatser.json'
+      - 'apps/web/public/skyltbilder.json'
       - 'apps/scraped_events.json'
       - 'apps/scraper/**'
   workflow_dispatch:

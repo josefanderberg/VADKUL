@@ -1,0 +1,5 @@
+{
+  "om": "Ställen som bett oss ta bort sin bild ur skyltkortet (#328). nycklar = kaklens feature-id (osmSkyltId), domaner = hela sajter utan www. Gäller från nästa körning av npm run skyltbilder.",
+  "nycklar": [],
+  "domaner": []
+}
