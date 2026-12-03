@@ -70,7 +70,6 @@ import { useSaveUserCity } from '@/hooks/useSaveUserCity';
 import { useSidePanelMode } from '@/hooks/useSidePanelMode';
 import { useCityWeather } from '@/hooks/useCityWeather';
 import MapPrecipitation from '@/components/v2/MapPrecipitation';
-import WeatherTestButton from '@/components/v2/WeatherTestButton';
 import { useWeatherSweep } from '@/hooks/useWeatherSweep';
 import { cloudThicknessForSymbol } from '@/utils/smhiWeather';
 import { findPlaceMismatch, formatPinDistance, parsePhotonHits, photonSearchUrl, PLACE_CHECK_DEBOUNCE_MS, placeCheckQuery, type PlaceHit, type PlaceMismatch } from '@/utils/placeCheck';
@@ -4049,17 +4048,11 @@ export default function HomePage() {
     );
     // VÄDRET ÖVER KARTAN (#308): dygnssvepet vid dagbyte (plattans väderrad,
     // molnen, nederbörden och solen följer timme för timme; klockan RIVEN #317)
-    // och sedan dagchipets eget väder. Testknappen (bara npm run dev) går före.
+    // och sedan dagchipets eget väder. (Testknappen som stegade symbolerna
+    // i dev är RIVEN 3/12 när vädret kom ut i apparna - bygg inte tillbaka.)
     const sweptWeather = useWeatherSweep(plattaWeather, dayOffset);
-    const [testWeather, setTestWeather] = useState<{ symbol: number; timeMs: number } | null>(null);
-    const mapWeatherSymbol = testWeather?.symbol ?? sweptWeather.symbol;
-    const mapWeatherTime = testWeather?.timeMs ?? sweptWeather.timeMs;
-    const handleTestWeather = (symbol: number | null) => {
-        // Testet visar vädret mitt på dagen, så solen syns även en kväll.
-        const noon = new Date();
-        noon.setHours(12, 0, 0, 0);
-        setTestWeather(symbol == null ? null : { symbol, timeMs: noon.getTime() });
-    };
+    const mapWeatherSymbol = sweptWeather.symbol;
+    const mapWeatherTime = sweptWeather.timeMs;
 
     // ── Var kartan LANDAR ────────────────────────────────────────────────────
     // I staden du är i, inte Stockholm (Josef 9/8). Ligger här nere för att
@@ -5908,14 +5901,13 @@ export default function HomePage() {
                 onUserInteraction={handleMapUserInteraction}
                 startPlats={startPlats}
                 cloudThickness={cloudThicknessForSymbol(mapWeatherSymbol)}
-                // Molnigheten per trakt (#314): samma dag som dagchipets väder; testknappen går före.
-                cloudCoverDay={!testWeather && !mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0 ? dayOffset : null}
+                // Molnigheten per trakt (#314): samma dag som dagchipets väder.
+                cloudCoverDay={!mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0 ? dayOffset : null}
             />
 
             {/* Snö/regn över kartan när dagchipets väder säger det (#308).
                 Direkt ovanför kartan (z-0), under kromet; klick går igenom. */}
             <MapPrecipitation symbol={mapWeatherSymbol} timeMs={mapWeatherTime} />
-            <WeatherTestButton symbol={testWeather?.symbol ?? null} onChange={handleTestWeather} />
 
 
 
