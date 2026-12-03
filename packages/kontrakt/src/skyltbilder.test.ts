@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { osmFranSkyltId, osmSkyltId, skyltbildFor } from './skyltbilder';
+import { osmFranSkyltId, osmSkyltId, SKYLTBILD_MAX_GRATIS, skyltPostFor } from './skyltbilder';
 
 // Kaklens riktiga id:n, kontrollerade mot OSM-API:t 1/12 2026.
 const LEKPLATS_VAXJO = 17592526118008; // node 340073592
@@ -37,27 +37,47 @@ describe('osmFranSkyltId', () => {
     });
 });
 
-describe('skyltbildFor', () => {
+describe('skyltPostFor', () => {
+    const LOGGA = { url: 'https://krogen.se/logo.png', typ: 'logga' as const, kredit: 'krogen.se', kalla: 'https://krogen.se/' };
+    const FOTO = { url: 'https://krogen.se/rum.jpg', typ: 'foto' as const };
     const fil = {
-        byggd: '2026-12-01',
-        bilder: {
-            [String(LEKPLATS_VAXJO)]: { bild: 'https://exempel.se/bild.jpg', sajt: 'https://exempel.se/' },
-            [String(BIBLIOTEKET_VAXJO)]: { bild: 'http://osaker.se/bild.jpg', sajt: 'http://osaker.se/' },
+        byggd: '2026-12-02',
+        poster: {
+            [String(LEKPLATS_VAXJO)]: { bilder: [LOGGA, FOTO, { url: 'https://krogen.se/tre.jpg', typ: 'foto' }], sajt: 'https://krogen.se/' },
+            [String(BIBLIOTEKET_VAXJO)]: { bilder: [{ url: 'http://osaker.se/a.jpg', typ: 'foto' }, { typ: 'foto' }], sajt: 'http://bibliotek.se/' },
         },
     };
 
-    it('hittar bilden för kaklens id', () => {
-        expect(skyltbildFor(fil, LEKPLATS_VAXJO)).toEqual({ bild: 'https://exempel.se/bild.jpg', sajt: 'https://exempel.se/' });
+    it('ger bilderna i ordning, loggan först, högst två gratis', () => {
+        const p = skyltPostFor(fil, LEKPLATS_VAXJO);
+        expect(p?.bilder).toEqual([LOGGA, FOTO]);
+        expect(p?.bilder.length).toBe(SKYLTBILD_MAX_GRATIS);
+        expect(p?.sajt).toBe('https://krogen.se/');
     });
 
-    it('visar aldrig en bild som inte är https', () => {
-        expect(skyltbildFor(fil, BIBLIOTEKET_VAXJO)).toBeNull();
+    it('släpper bilder som inte är https men behåller länken (en länk ut får vara http)', () => {
+        expect(skyltPostFor(fil, BIBLIOTEKET_VAXJO)).toEqual({ bilder: [], sajt: 'http://bibliotek.se/' });
     });
 
-    it('säger null när filen eller posten saknas', () => {
-        expect(skyltbildFor(null, LEKPLATS_VAXJO)).toBeNull();
-        expect(skyltbildFor({}, LEKPLATS_VAXJO)).toBeNull();
-        expect(skyltbildFor(fil, 17592186044417)).toBeNull();
-        expect(skyltbildFor(fil, undefined)).toBeNull();
+    it('för med ljus-flaggan för en logga, aldrig för ett foto eller ett annat värde', () => {
+        const id = String(LEKPLATS_VAXJO);
+        const med = (bilder: unknown[]) => skyltPostFor({ poster: { [id]: { bilder } } }, LEKPLATS_VAXJO)?.bilder;
+        expect(med([{ ...LOGGA, ljus: true }])).toEqual([{ ...LOGGA, ljus: true }]);
+        expect(med([{ ...LOGGA, ljus: 'ja' }])).toEqual([LOGGA]);
+        expect(med([{ ...FOTO, ljus: true }])).toEqual([FOTO]);
+    });
+
+    it('läser #328:s första filform', () => {
+        const gammal = { byggd: '2026-12-03', bilder: { [String(LEKPLATS_VAXJO)]: { bild: 'https://a.se/1.jpg', sajt: 'https://a.se/' } } };
+        expect(skyltPostFor(gammal, LEKPLATS_VAXJO)).toEqual({ bilder: [{ url: 'https://a.se/1.jpg', typ: 'foto' }], sajt: 'https://a.se/' });
+        expect(skyltPostFor(gammal, BIBLIOTEKET_VAXJO)).toBeNull();
+    });
+
+    it('säger null när filen, posten eller id:t saknas', () => {
+        expect(skyltPostFor(null, LEKPLATS_VAXJO)).toBeNull();
+        expect(skyltPostFor({}, LEKPLATS_VAXJO)).toBeNull();
+        expect(skyltPostFor(fil, 17592186044417)).toBeNull();
+        expect(skyltPostFor(fil, undefined)).toBeNull();
+        expect(skyltPostFor({ poster: { [String(LEKPLATS_VAXJO)]: { bilder: [] } } }, LEKPLATS_VAXJO)).toBeNull();
     });
 });

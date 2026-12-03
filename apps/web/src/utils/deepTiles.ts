@@ -185,7 +185,10 @@ export function mergeChildTiles(
                     const v = f.properties[key];
                     if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') properties[key] = v;
                 }
-                out.push({ type, id: undefined, extent: DEEP_EXTENT, properties, loadGeometry: () => rings });
+                // Id:t följer med: det är OSM-objektet (kontraktets osmSkyltId), och
+                // skyltkortet slår upp matställets bild på det (#329).
+                const id = typeof f.id === 'number' && Number.isSafeInteger(f.id) ? f.id : undefined;
+                out.push({ type, id, extent: DEEP_EXTENT, properties, loadGeometry: () => rings });
             }
         }
     }

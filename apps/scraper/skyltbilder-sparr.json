@@ -1,5 +1,5 @@
 {
-  "om": "Ställen som bett oss ta bort sin bild ur skyltkortet (#328). nycklar = kaklens feature-id (osmSkyltId), domaner = hela sajter utan www. Gäller från nästa körning av npm run skyltbilder.",
+  "om": "Ställen som bett oss ta bort sin bild ur skyltkortet (#328), och sajter som visat sig vara fel ställes. nycklar = kaklens feature-id (osmSkyltId), domaner = hela sajter utan www. Gäller från nästa körning av npm run skyltbilder. anviet.se: OSM:s sajt för An Viet i Växjö är numera en matblogg (2/12 2026).",
   "nycklar": [],
-  "domaner": []
+  "domaner": ["anviet.se"]
 }

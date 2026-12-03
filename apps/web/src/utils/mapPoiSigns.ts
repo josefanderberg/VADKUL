@@ -45,9 +45,13 @@ export {
     poiSignInfo,
     poiSignKeyForKind,
     poiSignKeyFromImageId,
+    SKYLTBILD_DATA_PATH,
+    skyltPostFor,
     type PoiSign,
     type PoiSignInfo,
     type PoiSignKey,
+    type SkyltBild,
+    type SkyltPost,
 } from '@vadkul/kontrakt';
 
 /**

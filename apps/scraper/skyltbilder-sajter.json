@@ -1,0 +1,21 @@
+{
+  "om": "Sajter som OSM saknar, hittade och granskade för hand (#335). Nyckel = kaklens feature-id (osmSkyltId). Ta bara med en sajt där sidan nämner ställets ort och adress. Växjö 2/12 2026: 20 gissade adresser, 4 strukna (Pizzeria Napoli = Alvesta, kungsgrillen.se = blogg i Helsingborg, Cyrano = Göteborg/Kalmar, Matkungen = annan adress). OSM:s egen website-tagg går före.",
+  "sajter": {
+    "17594636620490": { "namn": "Café Fontaine", "sajt": "https://cafefontaine.se/" },
+    "17600981216624": { "namn": "Izakaya Moshi", "sajt": "https://izakayamoshi.se/" },
+    "17594638776822": { "namn": "izakaya moshi", "sajt": "https://izakayamoshi.se/" },
+    "17594637296882": { "namn": "Pizzeria Excelle", "sajt": "https://www.excellevaxjo.se/" },
+    "17595514546334": { "namn": "Askelyckan", "sajt": "https://askelyckan.se/" },
+    "17600980998493": { "namn": "Tam Nak Thai", "sajt": "https://tamnakthai.se/" },
+    "17600829187401": { "namn": "Elvan", "sajt": "https://elvan.nu/" },
+    "17601382259833": { "namn": "Umami Grill", "sajt": "https://umamigrill.se/vaxjo/" },
+    "17603252839067": { "namn": "Mammornas Cafe", "sajt": "https://mammornascafe.com/" },
+    "17604229718882": { "namn": "Umami Monkey", "sajt": "https://www.umamimonkey.se/" },
+    "17606259257238": { "namn": "Doori", "sajt": "https://www.doori.se/" },
+    "17604229692558": { "namn": "keun joo:", "sajt": "https://keunjoo.se/" },
+    "17605440078717": { "namn": "Masala Garden", "sajt": "https://masalagarden.se/" },
+    "35184812882760": { "namn": "4 Krogar", "sajt": "https://4krogar.se/" },
+    "35184475564014": { "namn": "Bambu kök", "sajt": "https://bambukok.com/" },
+    "17593039209522": { "namn": "Spice'n'Rice", "sajt": "https://spicenrice.se/" }
+  }
+}

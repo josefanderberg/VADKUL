@@ -79,16 +79,29 @@ describe('dedupeBadplatser', () => {
 });
 
 describe('toBadplatsGeoJSON', () => {
-    it('skriver kaklens egenskaper och avrundar till fem decimaler', () => {
+    it('skriver kaklens id och egenskaper och avrundar till fem decimaler', () => {
         expect(toBadplatsGeoJSON([
             plats('n1', 'bathing_place', 'Evedal', 56.8712345678, 14.80000001),
             plats('w2', 'beach', null, 56, 12.7),
         ])).toEqual({
             type: 'FeatureCollection',
             features: [
-                { type: 'Feature', geometry: { type: 'Point', coordinates: [14.8, 56.87123] }, properties: { kind: 'bathing_place', name: 'Evedal' } },
-                { type: 'Feature', geometry: { type: 'Point', coordinates: [12.7, 56] }, properties: { kind: 'beach' } },
+                { type: 'Feature', id: 17592186044417, geometry: { type: 'Point', coordinates: [14.8, 56.87123] }, properties: { kind: 'bathing_place', name: 'Evedal' } },
+                { type: 'Feature', id: 35184372088834, geometry: { type: 'Point', coordinates: [12.7, 56] }, properties: { kind: 'beach' } },
             ],
         });
+    });
+});
+
+describe('toBadplatsGeoJSON: id:t', () => {
+    it('är skyltbildfilens nyckel, så badskylten hittar sin bild (#335)', () => {
+        // Badplats Evedal, way 1192455162: nyckeln i skyltbildfilen 2/12 2026.
+        const [f] = toBadplatsGeoJSON([plats('w1192455162', 'public_bath', 'Badplats Evedal', 56.92, 14.82)]).features;
+        expect(f.id).toBe(35185564543994);
+    });
+
+    it('utelämnar id:t för en okänd typ', () => {
+        const [f] = toBadplatsGeoJSON([plats('x5', 'beach', null, 56, 12)]).features;
+        expect('id' in f).toBe(false);
     });
 });

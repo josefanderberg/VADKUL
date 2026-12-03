@@ -129,6 +129,15 @@ describe('mergeChildTiles', () => {
             expect(l.feature(1).properties.name).toBe('Smålands Museum');
         });
 
+        it('skyltens id (OSM-objektet) följer med, även över 2^32 (#329)', () => {
+            // node 340073592 och way 282852814 i kaklens kodning (typ * 2^44 + id).
+            const lekplats = { ...feature(1, { kind: 'playground' }, [[[10, 10]]]), id: 17592526118008 };
+            const bibliotek = { ...feature(1, { kind: 'library', name: 'Växjö stadsbibliotek' }, [[[20, 20]]]), id: 35184654941646 };
+            const ut = avkoda(mergeChildTiles([barn(0, 0, [lekplats, bibliotek])], nära));
+            expect(ut.layers.pois.feature(0).id).toBe(17592526118008);
+            expect(ut.layers.pois.feature(1).id).toBe(35184654941646);
+        });
+
         it('en punkt i kaklets marginal tas inte med - den finns i grannbarnet och skulle stå två gånger', () => {
             const ut = avkoda(mergeChildTiles([
                 barn(0, 0, [feature(1, { kind: 'park', name: 'Kant' }, [[[4100, 50]]]), feature(1, { kind: 'park', name: 'Inne' }, [[[4095, 50]]])]),

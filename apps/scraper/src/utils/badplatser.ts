@@ -15,6 +15,8 @@
  * Ren modul: hämtningen och skrivningen bor i scripts/badplatser.ts.
  */
 
+import { osmSkyltId } from './skyltbilder';
+
 export const BAD_KINDS = ['bathing_place', 'beach', 'public_bath'] as const;
 export type BadKind = typeof BAD_KINDS[number];
 
@@ -140,10 +142,26 @@ const round = (n: number) => Math.round(n * 1e5) / 1e5;
 export function toBadplatsGeoJSON(list: readonly Badplats[]) {
     return {
         type: 'FeatureCollection' as const,
-        features: list.map(p => ({
-            type: 'Feature' as const,
-            geometry: { type: 'Point' as const, coordinates: [round(p.lon), round(p.lat)] },
-            properties: p.name ? { kind: p.kind, name: p.name } : { kind: p.kind },
-        })),
+        features: list.map(p => {
+            const id = kakelId(p.id);
+            return {
+                type: 'Feature' as const,
+                ...(id ? { id } : {}),
+                geometry: { type: 'Point' as const, coordinates: [round(p.lon), round(p.lat)] },
+                properties: p.name ? { kind: p.kind, name: p.name } : { kind: p.kind },
+            };
+        }),
     };
+}
+
+const OSM_TYP: Readonly<Record<string, string>> = { n: 'node', w: 'way', r: 'relation' };
+
+/**
+ * Kaklens feature-id för platsen ("w456" -> 2 * 2^44 + 456), som skyltkortet
+ * slår upp bilden med (#335). Utan det fick badskyltarna ur filen aldrig sin
+ * bild: Badplats Evedal hade ett foto i skyltbildfilen men inget id här 2/12.
+ */
+function kakelId(id: string): number | undefined {
+    const nyckel = osmSkyltId(OSM_TYP[id[0]] ?? '', Number(id.slice(1)));
+    return nyckel ? Number(nyckel) : undefined;
 }
