@@ -330,9 +330,14 @@ const BADGE_SIDE_PAD = 6;
 /** Ramens tjocklek (logiska px) för brickor i en favoritkategori (#271). */
 export const BRICKA_FAV_BORDER_PX = 4;
 
-export function makeBrickaImageData(emoji: string, bodyColor?: string, selected = false, saved = false, wish = false, starred = false, count = 0, gold = false, pop = false, fav = false): { data: ImageData; pixelRatio: number } | null {
+/** Upplösningen brickorna bakas i (px per logisk px). Webben bakar alltid
+ *  så här; vadkul-apps scripts/baka-brickor.mjs bakar den valda brickan i
+ *  det dubbla (#340) via `dpr`-argumentet. */
+export const BRICKA_DPR = 2.5;
+
+export function makeBrickaImageData(emoji: string, bodyColor?: string, selected = false, saved = false, wish = false, starred = false, count = 0, gold = false, pop = false, fav = false, dpr = BRICKA_DPR): { data: ImageData; pixelRatio: number } | null {
     if (typeof document === 'undefined') return null;
-    const DPR = 2.5;
+    const DPR = dpr;
     const S = BRICKA_IMG_S;      // brickans kropp (logiska px), nära DOM:ens 44
     const pad = BRICKA_IMG_PAD;  // luft för kant + skugga
     const diag = S * Math.SQRT2;
