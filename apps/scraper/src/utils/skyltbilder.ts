@@ -85,13 +85,59 @@ export function skyltbildQuery(bbox?: readonly [number, number, number, number])
     return `${huvud}\n(\n${delar}\n);\nout tags center;`;
 }
 
+/** Syd, väst, nord, öst. */
+export type SkyltRuta = readonly [number, number, number, number];
+
+/** En ort som nattjobbet bygger skyltbilder för. */
+export interface SkyltbildOrt {
+    namn: string;
+    ruta: SkyltRuta;
+    /**
+     * Färre poster än så här från orten = Overpass eller nätet gav ett halvt
+     * svar, och filen skrivs inte över. Ungefär hälften av en hel körning.
+     */
+    minPoster: number;
+}
+
 /**
- * Färre kandidater än så här = Overpass gav ett halvt svar. Mätt 1/12: 7 317
- * matställen med sajt, plus resmålen.
+ * Orterna som nattjobbet bygger skyltbildfilen för (#335, Josef 2/12: Växjö
+ * först). Hela Sverige blir för stort för en fil som skyltkortet hämtar vid
+ * första trycket: med alla namngivna platser och Wikidata-paringen gav
+ * centrala Göteborg ensamt 446 skyltar och 82 kB. En ort till = en rad här,
+ * provkörd först med --bbox och --ut, och med filens storlek i åtanke.
+ * Mätt 2/12: Växjö 107 kandidater och 71 skyltar, 15 kB.
  */
-export const SKYLTBILD_MIN_KANDIDATER = 3000;
-/** Färre poster än så här i en Sverigekörning = hämtningen gick snett. Filen skrivs inte över. */
-export const SKYLTBILD_MIN_POSTER = 300;
+export const SKYLTBILD_ORTER: readonly SkyltbildOrt[] = [
+    { namn: 'Växjö', ruta: [56.80, 14.65, 56.95, 14.95], minPoster: 35 },
+];
+
+export function iRutan(ruta: SkyltRuta, lat: number | undefined, lon: number | undefined): boolean {
+    if (typeof lat !== 'number' || typeof lon !== 'number') return false;
+    const [s, w, n, e] = ruta;
+    return lat >= s && lat <= n && lon >= w && lon <= e;
+}
+
+/**
+ * Orterna som fick färre poster än sin minPoster, med antalet. En post räknas
+ * till orten där dess plats ligger. Tom lista = filen får skrivas.
+ */
+export function tunnaOrter(
+    orter: readonly SkyltbildOrt[],
+    poster: Record<string, unknown>,
+    kandidater: readonly Pick<Kandidat, 'nyckel' | 'lat' | 'lon'>[],
+): { namn: string; poster: number; minPoster: number }[] {
+    const lagen = new Map(kandidater.map(k => [k.nyckel, k]));
+    const ut: { namn: string; poster: number; minPoster: number }[] = [];
+    for (const o of orter) {
+        let antal = 0;
+        for (const nyckel of Object.keys(poster)) {
+            const k = lagen.get(nyckel);
+            if (k && iRutan(o.ruta, k.lat, k.lon)) antal++;
+        }
+        if (antal < o.minPoster) ut.push({ namn: o.namn, poster: antal, minPoster: o.minPoster });
+    }
+    return ut;
+}
 
 /**
  * Sajter som inte är platsens egna: sociala medier (profilbilden, länkar som

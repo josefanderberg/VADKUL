@@ -31,6 +31,9 @@ import {
     skyltbildQuery,
     SKYLTBILD_DATA_PATH,
     SKYLTBILD_MAX_GRATIS,
+    SKYLTBILD_ORTER,
+    iRutan,
+    tunnaOrter,
     type CommonsBild,
     type Kandidat,
     type SidInfo,
@@ -570,5 +573,46 @@ describe('sammanstall: kedjor, delade sajter och Wikidata-foton (#335)', () => {
         const p = sammanstall([k(4, { wikidata: 'Q7', sajt: 'https://kafedeluxe.se/' })], sidor, new Map([['Q7', { bild: 'Kafe.jpg' }]]), commons)[id(4)];
         expect(p.bilder.map(b => b.typ)).toEqual(['logga', 'foto']);
         expect(p.bilder[1]).toMatchObject({ url: 'https://thumb.wikimedia.org/kafe.jpg', kredit: 'Foto: Anna, CC BY 4.0' });
+    });
+});
+
+describe('orterna i nattens körning (#335)', () => {
+    const VAXJO = [56.80, 14.65, 56.95, 14.95] as const;
+
+    it('nattjobbet kör Växjö, aldrig hela Sverige', () => {
+        expect(SKYLTBILD_ORTER.map(o => o.namn)).toEqual(['Växjö']);
+        for (const o of SKYLTBILD_ORTER) {
+            const [s, w, n, e] = o.ruta;
+            // En ort, inte ett landskap: högst en halv grad åt varje håll.
+            expect(n - s).toBeGreaterThan(0);
+            expect(e - w).toBeGreaterThan(0);
+            expect(n - s).toBeLessThanOrEqual(0.5);
+            expect(e - w).toBeLessThanOrEqual(0.5);
+            expect(o.minPoster).toBeGreaterThan(0);
+        }
+    });
+
+    it('iRutan tar kanterna med och släpper platser utan läge', () => {
+        expect(iRutan(VAXJO, 56.8777, 14.8091)).toBe(true);
+        expect(iRutan(VAXJO, 56.80, 14.65)).toBe(true);
+        expect(iRutan(VAXJO, 57.7089, 11.9746)).toBe(false);
+        expect(iRutan(VAXJO, undefined, 14.8)).toBe(false);
+    });
+
+    it('tunnaOrter räknar posterna per ort och säger vilka som fick för få', () => {
+        const orter = [
+            { namn: 'Växjö', ruta: VAXJO, minPoster: 2 },
+            { namn: 'Göteborg', ruta: [57.65, 11.85, 57.75, 12.05] as const, minPoster: 1 },
+        ];
+        const kandidater = [
+            { nyckel: 'a', lat: 56.87, lon: 14.80 },
+            { nyckel: 'b', lat: 56.88, lon: 14.81 },
+            { nyckel: 'c', lat: 57.70, lon: 11.97 },
+        ];
+        expect(tunnaOrter(orter, { a: {}, b: {}, c: {} }, kandidater)).toEqual([]);
+        // Göteborgs svar kom aldrig: bara Växjö fick poster.
+        expect(tunnaOrter(orter, { a: {}, b: {} }, kandidater)).toEqual([{ namn: 'Göteborg', poster: 0, minPoster: 1 }]);
+        // En post utan kandidat eller läge räknas inte.
+        expect(tunnaOrter(orter, { a: {}, x: {}, c: {} }, kandidater)).toEqual([{ namn: 'Växjö', poster: 1, minPoster: 2 }]);
     });
 });

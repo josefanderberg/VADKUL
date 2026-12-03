@@ -514,10 +514,11 @@ if [ "$JOB_NAME" = "nightly" ] && { [ "$(date +%u)" = "1" ] || [ ! -f "$BADPLATS
 fi
 
 # ─── Skyltbildfilen (#328, bara nightly: tisdagar eller när filen saknas) ────
-# Matställenas delningsbilder (og:image från deras egna sajter, hittade via OSM)
+# Skyltarnas bilder och länkar (OSM, ställenas egna sajter, Wikidata/Commons)
 # till apps/web/public/skyltbilder.json, som skyltkortet visar vid ett tryck.
-# Runt 6 000 sajter i lugn takt, en gång i veckan. Ett halvt svar skriver aldrig
-# över filen. Fel stoppar aldrig kedjan.
+# Bara orterna i SKYLTBILD_ORTER (apps/scraper/src/utils/skyltbilder.ts, Växjö
+# först, #335), aldrig hela Sverige: filen hämtas hel vid första trycket.
+# Ett halvt svar skriver aldrig över filen. Fel stoppar aldrig kedjan.
 SKYLTBILD_FIL="$REPO_ROOT/apps/web/public/skyltbilder.json"
 if [ "$JOB_NAME" = "nightly" ] && { [ "$(date +%u)" = "2" ] || [ ! -f "$SKYLTBILD_FIL" ]; }; then
     echo "" >> "$LOG_FILE"

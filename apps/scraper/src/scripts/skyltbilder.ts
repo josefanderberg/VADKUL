@@ -2,14 +2,15 @@
  * Bygger skyltkortets bilder och länkar (#328, #335, del av #232):
  * apps/web/public/skyltbilder.json ur OSM (Overpass), platsernas egna sajter
  * och Wikidata/Wikimedia Commons. Körs av nattkedjan (run-daily.sh) på
- * tisdagar, eller när filen saknas.
+ * tisdagar, eller när filen saknas, för orterna i SKYLTBILD_ORTER
+ * (utils/skyltbilder, Växjö först, #335) - aldrig hela Sverige.
  *
- *   npm run skyltbilder                                   # hämta och skriv
+ *   npm run skyltbilder                                   # orterna, hämta och skriv
  *   npm run skyltbilder -- --dry                          # hämta och räkna, skriv inget
  *   npm run skyltbilder -- --bbox=56.80,14.65,56.95,14.95 # provkör en ruta (Växjö), skriver aldrig
  *   npm run skyltbilder -- --bbox=... --ut=<fil>          # rutans fil till <fil>, för att titta lokalt
  *
- * Ett halvt svar (för få kandidater eller poster) skriver aldrig över filen.
+ * Ett halvt svar (en ort med färre poster än sin minPoster) skriver aldrig över filen.
  * En plats som ber oss ta bort sin bild läggs i apps/scraper/skyltbilder-sparr.json.
  * Sajter som OSM saknar, hittade och granskade för hand, ligger i
  * apps/scraper/skyltbilder-sajter.json (nyckel -> adress).
@@ -40,13 +41,14 @@ import {
     sammanstall,
     sidanArStallets,
     skyltbildQuery,
-    SKYLTBILD_MIN_KANDIDATER,
-    SKYLTBILD_MIN_POSTER,
+    SKYLTBILD_ORTER,
+    tunnaOrter,
     vardFor,
     wikidataNaraQuery,
     type CommonsBild,
     type Kandidat,
     type SidInfo,
+    type SkyltRuta,
     type Sparrlista,
     type WikidataPlats,
 } from '../utils/skyltbilder';
@@ -54,8 +56,6 @@ import {
 const OUT = path.resolve(__dirname, '../../../web/public/skyltbilder.json');
 const SPARR = path.resolve(__dirname, '../../skyltbilder-sparr.json');
 const HITTADE = path.resolve(__dirname, '../../skyltbilder-sajter.json');
-/** Sverige, för Wikidata-frågorna i en Sverigekörning (rutor om en halv gånger en grad). */
-const SVERIGE: readonly [number, number, number, number] = [55.3, 10.9, 69.1, 24.2];
 const ENDPOINTS = [
     'https://overpass-api.de/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
@@ -234,14 +234,8 @@ async function wikiJson(url: string): Promise<unknown> {
     return null;
 }
 
-/** Wikidata-poster med foto i rutan (en ruta i taget i en Sverigekörning). */
-async function hämtaWikidataNära(bbox?: readonly [number, number, number, number]): Promise<WikidataPlats[]> {
-    const rutor: (readonly [number, number, number, number])[] = [];
-    if (bbox) rutor.push(bbox);
-    else {
-        const [s, w, n, e] = SVERIGE;
-        for (let lat = s; lat < n; lat += 0.5) for (let lon = w; lon < e; lon += 1) rutor.push([lat, lon, Math.min(lat + 0.5, n), Math.min(lon + 1, e)]);
-    }
+/** Wikidata-poster med foto i rutorna, en ruta i taget. */
+async function hämtaWikidataNära(rutor: readonly SkyltRuta[]): Promise<WikidataPlats[]> {
     const ut: WikidataPlats[] = [];
     let fel = 0;
     for (const r of rutor) {
@@ -296,23 +290,32 @@ async function main() {
     if (bbox && (bbox.length !== 4 || bbox.some(n => !Number.isFinite(n)))) {
         throw new Error('--bbox ska vara syd,väst,nord,öst, till exempel 56.80,14.65,56.95,14.95');
     }
-    // En ruta är en provkörning: den skriver aldrig över Sverige-filen.
+    // En ruta är en provkörning: den skriver aldrig över nattens fil.
     const dry = process.argv.includes('--dry') || Boolean(bbox);
     const parallellt = Number(arg('parallellt') ?? 12);
 
-    const platser = parseKandidater(await fetchOverpass(skyltbildQuery(bbox)), läsSpärr(), läsHittade(), true);
+    // Rutan vid en provkörning, annars orterna. Aldrig hela Sverige (#335).
+    const rutor = bbox ? [bbox] : SKYLTBILD_ORTER.map(o => o.ruta);
+    if (!bbox) console.log(`Skyltbilder: ${SKYLTBILD_ORTER.map(o => o.namn).join(', ')}.`);
+    const spärr = läsSpärr();
+    const hittade = läsHittade();
+    const platser: Kandidat[] = [];
+    const sedda = new Set<string>();
+    for (const ruta of rutor) {
+        for (const k of parseKandidater(await fetchOverpass(skyltbildQuery(ruta)), spärr, hittade, true)) {
+            if (sedda.has(k.nyckel)) continue;
+            sedda.add(k.nyckel);
+            platser.push(k);
+        }
+    }
     // Namngivna platser utan eget Wikidata-id som har en post med foto (Linnéparken).
     const lankade = new Set(platser.map(k => k.wikidata).filter((x): x is string => Boolean(x)));
-    const parade = matchaWikidata(platser, await hämtaWikidataNära(bbox), lankade);
+    const parade = matchaWikidata(platser, await hämtaWikidataNära(rutor), lankade);
     for (const k of platser) if (parade.has(k.nyckel)) k.wikidata = parade.get(k.nyckel)!;
     const kandidater = platser.filter(harKalla);
     console.log(`Skyltbilder: ${parade.size} platser parade med Wikidata på namn och läge.`);
     const mat = kandidater.filter(k => k.grupp === 'mat');
     console.log(`Skyltbilder: ${kandidater.length} platser med sajt eller Wikidata (${mat.length} matställen).`);
-    if (!bbox && kandidater.length < SKYLTBILD_MIN_KANDIDATER) {
-        console.error(`❌ Skyltbilder: bara ${kandidater.length} kandidater - halvt svar från Overpass? Filen skrivs inte över.`);
-        process.exit(1);
-    }
 
     // ── Sajterna: titeln (länken) och, för matställen, loggan och fotot ──
     const delade = deladeVardar(kandidater);
@@ -395,8 +398,10 @@ async function main() {
             console.log(`  ${namn.get(nyckel) ?? '(namnlös)'}\t${vad}\t${p.sajt ? 'länk' : ''}`);
         }
     }
-    if (!bbox && alla.length < SKYLTBILD_MIN_POSTER) {
-        console.error(`❌ Skyltbilder: bara ${alla.length} poster - nätet nere? Filen skrivs inte över.`);
+    const tunna = bbox ? [] : tunnaOrter(SKYLTBILD_ORTER, poster, kandidater);
+    if (tunna.length) {
+        const vilka = tunna.map(t => `${t.namn} ${t.poster} (minst ${t.minPoster})`).join(', ');
+        console.error(`❌ Skyltbilder: för få poster i ${vilka} - halvt svar från Overpass eller nätet nere? Filen skrivs inte över.`);
         process.exit(1);
     }
     // --ut: skriv dit i stället, även för en ruta (lokal förhandsvisning).
