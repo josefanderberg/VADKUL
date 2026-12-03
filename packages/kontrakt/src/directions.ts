@@ -7,8 +7,13 @@
  * webben (shim apps/web/src/utils/directions.ts), EventKort och SkyltRuta i
  * appen. Länken är en vanlig https-länk, så den fungerar likadant överallt:
  *
- *  - Apple (iPhone, iPad, Mac): maps.apple.com öppnar Apple Kartor med
+ *  - Apple (iPhone, iPad): maps.apple.com öppnar Apple Kartor med
  *    vägbeskrivning dit (universell länk, ingen app-specifik schema-URL).
+ *  - Mac-datorn (#336): Apple Kartors platskort, nålen med platsens namn.
+ *    Datorn har ingen GPS, så en vägbeskrivning utan startpunkt visar Apple
+ *    Kartors gissning ur internetuppkopplingen (Josef i Växjö fick Malmö)
+ *    tills man väljer var man är. Platskortet visar rätt ställe direkt och
+ *    har vägbeskrivningen ett klick bort.
  *  - Övriga (Android, Windows, Linux): Google Maps dir-API:t öppnar Google
  *    Maps-appen när den finns, annars Google Maps i webbläsaren.
  *
@@ -38,6 +43,8 @@ export interface DirectionsTarget {
     approxGeo?: boolean;
     /** Firestore-dokumentets kvalitetsmärkning (appen läser den direkt). */
     geoPrecision?: string | null;
+    /** Platsens namn på nålen när Mac-datorn får platskortet (#336). */
+    name?: string | null;
 }
 
 function validCoord(lat: unknown, lng: unknown): lat is number {
@@ -67,6 +74,48 @@ export function directionsUrl(target: { lat: number; lng: number }, provider: Di
     const dest = `${coord(target.lat)},${coord(target.lng)}`;
     if (provider === 'apple') return `https://maps.apple.com/?daddr=${dest}`;
     return `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
+}
+
+/** Längre namn kortas, så länken håller sig kort. */
+const PLACE_NAME_MAX = 80;
+
+/**
+ * Apple Kartors platskort (#336): nålen på koordinaten med namnet i kortet.
+ * Apples "unified Maps URLs" (macOS 15.4+, iOS 18.4+):
+ * /place?coordinate=lat,lng&name=... Utan namn står bara nålen där.
+ */
+export function applePlaceUrl(target: { lat: number; lng: number }, name?: string | null): string {
+    const url = `https://maps.apple.com/place?coordinate=${coord(target.lat)},${coord(target.lng)}`;
+    const namn = (name ?? '').replace(/\s+/g, ' ').trim().slice(0, PLACE_NAME_MAX).trim();
+    return namn ? `${url}&name=${encodeURIComponent(namn)}` : url;
+}
+
+/**
+ * En Mac-dator, inte en telefon eller platta? User agent säger Mac och
+ * skärmen saknar pekpunkter. iPadOS Safari utger sig för att vara en Mac
+ * men har pekpunkter (navigator.maxTouchPoints 5), en Mac har 0.
+ */
+export function isMacComputer(userAgent: string | null | undefined, maxTouchPoints: number | null | undefined): boolean {
+    const ua = userAgent ?? '';
+    // iPhone-agenten innehåller "like Mac OS X", så telefonerna sållas först.
+    if (/iPhone|iPad|iPod|Android/i.test(ua)) return false;
+    if (!/Macintosh|Mac OS X/i.test(ua)) return false;
+    return !(typeof maxTouchPoints === 'number' && maxTouchPoints > 1);
+}
+
+/**
+ * Webbens länk för just den här webbläsaren: Mac-datorn får Apple Kartors
+ * platskort (#336), iPhone och iPad vägbeskrivningen i Apple Kartor, övriga
+ * vägbeskrivningen i Google Maps. Förutsätter hasExactPosition.
+ */
+export function browserDirectionsUrl(
+    target: { lat: number; lng: number; name?: string | null },
+    userAgent: string | null | undefined,
+    maxTouchPoints: number | null | undefined,
+): string {
+    const provider = directionsProviderForUserAgent(userAgent);
+    if (provider === 'apple' && isMacComputer(userAgent, maxTouchPoints)) return applePlaceUrl(target, target.name);
+    return directionsUrl(target, provider);
 }
 
 /**

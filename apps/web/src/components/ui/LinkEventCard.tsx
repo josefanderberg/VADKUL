@@ -675,6 +675,7 @@ export default function LinkEventCard({ linkEvent, isAdmin = false, distance, on
                     {hasExactPosition(linkEvent) ? (
                         <DirectionsLink
                             target={linkEvent}
+                            name={linkEvent.locationName || linkEvent.title}
                             className="flex items-center gap-1.5 shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 leading-none text-primary hover:bg-sky-100 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-sky-950/70 transition-colors active:scale-[0.97]"
                         >
                             <Navigation size={12} className="shrink-0" />
