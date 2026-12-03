@@ -12,10 +12,13 @@
  */
 import * as maplibregl from 'maplibre-gl';
 import {
-    POI_SIGN_HIT, POI_SIGN_LAYER_IDS, pickPoiSignHit, poiSignInfo,
-    SKYLTBILD_DATA_PATH, skyltPostFor, type PoiSignInfo, type SkyltBild, type SkyltPost,
+    osmFranSkyltId, POI_SIGN_HIT, POI_SIGN_LAYER_IDS, pickPoiSignHit, poiSignInfo,
+    SKYLT_ANMALAN_COLLECTION, SKYLT_ANMALAN_ORSAKER, SKYLT_ANMALAN_TEXT_MAX, skyltAnmalanDoc,
+    SKYLTBILD_DATA_PATH, skyltPostFor, skyltPostMedUndantag, skyltUndantagFor,
+    type PoiSignInfo, type SkyltAnmalanOrsak, type SkyltBild, type SkyltPost,
 } from '@/utils/mapPoiSigns';
 import { directionsHref } from '@/utils/directions';
+import { skyltUndantagNu } from './v2MapPoiSignUndantag';
 
 export interface PoiSignPopup {
     /** Ett tryck på kartan som inte tog en eventbricka. true = en skylt träffades. */
@@ -139,6 +142,145 @@ function hemsidaknapp(sajt: string): HTMLAnchorElement {
     return link;
 }
 
+// ── Fel på skylten? (#339) ──────────────────────────────────────────────────
+// Josef 3/12: "kanske att vi ska ha en knapp för att anmäla. om något ser fel
+// ut?" Anmälan går till Firestore (formen låst i kontraktet och reglerna),
+// Josef väljer åtgärd och den hamnar i undantagslistan. En skylt anmäls en
+// gång per besök. Går skrivningen inte erbjuds mejlet i stället.
+const anmälda = new Set<string>();
+
+function stoppaKartan(el: HTMLElement) {
+    // Klick och tangenter i formuläret är formulärets, inte kartans.
+    for (const typ of ['click', 'dblclick', 'keydown'] as const) el.addEventListener(typ, e => e.stopPropagation());
+}
+
+async function skickaAnmälan(doc: NonNullable<ReturnType<typeof skyltAnmalanDoc>>): Promise<void> {
+    const [{ addDoc, collection, serverTimestamp }, { auth, db }] = await Promise.all([
+        import('firebase/firestore'),
+        import('@/lib/firebase'),
+    ]);
+    const uid = auth.currentUser?.uid;
+    await addDoc(collection(db, SKYLT_ANMALAN_COLLECTION), {
+        ...doc,
+        ...(uid ? { uid } : {}),
+        createdAt: serverTimestamp(),
+    });
+}
+
+function anmälanMejl(info: PoiSignInfo, featureId: unknown, orsak: string, text: string): string {
+    const ämne = `Fel på skylten: ${info.name ?? info.type}`;
+    const brödtext = `${orsak}${text ? `: ${text}` : ''}\n\n(skylt ${String(featureId)})`;
+    return `mailto:hej@vadkul.se?subject=${encodeURIComponent(ämne)}&body=${encodeURIComponent(brödtext)}`;
+}
+
+function felPåSkylten(hit: Hit): HTMLElement {
+    const block = document.createElement('div');
+    block.className = 'mt-1.5';
+    stoppaKartan(block);
+    const nyckel = String(hit.featureId);
+    const tack = () => {
+        block.replaceChildren();
+        const rad = document.createElement('div');
+        rad.className = 'text-[11px] font-bold text-emerald-700';
+        rad.textContent = 'Tack! Vi tittar på det.';
+        block.appendChild(rad);
+    };
+    if (anmälda.has(nyckel)) {
+        tack();
+        return block;
+    }
+    const öppna = document.createElement('button');
+    öppna.type = 'button';
+    öppna.className = 'text-[10px] font-bold text-slate-400 underline-offset-2 hover:text-slate-600 hover:underline';
+    öppna.textContent = 'Fel på skylten?';
+    öppna.addEventListener('click', () => formulär());
+    block.appendChild(öppna);
+
+    function formulär() {
+        block.replaceChildren();
+        let vald: SkyltAnmalanOrsak | null = null;
+        const rubrik = document.createElement('div');
+        rubrik.className = 'mb-1 text-[11px] font-bold text-slate-700';
+        rubrik.textContent = 'Vad är fel?';
+        block.appendChild(rubrik);
+        const val = document.createElement('div');
+        val.className = 'flex flex-wrap justify-center gap-1';
+        block.appendChild(val);
+        const chips: HTMLButtonElement[] = [];
+        const PÅ = 'border-sky-300 bg-sky-50 text-[#006AA7]';
+        const AV = 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50';
+        for (const [orsak, text] of Object.entries(SKYLT_ANMALAN_ORSAKER) as [SkyltAnmalanOrsak, string][]) {
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.textContent = text;
+            chip.setAttribute('aria-pressed', 'false');
+            chip.className = `rounded-full border px-2 py-0.5 text-[10px] font-bold ${AV}`;
+            chip.addEventListener('click', () => {
+                vald = orsak;
+                for (const c of chips) {
+                    const på = c === chip;
+                    c.setAttribute('aria-pressed', String(på));
+                    c.className = `rounded-full border px-2 py-0.5 text-[10px] font-bold ${på ? PÅ : AV}`;
+                }
+                skicka.disabled = false;
+            });
+            chips.push(chip);
+            val.appendChild(chip);
+        }
+        const fält = document.createElement('textarea');
+        fält.rows = 2;
+        fält.maxLength = SKYLT_ANMALAN_TEXT_MAX;
+        fält.placeholder = 'Berätta gärna mer (valfritt)';
+        fält.setAttribute('aria-label', 'Vad är fel? Valfri text');
+        fält.className = 'mt-1.5 w-full resize-none rounded-md border border-slate-200 p-1.5 text-[11px] text-slate-800 focus:border-sky-300 focus:outline-none';
+        block.appendChild(fält);
+        const rad = document.createElement('div');
+        rad.className = 'mt-1 flex items-center justify-center gap-2';
+        block.appendChild(rad);
+        const avbryt = document.createElement('button');
+        avbryt.type = 'button';
+        avbryt.className = 'text-[10px] font-bold text-slate-400 hover:text-slate-600';
+        avbryt.textContent = 'Avbryt';
+        avbryt.addEventListener('click', () => {
+            block.replaceChildren(öppna);
+        });
+        const skicka = document.createElement('button');
+        skicka.type = 'button';
+        skicka.disabled = true;
+        skicka.className = 'rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-[#006AA7] hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-40';
+        skicka.textContent = 'Skicka';
+        rad.append(avbryt, skicka);
+        const fel = document.createElement('div');
+        fel.className = 'mt-1 text-[10px] text-rose-700';
+        skicka.addEventListener('click', () => {
+            const doc = skyltAnmalanDoc({
+                featureId: hit.featureId, orsak: vald, typ: hit.info.type, namn: hit.info.name,
+                lat: hit.lngLat[1], lng: hit.lngLat[0], text: fält.value,
+            });
+            if (!doc) return;
+            skicka.disabled = true;
+            skicka.textContent = 'Skickar';
+            skickaAnmälan(doc).then(() => {
+                anmälda.add(nyckel);
+                tack();
+            }, () => {
+                skicka.disabled = false;
+                skicka.textContent = 'Skicka';
+                fel.replaceChildren();
+                fel.appendChild(document.createTextNode('Det gick inte att skicka. '));
+                const mejl = document.createElement('a');
+                mejl.href = anmälanMejl(hit.info, hit.featureId, SKYLT_ANMALAN_ORSAKER[doc.orsak], doc.text ?? '');
+                mejl.className = 'underline';
+                mejl.textContent = 'Mejla oss i stället';
+                fel.appendChild(mejl);
+                if (!fel.isConnected) block.appendChild(fel);
+            });
+        });
+        fält.focus({ preventScroll: true });
+    }
+    return block;
+}
+
 function findSign(map: maplibregl.Map, point: { x: number; y: number }): Hit | null {
     const layers = POI_SIGN_LAYER_IDS.filter(id => map.getLayer(id));
     if (layers.length === 0) return null;
@@ -215,10 +357,17 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
     };
     return {
         handleClick(point) {
-            const hit = findSign(map, point);
+            const träff = findSign(map, point);
             close();
-            if (!hit) return false;
+            if (!träff) return false;
+            // Undantagen (#339): ett nytt namn gäller kortet också. En dold
+            // skylt ritas inte och kan därför inte träffas.
+            const undantag = skyltUndantagFor(skyltUndantagNu(), träff.featureId);
+            if (undantag?.dold) return false;
+            const hit: Hit = undantag?.namn ? { ...träff, info: { ...träff.info, name: undantag.namn } } : träff;
             const { el, knappar } = content(hit.info, hit.lngLat);
+            // Fel på skylten? bara när id:t pekar ut OSM-objektet.
+            if (osmFranSkyltId(hit.featureId)) el.appendChild(felPåSkylten(hit));
             const öppen = new maplibregl.Popup({
                 closeButton: false,
                 // Vi stänger själva: nästa kartklick går genom handleClick.
@@ -234,7 +383,7 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
             popup = öppen;
             if (hit.featureId != null) {
                 void laddaSkyltbilder().then(fil => {
-                    const post = skyltPostFor(fil, hit.featureId);
+                    const post = skyltPostMedUndantag(skyltPostFor(fil, hit.featureId), undantag);
                     // Kortet kan ha stängts eller bytts medan filen laddade.
                     if (!post || popup !== öppen) return;
                     const bilder = galleri(post);

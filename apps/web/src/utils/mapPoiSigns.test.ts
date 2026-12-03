@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type * as maplibregl from 'maplibre-gl';
-import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
+import {
+    createExpression, featureFilter, latest, validateStyleMin, type StylePropertySpecification,
+} from '@maplibre/maplibre-gl-style-spec';
 import {
     addPoiSigns, BAD_SIGN_LAYER_ID, BAD_SIGN_MIN_ZOOM, BAD_SIGN_SOURCE_ID, POI_SIGN_DEEP_CLOSE_MIN_ZOOM, POI_SIGN_DEEP_MIN_ZOOM, POI_SIGN_DEEP_NAME_ZOOM, POI_SIGN_DEEP_NEAR_MIN_ZOOM, POI_SIGN_LAYER_ID, POI_SIGN_MIN_ZOOM,
     POI_SIGN_NAME_ZOOM, POI_SIGNS,
     POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_CLOSE_MIN_ZOOM, POI_SIGN_HIT, POI_SIGN_LABELS, POI_SIGN_LAYER_IDS, POI_SIGN_NEAR_KEYS, POI_SIGN_NEAR_LAYER_ID, POI_SIGN_NEAR_MIN_ZOOM, pickPoiSignHit, poiSignInfo, poiSignKeyForKind,
     poiSignImageId, poiSignKeyFromImageId, type PoiSignKey,
+    lasSkyltUndantag, poiSignUndantagUttryck,
 } from './mapPoiSigns';
 import { DEEP_POI_KINDS, DEEP_SOURCE_ID, deepLayersFor } from './deepTiles';
 import { addZoomedOutLandcover } from './mapLandcover';
@@ -352,5 +355,66 @@ describe('badplatserna ur badplatsfilen', () => {
         const ids = medFil(false).layers.map(l => l.id);
         expect(ids.indexOf(BAD_SIGN_LAYER_ID)).toBe(ids.indexOf(POI_SIGN_LAYER_ID) + 1);
         expect(ids.indexOf(BAD_SIGN_LAYER_ID)).toBeLessThan(ids.indexOf('place_hamlet'));
+    });
+});
+
+// #339, Josef 3/12: "så kanske vi kan göra undantag, med att ta bort eller
+// ändra namn på något som inte stämmer?" Undantagen läggs på lagren efter
+// att stilen byggts (components/v2/v2MapPoiSignUndantag).
+describe('skyltlagren med undantag (#339)', () => {
+    const DOLD = 17594472969803; // node 2286925387, Pizza Lovers på gamla adressen
+    const OMDÖPT = 35184475564014; // way, Bambu kök
+    const lista = lasSkyltUndantag({ undantag: { [DOLD]: { dold: true }, [OMDÖPT]: { namn: 'Nytt namn' } } });
+    const medUndantag = (s: maplibregl.StyleSpecification, gånger = 1) => {
+        for (const l of s.layers) {
+            if (!(POI_SIGN_LAYER_IDS as readonly string[]).includes(l.id)) continue;
+            const sym = l as maplibregl.SymbolLayerSpecification;
+            for (let i = 0; i < gånger; i++) {
+                const ut = poiSignUndantagUttryck({ filter: sym.filter, textField: sym.layout?.['text-field'] }, lista);
+                sym.filter = ut.filter as maplibregl.FilterSpecification;
+                sym.layout = { ...sym.layout, 'text-field': ut.textField as maplibregl.DataDrivenPropertyValueSpecification<string> };
+            }
+        }
+        return s;
+    };
+    const restaurang = (id: number, name?: string) =>
+        ({ type: 1 as const, id, properties: { kind: 'restaurant', ...(name ? { name } : {}) } });
+
+    it('ger en giltig stil, med badfilen, de djupare kaklen och två gånger på samma stil', () => {
+        const s = voyagerLike();
+        addPoiSigns(s, 'https://vadkul.se');
+        expect(validateStyleMin(medUndantag(s))).toEqual([]);
+        const djup = voyagerLike();
+        djup.layers.splice(1, 0, { id: 'landuse', type: 'fill', source: 'protomaps', 'source-layer': 'landuse' });
+        addZoomedOutLandcover(djup);
+        addPoiSigns(djup, 'https://vadkul.se');
+        expect(validateStyleMin(medUndantag(djup, 2))).toEqual([]);
+    });
+
+    it('den dolda skylten filtreras bort, de andra står kvar', () => {
+        const s = medUndantag(färdig());
+        const close = s.layers.find(l => l.id === POI_SIGN_CLOSE_LAYER_ID) as maplibregl.SymbolLayerSpecification;
+        const f = featureFilter(close.filter, 'layers[0].filter');
+        expect(f.filter({ zoom: 17 }, restaurang(DOLD, 'Pizza Lovers'))).toBe(false);
+        expect(f.filter({ zoom: 17 }, restaurang(OMDÖPT, 'Bambu kök'))).toBe(true);
+        // En skylt utan id (äldre kakel) står kvar.
+        expect(f.filter({ zoom: 17 }, { type: 1, properties: { kind: 'restaurant' } })).toBe(true);
+    });
+
+    it('den omdöpta skylten bär det nya namnet, andra sitt eget', () => {
+        const s = medUndantag(färdig(), 2);
+        const close = s.layers.find(l => l.id === POI_SIGN_CLOSE_LAYER_ID) as maplibregl.SymbolLayerSpecification;
+        // Med text-fältets egen spec, som MapLibre tolkar det (formatted-text).
+        const text = createExpression(close.layout?.['text-field'], 'layers[0].layout.text-field',
+            latest.layout_symbol['text-field'] as unknown as StylePropertySpecification);
+        expect(text.result).toBe('success');
+        if (text.result !== 'success') return;
+        const visar = (f: ReturnType<typeof restaurang>) => String(text.value.evaluate({ zoom: 17 }, f));
+        expect(visar(restaurang(OMDÖPT, 'Bambu kök'))).toBe('Nytt namn');
+        expect(visar(restaurang(OMDÖPT))).toBe('Nytt namn');
+        expect(visar(restaurang(1 * 2 ** 44 + 5, 'Annan krog'))).toBe('Annan krog');
+        // En namnlös skylt behåller sin typtext (felet med match-uttrycket 3/12).
+        expect(visar(restaurang(1 * 2 ** 44 + 6))).toBe(POI_SIGN_LABELS.restaurang);
+        expect(visar({ type: 1, properties: { kind: 'restaurant' } } as unknown as ReturnType<typeof restaurang>)).toBe(POI_SIGN_LABELS.restaurang);
     });
 });

@@ -44,6 +44,7 @@ import { useHotToday } from '../../hooks/useHotToday';
 import { hotGlitterTargets } from '../../utils/hotToday';
 import { attachPoiSignImages } from './v2MapPoiSignImages';
 import { createPoiSignPopup, type PoiSignPopup } from './v2MapPoiSignPopup';
+import { attachPoiSignUndantag } from './v2MapPoiSignUndantag';
 import {
     createSourceHealer, createTileRetrier, isFeatureIndexError, isRetryableTileFetch, type TileXYZ,
 } from './v2MapEngineHeal';
@@ -840,14 +841,17 @@ export default function V2Map({
     // Platsskyltarnas bilder (#216) ritas när stilen ber om dem.
     // Ett tryck på en skylt visar vad den är och platsens namn (#225);
     // kartans klick-lyssnare anropar rutan via refen.
+    // Undantagen (#339): dolda och omdöpta skyltar ur public/skylt-undantag.json.
     const poiSignPopupRef = useRef<PoiSignPopup | null>(null);
     useEffect(() => {
         if (!mapInstance) return;
         const detach = attachPoiSignImages(mapInstance);
+        const detachUndantag = attachPoiSignUndantag(mapInstance);
         const popup = createPoiSignPopup(mapInstance);
         poiSignPopupRef.current = popup;
         return () => {
             detach();
+            detachUndantag();
             popup.remove();
             poiSignPopupRef.current = null;
         };

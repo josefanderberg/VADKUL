@@ -47,11 +47,24 @@ export {
     poiSignKeyFromImageId,
     SKYLTBILD_DATA_PATH,
     skyltPostFor,
+    // Fel på skylten? och undantagen (#339).
+    lasSkyltUndantag,
+    osmFranSkyltId,
+    poiSignUndantagUttryck,
+    SKYLT_ANMALAN_COLLECTION,
+    SKYLT_ANMALAN_ORSAKER,
+    SKYLT_ANMALAN_TEXT_MAX,
+    SKYLT_UNDANTAG_PATH,
+    skyltAnmalanDoc,
+    skyltPostMedUndantag,
+    skyltUndantagFor,
     type PoiSign,
     type PoiSignInfo,
     type PoiSignKey,
+    type SkyltAnmalanOrsak,
     type SkyltBild,
     type SkyltPost,
+    type SkyltUndantagLista,
 } from '@vadkul/kontrakt';
 
 /**

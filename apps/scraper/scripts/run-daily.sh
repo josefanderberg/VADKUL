@@ -557,6 +557,11 @@ if [ "$JOB_NAME" = "nightly" ]; then
     if [ -f "$SKYLTBILD_FIL" ]; then
         git -C "$REPO_ROOT" add apps/web/public/skyltbilder.json >> "$LOG_FILE" 2>&1
     fi
+    # Skyltundantagen (#339): skrivs av npm run skyltanmalningar -- undantag,
+    # pushas härifrån när det kördes på minin.
+    if [ -f "$REPO_ROOT/apps/web/public/skylt-undantag.json" ]; then
+        git -C "$REPO_ROOT" add apps/web/public/skylt-undantag.json >> "$LOG_FILE" 2>&1
+    fi
     if git -C "$REPO_ROOT" diff --cached --quiet; then
         echo "Inget nytt att committa (datafilerna oförändrade)." >> "$LOG_FILE"
     else

@@ -276,6 +276,30 @@ service cloud.firestore {
         allow read, update, delete: if isAdmin();
     }
 
+    // 6a. FEL PÅ SKYLTEN? (#339) - anmälan ur kartans skyltkort. Formen är
+    // kontraktets skyltAnmalanDoc (packages/kontrakt/src/skyltUndantag.ts):
+    // samma fält, gränser och orsaker. Inloggning krävs inte (skyltkortet
+    // har ingen), men uid måste vara ens eget när det skickas med.
+    // Bara admin läser och stänger dem (npm run skyltanmalningar).
+    match /skyltAnmalningar/{docId} {
+        function d() { return request.resource.data; }
+        allow create: if d().keys().hasOnly([
+              'skyltId', 'orsak', 'typ', 'namn', 'lat', 'lng', 'text', 'uid', 'status', 'createdAt'
+          ])
+          && d().keys().hasAll(['skyltId', 'orsak', 'typ', 'namn', 'lat', 'lng', 'status', 'createdAt'])
+          && d().skyltId is string && d().skyltId.matches('^[0-9]{14,16}$')
+          && d().orsak in ['bild', 'namn', 'plats', 'sajt', 'finnsInte', 'annat']
+          && d().typ is string && d().typ.size() >= 1 && d().typ.size() <= 40
+          && (d().namn == null || (d().namn is string && d().namn.size() <= 80))
+          && d().lat is number && d().lat >= -90 && d().lat <= 90
+          && d().lng is number && d().lng >= -180 && d().lng <= 180
+          && (!d().keys().hasAny(['text']) || (d().text is string && d().text.size() <= 300))
+          && (!d().keys().hasAny(['uid']) || (isAuthenticated() && d().uid == request.auth.uid))
+          && d().status == 'ny'
+          && d().createdAt == request.time;
+        allow read, update, delete: if isAdmin();
+    }
+
     // 6b. WAITLIST ("ställ dig i kö" för funktioner som inte byggts än)
     // Anonym create tillåts (man kan stå i kö utan konto), men shape-begränsad.
     match /waitlist/{docId} {

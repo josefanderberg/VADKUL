@@ -1,0 +1,4 @@
+{
+  "om": "Undantag för kartans skyltar (#339), nycklade på kaklens feature-id (osmSkyltId). Per skylt: dold (ritas inte), namn (skylten och kortet visar det), utanBilder och utanSajt (kortet visar inga bilder eller ingen Hemsida-länk). Skriv med npm run skyltanmalningar -- undantag i apps/scraper. Läses av webben (v2MapPoiSignUndantag) och appen, går ut med nästa deploy.",
+  "undantag": {}
+}
