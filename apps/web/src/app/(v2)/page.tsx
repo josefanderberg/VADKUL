@@ -4046,9 +4046,9 @@ export default function HomePage() {
         dayOffset,
         !mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0,
     );
-    // VÄDRET ÖVER KARTAN (#308): dygnssvepet vid dagbyte (plattans väderrad,
-    // molnen, nederbörden och solen följer timme för timme; klockan RIVEN #317)
-    // och sedan dagchipets eget väder. (Testknappen som stegade symbolerna
+    // VÄDRET ÖVER KARTAN (#308): dygnssvepet vid dagbyte (molnen, nederbörden
+    // och solen följer timme för timme; klockan RIVEN #317) och sedan dagchipets
+    // eget väder. Plattans väder sveper inte med (#344) - det hoppar direkt. (Testknappen som stegade symbolerna
     // i dev är RIVEN 3/12 när vädret kom ut i apparna - bygg inte tillbaka.)
     const sweptWeather = useWeatherSweep(plattaWeather, dayOffset);
     const mapWeatherSymbol = sweptWeather.symbol;
@@ -5234,19 +5234,18 @@ export default function HomePage() {
 {!uiHidden && (
     <div className="fixed right-0 top-6 z-[1090] flex flex-col items-center gap-1.5 pointer-events-none transition-[left] duration-300" style={{ left: chromeLeft }}>
         {/* Plattans rad: samma kolumn som hörnknapparna (px-4 + max-w-[1400px])
-            i ett tredelat grid. Sidokolumnerna delar luften lika (plattan står
-            mitt på skärmen) men blir aldrig smalare än knappen i sitt hörn +
-            8 px luft: vänster 52 = profilen 44 + 8, höger = SÖKPILLENS
-            uppmätta bredd + 8 (#310, `searchPillW` - pillen med "Sök" är
-            bredare än 44px-cirkeln den ersatte). Är pillen
-            bredare än luften räcker till knuffas plattan lite åt vänster.
-            Ett långt stadsnamn knuffar plattan i sidled i stället för in
-            under knappen (som iOS-titlar); först när hela mitten är full
-            kapas namnet med …. */}
+            i ett tredelat grid. PLATTAN STÅR ALLTID MITT PÅ SKÄRMEN (#344,
+            Josef 3/12: "nu när det står sök jämte den filter ikonen. Då är
+            inte stadsknappen där uppe i mitten av kartan centrerad i mitten
+            längre"): båda sidokolumnerna har SAMMA golv, den bredaste av
+            profilen 44 + 8 och SÖKPILLENS uppmätta bredd + 8 (`searchPillW`,
+            #310). Förut hade varje sida sitt eget golv, och den breda pillen
+            knuffade plattan åt vänster. Räcker luften inte kapas stadsnamnet
+            (och i sista hand dagen) med … i stället. */}
         <div className="w-full px-4">
         <div
-            className="max-w-[1400px] mx-auto grid grid-cols-[minmax(52px,1fr)_minmax(0,auto)_minmax(var(--sok-pill-w,52px),1fr)]"
-            style={{ '--sok-pill-w': `${searchPillW + 8}px` } as CSSProperties}
+            className="max-w-[1400px] mx-auto grid grid-cols-[minmax(var(--platta-sida,52px),1fr)_minmax(0,auto)_minmax(var(--platta-sida,52px),1fr)]"
+            style={{ '--platta-sida': `${Math.max(52, searchPillW + 8)}px` } as CSSProperties}
         >
         <div className="col-start-2 min-w-0 relative flex flex-col items-center">
         <a
@@ -5304,38 +5303,40 @@ export default function HomePage() {
                         {liveCityName ?? 'Sverige'}
                     </span>
                 </span>
-                {/* px-7 med veckomärket: det sitter absolut efter dagen, så
-                    chipet ger det plats på båda sidor - dagen står kvar mitt
-                    över vädret och märket sticker aldrig ut över plattan. */}
-                <span className={`relative w-full flex flex-col items-center justify-center gap-1 rounded-b-2xl bg-white/10 ${plattaWeeksAhead ? 'px-7' : 'px-3'} pt-1.5 pb-1.5`}>
+                {/* DAGEN OCH VÄDRET PÅ EN RAD (#344, Josef 3/12: "dag och
+                    tempratur är på samma rad igen. så tempratur behöver inte
+                    vara så stor") - ersätter #317:s två rader med vädret i
+                    text-lg. Raden: dagen, "1v+" upphöjt efter dagen (#311) och
+                    vädret. Blir raden för lång kapas dagen, aldrig märket
+                    eller vädret (leading-tight så Å/Ä/Ö-prickarna inte
+                    klipps av truncate). */}
+                <span className="relative w-full flex items-center justify-center rounded-b-2xl bg-white/10 px-3 py-1">
                     {dayFlashNonce > 0 && (
                         <span key={`ring-${dayFlashNonce}`} aria-hidden className="day-flash-ring absolute inset-0 rounded-b-2xl pointer-events-none" />
                     )}
                     <span
                         key={`day-${dayFlashNonce}`}
-                        className={`relative block whitespace-nowrap text-[11px] font-black uppercase tracking-wider text-white/90 leading-none${dayFlashNonce > 0 ? ' day-flash-text' : ''}`}
+                        className={`relative min-w-0 truncate text-[11px] font-black uppercase tracking-wider text-white/90 leading-tight${dayFlashNonce > 0 ? ' day-flash-text' : ''}`}
                     >
                         {plattaDayLabel}
-                        {/* "1v+" upphöjt efter dagen, som i dagväljaren (#311). */}
-                        {plattaWeeksAhead && <WeeksAheadBadge dayOffset={dayOffset} active={false} />}
                     </span>
-                    {/* VÄDRET PÅ EGEN RAD UNDER DAGEN, STÖRRE (#317, Josef 1/12:
-                        "ha temperaturen under dagen. alltså så man ser den lite
-                        större och tydligare") - satt förut efter dagen i samma
-                        lilla versalrad. Vid dagbyte tickar svepet (#308) fram
-                        här timme för timme; den digitala klockan under plattan
-                        är RIVEN samma dag ("vi behöver inte visa den klockan").
-                        Raden behåller sin plats medan en ny ort laddas (#221):
-                        förra ortens värde nedtonat, eller en osynlig utfyllnad
-                        före första svaret - annars hoppar plattan i höjd. */}
+                    {plattaWeeksAhead && <WeeksAheadBadge dayOffset={dayOffset} active={false} inline />}
+                    {/* Vädret är chipets EGET för dagen, även vid dagbyte (#344,
+                        Josef 3/12: "tempen och den väderikonen kan ju bara
+                        direkt hoppa till dagen efter, så rör det sig inte så
+                        mycket där uppe") - dygnssvepet (#308) spelas bara över
+                        kartan. Vädret behåller sin plats medan en ny ort laddas
+                        (#221): förra ortens värde nedtonat, eller en osynlig
+                        utfyllnad före första svaret - annars hoppar dagen i
+                        sidled. */}
                     {plattaWeather && (
                         <span
                             title={plattaWeather.state === 'fresh' ? `${plattaWeather.text}, ${plattaWeather.temp} - väder från SMHI` : undefined}
                             aria-hidden={plattaWeather.state === 'fresh' ? undefined : true}
-                            className={`flex items-center gap-1 whitespace-nowrap text-lg font-black text-white leading-none transition-opacity duration-300 ${plattaWeather.state === 'pending' ? 'opacity-0' : plattaWeather.state === 'stale' ? 'opacity-50' : ''}`}
+                            className={`ml-1.5 shrink-0 flex items-center gap-1 whitespace-nowrap text-xs font-black text-white leading-none transition-opacity duration-300 ${plattaWeather.state === 'pending' ? 'opacity-0' : plattaWeather.state === 'stale' ? 'opacity-50' : ''}`}
                         >
-                            <span aria-hidden>{sweptWeather.emoji ?? plattaWeather.emoji}</span>
-                            <span className="tabular-nums">{sweptWeather.temp ?? plattaWeather.temp}</span>
+                            <span aria-hidden>{plattaWeather.emoji}</span>
+                            <span className="tabular-nums">{plattaWeather.temp}</span>
                         </span>
                     )}
                 </span>

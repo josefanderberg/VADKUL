@@ -8,14 +8,17 @@
  * före fram till kl 12 (idag: fram till nu) - ett helt dygn, natten med
  * (kontraktets weatherSweepSteps, Josef 1/12: "jag vill att det ändras 12:00
  * till 12:00 nästa dag"). Ett helt dygn tar ~2,2 s, ett kortare svep mindre. Under
- * tiden följer plattans symbol och temperatur, molnen, nederbörden och solen
- * med. Den digitala klockan som tickade under plattan är RIVEN (#317, Josef
- * 1/12: "vi behöver inte visa den klockan") - bygg inte tillbaka den.
+ * tiden följer molnen, nederbörden och solen med. PLATTANS symbol och
+ * temperatur följer INTE med (#344, Josef 3/12: "tempen och den väderikonen
+ * kan ju bara direkt hoppa till dagen efter, så rör det sig inte så mycket där
+ * uppe") - plattan visar dagchipets eget väder direkt. Den digitala klockan
+ * som tickade under plattan är RIVEN (#317, Josef 1/12: "vi behöver inte visa
+ * den klockan") - bygg inte tillbaka den.
  * Första laddningen och ortsbyten spelar inget svep, bara dagbyten. Med
  * reducerad rörelse hoppar det direkt till slutet.
  */
 import { useEffect, useRef, useState } from 'react';
-import { formatTemp, weatherEmoji, type CityWeather, type WeatherStep } from '@/utils/smhiWeather';
+import type { CityWeather, WeatherStep } from '@/utils/smhiWeather';
 
 /** Hela svepet tar ungefär så här lång tid... */
 const SWEEP_TOTAL_MS = 2200;
@@ -24,13 +27,10 @@ const FRAME_MIN_MS = 80;
 const FRAME_MAX_MS = 230;
 
 export interface SweptWeather {
-    /** SMHI-symbolen som visas just nu (svepets ram, annars chipets). */
+    /** SMHI-symbolen över kartan just nu (svepets ram, annars chipets). */
     symbol: number | null;
     /** Tiden vädret gäller (sol/natt); null = okänd, då ingen sol. */
     timeMs: number | null;
-    /** Plattans emoji och temperatur medan svepet spelar, annars null. */
-    emoji: string | null;
-    temp: string | null;
 }
 
 export function useWeatherSweep(weather: CityWeather | null, dayOffset: number): SweptWeather {
@@ -62,18 +62,11 @@ export function useWeatherSweep(weather: CityWeather | null, dayOffset: number):
 
     if (play) {
         const f = play.frames[play.i];
-        return {
-            symbol: f.symbol,
-            timeMs: f.time,
-            emoji: weatherEmoji(f.symbol, f.time),
-            temp: formatTemp(f.temp),
-        };
+        return { symbol: f.symbol, timeMs: f.time };
     }
     const last = weather?.sweep?.at(-1);
     return {
         symbol: weather?.state === 'fresh' ? weather.symbol ?? null : null,
         timeMs: last?.time ?? null,
-        emoji: null,
-        temp: null,
     };
 }
