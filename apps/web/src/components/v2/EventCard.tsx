@@ -1631,6 +1631,14 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         mq.addEventListener('change', apply);
         return () => mq.removeEventListener('change', apply);
     }, []);
+    // GLIDER IN FRÅN VÄNSTER (#346, Josef 3/12: "när man har bredskärm och
+    // eventkortet dyker upp på vänster sida. kan det komma in ifrån vänster
+    // istället för nedifrån?"): panelen står i full höjd från första
+    // bildrutan (--sheet-h låses i renderingen) och glider in med
+    // .side-panel-in (globals.css). Stängs den inifrån kortet (closeCard,
+    // t.ex. sökarkets ✕) glider den ut samma väg - sideExiting byter till
+    // .side-panel-out tills avmarkeringen 260 ms senare.
+    const [sideExiting, setSideExiting] = useState(false);
     /**
      * live = mitt i en pågående gest (hjul/drag). Då skrivs höjden DIREKT till
      * DOM via --sheet-h i stället för via setState (Josef 31/8: "det känns
@@ -1643,9 +1651,10 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
      */
     const updateHeightVh = (vh: number, live = false) => {
         // Sidopanelen (xl): kortet står alltid högt — alla öppnings- och
-        // snäpphöjder klampas upp till panelhöjden; bara stängningen (≤8 vh,
-        // closeCard:s glid) släpps igenom. Panelen (event eller sökarket,
-        // 14/11) går alltid hela höjden.
+        // snäpphöjder klampas upp till panelhöjden. Panelen (event eller
+        // sökarket, 14/11) går alltid hela höjden; renderingen låser den
+        // dessutom där (#346), och closeCard glider ut åt vänster i stället
+        // för att skicka ≤8 vh hit.
         if (sideModeRef.current && vh > 8) {
             vh = Math.max(vh, SIDE_DOCKED_VH);
         }
@@ -2041,9 +2050,13 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     /** Stäng kortet helt: glid ner + avmarkera eventet. Delas av drag-ner-
      *  släppet och hjul-snäppet — samma glid, samma 260 ms. */
     const closeCard = () => {
-        updateHeightVh(2);
+        // Sidopanelen (#346) glider ut åt vänster, samma väg den kom in -
+        // höjden står kvar på panelhöjden i stället för att krympa nedåt.
+        if (sideModeRef.current) setSideExiting(true);
+        else updateHeightVh(2);
         if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
         dismissTimerRef.current = setTimeout(() => {
+            setSideExiting(false);
             onSelectEvent(null);
             // Sökarket stängs samma väg (drag ner/hjul) — no-op annars.
             onCloseSearchSheet?.();
@@ -2326,6 +2339,10 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         if (dismissTimerRef.current) {
             clearTimeout(dismissTimerRef.current);
             dismissTimerRef.current = null;
+            // Sidopanelen var på väg ut åt vänster (#346) - glid in igen,
+            // annars blir den stående utanför skärmen (out-animationen
+            // håller sitt slutläge).
+            setSideExiting(false);
         }
 
         const isPickNext = expectedNextIdRef.current === selectedEvent.id;
@@ -3920,6 +3937,10 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     // ml-auto knuffar ut gruppen i högerkanten på raden - i kolumnen hade den
     // högerställt knapparna mot den bredaste, så den släpps där.
     const navMlAuto = sideNav ? '' : ' ml-auto';
+    // Panelen OCH navkolumnen till höger om den glider in från vänster
+    // tillsammans (#346), och ut samma väg vid closeCard. Klassen sitter kvar
+    // medan panelen är öppen, så ett byte mellan event spelar inte om den.
+    const sideSlideClass = !sideNav ? '' : sideExiting ? ' side-panel-out' : ' side-panel-in';
 
     return (
         <>
@@ -3936,10 +3957,15 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
             arket når skärmens kanter. Navraden ovanför kortet bär i stället
             sin egen px-4 där, så Nästa och verktygen står kvar 16 px från
             kanten. Från sm är allt som förut. */}
-        <div className={`fixed bottom-0 left-0 right-0 z-[1250] flex flex-col ${sideNav ? 'items-start px-0' : 'items-center px-0 sm:px-4'} pointer-events-none`} style={{ minHeight: '100vh', justifyContent: 'flex-end' }}>
+        <div
+            className={`fixed bottom-0 left-0 right-0 z-[1250] flex flex-col ${sideNav ? 'items-start px-0' : 'items-center px-0 sm:px-4'} pointer-events-none`}
+            // --side-slide: glidsträckan för panelen och navkolumnen (#346) -
+            // panelens bredd + skuggan, så båda startar helt utanför skärmen.
+            style={{ minHeight: '100vh', justifyContent: 'flex-end', ['--side-slide' as string]: `${SIDE_PANEL_W + 80}px` }}
+        >
             <div
                 className={sideNav
-                    ? 'absolute bottom-4 flex flex-col items-start gap-2'
+                    ? `absolute bottom-4 flex flex-col items-start gap-2${sideSlideClass}`
                     : 'w-full max-w-4xl flex justify-between items-center mb-4 px-4 sm:px-0'}
                 // Panelen + 16 px luft.
                 style={sideNav ? { left: SIDE_PANEL_W + 16 } : undefined}
@@ -4188,7 +4214,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                 valt ELLER sökarket (filterknappen uppe till höger) är öppet. */}
             {selectedEvent || searchOnly ? (
             <div
-                className={`w-full ${sideNav ? '' : 'max-w-4xl'}`}
+                className={`w-full ${sideNav ? '' : 'max-w-4xl'}${sideSlideClass}`}
                 style={sideNav ? { maxWidth: SIDE_PANEL_W } : undefined}
             >
             {/* Dockad panel (18/10): raka hörn mot skärmkanterna och skuggan
@@ -4216,7 +4242,9 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                 style={{
                     // Höjden går via --sheet-h så scroll-nudge-animationen kan
                     // växa kortet från samma basvärde (botten förblir förankrad).
-                    ['--sheet-h' as string]: `${heightVhRef.current}vh`,
+                    // Sidopanelen står i full höjd från första bildrutan (#346)
+                    // - den glider in från vänster i stället för att växa upp.
+                    ['--sheet-h' as string]: `${sideNav ? SIDE_DOCKED_VH : heightVhRef.current}vh`,
                     height: 'var(--sheet-h)',
                     transform: `translateX(${exitX !== null ? exitX : dragX}px) rotate(${rotation}deg)`,
                     opacity: exitX !== null ? 0 : opacity,

@@ -930,6 +930,28 @@ body:has([data-start-screen]) [data-install-prompt] {
   animation: scroll-nudge 0.9s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
+/* SIDOPANELEN GLIDER IN FRÅN VÄNSTER (#346, Josef 3/12: "kan det komma in
+   ifrån vänster istället för nedifrån?"): på bred skärm (xl) dockar
+   eventkortet och sökarket till vänster i full höjd (EventCard sideNav).
+   Panelen och navkolumnen till höger om den glider in tillsammans;
+   --side-slide (sätts i EventCard) är panelens bredd + skuggan, så båda
+   startar helt utanför skärmen. Ut-glidningen (closeCard) är klar före
+   avmarkeringen 260 ms senare - därav forwards. */
+@keyframes side-panel-in {
+  from { transform: translateX(calc(-1 * var(--side-slide, 640px))); }
+  to   { transform: translateX(0); }
+}
+@keyframes side-panel-out {
+  from { transform: translateX(0); }
+  to   { transform: translateX(calc(-1 * var(--side-slide, 640px))); }
+}
+.side-panel-in { animation: side-panel-in 320ms cubic-bezier(0.32, 0.72, 0, 1); }
+.side-panel-out { animation: side-panel-out 240ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .side-panel-in,
+  .side-panel-out { animation: none; }
+}
+
 
 /* LISTAN ZOOMAR UT (8/10, EventCard ZoomRingDivider/FromTodayDivider): de
    vågräta strecken växer ut från mitten - vyn vidgas. (Nästa-knappens
