@@ -19,8 +19,6 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-// sharp kommer via apps/web (som arkivets bildskript, scripts/archive).
-import sharp from 'sharp';
 import {
     bildSort,
     deladeVardar,
@@ -184,7 +182,34 @@ async function bildFinns(bild: string, typOk: (ct: string | null) => boolean): P
  * Är loggan vit på genomskinlig botten? Laddar ner den (högst MAX_BILD_BYTES),
  * krymper till 64 px och mäter. false när den inte går att läsa (ico, trasig).
  */
+// sharp mäter loggornas pixlar. Den är INTE scraperns beroende (sharp i
+// scrapern är minerad mark, se utils/imageOptimize) utan laddas när skriptet
+// körs, från apps/web där den finns installerad. Namnet i en variabel, så
+// tsc inte letar efter modulen: CI installerar bara scrapern (typecheck-
+// felet 3/12). Saknas den mäts inga loggor och en vit logga får vit botten.
+type SharpBild = {
+    resize(w: number, h: number, o: { fit: 'inside' }): SharpBild;
+    ensureAlpha(): SharpBild;
+    raw(): SharpBild;
+    toBuffer(o: { resolveWithObject: true }): Promise<{ data: Buffer; info: { channels: number } }>;
+};
+type Sharp = (input: Buffer, opts?: { density?: number }) => SharpBild;
+let sharpLaddning: Promise<Sharp | null> | null = null;
+function laddaSharp(): Promise<Sharp | null> {
+    const modul = 'sharp';
+    sharpLaddning ??= import(modul).then(
+        (m: { default?: Sharp }) => (m.default ?? m) as Sharp,
+        () => {
+            console.warn('⚠️ Skyltbilder: sharp saknas (apps/web är inte installerad här) - loggornas färg mäts inte.');
+            return null;
+        },
+    );
+    return sharpLaddning;
+}
+
 async function loggaÄrLjus(bild: string): Promise<boolean> {
+    const sharp = await laddaSharp();
+    if (!sharp) return false;
     const ua = /(^|\.)wikimedia\.org$/.test(new URL(bild).hostname) ? WIKI_UA : UA;
     try {
         const res = await fetch(bild, { headers: { 'User-Agent': ua, Accept: 'image/*' }, redirect: 'follow', signal: AbortSignal.timeout(12_000) });
