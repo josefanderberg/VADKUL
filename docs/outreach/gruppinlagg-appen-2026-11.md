@@ -61,29 +61,49 @@ Gäller nästan alla grupper i listan över postade grupper.
 > iPhone: https://apps.apple.com/se/app/id6820135961
 > Android: https://play.google.com/store/apps/details?id=se.vadkul.app
 
-## Variant 2: första inlägget i en ny grupp
+## Variant 2: samma inlägg i alla nya grupper (ingen variabel)
 
-> Hej alla i [Stad]! Hur många gånger har man inte upptäckt något kul i
-> efterhand, en konsert, en loppis, en julmarknad, och tänkt "varför visste
-> jag inte det här igår?"
->
-> Jag byggde en gratis karta för precis det. Allt som händer i Sverige på ett
-> enda ställe: konserter, loppisar, barnaktiviteter, teater, föreläsningar,
-> marknader. I stället för att leta i tio grupper, kalendrar och hemsidor
-> öppnar du kartan och ser vad som händer nära dig, ikväll eller i helgen.
->
-> 📱 Den finns som app för både iPhone och Android, gratis.
-> 🗓️ Ny data hämtas in inför varje morgon, och du behöver inget konto för
-> att titta.
-> 🎪 Arrangerar du något själv, stort som smått, kan du lägga upp det gratis
-> så syns det på kartan direkt.
->
-> Just nu ligger [X] event i [Stad]-området där. Det är ett hobbyprojekt, så
-> saknas något är jag tacksam för tips. 💛
->
-> Vad är det bästa som händer i [Stad] den här månaden? 👇
+Skrivet 4/12 på Josefs begäran: ett inlägg som kan postas oförändrat i alla
+grupper, kreativt och säljande, så att kartan känns som en självklarhet.
+Ersätter Vätö/Nysättra-inlägget med ortnamnet i första raden.
 
-**Första kommentaren:** samma som i variant 1.
+- **Ingen variabel alls.** "Här i trakten" och "här i helgen" ersätter
+  ortnamnet; i en lokal grupp läser alla det som sin egen ort.
+- **Vädret som krok:** alla kollar vädret inför helgen, kartan blir samma vana.
+  Inlägget säljer en vana, inte en app.
+- **1500 nedladdningar** visar att andra redan använder den.
+- **Frågan på slutet** ger kommentarer, och kommentarer sprider inlägget.
+- **Spamrisken:** exakt samma text med länkar i många grupper är det som brukar
+  ge spamflagg eller begränsad räckvidd för sidan. Därför ligger länkarna i
+  första kommentaren, och första raden byts mellan dagarna (alternativen
+  nedan). Resten är identiskt. Fortfarande max 2-3 grupper per dag.
+- **Efter jul:** stryk " och nu i december julmarknaderna. 🎄" (sätt punkt
+  efter "barnaktiviteter") och sluta använda den tredje öppningen.
+
+> Du kollar vädret inför helgen. Men kollar du vad som händer?
+>
+> VADKUL är en gratis karta med allt som händer här i trakten: konserter,
+> loppisar, barnaktiviteter och nu i december julmarknaderna. 🎄 Öppna kartan,
+> så ser du direkt vad som händer nära dig ikväll eller i helgen. Inget konto
+> behövs.
+>
+> 📱 Finns som app för iPhone och Android, redan över 1500 nedladdningar.
+>
+> Arrangerar du något själv? Lägg upp det gratis, så syns det direkt.
+>
+> Vad händer här i helgen som fler borde känna till? 👇
+
+**Första kommentaren (länkarna):**
+
+> Kartan: https://vadkul.se/
+> iPhone: https://apps.apple.com/se/app/id6820135961
+> Android: https://play.google.com/store/apps/details?id=se.vadkul.app
+
+**Öppningar att växla med** (byter bara första raden):
+
+1. Du kollar vädret inför helgen. Men kollar du vad som händer?
+2. Hur många gånger har du hört om något kul först dagen efter?
+3. Ingen ska behöva missa julmarknaden för att den bara stod i en annan grupp.
 
 ## Variant 3: svaret när någon annan frågar (ingen egen post)
 
