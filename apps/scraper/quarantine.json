@@ -14,8 +14,8 @@
     "damallsvenskan": {
       "since": "2026-11-20",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-27",
-      "emptyRetries": 1
+      "lastRetry": "2026-12-04",
+      "emptyRetries": 2
     },
     "elin-sundbergs-vanforening": {
       "since": "2026-10-13",
@@ -32,8 +32,8 @@
     "engso-hembygds-och-intresseforening": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-27",
-      "emptyRetries": 14
+      "lastRetry": "2026-12-04",
+      "emptyRetries": 15
     },
     "folk-goteborg": {
       "since": "2026-08-19",
@@ -78,8 +78,8 @@
     "sb-gamlalinkoping-info": {
       "since": "2026-11-16",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-25",
-      "emptyRetries": 1
+      "lastRetry": "2026-12-04",
+      "emptyRetries": 2
     },
     "skordefest": {
       "since": "2026-10-31",
@@ -96,8 +96,8 @@
     "storsjoyran": {
       "since": "2026-09-18",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-27",
-      "emptyRetries": 10
+      "lastRetry": "2026-12-04",
+      "emptyRetries": 11
     },
     "superettan": {
       "since": "2026-11-11",
@@ -108,8 +108,8 @@
     "tickster-ort-eskilstuna-2": {
       "since": "2026-10-23",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-27",
-      "emptyRetries": 5
+      "lastRetry": "2026-12-04",
+      "emptyRetries": 6
     },
     "tickster-ort-linkoping-2": {
       "since": "2026-11-04",
