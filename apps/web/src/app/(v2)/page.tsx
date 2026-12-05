@@ -24,7 +24,7 @@ import { recordEventView, recordEventLike, recordEventRsvpCount } from '@/servic
 import { setRsvpStatus } from '@/services/rsvpService';
 import { RSVP_LOGIN_PROMPT_KEY, rsvpLoginPromptText, shouldPromptRsvpLogin } from '@/utils/rsvpLoginPrompt';
 import { inviteUrl, nextRsvp, parseRsvpLocal, rsvpCountDeltas, rsvpShareId, RSVP_EVENTS_KEY, hostedAttendeeAction } from '@/utils/rsvpTransition';
-import { X, ImagePlus, ChevronLeft, ChevronRight, CalendarDays, RotateCcw, MapPin, Plus } from 'lucide-react';
+import { X, ImagePlus, ChevronLeft, ChevronRight, CalendarDays, RotateCcw, MapPin, Plus, Search } from 'lucide-react';
 import SearchPill from '@/components/v2/SearchPill';
 import { EVENT_CATEGORIES, EventCategoryType, SPECIAL_CATEGORY_KEYS } from '@/utils/categories';
 import { classifySource, SOURCE_DEFS } from '@/utils/sources';
@@ -3782,6 +3782,13 @@ export default function HomePage() {
     // (#235, Josef: "när jag söker då ska det bli inte ett sådant
     // vänsterfönster? som när vi visar eventkortet").
     const chromeLeft = sidePanelMode && (selectedEvent || searchSheetOpen) ? SIDE_PANEL_W : 0;
+    // SÖKNINGEN SOM BRICKA (#349, Josef 6/12: "Det får ju bli som när man
+    // har valt en kategori ... så att den fortsätter att vara något man sökt
+    // även fast sökrutan är nere"): termen lever kvar när arket stängs och
+    // står då under stadsplattan med sökikon + ✕, så man kan klicka runt
+    // bland träffarna på kartan. Medan arket är uppe är fältet kvittot.
+    const searchChipTerm = searchSheetOpen ? '' : searchQuery.trim();
+    const handleClearSearch = useCallback(() => setSearchQuery(''), []);
     // EN TRÄFF UR EN KATEGORISÖKNING (20/10, appens kartHopp.kategorier):
     // kartan får EXAKT sökets kategorier - 🔥 och källan släpps - så att
     // kortet inte står bortfiltrerat (selectedFilteredOut → listvyn) när
@@ -5408,8 +5415,23 @@ export default function HomePage() {
                 </button>
             </div>
         )}
-        {(mapCategories.size > 0 || mapSource || popularOnly || julOnly) && (
+        {(mapCategories.size > 0 || mapSource || popularOnly || julOnly || !!searchChipTerm) && (
         <div className="flex flex-wrap items-center justify-center gap-1.5">
+        {/* SÖKNINGEN (#349): först i raden, samma vita bricka som
+            kategorierna men med sökikonen före ordet. Tryck = släpp
+            sökningen (kortets fält töms med, se searchQuery-propen). */}
+        {searchChipTerm && (
+            <button
+                type="button"
+                onClick={handleClearSearch}
+                aria-label={`Visar bara sökningen ${searchChipTerm} - tryck för att släppa sökningen`}
+                className="pointer-events-auto inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3 py-1.5 text-xs font-bold text-slate-800 shadow-lg border border-white/50 hover:bg-white active:scale-95 transition animate-in fade-in duration-200"
+            >
+                <Search size={13} strokeWidth={3} className="shrink-0 text-[#006AA7]" aria-hidden />
+                <span className="min-w-0 truncate">{searchChipTerm}</span>
+                <X size={13} strokeWidth={3} className="shrink-0 text-slate-400" aria-hidden />
+            </button>
+        )}
         {popularOnly && (
             <button
                 type="button"
@@ -5867,15 +5889,18 @@ export default function HomePage() {
                 // profilePanelOpen || funcBagOpen || pågående sökning.
                 signpostsHidden
                 // Klick på kartan (inte dragning — MapLibre fyrar ingen 'click'
-                // efter en pan): stäng SÖKET — både fältet (closeSearchNonce) och träff-
-                // listan (tom query är det som gömmer SearchResults) (Josef
-                // 31/8). Dag/vecka-VÄXLINGEN som bodde på dubbelklicket (18/8)
+                // efter en pan). SÖKNINGEN LIGGER KVAR sedan #349 (Josef 6/12:
+                // "om jag tar ner sökrutan för att klicka runt på de olika
+                // eventen med lucia, då försvinner ju sökningen"): klicket
+                // tömde förr termen (31/8, gamla sökpanelen) - även på en
+                // markör, så man kunde aldrig klicka sig mellan träffarna.
+                // Nu är sökningen ett filter som kategorierna, synligt som
+                // bricka under stadsplattan, och släpps där eller med fältets
+                // ✕. Dag/vecka-VÄXLINGEN som bodde på dubbelklicket (18/8)
                 // är borttagen samma dag — dubbelklick/dubbeltapp zoomar nu in
                 // som på vanliga kartor (doubleClickZoom är på igen i
                 // map-init), och växeln bor enbart i dagväljaren i botten.
                 onMapClick={() => {
-                    setCloseSearchNonce(n => n + 1);
-                    setSearchQuery('');
                     // Nytt sedan sist-hälsningen försvinner vid första
                     // kartklicket (Josef 29/9) - den är en hälsning, inget
                     // man ska behöva sikta på ett litet ✕ för att bli av med.
@@ -6906,6 +6931,10 @@ export default function HomePage() {
                 // alla dagar + hela landet), och stadsträffarna visas överst
                 // i listan - klick flyger dit som i gamla sökpanelen.
                 onSearchChange={setSearchQuery}
+                // ...och tillbaka (#349): sökningen lever kvar när arket
+                // stängs och släpps av brickan under plattan - då töms
+                // kortets fält också, så fältet och kartan aldrig går isär.
+                searchQuery={searchQuery}
                 cityHits={cityHits}
                 onPickCity={handlePickSearchCity}
                 // 🔥-chippet kopplar listan till Populärt-fliken (7/10 kväll) -

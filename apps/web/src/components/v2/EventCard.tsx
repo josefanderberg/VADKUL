@@ -1473,6 +1473,10 @@ interface EventCardProps {
      *  till sidan vid varje ändring, så kartan filtreras medan man skriver
      *  (sidans searchQuery-maskineri: alla dagar, hela landet). */
     onSearchChange?: (q: string) => void;
+    /** Sidans sökterm (#349). Sökningen lever kvar när arket/kortet stängs
+     *  och släpps av brickan under stadsplattan - tömmer sidan den töms
+     *  kortets fält också. Utelämnad = kortet äger termen ensamt. */
+    searchQuery?: string;
     /** Stadsträffar för söktermen (sidans cityHits) - visas överst i
      *  träfflistan, klick flyger kartan dit (handlern tömmer sökningen). */
     cityHits?: CityHit[];
@@ -1486,7 +1490,7 @@ interface EventCardProps {
     searchFilterNote?: string | null;
 }
 
-export default function EventCard({ events, dayCount, eventsLoaded = true, eventsSettled = true, selectedEvent, onSelectEvent, groupChoice = null, onPickFromGroup, onBackToGroup, backToGroupCount = 0, onSelectGroup, onSaveEvent, onDiscardEvent, discardedEventIds, savedEventIds, userPos, onUnsaveEvent, onCardExpandedChange, onNavigate, pinShotHits = 0, dayOffset, dayRangeDays = 1, onDayRangeChange, inView, nextDayOffset = null, onDayStep, onSunClick, mainCloudOffScreen, sunCloudOffScreen, onRecallMainCloud, onRecallSunCloud, recallMainBlink, onRecenter, recenterBlink, slingshotReady, slingshotEngaged, gameMode = false, onRequireLogin, currentUserUid, onDeleteOwnEvent, onEditOwnEvent, onBoostOwnEvent, onSelectOrganizer, hideEmptyHint = false, starredEventIds, canPlaceStar = false, onPlaceStar, fullOpenNonce = 0, viewEvents, myRsvp = null, onSetRsvp, onInviteFriend, cardInvite = null, onDismissInvite, organizerRow = null, cityLink, filterChips, cardFilterOn = false, selectedFilteredOut = false, searchSheet = false, onCloseSearchSheet, popularFilterOn = false, activeFilters, onRemoveFilter, onListZoomOut, onOpenSearchSheet, onSearchChange, cityHits, onPickCity, listOrigin = null, searchFilterNote = null, favoriteCategories }: EventCardProps) {
+export default function EventCard({ events, dayCount, eventsLoaded = true, eventsSettled = true, selectedEvent, onSelectEvent, groupChoice = null, onPickFromGroup, onBackToGroup, backToGroupCount = 0, onSelectGroup, onSaveEvent, onDiscardEvent, discardedEventIds, savedEventIds, userPos, onUnsaveEvent, onCardExpandedChange, onNavigate, pinShotHits = 0, dayOffset, dayRangeDays = 1, onDayRangeChange, inView, nextDayOffset = null, onDayStep, onSunClick, mainCloudOffScreen, sunCloudOffScreen, onRecallMainCloud, onRecallSunCloud, recallMainBlink, onRecenter, recenterBlink, slingshotReady, slingshotEngaged, gameMode = false, onRequireLogin, currentUserUid, onDeleteOwnEvent, onEditOwnEvent, onBoostOwnEvent, onSelectOrganizer, hideEmptyHint = false, starredEventIds, canPlaceStar = false, onPlaceStar, fullOpenNonce = 0, viewEvents, myRsvp = null, onSetRsvp, onInviteFriend, cardInvite = null, onDismissInvite, organizerRow = null, cityLink, filterChips, cardFilterOn = false, selectedFilteredOut = false, searchSheet = false, onCloseSearchSheet, popularFilterOn = false, activeFilters, onRemoveFilter, onListZoomOut, onOpenSearchSheet, onSearchChange, searchQuery, cityHits, onPickCity, listOrigin = null, searchFilterNote = null, favoriteCategories }: EventCardProps) {
     // Peek-höjd när kortet öppnas från stängt läge eller när användaren väljer
     // ett nytt ankar-event på kartan. Navigering med Nästa/Föregående bevarar
     // den höjd användaren själv dragit till.
@@ -2632,17 +2636,34 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         cardSearchInputRef.current?.blur();
     };
     useEffect(() => {
-        // Rensa först när HELA arket är stängt — sökarket (filterknappen uppe
-        // till höger) lever utan valt event och ska behålla termen. Sidans
-        // spegel töms också (11/10) så kartan släpper sökfiltret.
+        // HELA arket stängt (sökarket lever utan valt event): chipsraden
+        // fälls ihop och ← ☰ till sökningen släpps. SÖKTERMEN LIGGER KVAR
+        // sedan #349 (Josef 6/12: "om jag tar ner sökrutan för att klicka
+        // runt på de olika eventen med lucia, då försvinner ju sökningen"):
+        // kartan fortsätter filtrera och sidan visar termen som bricka under
+        // stadsplattan. Förr (11/10) tömdes både fältet och sidans spegel här.
+        // Utan sidans spegel (searchQuery-propen) finns ingen bricka som kan
+        // släppa termen - då töms den som förut.
         if (!selectedEvent && !searchSheet) {
-            setCardSearchQ('');
             setCardSearchOpen(false);
             setSearchReturn(null);
-            onSearchChange?.('');
+            if (searchQuery === undefined) {
+                setCardSearchQ('');
+                onSearchChange?.('');
+            }
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedEvent, searchSheet]);
+    // SIDAN SLÄPPTE SÖKNINGEN (#349): brickan under stadsplattan, ett
+    // stadsval ur träfflistan eller ett hopp ur sparat-listan tömmer sidans
+    // term - fältet följer med, samma väg som fältets egen rensning (listvyn
+    // lämnas, sökarket tillbaka till listhöjden). Kortets egna ändringar
+    // speglas till sidan i samma commit och träffar aldrig den här grenen.
+    useEffect(() => {
+        if (searchQuery === undefined || searchQuery.trim() || !cardSearchQ.trim()) return;
+        handleCardSearch('');
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [searchQuery]);
     // SÖKARKETS ÖPPNING: chipsen framme direkt ("att vi visa filterna"),
     // INGEN autofokus - mobiltangentbordet ska inte ligga över chipsen (samma
     // skäl som 6/10-filterknappens skipFocus). Höjden är LISTHÖJDEN med
