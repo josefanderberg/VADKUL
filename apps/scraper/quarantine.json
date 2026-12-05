@@ -38,8 +38,8 @@
     "folk-goteborg": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-26",
-      "emptyRetries": 11
+      "lastRetry": "2026-12-05",
+      "emptyRetries": 12
     },
     "gotska-sandons-hembygdsforening": {
       "since": "2026-08-19",
@@ -66,14 +66,18 @@
     "ortraskbygdens-intresse-och-hembygdsfor": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-28",
-      "emptyRetries": 14
+      "lastRetry": "2026-12-05",
+      "emptyRetries": 15
     },
     "rosendals-tradgard": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-28",
-      "emptyRetries": 14
+      "lastRetry": "2026-12-05",
+      "emptyRetries": 15
+    },
+    "sb-drottninggatan35-se": {
+      "since": "2026-12-05",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "sb-gamlalinkoping-info": {
       "since": "2026-11-16",
@@ -84,8 +88,8 @@
     "skordefest": {
       "since": "2026-10-31",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-28",
-      "emptyRetries": 4
+      "lastRetry": "2026-12-05",
+      "emptyRetries": 5
     },
     "sollero-hembygdsforening": {
       "since": "2026-09-06",
