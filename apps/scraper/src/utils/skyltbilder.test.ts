@@ -579,8 +579,8 @@ describe('sammanstall: kedjor, delade sajter och Wikidata-foton (#335)', () => {
 describe('orterna i nattens körning (#335)', () => {
     const VAXJO = [56.80, 14.65, 56.95, 14.95] as const;
 
-    it('nattjobbet kör Växjö, aldrig hela Sverige', () => {
-        expect(SKYLTBILD_ORTER.map(o => o.namn)).toEqual(['Växjö']);
+    it('nattjobbet kör Växjö och Göteborg, aldrig hela Sverige', () => {
+        expect(SKYLTBILD_ORTER.map(o => o.namn)).toEqual(['Växjö', 'Göteborg']);
         for (const o of SKYLTBILD_ORTER) {
             const [s, w, n, e] = o.ruta;
             // En ort, inte ett landskap: högst en halv grad åt varje håll.
@@ -597,6 +597,14 @@ describe('orterna i nattens körning (#335)', () => {
         expect(iRutan(VAXJO, 56.80, 14.65)).toBe(true);
         expect(iRutan(VAXJO, 57.7089, 11.9746)).toBe(false);
         expect(iRutan(VAXJO, undefined, 14.8)).toBe(false);
+    });
+
+    it('Göteborgs ruta tar Liseberg, Slottsskogen och Röhsska, inte Växjö', () => {
+        const gbg = SKYLTBILD_ORTER.find(o => o.namn === 'Göteborg')!.ruta;
+        expect(iRutan(gbg, 57.6953, 11.9920)).toBe(true); // Liseberg
+        expect(iRutan(gbg, 57.6847, 11.9437)).toBe(true); // Slottsskogen
+        expect(iRutan(gbg, 57.6985, 11.9750)).toBe(true); // Röhsska museet
+        expect(iRutan(gbg, 56.8777, 14.8091)).toBe(false);
     });
 
     it('tunnaOrter räknar posterna per ort och säger vilka som fick för få', () => {

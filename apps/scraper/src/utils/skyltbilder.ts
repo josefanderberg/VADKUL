@@ -106,9 +106,13 @@ export interface SkyltbildOrt {
  * centrala Göteborg ensamt 446 skyltar och 82 kB. En ort till = en rad här,
  * provkörd först med --bbox och --ut, och med filens storlek i åtanke.
  * Mätt 2/12: Växjö 107 kandidater och 71 skyltar, 15 kB.
+ * Göteborg (#348, Josef 6/12: "lägg in göteborg också"): hela tätorten som
+ * Växjös ruta, inte bara centrum. Mätt 6/12: 675 skyltar, 137 kB rått men
+ * 22 kB över nätet (hostingen skickar brotli), mindre än en bild i kortet.
  */
 export const SKYLTBILD_ORTER: readonly SkyltbildOrt[] = [
     { namn: 'Växjö', ruta: [56.80, 14.65, 56.95, 14.95], minPoster: 35 },
+    { namn: 'Göteborg', ruta: [57.64, 11.85, 57.77, 12.08], minPoster: 330 },
 ];
 
 export function iRutan(ruta: SkyltRuta, lat: number | undefined, lon: number | undefined): boolean {
