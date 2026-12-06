@@ -49,7 +49,9 @@
     },
     "karlskoga": {
       "since": "2026-11-29",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-06",
+      "emptyRetries": 1
     },
     "kulturen": {
       "since": "2026-11-22",
@@ -94,8 +96,8 @@
     "sollero-hembygdsforening": {
       "since": "2026-09-06",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-29",
-      "emptyRetries": 11
+      "lastRetry": "2026-12-06",
+      "emptyRetries": 12
     },
     "storsjoyran": {
       "since": "2026-09-18",

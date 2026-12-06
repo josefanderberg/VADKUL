@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-05T05:54:50.909Z",
+  "generatedAt": "2026-12-06T04:59:46.804Z",
   "counts": {
     "fel": 0,
-    "varning": 60,
-    "nollkoordinatTotalt": 512
+    "varning": 62,
+    "nollkoordinatTotalt": 485
   },
   "alerts": [
     {
@@ -25,7 +25,7 @@
       "kind": "ofullstandig",
       "source": "svenska-kyrkan",
       "since": "2026-12-04",
-      "message": "läste inte allt: pagineringen bröts efter sida 128: 6400 skannade, sista dag 2026-12-09 av fönstret till 2027-01-03"
+      "message": "läste inte allt: pagineringen bröts efter sida 182: 9100 skannade, sista dag 2026-12-10 av fönstret till 2027-01-04"
     },
     {
       "level": "varning",
@@ -39,13 +39,13 @@
       "kind": "volymras",
       "source": "danderyd-kalender",
       "since": "2026-11-29",
-      "message": "ger 11 event per körning mot 36 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "message": "ger 11 event per körning mot 37 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
       "kind": "volymras",
       "source": "equmenia",
-      "since": "2026-11-27",
+      "since": "2026-11-30",
       "message": "ger 4 event per körning, under källans golv 20 (expectedMinEvents) — tappar tolkningen event?"
     },
     {
@@ -53,7 +53,7 @@
       "kind": "volymras",
       "source": "hylte-kalender",
       "since": "2026-11-29",
-      "message": "ger 15 event per körning mot 52 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "message": "ger 15 event per körning mot 51 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
@@ -66,8 +66,8 @@
       "level": "varning",
       "kind": "volymras",
       "source": "korpen",
-      "since": "2026-11-27",
-      "message": "ger 607 event per körning mot 2103 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "since": "2026-11-30",
+      "message": "ger 560 event per körning mot 2103 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
@@ -81,7 +81,7 @@
       "kind": "volymras",
       "source": "louisdegeer",
       "since": "2026-11-27",
-      "message": "ger 36 event per körning mot 106 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "message": "ger 36 event per körning mot 105 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
@@ -114,9 +114,16 @@
     {
       "level": "varning",
       "kind": "volymras",
+      "source": "sb-uppsala-se-3",
+      "since": "2026-11-28",
+      "message": "ger 10 event per körning mot 28 tidigare — ändrad sajt, eller tolkningen tappar event?"
+    },
+    {
+      "level": "varning",
+      "kind": "volymras",
       "source": "sb-vemdalen-se",
       "since": "2026-11-28",
-      "message": "ger 15 event per körning mot 250 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "message": "ger 15 event per körning mot 203 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
@@ -143,8 +150,8 @@
       "level": "varning",
       "kind": "volymras",
       "source": "tickster-ort-vasteras-2",
-      "since": "2026-11-15",
-      "message": "ger 17 event per körning mot 56 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "since": "2026-11-22",
+      "message": "ger 17 event per körning mot 46 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
@@ -157,7 +164,7 @@
       "level": "varning",
       "kind": "volymras",
       "source": "uppsala",
-      "since": "2026-11-26",
+      "since": "2026-11-29",
       "message": "ger 300 event per körning, under källans golv 608 (expectedMinEvents) — tappar tolkningen event?"
     },
     {
@@ -165,13 +172,13 @@
       "kind": "volymras",
       "source": "vargarda",
       "since": "2026-11-27",
-      "message": "ger 10 event per körning mot 34 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "message": "ger 10 event per körning mot 33 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
       "kind": "datumkluster",
       "source": "Eldorado Resurscenter",
-      "message": "12 av 18 kommande event ligger 2026-12-31 — sajtvitt datum i stället för eventets?"
+      "message": "12 av 17 kommande event ligger 2026-12-31 — sajtvitt datum i stället för eventets?"
     },
     {
       "level": "varning",
@@ -183,19 +190,13 @@
       "level": "varning",
       "kind": "datumkluster",
       "source": "Hedemora Kommun",
-      "message": "15 av 24 kommande event ligger 2026-12-09 — sajtvitt datum i stället för eventets?"
+      "message": "15 av 23 kommande event ligger 2026-12-09 — sajtvitt datum i stället för eventets?"
     },
     {
       "level": "varning",
       "kind": "datumkluster",
       "source": "Nöjesfabriken",
-      "message": "67 av 76 kommande event ligger 2026-12-11 — sajtvitt datum i stället för eventets?"
-    },
-    {
-      "level": "varning",
-      "kind": "datumkluster",
-      "source": "Sandviken Kommun",
-      "message": "9 av 10 kommande event ligger 2026-12-05 — sajtvitt datum i stället för eventets?"
+      "message": "67 av 75 kommande event ligger 2026-12-11 — sajtvitt datum i stället för eventets?"
     },
     {
       "level": "varning",
@@ -205,21 +206,33 @@
     },
     {
       "level": "varning",
+      "kind": "datumkluster",
+      "source": "Vastsverige Alingsås",
+      "message": "6 av 10 kommande event ligger 2026-12-20 — sajtvitt datum i stället för eventets?"
+    },
+    {
+      "level": "varning",
+      "kind": "datumkluster",
+      "source": "Visit Kristianstad",
+      "message": "7 av 10 kommande event ligger 2026-12-06 — sajtvitt datum i stället för eventets?"
+    },
+    {
+      "level": "varning",
       "kind": "nollkoordinat",
-      "source": "512 event",
-      "message": "utan koordinat (0,0), syns inte på kartan — värst: Förlösa-Kläckeberga församling 27, Söndrum-Vapnö församling 21, Nordanstigskustens församling 16, Barnarp-Ödestugu församling 16, Spånga-Kista församling 14"
+      "source": "485 event",
+      "message": "utan koordinat (0,0), syns inte på kartan — värst: Förlösa-Kläckeberga församling 26, Söndrum-Vapnö församling 20, Barnarp-Ödestugu församling 16, Nordanstigskustens församling 15, Spånga-Kista församling 13"
     },
     {
       "level": "varning",
       "kind": "invariant",
       "source": "Nöjesfabriken",
-      "message": "invariant-vakten larmar (12 av 76 event på samma tidsstämpel) — se nattloggen"
+      "message": "invariant-vakten larmar (12 av 75 event på samma tidsstämpel) — se nattloggen"
     },
     {
       "level": "varning",
       "kind": "invariant",
       "source": "SHL",
-      "message": "invariant-vakten larmar (7 av 186 event på samma tidsstämpel) — se nattloggen"
+      "message": "invariant-vakten larmar (7 av 182 event på samma tidsstämpel) — se nattloggen"
     },
     {
       "level": "varning",
@@ -237,7 +250,7 @@
       "level": "varning",
       "kind": "invariant",
       "source": "Vara Konserthus",
-      "message": "invariant-vakten larmar (2 av 16 event på samma tidsstämpel) — se nattloggen"
+      "message": "invariant-vakten larmar (2 av 14 event på samma tidsstämpel) — se nattloggen"
     },
     {
       "level": "varning",
