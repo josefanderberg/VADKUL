@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { postalTown, placeFromLines } from './swedishAddress';
+import { postalTown, placeFromLines, isBareStreetAddress } from './swedishAddress';
 
 describe('postalTown', () => {
     it('ort efter postnummer, med eller utan mellanslag', () => {
@@ -59,5 +59,30 @@ describe('placeFromLines (NBV:s eventkort)', () => {
     it('tomma rader och blanksteg städas', () => {
         expect(placeFromLines(['  ', ' Stadsgårdsterminalen \n', '11645   Stockholm'])).toEqual({ venueName: 'Stadsgårdsterminalen', city: 'Stockholm' });
         expect(placeFromLines([])).toEqual({});
+    });
+});
+
+// #352 (7/12 2026): "Universitetsplatsen 1" utan ort geokodades mot hela
+// landet och Vasaaulan i Göteborg hamnade på Linnéuniversitetet i Växjö.
+describe('isBareStreetAddress — gatuadress utan ort', () => {
+    it('bara gata och nummer är en ren gatuadress', () => {
+        for (const a of ['Universitetsplatsen 1', 'Kungsgatan 9', 'Kyrkvägen 28', 'Solnavägen 1B', 'Grängesbergsgatan 26B',
+            'Blecktornsgränd 13', 'Hilding Hjelmbergs väg 5', 'Östra Ryttmästaregatan 13A', 'Västra Esplanaden 9A',
+            'Åsgatan 5', '  Storgatan  12 A, ']) {
+            expect(isBareStreetAddress(a), a).toBe(true);
+        }
+    });
+
+    it('postnummer eller ort efter gatan bär platsen', () => {
+        for (const a of ['Universitetsplatsen 1, 405 30 Göteborg', 'Universitetsplatsen 1 405 30 Göteborg', 'Storgatan 5, Lund',
+            'Ribbingsgatan 32 Borås', 'Solnavägen 1B, Solna']) {
+            expect(isBareStreetAddress(a), a).toBe(false);
+        }
+    });
+
+    it('lokalnamn, lokal framför gatan och tomt räknas inte', () => {
+        for (const a of ['Monument 031', 'Folkets Hus', 'Hälsocenter i Eksjö Södra Kyrkogatan 7', 'Vasaaulan, Universitetsplatsen 1', '', undefined, null]) {
+            expect(isBareStreetAddress(a), String(a)).toBe(false);
+        }
     });
 });

@@ -12,10 +12,10 @@
  * ordet före vägordet.
  */
 
-const COMPOUND_STREET =
-    '[A-ZÅÄÖÉ][a-zåäöé\\-]{2,}' +
+const STREET_SUFFIX =
     '(?:gatan|gata|vägen|torget|platsen|allén|allé|gränden|gränd|stigen|leden|' +
     'esplanaden|promenaden|kajen|hamnen|backen|parken|terrassen|plan)';
+const COMPOUND_STREET = '[A-ZÅÄÖÉ][a-zåäöé\\-]{2,}' + STREET_SUFFIX;
 const ROAD_WORD =
     '(?:[Vv]äg(?:en)?|[Gg]atan?|[Aa]llén?|[Gg]ränd(?:en)?|[Tt]org(?:et)?|' +
     '[Pp]lan|[Pp]lats(?:en)?|[Ee]splanad(?:en)?|[Ss]tig(?:en)?|[Ll]ed(?:en)?)';
@@ -36,6 +36,26 @@ export function extractStreetAddress(text: string | null | undefined): string | 
     if (street.includes(' ') && STOP_FIRST_WORD.test(street)) return null;
     const nr = m[2].trim();
     return `${street} ${nr}`;
+}
+
+// Hela strängen är gata + nummer. Förankrad i båda ändar, så stammen får vara
+// kort ("Åsgatan") — i löptext kräver COMPOUND_STREET tre bokstäver före ändelsen.
+const BARE_STREET_RE = new RegExp(
+    '^(?:(?:Östra|Västra|Norra|Södra|Stora|Lilla|Nya|Gamla|Övre|Nedre|S:t|Sankt)\\s+)?' +
+    `(?:[A-ZÅÄÖÉ][a-zåäöé\\-]*${STREET_SUFFIX}|${SEPARATE_STREET})\\s+\\d{1,4}\\s?[A-Za-z]?[\\s.,]*$`,
+    'u',
+);
+
+/**
+ * Är texten BARA en gatuadress ("Universitetsplatsen 1"), utan postnummer och
+ * utan ort? En sådan adress är tvetydig i hela landet: samma gata finns i
+ * flera städer, och geokodaren svarar med en av dem. Vasaaulan i Göteborg
+ * hamnade på Linnéuniversitetet i Växjö, som har samma adress (#352).
+ * "Storgatan 5, Lund", "Storgatan 5 Lund" och "Storgatan 5, 222 22 Lund" bär
+ * sin ort och räknas inte; inte heller ett lokalnamn framför gatan.
+ */
+export function isBareStreetAddress(text: string | null | undefined): boolean {
+    return BARE_STREET_RE.test((text ?? '').replace(/\s+/g, ' ').trim());
 }
 
 /** Postnummer (med valfritt "SE-") i början av en rad eller efter mellanslag/komma. */

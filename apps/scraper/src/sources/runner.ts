@@ -11,7 +11,8 @@
  */
 
 import { Source, Engine, EngineContext, RawEvent, SourceRunResult } from './types';
-import { addEventsBatch, eventExistsInDb, refreshEventTime, refreshEventPlace, refreshEventEndDate, refreshEventContent } from '../utils/dbHelper';
+import { addEventsBatch, eventExistsInDb, refreshEventTime, refreshEventPlace, refreshEventEndDate, refreshEventContent, hideCancelledEvent } from '../utils/dbHelper';
+import { isBareStreetAddress } from '../utils/swedishAddress';
 import { pickBetterDescription, pickBetterHost, pickBetterPrice } from '../utils/contentRefresh';
 import { buildingCandidatesOf } from '../utils/venueFromText';
 import { looksLikeCinema } from '../utils/cinema';
@@ -156,8 +157,13 @@ export function geocodeQueriesFor(e: RawEvent): string[] {
             e.venueName ? [e.venueName, e.city].filter(Boolean).join(', ') : '',
             e.city ?? '',
         ];
+    // En ren gatuadress utan ort är ingen fråga att ställa till hela landet
+    // (#352): Nominatim svarar med samma gata i en annan stad, och träffen
+    // sparades som exakt. Har eventet en ort står den redan i frågan, eller
+    // så håller nearCity svaret nära den.
+    const anchored = !!e.city?.trim();
     // Dedupa (address kan vara identisk med venueName) och släng korta/tomma.
-    return [...new Set(candidates)].filter((q) => q && q.trim().length > 2);
+    return [...new Set(candidates)].filter((q) => q && q.trim().length > 2 && (anchored || !isBareStreetAddress(q)));
 }
 
 /** En ort i lokalnamnets senare segment som inte är eventets stad ("…, Boliden" i Skellefteå). */
@@ -279,6 +285,10 @@ export async function runSource(
     // event helt tom ut (found=0, inga skips) och auto-karantänen pausar den
     // (Visit Isabergsregionen 25/9: alla katalog-URL:er var redan kända).
     const knownUrls = new Set<string>();
+    // Sidor som källan själv markerar som inställda (#352), och hur många
+    // redan sparade event som doldes för det.
+    const cancelledUrls = new Set<string>();
+    let hiddenCancelled = 0;
     const ctx: EngineContext = {
         windowStart,
         windowEnd,
@@ -295,6 +305,19 @@ export async function runSource(
             const known = await eventExistsInDb(url);
             if (known) knownUrls.add(url);
             return known;
+        },
+        // Inställt hos källan: motorn returnerar inget event för sidan, så nya
+        // sparas aldrig. Ett som redan är sparat döljs här — ingenting annat
+        // rör event som motorn slutat ge. En torrkörning döljer inget, och då
+        // får motorn inte heller glömma sidan.
+        noteCancelled: async (url) => {
+            cancelledUrls.add(url);
+            const stored = getSqliteEvent(url);
+            if (!stored || stored.hidden) return true;
+            if (opts.dryRun) return false;
+            const hidden = await hideCancelledEvent(url);
+            if (hidden) hiddenCancelled++;
+            return hidden;
         },
         refreshKnown,
     };
@@ -333,6 +356,10 @@ export async function runSource(
         // Räknas som dubbletter: källan lever, det fanns bara inget nytt.
         result.skipped.duplicate += knownDropped;
         ctx.log(`${knownDropped} kända URL:er skippade av motorn (räknas som dubbletter)`);
+    }
+    if (cancelledUrls.size > 0) {
+        result.updated += hiddenCancelled;
+        ctx.log(`${cancelledUrls.size} sidor inställda hos källan${hiddenCancelled > 0 ? `, ${hiddenCancelled} sparade event dolda` : ''}`);
     }
 
     // Volym-säkring (lärdom från SvK-floden 2026-06-11: ~19 700 ofiltrerade event

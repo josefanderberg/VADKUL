@@ -276,6 +276,14 @@ export interface SitemapConfig {
      */
     detailPlaceRegex?: { venue?: RegExp; address?: RegExp; coords?: RegExp };
     /**
+     * Som detailPlaceRegex, men bara som RESERV: läses när sidan inte gav
+     * någon plats alls (ingen lokal, ingen egen ort, inga koordinater). För
+     * källor där JSON-LD normalt bär platsen men saknas på vissa sidor — då
+     * återstår bara en gatuadress gissad ur sidtexten, utan ort. Billetto
+     * 7/12 2026 (#352): "Universitetsplatsen 1" i Göteborg hamnade i Växjö.
+     */
+    detailPlaceFallback?: { venue?: RegExp; address?: RegExp; coords?: RegExp };
+    /**
      * Koordinater som sajten själv faller tillbaka på när den saknar punkt
      * för lokalen - ortens mittpunkt. De är ingen plats: kastas, så venue och
      * adress geokodas i stället. Falkenberg 13/11 2026 (#228): Teater Storan
@@ -312,6 +320,15 @@ export interface SitemapConfig {
      * bara evenemangen har faktarutans fält "Datum" (kurserna "Startdatum").
      */
     detailRequire?: RegExp;
+    /**
+     * Källans egen markering för INSTÄLLT event i detaljsidans rå HTML. Sidan
+     * ger då inget event, och ett redan sparat döljs av runnern
+     * (ctx.noteCancelled). Billetto 7/12 2026 (#352): en inställd annons
+     * tappar sin Event-JSON-LD men ligger kvar i sitemapen, så sidtexten
+     * lästes som ett aktivt event — sex inställda konserter visades, tre av
+     * dem 180–500 km fel.
+     */
+    detailCancelled?: RegExp;
     /**
      * Katalogen hämtas med POST (Episerver-block som Konserthusets
      * /CalendarSlideBlock/LoadMore/ — GET ger 405). Kroppen skickas som
@@ -396,6 +413,20 @@ export function dateFromDetailSelector(
 /** SitemapConfig.detailRequire: sidan måste innehålla mönstret. Utan krav räknas alla sidor. Exporterad för test. */
 export function meetsDetailRequirement(html: string, require: RegExp | undefined): boolean {
     return !require || require.test(html);
+}
+
+/** SitemapConfig.detailCancelled: bär sidan källans markering för inställt? Utan mönster är ingen sida inställd. Exporterad för test. */
+export function isCancelledPage(html: string, marker: RegExp | undefined): boolean {
+    return !!marker && marker.test(html);
+}
+
+/**
+ * Får reservplatsen (SitemapConfig.detailPlaceFallback) läsas? Bara när sidan
+ * inte gav någon plats alls: ingen lokal, inga koordinater och ingen annan ort
+ * än källans defaultCity. Exporterad för test.
+ */
+export function isPlaceless(ev: RawEvent, defaultCity: string | undefined): boolean {
+    return !ev.coords && !ev.venueName && (!ev.city || ev.city === defaultCity);
 }
 
 /**
@@ -2006,6 +2037,7 @@ export const sitemapEngine = async (
     let extracted = 0;
     let failed = 0;
     let gone = 0;
+    let cancelled = 0;
     let noEvent = 0;
     let fetched = 0;
     let skippedKnown = 0;
@@ -2052,6 +2084,16 @@ export const sitemapEngine = async (
                 events.push(null);
                 continue;
             }
+            // Inställt hos källan (#352): inget event. Sidan minns som borta, så
+            // att den inte äter av taket varje körning; den hämtas om när
+            // sitemapen ger den ett nyare lastmod. Runnern svarar nej så länge
+            // ett sparat event väntar på att döljas (torrkörning).
+            if (isCancelledPage(html, config.detailCancelled)) {
+                cancelled++;
+                if (!ctx.noteCancelled || await ctx.noteCancelled(key)) newlyGone.push(entry);
+                events.push(null);
+                continue;
+            }
             alive.push(entry.url);
             reread.push(entry.url);
             if (!meetsDetailRequirement(html, config.detailRequire)) { noEvent++; events.push(null); continue; }
@@ -2092,6 +2134,7 @@ export const sitemapEngine = async (
             }
             if (config.detailPlaceSelector) applyDetailPlace(html, config.detailPlaceSelector, ev);
             if (config.detailPlaceRegex) applyDetailPlaceRegex(html, config.detailPlaceRegex, ev);
+            if (config.detailPlaceFallback && isPlaceless(ev, config.defaultCity)) applyDetailPlaceRegex(html, config.detailPlaceFallback, ev);
             // Sajtens egen ortsmittpunkt är ingen plats - venue/adress geokodas.
             if (isPlaceholderCoord(ev.coords, config.placeholderCoords)) ev.coords = undefined;
             if (config.detailPriceSelector && !ev.price) {
@@ -2159,7 +2202,8 @@ export const sitemapEngine = async (
     const exitNote = aborted ? ` [early-exit ${fetched}/${entries.length}]` : '';
     const knownNote = skippedKnown > 0 ? `, ${skippedKnown} kända URL:er skippade före fetch` : '';
     const goneNote = gone > 0 ? `, ${gone} borttagna sidor (404) ihågkomna` : '';
-    ctx.log(`sitemap: ${extracted} events extraherade (${failed} fetch-fel${goneNote}, ${noEvent} utan event-struktur${knownNote})${exitNote}`);
+    const cancelledNote = cancelled > 0 ? `, ${cancelled} inställda` : '';
+    ctx.log(`sitemap: ${extracted} events extraherade (${failed} fetch-fel${goneNote}${cancelledNote}, ${noEvent} utan event-struktur${knownNote})${exitNote}`);
     if (newlyGone.length > 0 || alive.length > 0) {
         try {
             const next = nextGoneMemory(loadGone(config), discoveredInSitemap.get(config) ?? entries, newlyGone, alive);

@@ -1,5 +1,5 @@
 import { db } from '../config/firebase';
-import { upsertEvent, sqliteEventExists, getSqliteEvent, getSqlitePath, setEventTime, setEventCoords, setEventLocationName, setEventEndDate, setEventContent, setEventHost, getSyncMeta } from './sqliteHelper';
+import { upsertEvent, sqliteEventExists, getSqliteEvent, getSqlitePath, setEventTime, setEventCoords, setEventLocationName, setEventEndDate, setEventContent, setEventHost, setHidden, getSyncMeta } from './sqliteHelper';
 import { sanitizeEndDate } from './eventEnd';
 import { applyVenueFixInPlace } from '../data/venueFixes';
 import { normalizeDateOnlyTime } from './swedishDate';
@@ -276,6 +276,37 @@ export async function refreshEventHost(url: string, hostName: string): Promise<b
         } catch (err: any) {
             if (err?.code !== 5) console.error('refreshEventHost: Firestore-uppdatering misslyckades:', err?.message);
         }
+    }
+    return true;
+}
+
+/**
+ * Källan har ställt in eventet (sitemap-motorns detailCancelled, #352): dölj
+ * det om det är sparat och synligt. SQLite + Firestore via stamped().
+ * Returnerar true om något doldes.
+ */
+export async function hideCancelledEvent(url: string): Promise<boolean> {
+    const row = getSqliteEvent(url);
+    if (!row || row.hidden) return false;
+    // Firestore först. Misslyckas den skrivningen lämnas spegeln orörd och
+    // svaret är false: motorn glömmer då inte sidan, och nästa körning
+    // försöker igen. Åt andra hållet hade spegeln sagt "redan dolt" medan
+    // dokumentet stod kvar synligt. Kod 5 = dokumentet finns inte längre.
+    if (db && row.firestoreId) {
+        try {
+            await db.collection('linkEvents').doc(row.firestoreId).update(stamped({ hidden: true }));
+        } catch (err: any) {
+            if (err?.code !== 5) {
+                console.error('hideCancelledEvent: Firestore-uppdatering misslyckades:', err?.message);
+                return false;
+            }
+        }
+    }
+    try {
+        setHidden(url, true);
+    } catch (err) {
+        console.error('hideCancelledEvent: SQLite-uppdatering misslyckades:', err);
+        return false;
     }
     return true;
 }

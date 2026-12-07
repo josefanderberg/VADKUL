@@ -1294,7 +1294,9 @@ export const SNOWBALL_SOURCES: Source[] = [
         hostName: 'Planbmalmo',
         region: 'national',
         engine: 'sitemap' as const,
-        config: { sitemapUrl: 'https://www.planbmalmo.com/sitemap.xml', urlPatterns: [/\/events\/[a-z0-9][a-z0-9-]{2,}/i], defaultCity: '', maxUrls: 200 },
+        // Sidorna ger bara gatuadressen (Grängesbergsgatan 26B, Annelundsgatan 61).
+        // Utan ort geokodas den inte längre (#352), så klubbens ort står här.
+        config: { sitemapUrl: 'https://www.planbmalmo.com/sitemap.xml', urlPatterns: [/\/events\/[a-z0-9][a-z0-9-]{2,}/i], defaultCity: 'Malmö', defaultVenue: 'Plan B', maxUrls: 200 },
         updateFrequency: 'every-3d' as const,
         status: 'experimental' as const,
         discovery: {
@@ -3890,7 +3892,7 @@ export const SNOWBALL_SOURCES: Source[] = [
         hostName: 'Gavlekonserthus',
         region: 'national',
         engine: 'sitemap' as const,
-        config: { sitemapUrl: 'https://www.gavlekonserthus.se/konserter/moonica-mac/', isHtmlCatalog: true, urlPatterns: [/^https?:\/\/(?:www\.)?gavlekonserthus\.se\/konserter\/[^\/?#]+\/?$/i], skipPublishTimes: true, defaultCity: '', maxUrls: 80 },
+        config: { sitemapUrl: 'https://www.gavlekonserthus.se/konserter/moonica-mac/', isHtmlCatalog: true, urlPatterns: [/^https?:\/\/(?:www\.)?gavlekonserthus\.se\/konserter\/[^\/?#]+\/?$/i], skipPublishTimes: true, defaultCity: 'Gävle', maxUrls: 80 },
         updateFrequency: 'every-3d' as const,
         status: 'experimental' as const,
         discovery: {

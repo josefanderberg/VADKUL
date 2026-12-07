@@ -14,6 +14,7 @@ vi.mock('../utils/dbHelper', () => ({
     refreshEventPlace: vi.fn(async () => false),
     refreshEventEndDate: vi.fn(async () => false),
     refreshEventContent: vi.fn(async () => false),
+    hideCancelledEvent: vi.fn(async () => true),
 }));
 vi.mock('../utils/venueCoordinates', () => ({
     geocodeVenueSweden: vi.fn(async () => null),
@@ -56,7 +57,7 @@ vi.mock('../utils/llmAudit', () => ({
 
 import { runSource, deriveHasSpecificTime, geocodeQueriesFor, countKnownDropped, sweepVersionFor, CONTENT_SWEEP_VERSION, COARSE_SOURCE_QUERY, beatsCoarseSource, isStaleStored, STALE_REFETCH_DAYS, STALE_MOVE_MAX_DAYS } from './runner';
 import { Source, RawEvent, Engine } from './types';
-import { addEventsBatch, eventExistsInDb, refreshEventContent, refreshEventPlace, refreshEventTime } from '../utils/dbHelper';
+import { addEventsBatch, eventExistsInDb, refreshEventContent, refreshEventPlace, refreshEventTime, hideCancelledEvent } from '../utils/dbHelper';
 import { geocodeVenueSweden } from '../utils/venueCoordinates';
 import { recordScrapeRun, getSyncMeta, setSyncMeta, getSqliteEvent, lookupTatortNear } from '../utils/sqliteHelper';
 
@@ -572,6 +573,93 @@ describe('geocodeQueriesFor', () => {
 
     it('ingen platsinfo alls → inga frågor', () => {
         expect(geocodeQueriesFor({ title: 't', url: 'u', startDate: new Date() })).toEqual([]);
+    });
+
+    // #352: "Universitetsplatsen 1" utan ort → Nominatim svarade Växjö för en konsert i Göteborg.
+    it('ren gatuadress utan ort är ingen fråga; med ort eller postort är den det', () => {
+        const base = { title: 't', url: 'u', startDate: new Date() };
+        expect(geocodeQueriesFor({ ...base, address: 'Universitetsplatsen 1' })).toEqual([]);
+        expect(geocodeQueriesFor({ ...base, address: 'Universitetsplatsen 1', city: 'Göteborg' }))
+            .toEqual(['Universitetsplatsen 1, Göteborg', 'Göteborg']);
+        expect(geocodeQueriesFor({ ...base, address: 'Universitetsplatsen 1, 405 30 Göteborg' }))
+            .toEqual(['Universitetsplatsen 1, 405 30 Göteborg']);
+    });
+
+    it('utan ort: lokalnamnet provas fortfarande, bara gatan faller bort — även bland källans kandidater', () => {
+        const base = { title: 't', url: 'u', startDate: new Date() };
+        expect(geocodeQueriesFor({ ...base, address: 'Kungsgatan 9', venueName: 'Landskrona Teater' })).toEqual(['Landskrona Teater']);
+        expect(geocodeQueriesFor({ ...base, geocodeCandidates: ['Kyrkvägen 28', 'Edsbyns kyrka'] })).toEqual(['Edsbyns kyrka']);
+        expect(geocodeQueriesFor({ ...base, geocodeCandidates: ['Kyrkvägen 28', 'Edsbyns kyrka'], city: 'Edsbyn' })).toEqual(['Kyrkvägen 28', 'Edsbyns kyrka']);
+    });
+});
+
+describe('runSource — gatuadress utan ort geokodas inte (#352)', () => {
+    it('eventet sparas utan position i stället för på samma gata i en annan stad', async () => {
+        geocodeMock.mockResolvedValue([56.8547257, 14.8311069, 'gata']);   // Linnéuniversitetet i Växjö
+        await run([makeEvent({ address: 'Universitetsplatsen 1' })]);
+        expect(geocodeMock).not.toHaveBeenCalled();
+        const w = writtenEvents()[0];
+        expect([w.lat, w.lng]).toEqual([0, 0]);
+        expect(w.isLocationVerified).toBe(false);
+    });
+
+    it('med ort geokodas adressen som förut, nära orten', async () => {
+        geocodeMock.mockResolvedValue([57.6987, 11.971, 'gata']);
+        await run([makeEvent({ address: 'Universitetsplatsen 1', city: 'Göteborg' })]);
+        expect(geocodeMock).toHaveBeenCalledWith('Universitetsplatsen 1, Göteborg', { nearCity: 'Göteborg' });
+        expect(writtenEvents()[0].lat).toBe(57.6987);
+    });
+});
+
+describe('runSource — inställt hos källan (#352)', () => {
+    const hideMock = vi.mocked(hideCancelledEvent);
+    const storedMock = vi.mocked(getSqliteEvent);
+    const URL_X = 'https://billetto.se/e/julkonsert-i-luciatid-biljetter-2027320';
+    /** Fejkmotor som bara rapporterar en inställd sida, och minns runnerns svar. */
+    const cancelledEngine = (answers: boolean[]): Engine => async (_cfg, ctx) => {
+        answers.push(await ctx.noteCancelled!(URL_X));
+        return [];
+    };
+
+    it('ett sparat, synligt event döljs och räknas som uppdaterat; motorn får glömma sidan', async () => {
+        storedMock.mockReturnValue({ url: URL_X, hidden: 0 } as any);
+        const answers: boolean[] = [];
+        const result = await run(cancelledEngine(answers));
+        expect(hideMock).toHaveBeenCalledWith(URL_X);
+        expect(answers).toEqual([true]);
+        expect(result.updated).toBe(1);
+        expect(writtenEvents()).toEqual([]);
+        storedMock.mockReturnValue(undefined as any);
+    });
+
+    it('okänt eller redan dolt event: inget att dölja, sidan får glömmas', async () => {
+        const answers: boolean[] = [];
+        await run(cancelledEngine(answers));
+        storedMock.mockReturnValue({ url: URL_X, hidden: 1 } as any);
+        await run(cancelledEngine(answers));
+        expect(hideMock).not.toHaveBeenCalled();
+        expect(answers).toEqual([true, true]);
+        storedMock.mockReturnValue(undefined as any);
+    });
+
+    it('torrkörning döljer inget, och sidan får inte glömmas medan eventet syns', async () => {
+        storedMock.mockReturnValue({ url: URL_X, hidden: 0 } as any);
+        const answers: boolean[] = [];
+        const result = await run(cancelledEngine(answers), { dryRun: true });
+        expect(hideMock).not.toHaveBeenCalled();
+        expect(answers).toEqual([false]);
+        expect(result.updated).toBe(0);
+        storedMock.mockReturnValue(undefined as any);
+    });
+
+    it('misslyckad döljning: sidan glöms inte, så nästa körning försöker igen', async () => {
+        storedMock.mockReturnValue({ url: URL_X, hidden: 0 } as any);
+        hideMock.mockResolvedValueOnce(false);
+        const answers: boolean[] = [];
+        const result = await run(cancelledEngine(answers));
+        expect(answers).toEqual([false]);
+        expect(result.updated).toBe(0);
+        storedMock.mockReturnValue(undefined as any);
     });
 });
 

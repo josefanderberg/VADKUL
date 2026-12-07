@@ -4,7 +4,7 @@
  * ur riktiga Tickster-detaljsidor (probade 2026-07-02).
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement, pickStartClock, rangeClocks, venueIsJustCity, labeledSingleDate } from './sitemap';
+import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement, pickStartClock, rangeClocks, venueIsJustCity, labeledSingleDate, isCancelledPage, isPlaceless } from './sitemap';
 import type { RawEvent } from '../types';
 import { SOURCES } from '../registry';
 import { placeFromDetailHtml } from './wp-rest';
@@ -1486,5 +1486,50 @@ describe('labeledSingleDate (#298: Tekniska museets fredagar)', () => {
         expect(labeledSingleDate('Datum: 13 november – 18 december Tid: 10:00', NOW)).toBeNull();
         expect(labeledSingleDate('Datum: 4 och 11 december', NOW)).toBeNull();
         expect(labeledSingleDate('Inget datum här', NOW)).toBeNull();
+    });
+});
+
+// Billetto 7/12 2026 (#352): utsnitt ur riktiga detaljsidor, tolkade med
+// källans egna mönster ur registret. "Julkonsert i luciatid" (Vasaaulan,
+// Göteborg) var inställd, saknade Event-JSON-LD och visades i Växjö.
+describe('Billetto: inställda sidor och reservplatsen', () => {
+    const cfg: any = (SOURCES as any[]).find(s => s.id === 'billetto')!.config;
+    const gaData = (status: string) => `"event_construct":"non_seated / regular","event_status":"${status}","event_type":"concert","affiliation":"website"`;
+    const placeButton = (venue: string, address: string) =>
+        "<button class='text-left' onClick='document.querySelector(&#39;#venue&#39;).open = true; document.querySelector(&#39;#venue&#39;).scrollIntoView({behavior: &#39;smooth&#39;})'>\n"
+        + `<span class='block'>\n${venue}\n</span>\n${address}\n</button>`;
+    const mapDiv = (lat: string, lng: string) => `<div class='min-w-full' data-latitude='${lat}' data-longitude='${lng}' id='map' style='min-height: 480px'></div>`;
+
+    it('sidans data säger "canceled" → inställd; "published" och andra källor → inte', () => {
+        expect(isCancelledPage(gaData('canceled'), cfg.detailCancelled)).toBe(true);
+        expect(isCancelledPage(gaData('published'), cfg.detailCancelled)).toBe(false);
+        // "completed_cancelled_event_page" står i rekommendationslänkar även på andra sidor.
+        expect(isCancelledPage('"placement":"completed_cancelled_event_page_above_event_details"', cfg.detailCancelled)).toBe(false);
+        expect(isCancelledPage(gaData('canceled'), undefined)).toBe(false);
+    });
+
+    it('platsblocket ger lokal, adress, postort och kartans punkt', () => {
+        const e = ev({ address: 'Universitetsplatsen 1' });
+        const html = placeButton('Vasaaulan, Göteborgs Universitet', 'Universitetsplatsen 1, 405 30 Göteborg') + mapDiv('57.6987', '11.971');
+        expect(applyDetailPlaceRegex(html, cfg.detailPlaceFallback, e)).toBe(true);
+        expect(e).toMatchObject({
+            venueName: 'Vasaaulan, Göteborgs Universitet', address: 'Universitetsplatsen 1, 405 30 Göteborg',
+            city: 'Göteborg', coords: [57.6987, 11.971],
+        });
+    });
+
+    it('adress utan postnummer: lokal och punkt ändå, ingen påhittad ort', () => {
+        const e = ev();
+        applyDetailPlaceRegex(placeButton('Dolores', 'Solnavägen 1B, Solna') + mapDiv('59.3591', '18.0021'), cfg.detailPlaceFallback, e);
+        expect(e).toMatchObject({ venueName: 'Dolores', address: 'Solnavägen 1B, Solna', coords: [59.3591, 18.0021] });
+        expect(e.city).toBeUndefined();
+    });
+
+    it('reservplatsen läses bara när sidan inte gav någon plats', () => {
+        expect(isPlaceless(ev({ address: 'Universitetsplatsen 1' }), '')).toBe(true);
+        expect(isPlaceless(ev({ city: 'Växjö' }), 'Växjö')).toBe(true);
+        expect(isPlaceless(ev({ venueName: 'Vasaaulan' }), '')).toBe(false);
+        expect(isPlaceless(ev({ coords: [57.6987, 11.971] }), '')).toBe(false);
+        expect(isPlaceless(ev({ city: 'Göteborg' }), '')).toBe(false);
     });
 });

@@ -224,6 +224,19 @@ export const SOURCES: Source[] = [
             // texten står i sidans brödtext (1/10: 374 av 414 kommande event
             // visade bara början, "…massor av skra...").
             detailDescSelector: '.event-description',
+            // En inställd annons ligger kvar i sitemapen men tappar sin
+            // Event-JSON-LD (#352, 7/12): sex inställda konserter lästes ur
+            // sidtexten och visades som aktiva.
+            detailCancelled: /"event_status":"cancell?ed"/,
+            // Sidor där JSON-LD:n inte ger något event (flerdagarsannonser har
+            // startDate null) gav bara en gatuadress ur sidtexten, utan ort:
+            // "Universitetsplatsen 1" i Göteborg hamnade i Växjö. Sidans eget
+            // platsblock och kartans punkt bär samma uppgifter som JSON-LD:n.
+            detailPlaceFallback: {
+                venue: /scrollIntoView\([^)]*\)['"]>\s*<span class=['"]block['"]>\s*([^<]+?)\s*<\/span>/,
+                address: /scrollIntoView\([^)]*\)['"]>\s*<span class=['"]block['"]>[^<]*<\/span>\s*([^<]+?)\s*<\/button>/,
+                coords: /data-latitude=['"](-?\d+(?:\.\d+)?)['"]\s+data-longitude=['"](-?\d+(?:\.\d+)?)['"]/,
+            },
         },
         updateFrequency: 'every-3d',
         status: 'experimental',

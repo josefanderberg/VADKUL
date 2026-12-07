@@ -242,6 +242,15 @@ export interface EngineContext {
      */
     isKnownUrl?: (url: string) => Promise<boolean>;
     /**
+     * Sidan bär källans egen markering för inställt event (sitemap-motorns
+     * detailCancelled, #352). Motorn returnerar inget event för sidan; runnern
+     * döljer eventet om det redan är sparat. Utan det står ett event som ställs
+     * in efter att vi sparat det kvar som aktivt. Svaret säger om motorn får
+     * glömma sidan (borta-minnet): false medan ett sparat, synligt event
+     * väntar på att döljas, som i en torrkörning.
+     */
+    noteCancelled?: (url: string) => Promise<boolean>;
+    /**
      * Full-refresh-körning: motorn ska IGNORERA isKnownUrl-optimeringen och
      * hämta även kända URL:er, så ändrade/flyttade event upptäcks. Sätts av
      * runnern var 4:e körning per källa (se schedule.isRefreshRun).
