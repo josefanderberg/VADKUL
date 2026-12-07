@@ -43,6 +43,17 @@ const NATIVE_S_TOWNS = new Set([
 ]);
 
 /**
+ * Ändelser där s:et hör till ortnamnet och aldrig är genitiv: -ås (Torsås,
+ * Aspås), -näs (Ramnäs), -fors (Björkfors), -hus, och dubbelt s. Listan
+ * NATIVE_S_TOWNS ovan räcker inte: landet har hundratals sådana småorter, och
+ * varje missad kapades till ett namn som inte finns ("Torsås" → "Torså") och
+ * geokodades till en namne 58 mil bort (#353, 7/12 2026). Orter på -å, -nä
+ * osv. som faktiskt står i genitiv ("Umeås") är kända orter och fångas redan
+ * i steg 2, före den här regeln.
+ */
+const NATIVE_S_ENDING = /(?:ås|näs|fors|hus|ss)$/i;
+
+/**
  * Härled orten ur ett församlings-/pastoratsnamn med suffixet redan strippat.
  * Genitiv-s tas bort BARA när det inte förstör en äkta -s-ort: Västerås/Borås/
  * Höganäs/Alingsås bevaras (kända orter eller NATIVE_S_TOWNS), medan
@@ -78,7 +89,9 @@ export function deriveTown(parishBase: string): string {
         const fw = knownGeoCity(first) || (first.endsWith('s') ? knownGeoCity(first.slice(0, -1)) : null);
         if (fw) return fw;
     }
-    // 4. Okänd småort: strippa avslutande genitiv-s bäst-effort (gammalt beteende)
+    // 4. Okänd småort: strippa avslutande genitiv-s bäst-effort (gammalt beteende),
+    //    men aldrig ur en ändelse där s:et hör till namnet (NATIVE_S_ENDING).
+    if (NATIVE_S_ENDING.test(base)) return base;
     return base.endsWith('s') && base.length > 4 ? base.slice(0, -1) : base;
 }
 
