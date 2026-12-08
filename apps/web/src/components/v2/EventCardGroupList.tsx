@@ -2,7 +2,7 @@
 
 import EventSymbol from '@/components/ui/EventSymbol';
 import { useState, type ReactNode } from 'react';
-import { ChevronRight, Clock } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { LinkEvent } from '../../types';
 import { eventEmoji, isEventPast } from './v2MapBricka';
 import { EVENT_CATEGORIES, EventCategoryType } from '@/utils/categories';
@@ -122,21 +122,35 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
     // listans stora bildrader. Bild (usableImageUrl filtrerar skräp) i en
     // w-12-fyrkant där emojin annars står; bildlösa får emoji-fyrkanten.
     // Klicket väljer eventet precis som förut.
-    const infoRow = (ev: LinkEvent, isPast: boolean, isSel: boolean) => {
-        const tid = ev.time && ev.hasSpecificTime !== false
+    //
+    // TIDEN LÄNGST TILL VÄNSTER (#376, ägarbeslut 8/12, Josef: "tiden ska ju
+    // vara längst åt vänster", samma princip som #370 för listan under
+    // kortet: "då måste tiden visas först av allt som visas på raden"):
+    // klockslaget står i en egen kolumn med fast bredd FÖRE bilden, så
+    // tiderna står i lod genom hela högen - en plats med flera event läses
+    // som ett schema. Event utan klockslag lämnar kolumnen tom (raden byter
+    // inte form). Tiden stod förut i den lilla grå raden under titeln.
+    //
+    // SYMBOLEN PÅ VARJE RAD (#376, Josef: "jag vill att vi ska ha deras
+    // passande symbolen jämte alla eventen i listan"): rader med bild visade
+    // ingen symbol alls. Nu står den framför titeln på de raderna; bildlösa
+    // rader har den redan i fyrkanten och får den inte en gång till.
+    const timeLabel = (ev: LinkEvent): string => (
+        ev.time && ev.hasSpecificTime !== false
             ? ev.time.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
-            : '';
+            : ''
+    );
+    const infoRow = (ev: LinkEvent, isPast: boolean, isSel: boolean) => {
         const catKey = (ev.category && ev.category in EVENT_CATEGORIES ? ev.category : 'other') as EventCategoryType;
         const catLabel = EVENT_CATEGORIES[catKey].label;
         const { who, price } = groupRowMeta(ev, catLabel);
         return (
             <span className={`flex items-center gap-1 text-[11px] font-semibold ${isSel ? 'text-white/80' : 'text-slate-500 dark:text-zinc-400'}`}>
-                {tid && <Clock size={10} className="shrink-0" />}
-                {tid && <span className="shrink-0 tabular-nums">{`kl ${tid}`}</span>}
-                {/* ARRANGÖREN DIREKT EFTER TIDEN, sedan priset (#227, Josef
-                    13/11) - kategorin står kvar bara tills värden landat med
-                    kortlagret. Värden trunkeras, priset viker aldrig. */}
-                <span className="min-w-0 truncate">{tid ? `· ${who}` : who}</span>
+                {/* ARRANGÖREN, sedan priset (#227, Josef 13/11) - kategorin
+                    står kvar bara tills värden landat med kortlagret. Värden
+                    trunkeras, priset viker aldrig. Tiden står sedan #376 i
+                    radens egen kolumn längst till vänster. */}
+                <span className="min-w-0 truncate">{who}</span>
                 {price && <span className="shrink-0">{`· ${price}`}</span>}
                 {isPast && <span className="shrink-0">· har varit</span>}
             </span>
@@ -157,6 +171,10 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
                     onClick={() => onSelect(ev)}
                     className={`relative w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors ${isSel ? `bg-[#006AA7] ${selClasses}` : 'hover:bg-slate-50 dark:hover:bg-zinc-800 active:bg-slate-100 dark:active:bg-zinc-700'}${isPast && !isSel ? ' opacity-50' : ''}`}
                 >
+                    {/* Tidskolumnen (#376): fast bredd, tom utan klockslag. */}
+                    <span className={`shrink-0 w-10 text-[13px] font-black tabular-nums leading-none ${isSel ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
+                        {timeLabel(ev)}
+                    </span>
                     {img ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -169,14 +187,20 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
                         <span className={`shrink-0 w-12 h-12 rounded-lg flex items-center justify-center text-xl leading-none ${isSel ? 'bg-white/20' : 'bg-slate-100 dark:bg-zinc-800 border border-border'}`} aria-hidden><EventSymbol emoji={eventEmoji(ev)} category={ev.category} ink={isSel ? 'text' : 'kategori'} /></span>
                     )}
                     <span className="flex-1 min-w-0">
-                        <span className={`block font-bold text-sm truncate ${isSel ? 'text-white' : 'text-slate-800 dark:text-zinc-100'}`}>{ev.title}</span>
+                        <span className={`block font-bold text-sm truncate ${isSel ? 'text-white' : 'text-slate-800 dark:text-zinc-100'}`}>
+                            {/* Symbolen framför titeln på rader med bild (#376). */}
+                            {img && <span aria-hidden className="mr-1.5"><EventSymbol emoji={eventEmoji(ev)} category={ev.category} ink={isSel ? 'text' : 'kategori'} /></span>}
+                            {ev.title}
+                        </span>
                         {infoRow(ev, isPast, isSel)}
                     </span>
                     <ChevronRight size={16} className={`shrink-0 ${isSel ? 'text-white' : 'text-slate-400'}`} />
-                    {/* Boost-stjärnan i bildfyrkantens övre vänstra hörn (4/11). */}
-                    {!isPast && isFeaturedNow(ev.featuredUntil) && <BoostStar small className="absolute top-1.5 left-2.5" />}
+                    {/* Boost-stjärnan i bildfyrkantens övre vänstra hörn (4/11).
+                        left = radens px-4 + tidskolumnen w-10 + gap-3, minus
+                        de 6 px stjärnan hänger ut över hörnet (#376). */}
+                    {!isPast && isFeaturedNow(ev.featuredUntil) && <BoostStar small className="absolute top-1.5 left-[62px]" />}
                     {/* Silverstjärnan (#365) på samma plats - guldet går före. */}
-                    {!isPast && !isFeaturedNow(ev.featuredUntil) && ev.starTier && <TierStar tier={ev.starTier} small className="absolute top-1.5 left-2.5" />}
+                    {!isPast && !isFeaturedNow(ev.featuredUntil) && ev.starTier && <TierStar tier={ev.starTier} small className="absolute top-1.5 left-[62px]" />}
                 </button>
             </li>
         );
