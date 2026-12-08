@@ -843,6 +843,34 @@ body:has([data-start-screen]) [data-install-prompt] {
   to { transform: translateX(0); }
 }
 
+/* Skapa-flödets platsval (#375): brickan snurrar in i kartans mitt och står
+   sedan still med spetsen på platsen. Snurren går runt spetsen (origin nere
+   i mitten), så brickan landar där den ska stå. */
+@keyframes place-bricka-in {
+  0%   { opacity: 0; transform: translateY(-36px) rotateY(0deg) scale(0.3); }
+  25%  { opacity: 1; }
+  70%  { transform: translateY(0) rotateY(600deg) scale(1.1); }
+  100% { opacity: 1; transform: translateY(0) rotateY(720deg) scale(1); }
+}
+.place-bricka {
+  transform-origin: 50% 100%;
+  animation: place-bricka-in 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+/* Punkten under spetsen: en ring som pulserar ut i brickans färg. */
+@keyframes place-point-pulse {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent); }
+  70%  { box-shadow: 0 0 0 14px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.place-point {
+  background: currentColor;
+  opacity: 0.9;
+  animation: place-point-pulse 1.6s ease-out 0.9s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .place-bricka, .place-point { animation: none; }
+}
+
 /* Pulsande sky-ring som tipsar om att något går att klicka (EventCard). */
 @keyframes recall-pulse {
   0%   { box-shadow: 0 0 0 0 rgba(56,189,248,0.6); }

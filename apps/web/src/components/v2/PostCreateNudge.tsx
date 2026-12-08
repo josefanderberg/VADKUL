@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Share2, Rocket } from 'lucide-react';
 import toast from 'react-hot-toast';
+import EventSymbol from '@/components/ui/EventSymbol';
 import { eventShareSlug } from '@/utils/eventShareSlug';
 import { startEventBoostCheckout, BOOST_TIERS } from '@/services/boostService';
 
@@ -93,7 +94,7 @@ export default function PostCreateNudge({ event, onClose }: PostCreateNudgeProps
             >
                 {step === 'share' ? (
                     <>
-                        <span aria-hidden className="text-4xl leading-none">🎉</span>
+                        <span aria-hidden className="text-4xl leading-none text-[#FECC02]"><EventSymbol emoji="🎉" ink="text" /></span>
                         <h2 id="post-create-nudge-title" className="text-xl font-black text-white">
                             Eventet är skapat!
                         </h2>

@@ -7,6 +7,7 @@ import { linkEventService, isBoostShownEveryDay } from '@/services/linkEventServ
 import { wishService, WISH_LIFETIME_DAYS, WISH_POLL_MS } from '@/services/wishService';
 import { startEventBoostCheckout, confirmEventBoost, logBoostPurchase, applyBoostCreditDays, type BoostChoice } from '@/services/boostService';
 import FloatingNavbar, { getDayLabel } from '@/components/v2/FloatingNavbar';
+import PlacePicker from '@/components/v2/PlacePicker';
 import CreateEventButton from '@/components/v2/CreateEventButton';
 import WeeksAheadBadge from '@/components/v2/WeeksAheadBadge';
 import { weeksAheadLabel } from '@/utils/weeksAhead';
@@ -581,8 +582,8 @@ export default function HomePage() {
     // Bumpas vid intern kort-navigering (Nästa/Föregående/svep) → kameran står kvar
     // på kartan, vi flyger inte till eventet man bläddrar fram till.
     const [navSelectNonce, setNavSelectNonce] = useState(0);
-    // Create-event-flöde: 'idle' = inget pågår, 'placing' = center-pinne synlig på kartan,
-    // 'editing' = modal öppen med formulär. (Drop-animationen körs internt i FloatingNavbar.)
+    // Create-event-flöde: 'idle' = inget pågår, 'placing' = platsvalet (brickan i kartans
+    // mitt, PlacePicker), 'editing' = modal öppen med formulär.
     const [creationMode, setCreationMode] = useState<'idle' | 'placing' | 'editing'>('idle');
     const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
     const mapCenterRef = useRef(mapCenter);
@@ -877,11 +878,13 @@ export default function HomePage() {
     // standardbeteende för dialoger, viktigt för tangentbordsanvändare. Mitt i
     // ett "Ändra plats"-varv backar Escape bara till formuläret.
     useEffect(() => {
-        if (creationMode !== 'editing') return;
+        if (creationMode === 'idle') return;
         const onKey = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
             if (repicking) { setRepicking(false); return; }
             closeCreateFlow();
+            // Platsvalet före formuläret: inget är skrivet än som inte redan
+            // låg i fälten, closeCreateFlow sparar bara utkast i editing.
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
@@ -2080,7 +2083,7 @@ export default function HomePage() {
                 setDayOffset(Math.round((startEvt0.getTime() - startToday0.getTime()) / 86_400_000));
                 setDayRangeDays(1);
                 setSelectedEvent(occurrences[0] ?? updated);
-                toast.success('Eventet är uppdaterat! ✅');
+                toast.success('Eventet är uppdaterat!');
                 resetCreateFlow();
                 return;
             }
@@ -2184,7 +2187,7 @@ export default function HomePage() {
             });
             myWishesRef.current = [...myWishesRef.current, created];
             setWishes(prev => [...prev, created]);
-            toast.success(`Önskan är ute på kartan! ✨ Den syns i ${WISH_LIFETIME_DAYS} dagar — eller tills någon skapar eventet.`);
+            toast.success(`Önskan är ute på kartan! Den syns i ${WISH_LIFETIME_DAYS} dagar — eller tills någon skapar eventet.`);
             discardCreateDraft();
             resetCreateFlow();
         } catch (err) {
@@ -4370,11 +4373,9 @@ export default function HomePage() {
     // ?skapa=1 — stadssidornas "arrangera själv"-CTA. Platsen VÄLJS FÖRST
     // (Josef 4/9: "man måste ju välja var eventet ska vara"): kartan står
     // redan över staden (?plats=), och när welcome-rutan stängts går vi in i
-    // placing-läget MED egen synlig UI — center-pin, bannern "Var vill du att
-    // din aktivitet ska äga rum?" och en pulserande Välj här-knapp (samma
-    // recall-pulse som dagbytes-blinken). Normalflödets placing (plusknappen)
-    // har sin egen pinne (den animerade plusknappen) och berörs inte —
-    // deepPlacing gäller bara djuplänken.
+    // placing-läget: brickan i kartans mitt och rutan med Välj här
+    // (PlacePicker, samma som plussets platsval sedan #375). deepPlacing
+    // byter bara frågan i rutan.
     const pendingDeepCreateRef = useRef(false);
     // ?onska=1 (14/9): stadssidornas önske-CTA — SAMMA platsval-först-flöde
     // som ?skapa=1 men med önska-läget förvalt i arket, så flödet aldrig
@@ -4415,7 +4416,7 @@ export default function HomePage() {
         setCreationMode('placing');
         setDeepPlacing(true);
     }, [welcomeOpen]);
-    // Lämnas placing-läget någon annan väg (navbarens bock, Avbryt, skapat
+    // Lämnas placing-läget någon annan väg (Välj här, Avbryt, skapat
     // klart) ska djuplänks-UI:t inte ligga kvar och spöka.
     useEffect(() => {
         if (creationMode !== 'placing' && deepPlacing) setDeepPlacing(false);
@@ -5792,15 +5793,14 @@ export default function HomePage() {
                     bilden av ↺ (ägarbeslut 7/10 kväll: "lägg till symbolen
                     som ett plus på motsvarande sida som den reset knappen.
                     alltså ovanför åt höger om dagsväljaren"). Samma tryckyte-
-                    recept som 2b/2c; i placerings-läget är den ✓-knappen med
-                    etiketten "Välj denna plats" ovanför. Bor INUTI väljarens
+                    recept som 2b/2c. Startar platsvalet (PlacePicker, #375) och
+                    göms medan det eller formuläret är öppet. Bor INUTI väljarens
                     container så onClickCapture ovan kvitterar skylten — samma
                     regel som ↺. */}
                 <CreateEventButton
                     creationMode={creationMode}
                     enabled={shopFlags.createEvent}
                     onStartCreate={() => setCreationMode('placing')}
-                    onConfirmPlacement={openCreateFormHere}
                     hint={tourHint === 'create'}
                 />
 
@@ -5983,90 +5983,63 @@ export default function HomePage() {
                             // bakom), och touch-action:pan-y låser gesten till lodrätt.
                             className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain [touch-action:pan-y] px-5 pb-5 sm:px-6 flex flex-col gap-4"
                         >
-                        {/* Läge: skapa på riktigt eller önska. Gömd när modalen öppnats
-                            från en önskan ("Skapa det här eventet") — då skapar man —
-                            och vid redigering (ett event kan inte bli en önskan). */}
-                        {!fulfillingWish && !editingEventId && (
-                            <div className="flex rounded-full bg-slate-100 dark:bg-slate-800 p-1 text-sm font-bold" role="tablist" aria-label="Skapa eller önska">
-                                <button
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={createKind === 'event'}
-                                    onClick={() => setCreateKind('event')}
-                                    className={`flex-1 px-3 py-1.5 rounded-full transition-colors ${createKind === 'event' ? 'bg-green-600 text-white shadow' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
-                                >
-                                    Skapa event
-                                </button>
-                                <button
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={createKind === 'wish'}
-                                    onClick={() => setCreateKind('wish')}
-                                    className={`flex-1 px-3 py-1.5 rounded-full transition-colors ${createKind === 'wish' ? 'bg-violet-600 text-white shadow' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
-                                >
-                                    ✨ Önska event
-                                </button>
-                            </div>
-                        )}
-                        {createKind === 'wish' && (
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
-                                Önska något du vill skulle hända här — kanske skapar någon det!
-                                Önskan syns på kartan i {WISH_LIFETIME_DAYS} dagar eller tills eventet blir av.
-                            </p>
-                        )}
-                        {/* Skapa-läget: arrangerar du själv, eller TIPSAR du om ett
-                            event som redan finns? Tips kräver en länk till källan
-                            och visas som ett vanligt länk-event — tipsaren står
-                            aldrig som arrangör eller värd. */}
-                        {createKind === 'event' && (
-                            <div className="flex flex-col gap-3">
-                                {/* Riktiga flikar, inte ett till pill-reglage (Josef 22/9:
-                                    två likadana reglage på rad såg ut som två toggles).
-                                    Markören glider mellan flikarna och byter färg:
-                                    grön = arrangera, gul = tips (samma som brickorna). */}
-                                <div className="relative flex border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Arrangerar du eller tipsar du?">
-                                    <button
-                                        type="button"
-                                        role="tab"
-                                        aria-selected={newEventRole === 'host'}
-                                        onClick={() => setNewEventRole('host')}
-                                        className={`flex-1 flex items-center justify-center px-3 pt-1 pb-2.5 text-sm font-bold rounded-t-lg transition-colors focus-visible:outline-none focus-visible:bg-slate-100 dark:focus-visible:bg-slate-800 ${newEventRole === 'host' ? 'text-slate-800 dark:text-white' : 'text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300'}`}
-                                    >
-                                        Jag arrangerar
-                                    </button>
-                                    <button
-                                        type="button"
-                                        role="tab"
-                                        aria-selected={newEventRole === 'tip'}
-                                        onClick={() => setNewEventRole('tip')}
-                                        className={`flex-1 flex items-center justify-center px-3 pt-1 pb-2.5 text-sm font-bold rounded-t-lg transition-colors focus-visible:outline-none focus-visible:bg-slate-100 dark:focus-visible:bg-slate-800 ${newEventRole === 'tip' ? 'text-slate-800 dark:text-white' : 'text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300'}`}
-                                    >
-                                        Jag tipsar bara
-                                    </button>
-                                    <span
-                                        aria-hidden
-                                        className={`pointer-events-none absolute -bottom-px left-0 h-[3px] w-1/2 rounded-full transition-[transform,background-color] duration-300 ease-out ${newEventRole === 'tip' ? 'translate-x-full bg-amber-500' : 'translate-x-0 bg-green-600 dark:bg-green-500'}`}
-                                    />
+                        {/* EN flikrad med tre flikar, som i appen (#375, Josef 8/12:
+                            "jätte konstigt med 2 lager med 2 val" - förr låg ett
+                            pill-reglage Skapa/Önska ovanför flikarna Arrangerar/
+                            Tipsar). Arrangerar du själv, TIPSAR du om ett event
+                            som redan finns (tipsaren står aldrig som arrangör),
+                            eller önskar du att något hände här? Markören glider
+                            mellan flikarna och byter färg: grön = arrangera,
+                            gul = tips, lila = önskan (samma som brickorna).
+                            Önske-fliken finns inte när formuläret öppnats från
+                            en önskan (då skapar man) eller vid redigering (ett
+                            event kan inte bli en önskan). */}
+                        {(() => {
+                            const tabs: { id: 'host' | 'tip' | 'wish'; label: string; bar: string }[] = [
+                                { id: 'host', label: 'Jag arrangerar', bar: 'bg-green-600 dark:bg-green-500' },
+                                { id: 'tip', label: 'Jag tipsar bara', bar: 'bg-amber-500' },
+                            ];
+                            if (!fulfillingWish && !editingEventId) tabs.push({ id: 'wish', label: 'Jag önskar', bar: 'bg-violet-600 dark:bg-violet-500' });
+                            const active = createKind === 'wish' ? 'wish' : newEventRole;
+                            const activeIndex = Math.max(0, tabs.findIndex(t => t.id === active));
+                            return (
+                                <div className="flex flex-col gap-3">
+                                    <div className="relative flex border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Arrangerar, tipsar eller önskar du?">
+                                        {tabs.map(t => (
+                                            <button
+                                                key={t.id}
+                                                type="button"
+                                                role="tab"
+                                                aria-selected={active === t.id}
+                                                onClick={() => {
+                                                    if (t.id === 'wish') { setCreateKind('wish'); return; }
+                                                    setCreateKind('event');
+                                                    setNewEventRole(t.id);
+                                                }}
+                                                className={`flex-1 min-w-0 flex items-center justify-center px-1 sm:px-3 pt-1 pb-2.5 text-[13px] sm:text-sm font-bold whitespace-nowrap rounded-t-lg transition-colors focus-visible:outline-none focus-visible:bg-slate-100 dark:focus-visible:bg-slate-800 ${active === t.id ? 'text-slate-800 dark:text-white' : 'text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300'}`}
+                                            >
+                                                {t.label}
+                                            </button>
+                                        ))}
+                                        <span
+                                            aria-hidden
+                                            className={`pointer-events-none absolute -bottom-px left-0 h-[3px] rounded-full transition-[transform,background-color] duration-300 ease-out ${tabs[activeIndex].bar}`}
+                                            style={{ width: `${100 / tabs.length}%`, transform: `translateX(${activeIndex * 100}%)` }}
+                                        />
+                                    </div>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                                        {active === 'host'
+                                            ? 'Ditt event får en egen bricka på kartan och syns direkt för alla som tittar här — gratis synlighet för det du ordnar, med dig som arrangör.'
+                                            : active === 'tip'
+                                            ? 'Tipsa om ett event som redan finns — du står inte som arrangör. Kräver inget konto, och länk behövs bara om det finns en sida att peka på.'
+                                            : `Önska något du vill skulle hända här — kanske skapar någon det! Önskan syns på kartan i ${WISH_LIFETIME_DAYS} dagar eller tills eventet blir av.`}
+                                    </p>
                                 </div>
-                                {newEventRole === 'host' && (
-                                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                                        Ditt event får en egen bricka på kartan och syns direkt
-                                        för alla som tittar här — gratis synlighet för det du
-                                        ordnar, med dig som arrangör.
-                                    </p>
-                                )}
-                                {newEventRole === 'tip' && (
-                                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                                        Tipsa om ett event som redan finns — du står inte som
-                                        arrangör. Kräver inget konto, och länk behövs bara om
-                                        det finns en sida att peka på.
-                                    </p>
-                                )}
-                            </div>
-                        )}
+                            );
+                        })()}
                         {fulfillingWish && (
                             <p className="text-xs font-semibold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 rounded-lg px-3 py-2">
-                                ✨ Förifyllt från {fulfillingWish.hostName}s önskan — justera fritt, även platsen.
+                                <EventSymbol emoji="✨" ink="text" />{' '}Förifyllt från {fulfillingWish.hostName}s önskan — justera fritt, även platsen.
                             </p>
                         )}
                         {/* Platsen är redan vald (kartans mitt/önskans plats) — koordinaterna
@@ -6433,7 +6406,7 @@ export default function HomePage() {
                                     : createKind === 'event' && newEventRole === 'tip'
                                     ? 'Tipsa'
                                     : user
-                                    ? (createKind === 'wish' ? 'Önska ✨' : 'Skapa')
+                                    ? (createKind === 'wish' ? 'Önska' : 'Skapa')
                                     : (createKind === 'wish' ? 'Logga in & önska' : 'Logga in & skapa')}
                             </button>
                         </div>
@@ -6620,95 +6593,32 @@ export default function HomePage() {
                 </div>
             )}
 
-            {/* Djuplänks-placeringen (?skapa=1 från stadssidorna): platsen
-                väljs FÖRST. Center-pin + banner + pulserande Välj här —
-                utan pulsen och bannern såg flödet ut som att inget hände
-                (4/9). Kartan är fri att panorera under tiden. */}
-            {creationMode === 'placing' && deepPlacing && (
-                <>
-                    <div aria-hidden className="pointer-events-none fixed left-1/2 top-1/2 z-[1190] -translate-x-1/2 -translate-y-[85%] text-4xl drop-shadow-lg">📍</div>
-                    {/* Bannern PRECIS UNDER nålen (Josef 6/9: "passar bättre
-                        precis under den") — nålens fot står i kartans mitt, så
-                        rutan börjar strax under mitten i stället för i botten
-                        (där krockade den dessutom med dagväljaren). */}
-                    <div className="fixed inset-x-0 top-[calc(50%+18px)] z-[1190] flex justify-center px-4 pointer-events-none">
-                        <div className="pointer-events-auto flex flex-col items-center gap-2.5 rounded-3xl bg-white/95 backdrop-blur-md shadow-xl border border-white/50 px-5 py-3.5 max-w-sm">
-                            <div className="text-center">
-                                <p className="text-sm font-black text-slate-800">
-                                    {createKind === 'wish'
-                                        ? 'Var önskar du att det hände något?'
-                                        : 'Var vill du att din aktivitet ska äga rum?'}
-                                </p>
-                                <p className="mt-0.5 text-xs font-medium text-slate-500">Panorera kartan tills pinnen står rätt.</p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => { setDeepPlacing(false); openCreateFormHere(); }}
-                                    className="relative px-5 py-2 rounded-full bg-green-600 text-white text-sm font-black hover:bg-green-500 transition-colors"
-                                >
-                                    <span className="absolute inset-0 rounded-full animate-recall-pulse pointer-events-none" />
-                                    Välj här
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => { setDeepPlacing(false); resetCreateFlow(); }}
-                                    className="px-3 py-2 rounded-full text-slate-500 text-sm font-semibold hover:bg-slate-100 transition-colors"
-                                >
-                                    Avbryt
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </>
+            {/* PLATSVALET (#375): en bricka snurrar in i kartans mitt och
+                rutan under den bär Välj här och Avbryt - samma för plusset,
+                djuplänken (?skapa / ?onska från stadssidorna, där platsen
+                väljs FÖRST) och formulärets "Ändra plats"-varv. Förr hade de
+                var sitt utseende: plusknappen som föll till mitten och blev
+                en bock (Gårdsby Hantverkshus 15/9: "Lyckas inte lägga till
+                evenemang!?") och en nål i de två andra. Kartan är fri att
+                panorera under tiden; under "Ändra plats" väntar formuläret
+                orört. */}
+            {creationMode === 'placing' && (
+                <PlacePicker
+                    tone={createKind === 'wish' ? 'wish' : 'event'}
+                    title={createKind === 'wish'
+                        ? 'Var önskar du att det hände något?'
+                        : deepPlacing ? 'Var vill du att din aktivitet ska äga rum?' : 'Var händer det?'}
+                    onConfirm={() => { setDeepPlacing(false); openCreateFormHere(); }}
+                    onCancel={() => { setDeepPlacing(false); resetCreateFlow(); }}
+                />
             )}
-
-            {/* VANLIGA +-flödet i platsvals-läget: plusset har droppat till
-                kartans mitt och blivit bocken — men utan förklaring såg det ut
-                som att inget hände (Gårdsby Hantverkshus 15/9: "Lyckas inte
-                lägga till evenemang!?"; ägarkvitto: "en banner kan nog
-                förtydliga"). Samma placering som djuplänks-bannern ovan, men
-                bara text — bocken ÄR bekräftaknappen och ska inte få en
-                konkurrent. */}
-            {creationMode === 'placing' && !deepPlacing && (
-                <div className="fixed inset-x-0 top-[calc(50%+26px)] z-[1190] flex justify-center px-4 pointer-events-none">
-                    <div className="pointer-events-none rounded-3xl bg-white/95 backdrop-blur-md shadow-xl border border-white/50 px-5 py-3 max-w-sm text-center">
-                        <p className="text-sm font-black text-slate-800">Var händer det?</p>
-                        <p className="mt-0.5 text-xs font-medium text-slate-500">
-                            Panorera kartan tills bocken står över rätt plats — och
-                            tryck sen på den.
-                        </p>
-                    </div>
-                </div>
-            )}
-
-            {/* "Ändra plats"-varvet: modalen gömd, kartan fri att panorera.
-                Center-pinnen visar var platsen hamnar (kartans mitt) och pillen
-                bekräftar/avbryter. Formuläret väntar orört under tiden. */}
             {creationMode === 'editing' && repicking && (
-                <>
-                    <div aria-hidden className="pointer-events-none fixed left-1/2 top-1/2 z-[1190] -translate-x-1/2 -translate-y-[85%] text-4xl drop-shadow-lg">📍</div>
-                    {/* Samma placering som placerings-bannern: precis under nålen. */}
-                    <div className="fixed inset-x-0 top-[calc(50%+18px)] z-[1190] flex justify-center px-4 pointer-events-none">
-                        <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-white/95 backdrop-blur-md shadow-xl border border-white/50 pl-4 pr-2 py-2">
-                            <span className="text-sm font-semibold text-slate-700">Panorera kartan till rätt plats</span>
-                            <button
-                                type="button"
-                                onClick={() => { if (mapCenterRef.current) setPickedLocation(mapCenterRef.current); setRepicking(false); }}
-                                className="px-4 py-1.5 rounded-full bg-green-600 text-white text-sm font-bold hover:bg-green-500 transition-colors"
-                            >
-                                Välj här
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setRepicking(false)}
-                                className="px-3 py-1.5 rounded-full text-slate-500 text-sm font-semibold hover:bg-slate-100 transition-colors"
-                            >
-                                Avbryt
-                            </button>
-                        </div>
-                    </div>
-                </>
+                <PlacePicker
+                    tone={createKind === 'wish' ? 'wish' : 'event'}
+                    title="Var ska det ligga?"
+                    onConfirm={() => { if (mapCenterRef.current) setPickedLocation(mapCenterRef.current); setRepicking(false); }}
+                    onCancel={() => setRepicking(false)}
+                />
             )}
 
             {/* Önske-kortet: klick på en önske-bricka på kartan. Litet kort med
@@ -6718,7 +6628,7 @@ export default function HomePage() {
                 <div className="fixed inset-x-0 bottom-24 z-[1150] flex justify-center px-4 pointer-events-none">
                     <div className="pointer-events-auto w-full max-w-sm rounded-2xl bg-white/95 backdrop-blur-md shadow-2xl border border-violet-200 p-4 flex flex-col gap-2">
                         <div className="flex items-start justify-between gap-2">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-700 text-[11px] font-black px-2 py-0.5">✨ Önskemål</span>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 text-violet-700 text-[11px] font-black px-2 py-0.5"><EventSymbol emoji="✨" ink="text" /> Önskemål</span>
                             <button
                                 type="button"
                                 onClick={() => setSelectedWish(null)}
