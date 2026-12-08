@@ -26,7 +26,7 @@ import { recordEventView, recordEventLike, recordEventRsvpCount } from '@/servic
 import { setRsvpStatus } from '@/services/rsvpService';
 import { RSVP_LOGIN_PROMPT_KEY, rsvpLoginPromptText, shouldPromptRsvpLogin } from '@/utils/rsvpLoginPrompt';
 import { inviteUrl, nextRsvp, parseRsvpLocal, rsvpCountDeltas, rsvpShareId, RSVP_EVENTS_KEY, hostedAttendeeAction } from '@/utils/rsvpTransition';
-import { X, ImagePlus, ChevronLeft, ChevronRight, CalendarDays, RotateCcw, MapPin, Plus, Search } from 'lucide-react';
+import { X, ImagePlus, ChevronLeft, ChevronRight, CalendarDays, RotateCcw, MapPin, Plus, Search, LocateFixed } from 'lucide-react';
 import SearchPill from '@/components/v2/SearchPill';
 import { EVENT_CATEGORIES, EventCategoryType, SPECIAL_CATEGORY_KEYS } from '@/utils/categories';
 import { classifySource, SOURCE_DEFS } from '@/utils/sources';
@@ -53,6 +53,7 @@ import { searchCities, nearestCityPoint, type CityPoint } from '@/utils/cityPoin
 import { normalizeSearchQuery, filterSearchMatches, rankSearchResults, splitCityFromQuery, CITY_SEARCH_RADIUS_KM, parseCategoryQuery, nearestOrigin } from '@/utils/eventSearch';
 import { LABEL_TITLE_MIN_ZOOM, WEEK_VIEW_MIN_ZOOM } from '@/utils/mapUtils';
 import { isInVisibleMapArea, dayOffsetOf, nextPeriodWithEvents, TOUR_CARD_COVER_FRACTION } from '@/utils/viewportTour';
+import { showBackToMe, backToMeZoom } from '@/utils/backToMe';
 import { readStartCity, writeStartCity, parsePlatsParam } from '@/utils/startCity';
 import { markStartPickerDone, parseAccountStartChoice, readChosenCity, readStartPickerDone, writeChosenCity } from '@/utils/startChoice';
 import { circleBounds, unionBounds } from '@/utils/eventTiles';
@@ -4167,6 +4168,45 @@ export default function HomePage() {
         startCityPulse();
     }, [userPos, flyToPoint, startCityPulse]);
 
+    // ── Tillbaka till där du är (#380) ──────────────────────────────────────
+    // Josef 8/12: "om webbläsaren eller appen vet var jag är ... då ska det
+    // ju komma upp en sådan tillbakaknapp uppe vid ortsnamnet, så att man kan
+    // ta sig tillbaka till där man är om man vandrar bort på kartan."
+    // Knappen bredvid stadsplattan syns när positionen är känd och pricken är
+    // utanför den synliga kartan, eller när kartan är utzoomad till "Sverige"
+    // (utils/backToMe, testad). Den frågar aldrig efter platsen själv.
+    // Ett öppet kort på mobilen täcker kartans nedre del - pricken där bakom
+    // räknas som utanför bild, samma mått som Nästa använder.
+    const backToMeVisible = showBackToMe({
+        pos: userPos,
+        bounds: mapBounds,
+        settledBounds: settledMapBounds,
+        zoom: mapZoom,
+        awayBelowZoom: CITY_NAME_MIN_ZOOM,
+        jumping: inCityJump,
+        coveredFraction: !sidePanelMode && (selectedEvent || groupChoice || searchSheetOpen) ? TOUR_CARD_COVER_FRACTION : 0,
+    });
+    // Trycket = ett vanligt stadshopp till pricken, som sökets stadsträff
+    // (handlePickSearchCity): ankaret flyttas så brickorna tänds,
+    // landningspulsen spelas och ett öppet kort släpps - man har valt att åka
+    // därifrån. Namnet i frostrutan följer plattans regel (liveCityName).
+    const handleBackToMe = useCallback(() => {
+        if (!userPos) return;
+        const city = nearestCityPoint(userPos.lat, userPos.lng);
+        const label = haversineKm(userPos.lat, userPos.lng, city.lat, city.lng) > CITY_NAME_MAX_KM ? 'Sverige' : city.name;
+        tourAutoStartedRef.current = true;
+        tourStartedBlindRef.current = false;
+        pendingHereRef.current = false;
+        tourCityIndexRef.current = nearestTourCityIndex(userPos.lat, userPos.lng);
+        startTransition(() => {
+            setGroupChoice(null);
+            setSelectedEvent(null);
+        });
+        flyToPoint(userPos.lat, userPos.lng, label, backToMeZoom(mapZoom, TOUR_ZOOM));
+        startCityPulse();
+        setTourPlaying(true);
+    }, [userPos, mapZoom, flyToPoint, startCityPulse]);
+
     const saveAccountStartChoice = useCallback((city: CityPoint | null) => {
         if (!user) return;
         setDoc(doc(db, 'users', user.uid), { startstad: city ? city.name : null }, { merge: true })
@@ -5260,9 +5300,30 @@ export default function HomePage() {
         <div className="w-full px-4">
         <div
             className="max-w-[1400px] mx-auto grid grid-cols-[minmax(var(--platta-sida,52px),1fr)_minmax(0,auto)_minmax(var(--platta-sida,52px),1fr)]"
-            style={{ '--platta-sida': `${Math.max(52, searchPillW + 8)}px` } as CSSProperties}
+            // Tillbakaknappen (#380) står i vänsterkolumnen: profilen 44 +
+            // luft 8 + knappen 40 + mr-1.5 6 = 98 px. Båda sidorna får samma
+            // golv, så plattan står kvar i mitten när knappen dyker upp.
+            style={{ '--platta-sida': `${Math.max(52, searchPillW + 8, backToMeVisible ? 98 : 0)}px` } as CSSProperties}
         >
         <div className="col-start-2 min-w-0 relative flex flex-col items-center">
+        {/* TILLBAKA TILL DÄR DU ÄR (#380, Josef 8/12): bredvid ortsnamnet när
+            positionen är känd och man vandrat bort från den (backToMeVisible).
+            Står UTANFÖR plattan (right-full) så plattan aldrig lämnar mitten
+            (#344); sidokolumnerna reserverar platsen (--platta-sida). Vit som
+            profilen och sökpillen, blå symbol som platspricken. top-[3px]
+            centrerar 40 px mot stadsraden (plattans 1 px kant + h-11). */}
+        {backToMeVisible && (
+            <button
+                type="button"
+                onClick={handleBackToMe}
+                aria-label="Tillbaka till där du är"
+                title="Tillbaka till där du är"
+                className="absolute right-full top-[3px] mr-1.5 h-10 w-10 pointer-events-auto flex items-center justify-center rounded-full bg-white/90 backdrop-blur-md shadow-lg border border-white/50 text-[#1d9bf0] hover:bg-white hover:scale-105 active:scale-95 transition animate-in fade-in zoom-in-75 duration-300"
+                style={{ transitionDuration: '200ms' }}
+            >
+                <LocateFixed size={20} strokeWidth={2.5} aria-hidden />
+            </button>
+        )}
         <a
             key={cityTourTarget?.key ?? 0}
             href={cityLink.href}
