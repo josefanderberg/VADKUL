@@ -210,6 +210,15 @@ export interface SitemapConfig {
      */
     detailDescStrip?: string;
     /**
+     * CSS-selektor för detaljsidans INGRESS. Satt (ihop med detailDescSelector)
+     * → ingressen står först och brödtexten efter, så länge ingressen inte bara
+     * upprepar titeln. upplev.vaxjo.se (#391): meta-description är ingressen
+     * ("Julbord & lagtävling") och brödtexten står i ett eget block. Ingressen
+     * först gör också att svepet byter ut de sparade ingresserna: den färska
+     * texten är en längre fortsättning av den sparade (pickBetterDescription).
+     */
+    detailLeadSelector?: string;
+    /**
      * Regex som extraherar år+månad (och ev. dag) ur URL. När satt:
      * pre-filtrerar URL:er INNAN fetch — sparar enorm tid på stora sajter
      * som Studiefrämjandet (1500+ URLs) där bara veckans har relevans.
@@ -604,6 +613,22 @@ export function descFromDetailSelector(html: string, selector: string, strip?: s
     if (strip) el.find(strip).remove();
     const text = decodeHtmlEntities((el.html() ?? '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
     return text.length >= 20 ? truncateAtBoundary(text, DEFAULT_DESCRIPTION_MAX) : null;
+}
+
+/**
+ * Ingressen (SitemapConfig.detailLeadSelector) före brödtexten. Ingressen
+ * hoppas över när den saknas, är titeln igen ("Ebbot Lundbergs Fantastiska
+ * Julemys") eller redan är brödtextens början. Utan avslutande skiljetecken
+ * får den en punkt, så att den läses som en egen mening.
+ */
+export function withLeadText(html: string, leadSelector: string, body: string, title: string): string {
+    const $ = cheerio.load(html);
+    const lead = decodeHtmlEntities(($(leadSelector).first().html() ?? '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+    const key = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const k = key(lead);
+    if (!k || k === key(title) || key(body).startsWith(k)) return body;
+    const sep = /[.!?…:]$/.test(lead) ? ' ' : '. ';
+    return truncateAtBoundary(`${lead}${sep}${body}`, DEFAULT_DESCRIPTION_MAX);
 }
 
 /**
@@ -2149,7 +2174,7 @@ export const sitemapEngine = async (
             }
             if (config.detailDescSelector) {
                 const d = descFromDetailSelector(html, config.detailDescSelector, config.detailDescStrip);
-                if (d) ev.description = d;
+                if (d) ev.description = config.detailLeadSelector ? withLeadText(html, config.detailLeadSelector, d, ev.title) : d;
             }
             if (config.titlePlaces) applyTitlePlaces(ev, config.titlePlaces, config.defaultCity);
             // Sidans "plats" kan vara bara staden ("Göteborg" hos Bio Roy och

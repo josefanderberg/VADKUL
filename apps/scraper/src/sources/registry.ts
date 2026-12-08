@@ -4699,11 +4699,21 @@ export const SOURCES: Source[] = [
                     // och dubblettrensningen såg aldrig att kommunens Vit Päls
                     // och husets egen var samma kväll (#257, 17/11).
                     detailPlaceRegex: { venue: /"place":"([^"]{2,80})"/, address: /"address":"([^"]{3,80})"/ },
+                    // Meta-description och JSON-LD:s "preamble" är bara ingressen
+                    // ("Julbord & lagtävling"); brödtexten står i SiteVision-blocket
+                    // efter <div id="Brodtext">. 38 av 88 kommande event hade under
+                    // 60 tecken (#391, 8/12).
+                    detailDescSelector: '#Brodtext + .sv-text-portlet-content',
+                    detailLeadSelector: '#Ingress + .sv-text-portlet-content',
+                    // Faktarutans prisrad ("695 kr"). Text före beloppet ("Julbord
+                    // från 532 kr") läses inte, se priceFromDetailSelector.
+                    detailPriceSelector: '.uv-listpage-info__value-icon--price + .uv-listpage-info__value-text',
                 },
         updateFrequency: 'every-3d',
         windowDays: 180,
-        // Kända event har "Växjö" som plats — ett svep hämtar lokalen till dem.
-        contentSweep: '2026-11-18',
+        // 18/11: kända event hade "Växjö" som plats. 8/12 (#391): brödtext och
+        // pris till de kända eventen.
+        contentSweep: '2026-12-08',
         notes: 'Om-probad 7/9 2026 i runtknuten-svepet: 221 event-URLer på upplev.vaxjo.se '
             + '(gamla mönstret mot vaxjo.se gav 2).',
         lastVerified: '2026-09-07',

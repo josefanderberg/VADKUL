@@ -4,7 +4,8 @@
  * ur riktiga Tickster-detaljsidor (probade 2026-07-02).
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement, pickStartClock, rangeClocks, venueIsJustCity, labeledSingleDate, isCancelledPage, isPlaceless } from './sitemap';
+import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement, pickStartClock, rangeClocks, venueIsJustCity, labeledSingleDate, isCancelledPage, isPlaceless, withLeadText } from './sitemap';
+import { pickBetterDescription } from '../../utils/contentRefresh';
 import type { RawEvent } from '../types';
 import { SOURCES } from '../registry';
 import { placeFromDetailHtml } from './wp-rest';
@@ -750,6 +751,58 @@ takboxar och bröllop.</p>
 
     it('Tickster utan egen text → null, inte artistraden', () => {
         expect(descFromDetailSelector(tickster(''), '#event-description', 'p:has(.performer)')).toBeNull();
+    });
+});
+
+// upplev.vaxjo.se:s SiteVision-mall (#391, 8/12) med påhittad text: meta och
+// JSON-LD bär bara ingressen, brödtexten står i blocket efter #Brodtext och
+// priset i faktarutan.
+describe('upplev.vaxjo.se: ingress + brödtext och faktarutans pris (#391)', () => {
+    const BODY_SEL = '#Brodtext + .sv-text-portlet-content';
+    const LEAD_SEL = '#Ingress + .sv-text-portlet-content';
+    const PRICE_SEL = '.uv-listpage-info__value-icon--price + .uv-listpage-info__value-text';
+    const page = (lead: string, price: string) => `<html><head>
+<meta property="og:description" content="${lead}" /></head><body>
+<div class="sv-text-portlet"><div id="Rubrik"></div><div class="sv-text-portlet-content"><h1>Julkväll på bowlinghallen</h1></div></div>
+<div class="sv-text-portlet"><div id="Ingress"><!-- Ingress --></div><div class="sv-text-portlet-content"><p class="uv-preamble">${lead}</p></div></div>
+<div class="sv-text-portlet"><div id="Arrangor"></div><div class="sv-text-portlet-content"><p class="uv-preamble">Arrangör: Bowlinghallen</p></div></div>
+<div class="sv-text-portlet"><div id="Brodtext"><!-- Brödtext --></div><div class="sv-text-portlet-content"><p class="normal">Först äter ni julbord, sedan spelar ni bowling i lag. <br><br> Barn får vara med i en vuxens lag.</p></div></div>
+<div class="uv-listpage-info__value"><span class="uv-listpage-info__value-icon uv-listpage-info__value-icon--price"></span>
+<span class="uv-listpage-info__value-text">${price}</span></div>
+</body></html>`;
+    const BODY = 'Först äter ni julbord, sedan spelar ni bowling i lag. Barn får vara med i en vuxens lag.';
+
+    it('brödtexten ur blocket efter #Brodtext, inte arrangörsraden', () => {
+        expect(descFromDetailSelector(page('Julbord &amp; lagtävling', ''), BODY_SEL)).toBe(BODY);
+    });
+
+    it('ingressen först, med punkt när den saknar skiljetecken', () => {
+        const html = page('Julbord &amp; lagtävling', '');
+        expect(withLeadText(html, LEAD_SEL, BODY, 'Julkväll på bowlinghallen'))
+            .toBe(`Julbord & lagtävling. ${BODY}`);
+        const med = page('Julbord och lagtävling!', '');
+        expect(withLeadText(med, LEAD_SEL, BODY, 'Julkväll på bowlinghallen'))
+            .toBe(`Julbord och lagtävling! ${BODY}`);
+    });
+
+    it('ingressen hoppas över när den är titeln eller redan brödtextens början', () => {
+        expect(withLeadText(page('Julkväll på bowlinghallen', ''), LEAD_SEL, BODY, 'Julkväll på bowlinghallen')).toBe(BODY);
+        expect(withLeadText(page('Först äter ni julbord', ''), LEAD_SEL, BODY, 'Julkväll på bowlinghallen')).toBe(BODY);
+        expect(withLeadText(page('', ''), LEAD_SEL, BODY, 'Julkväll på bowlinghallen')).toBe(BODY);
+    });
+
+    it('svepet byter ut den sparade ingressen mot ingress + brödtext', () => {
+        const fresh = withLeadText(page('Julbord &amp; lagtävling', ''), LEAD_SEL, BODY, 'Julkväll på bowlinghallen');
+        expect(pickBetterDescription('Julbord & lagtävling', fresh)).toBe(fresh);
+        const lang = 'Bowlinghallen firar 30 år med ett stort julkalas för alla';
+        const fresh2 = withLeadText(page(lang, ''), LEAD_SEL, BODY, 'Julkväll på bowlinghallen');
+        expect(pickBetterDescription(lang, fresh2)).toBe(fresh2);
+    });
+
+    it('faktarutans pris: bara beloppet läses, text före beloppet inte', () => {
+        expect(priceFromDetailSelector(page('x', '695 kr'), PRICE_SEL)).toBe('695 kr');
+        expect(priceFromDetailSelector(page('x', 'Gratis'), PRICE_SEL)).toBe('Gratis');
+        expect(priceFromDetailSelector(page('x', 'Julbord från 532 kr'), PRICE_SEL)).toBeUndefined();
     });
 });
 
