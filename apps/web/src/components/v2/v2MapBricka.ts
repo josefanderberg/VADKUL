@@ -372,6 +372,19 @@ export const GL_ICON_SIZE_STOPS: ReadonlyArray<readonly [number, number]> = [
     [4, 0.78], [9, 0.9], [13, GL_ICON_SIZE_TOP],
 ];
 
+/**
+ * BRICKANS TOPP OVANFÖR KOORDINATEN i skärm-px vid `zoom` (#403): kroppens
+ * översta hörn eller "+N"-pillens överkant, det som sticker upp mest. `big` =
+ * bildbrickan (PHOTO_BRICKA_SCALE). Hoverbubblan ställer sig ovanför den, så
+ * den aldrig täcker bilden (Josef 9/12: "den måste vara högre upp för att inte
+ * vara ivägen").
+ */
+export function brickaTopAboveCoordPx(zoom: number, big = false): number {
+    const bodyTop = BRICKA_CENTER_ABOVE_COORD + (BRICKA_IMG_S * Math.SQRT2) / 2;
+    const pillTop = COUNT_BADGE_CORNER_Y + COUNT_BADGE_D / GL_ICON_SIZE_TOP / 2;
+    return Math.max(bodyTop, pillTop) * interpolateZoomStops(GL_ICON_SIZE_STOPS, zoom) * (big ? PHOTO_BRICKA_SCALE : 1);
+}
+
 // Linjär interpolation mellan zoomsteg, som MapLibres
 // ['interpolate', ['linear'], ['zoom'], ...]: konstant utanför ändarna.
 export function interpolateZoomStops(stops: ReadonlyArray<readonly [number, number]>, zoom: number): number {

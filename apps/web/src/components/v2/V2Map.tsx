@@ -31,7 +31,7 @@ import {
     BRICKA_CENTER_ABOVE_COORD, BRICKA_DARK_BG, GL_ICON_SIZE_STOPS, GL_ICON_SIZE_TOP, WISH_DOT_HEX,
     BRICKA_BODY_ALPHA, brickaBaseId, brickaBodyHex, eventEmoji, groupIsPast, groupKeyOf, groupStartsWithinHour, isEventPast,
     makeBrickaImageData, selectedMarkerColors, setBrickaSymbolStyle, setPinSymbol, sourceGradientCss, zoomStopsExpr, SELECTED_MARKER_SCALE,
-    BRICKA_DPR, PHOTO_BRICKA_SCALE, BRICKA_SAT_MAX, brickaSatAt, interpolateZoomStops,
+    BRICKA_DPR, PHOTO_BRICKA_SCALE, BRICKA_SAT_MAX, brickaSatAt, brickaTopAboveCoordPx, interpolateZoomStops,
 } from './v2MapBricka';
 import type { BrickaSymbolStyle } from '../../utils/brickaSymbolStyle';
 import {
@@ -73,7 +73,12 @@ import CitySignposts, { type SignpostCity } from './CitySignposts';
 // Hover-bubblan över en bricka med flera event: hur högt ovanför geopunkten den
 // hänger (brickans kropp sitter en bit ovanför punkten) och hur många olika
 // emojis som får plats innan resten blir "+N".
-const HOVER_PEEK_LIFT_PX = 62;
+// Luften mellan brickans topp och bubblan (#403): bubblan står ovanför
+// brickans faktiska topp (brickaTopAboveCoordPx), även bildbrickans.
+const HOVER_PEEK_GAP_PX = 6;
+// Hur länge bubblan står kvar när pekaren lämnat brickan - tiden det tar att
+// föra musen upp till den och klicka på en symbol (#403).
+const HOVER_PEEK_HIDE_MS = 350;
 const HOVER_PEEK_MAX_EMOJI = 8;
 
 // Etiketternas minzoom: under den är etiketter brus (Sverige-vyn). SEDAN
@@ -1127,7 +1132,13 @@ export default function V2Map({
         total: number;
         x: number;
         y: number;
+        // Brickans topp + luft (#403): bildbrickan är större.
+        lift: number;
     } | null>(null);
+    // Bubblans symboler går att klicka (#403): öppnar högen med den symbolens
+    // event valt. Sätts i init-effekten (behöver kartans klickväg).
+    const openPeekSymbolRef = useRef<((key: string, emoji: string) => void) | null>(null);
+    const peekHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     // True medan användaren aktivt zoomar (zoomstart→zoomend). Under gesten ritas
     // multi-event-grupper som lätta GL-prickar; i vila som fulla DOM-brickor. De två
     // är ÖMSESIDIGT UTESLUTANDE — aldrig bägge synliga. Ref:en speglar staten så att
@@ -4432,6 +4443,16 @@ export default function V2Map({
         // ALLA emojis brickan innehåller (Josef 9/8). Då ser man vad som ligger
         // under utan att behöva öppna listan. Samma emoji flera gånger visas en
         // gång med "×N". Följer musen mellan brickor; försvinner när man lämnar.
+        // BUBBLAN STÅR KVAR EN STUND (#403): symbolerna i den går att klicka,
+        // så den får inte försvinna när musen går från brickan upp till den.
+        // Pekaren över bubblan avbryter timern (onMouseEnter på bubblan).
+        const cancelPeekHide = () => {
+            if (peekHideTimerRef.current != null) { clearTimeout(peekHideTimerRef.current); peekHideTimerRef.current = null; }
+        };
+        const hidePeekSoon = () => {
+            if (peekHideTimerRef.current != null) return;
+            peekHideTimerRef.current = setTimeout(() => { peekHideTimerRef.current = null; setHoverPeek(null); }, HOVER_PEEK_HIDE_MS);
+        };
         const hoverPeek = (e: maplibregl.MapLayerMouseEvent) => {
             const key = pickHoverKey(map, e);
             // Handen ska bara visas över det som FAKTISKT går att öppna:
@@ -4441,9 +4462,10 @@ export default function V2Map({
             // bricka går också att öppna (#401).
             const cur = map.getCanvas();
             if (cur) cur.style.cursor = key || pickLabelKey(map, e) ? 'pointer' : '';
-            if (!key) { setHoverPeek(null); return; }
+            if (!key) { hidePeekSoon(); return; }
             const group = groupsRef.current.get(key);
-            if (!group || group.length < 2) { setHoverPeek(null); return; }
+            if (!group || group.length < 2) { cancelPeekHide(); setHoverPeek(null); return; }
+            cancelPeekHide();
             // Räkna ihop emojis i gruppens ordning (först påträffad först).
             const tally: { emoji: string; category: string | null; count: number }[] = [];
             for (const ev of group) {
@@ -4451,14 +4473,45 @@ export default function V2Map({
                 const hit = tally.find(t => t.emoji === emoji);
                 if (hit) hit.count += 1; else tally.push({ emoji, category: ev.category ?? null, count: 1 });
             }
+            // Bubblan står över BRICKAN: featurens punkt (en sammanslagen
+            // bildhög, #399, står på ledarens plats) och dess faktiska topp -
+            // bildbrickan är större (#403, Josef 9/12: "den måste vara högre
+            // upp för att inte vara ivägen").
+            const f = plainFeatureByKeyRef.current.get(key);
             const anchor = group.find(ev => isValidLatLng(ev.lat, ev.lng));
-            if (!anchor) { setHoverPeek(null); return; }
+            const lngLat: [number, number] | null = f
+                ? [f.geometry.coordinates[0], f.geometry.coordinates[1]]
+                : anchor ? [anchor.lng!, anchor.lat!] : null;
+            if (!lngLat) { setHoverPeek(null); return; }
             // Skärmläget räcker att räkna en gång: bubblan tas bort så fort
             // kartan börjar röra sig (movestart nedan).
-            const p = map.project([anchor.lng!, anchor.lat!]);
-            setHoverPeek({ key, items: tally, total: group.length, x: p.x, y: p.y });
+            const p = map.project(lngLat);
+            const lift = brickaTopAboveCoordPx(map.getZoom(), !!f?.properties.big) + HOVER_PEEK_GAP_PX;
+            setHoverPeek(prev => (prev && prev.key === key && prev.x === p.x && prev.y === p.y && prev.lift === lift && prev.total === group.length)
+                ? prev
+                : { key, items: tally, total: group.length, x: p.x, y: p.y, lift });
         };
-        const clearHoverPeek = () => setHoverPeek(null);
+        const clearHoverPeek = () => { cancelPeekHide(); setHoverPeek(null); };
+        // SYMBOLEN I BUBBLAN ÖPPNAR HÖGEN MED DEN VALD (#403, Josef 9/12: "den
+        // symbolen jag klickar på ska ju bara den som blir vald när man visar
+        // eventet i listan"): första kommande eventet med symbolen (tidigast),
+        // väljarlistan för dess plats - samma väg som brickklicket.
+        openPeekSymbolRef.current = (key: string, emoji: string) => {
+            clearHoverPeek();
+            const group = groupsRef.current.get(key);
+            if (!group) return;
+            const now = Date.now();
+            const withEmoji = group.filter(ev => eventEmoji(ev) === emoji)
+                .sort((a, b) => (a.time?.getTime() ?? Infinity) - (b.time?.getTime() ?? Infinity));
+            const ev = withEmoji.find(x => !isEventPast(x, now)) ?? withEmoji[0];
+            if (!ev) return;
+            const own = photoMergeRef.current.has(key) && isValidLatLng(ev.lat, ev.lng)
+                ? rawGroupsRef.current.get(groupKeyOf(ev.lat!, ev.lng!))
+                : group;
+            if (own && own.length > 1) onSelectGroupRef.current?.(own, ev);
+            onSelectEventRef.current(ev);
+            zoomInOnFirstEventClick(ev);
+        };
 
         // INGA delegerade lager-lyssnare (varken click eller hover): delegaten
         // kör MapLibres queryRenderedFeatures internt på varje event, och den
@@ -4466,7 +4519,8 @@ export default function V2Map({
         // Klicket körs från det allmänna klick-handlern ovan via pickHoverKey;
         // hovern likaså: hoverPeek sätter både pekare och bubbla själv.
         map.on('mousemove', hoverPeek);
-        map.getCanvas().addEventListener('mouseleave', () => { clearPointer(); clearHoverPeek(); });
+        // Till bubblan lämnar man kartans canvas - den får stå kvar en stund (#403).
+        map.getCanvas().addEventListener('mouseleave', () => { clearPointer(); hidePeekSoon(); });
         // Panorering/zoom får inte lämna kvar en bubbla vid fel bricka.
         map.on('movestart', clearHoverPeek);
 
@@ -5397,20 +5451,31 @@ export default function V2Map({
             {hoverPeek && (
                 <div
                     className="absolute z-[880] pointer-events-none"
-                    style={{ left: hoverPeek.x, top: hoverPeek.y - HOVER_PEEK_LIFT_PX, transform: 'translate(-50%, -100%)' }}
+                    style={{ left: hoverPeek.x, top: hoverPeek.y - hoverPeek.lift, transform: 'translate(-50%, -100%)' }}
                 >
                     {/* flex-wrap + max-w: många olika emojis rann annars rakt ut
                         ur plattan. Nu bryter de rad och bubblan växer på höjden
                         i stället (rundad ruta i stället för pill när det blir
                         mer än en rad). */}
-                    <div className="flex max-w-[236px] flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-2xl bg-slate-900/85 backdrop-blur-md px-3 py-1.5 shadow-2xl border border-white/15 animate-in fade-in duration-150">
+                    {/* Plattan tar emot pekaren (#403): symbolerna är knappar,
+                        och musen på plattan håller bubblan kvar. */}
+                    <div
+                        className="pointer-events-auto flex max-w-[236px] flex-wrap items-center justify-center gap-x-0.5 gap-y-0.5 rounded-2xl bg-slate-900/85 backdrop-blur-md px-1.5 py-1 shadow-2xl border border-white/15 animate-in fade-in duration-150"
+                        onMouseEnter={() => { if (peekHideTimerRef.current != null) { clearTimeout(peekHideTimerRef.current); peekHideTimerRef.current = null; } }}
+                        onMouseLeave={() => setHoverPeek(null)}
+                    >
                         {hoverPeek.items.slice(0, HOVER_PEEK_MAX_EMOJI).map(({ emoji, category, count }) => (
-                            <span key={emoji} className="flex shrink-0 items-center gap-0.5 whitespace-nowrap leading-none">
+                            <button
+                                key={emoji}
+                                type="button"
+                                onClick={() => openPeekSymbolRef.current?.(hoverPeek.key, emoji)}
+                                className="flex shrink-0 cursor-pointer items-center gap-0.5 whitespace-nowrap rounded-lg px-1.5 py-0.5 leading-none transition-colors hover:bg-white/20"
+                            >
                                 <span className="text-base text-white"><EventSymbol emoji={emoji} category={category} ink="text" /></span>
                                 {count > 1 && (
                                     <span className="text-[10px] font-black tabular-nums text-white/70">×{count}</span>
                                 )}
-                            </span>
+                            </button>
                         ))}
                         {hoverPeek.items.length > HOVER_PEEK_MAX_EMOJI && (
                             <span className="shrink-0 text-[10px] font-black tabular-nums text-white/70">

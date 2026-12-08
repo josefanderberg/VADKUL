@@ -28,6 +28,7 @@ import {
     PHOTO_BRICKA_SCALE,
     brickaSatAt,
     brickaSatCenter,
+    brickaTopAboveCoordPx,
 } from './v2MapBricka';
 
 // "Har varit"-logiken delas av ALLA ytor (kartan, EventCard, SavedSection,
@@ -251,5 +252,28 @@ describe('bildcirklarna vid sidan (#383)', () => {
         expect(brickaSatAt(c.dx, -c.up, 1, 1)).toBe(-1);
         expect(brickaSatAt(c.dx, -c.up, 1, 0)).toBe(-1);
         expect(brickaSatAt(c.dx, -c.up, 1, 5)).toBe(1);
+    });
+});
+
+describe('brickans topp (#403, hoverbubblan ovanför)', () => {
+    it('ligger ovanför kroppen och +N-pillen på alla zoomar', () => {
+        for (const zoom of [6, 9, 11, 13, 16]) {
+            const icon = interpolateZoomStops(GL_ICON_SIZE_STOPS, zoom);
+            const bodyTop = (BRICKA_CENTER_ABOVE_COORD + BRICKA_IMG_S * Math.SQRT2 / 2) * icon;
+            const pillTop = (COUNT_BADGE_CORNER_Y + COUNT_BADGE_D / GL_ICON_SIZE_TOP / 2) * icon;
+            expect(brickaTopAboveCoordPx(zoom)).toBeGreaterThanOrEqual(bodyTop);
+            expect(brickaTopAboveCoordPx(zoom)).toBeGreaterThanOrEqual(pillTop);
+        }
+    });
+
+    it('bildbrickan är PHOTO_BRICKA_SCALE gånger högre, och cirklarna sticker inte upp över den', () => {
+        for (const zoom of [9, 13, 16]) {
+            const top = brickaTopAboveCoordPx(zoom, true);
+            expect(top).toBeCloseTo(brickaTopAboveCoordPx(zoom) * PHOTO_BRICKA_SCALE, 6);
+            const icon = interpolateZoomStops(GL_ICON_SIZE_STOPS, zoom) * PHOTO_BRICKA_SCALE;
+            for (let i = 0; i < BRICKA_SAT_MAX; i++) {
+                expect((brickaSatCenter(i).up + BRICKA_SAT_R) * icon).toBeLessThan(top);
+            }
+        }
     });
 });
