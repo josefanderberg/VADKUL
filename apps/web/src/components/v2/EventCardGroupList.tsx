@@ -20,8 +20,10 @@ import { groupRowMeta } from '@/utils/groupRowMeta';
 // på samma koordinat byts EVENTKORTETS INNEHÅLL ut mot den här listan (emoji +
 // titel + tid, arrangör och pris per rad) tills man valt — radklicket väljer eventet och kortet
 // visar det som vanligt (sidan nollar groupChoice i onPickFromGroup).
-// Ingen nästa-knapp/räknare som i gamla panelen: här finns plats att se och
-// scrolla hela listan, så man pekar direkt på det man vill ha.
+// Ingen nästa-knapp/räknare INNE I listan: här finns plats att se och scrolla
+// hela listan, så man pekar direkt på det man vill ha. Navradens pager
+// "1/4 →" syns däremot sedan #379 (8/12) även i listläget och bläddrar högen
+// i listans ordning: raden markeras (isSel) och brickan byter bild.
 //
 // DAGRUBRIKER: när man tittar på hela veckan kan en scen ha 30+ event i högen
 // och då räcker inte klockslaget — man måste se VILKEN DAG raden gäller. Listan

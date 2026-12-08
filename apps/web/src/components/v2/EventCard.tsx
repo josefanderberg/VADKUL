@@ -15,6 +15,7 @@ import { recordEventClick } from '@/services/eventStatsService';
 import { normalizePriceLabel } from '../../utils/priceLabel';
 import { dupKey, groupListDuplicates } from '../../utils/groupDups';
 import { NO_TIME_PAST_HOUR, isEventPast } from './v2MapBricka';
+import { sameSpotPagerOrder, sameSpotPagerStep } from './sameSpotPager';
 import { type BoostChoice } from '../../services/boostService';
 import { EVENT_CATEGORIES, EventCategoryType } from '../../utils/categories';
 import LinkEventCard from '../ui/LinkEventCard';
@@ -3051,22 +3052,23 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     }, [selectedEvent?.id, nearbyEvents.length, listTab, tabDays.all.count, cardsReady]);
 
     // Event på EXAKT samma plats (koordinat) som det valda — multi-event-högen.
-    // Driver pagern ("3/7") på kortets platsrad. Ordnad efter tid för stabil numrering.
+    // Driver pagern ("3/7") i navraden. I VÄLJARLÄGET (#379) är högen listans
+    // egna event (groupChoice = kartans grupp; inzoomat kan den bära kyrkan och
+    // PRO, som kortets events saknar), så pagern säger samma antal som listan.
+    // Ordningen är listans: kommande först, sedan de som har varit
+    // (sameSpotPagerOrder) - så numret står kvar när man väljer ur listan.
     const sameSpotGroup = useMemo(() => {
         if (!selectedEvent || !hasValidCoords(selectedEvent)) return [] as LinkEvent[];
         const spotKey = (e: LinkEvent) => `${e.lat.toFixed(4)},${e.lng.toFixed(4)}`;
         const k = spotKey(selectedEvent);
-        return events
-            .filter(e => hasValidCoords(e) && spotKey(e) === k && !discardedEventIds.has(e.id))
-            .sort((a, b) => a.time.getTime() - b.time.getTime());
-    }, [events, selectedEvent, discardedEventIds]);
-    const sameSpotIndex = selectedEvent ? sameSpotGroup.findIndex(e => e.id === selectedEvent.id) : -1;
+        return sameSpotPagerOrder(events.filter(e => hasValidCoords(e) && spotKey(e) === k), nowMs, discardedEventIds);
+    }, [events, selectedEvent, discardedEventIds, chooserActive, groupChoice]);
+    const sameSpotStep = sameSpotPagerStep(sameSpotGroup, selectedEvent?.id);
     // Stega till nästa event i högen (wrap). Kameran står kvar — samma plats ändå.
     const handleSameSpotNext = () => {
-        if (sameSpotGroup.length < 2) return;
-        const idx = sameSpotIndex < 0 ? 0 : sameSpotIndex;
+        if (!sameSpotStep.next) return;
         onNavigate?.();
-        onSelectEvent(sameSpotGroup[(idx + 1) % sameSpotGroup.length]);
+        onSelectEvent(sameSpotStep.next);
     };
 
     // NÄSTA MED FAVORITER FÖRST (#271, ägarbeslut 22/11: "de som jag valt ska
@@ -3079,6 +3081,8 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
             pool,
             e => isFavoriteEvent(e, favoriteCategories),
             cands => findNearestEvent(anchor, cands, discardedEventIds, visited),
+        const nowMs = Date.now();
+        if (chooserActive && groupChoice) return sameSpotPagerOrder(groupChoice, nowMs);
         );
 
     // ── Förladda kommande event-bilder ──────────────────────────────────────
@@ -3087,6 +3091,9 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     // upp deras cover-bilder + favicon i webbläsarens cache redan medan du tittar
     // på nuvarande kort. När du sedan klickar Nästa är bilden redan nedladdad och
     // kortet visas direkt — istället för att hämta bilden on-demand.
+    // I väljarläget ligger listan kvar: nästa event är medlem i gruppen, så
+    // sidans medlemskaps-effekt river inte väljarläget - raden markeras och
+    // brickan på kartan byter bild (#379).
     // i bild-vakten läses via ref här: kartrutan byts vid varje panorering
     // (~5 ggr/s) och förvärmningen ska inte starta om för det.
     const inViewRef = useRef(inView);
@@ -4123,8 +4130,14 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                                 avstånd och plats på mobil. Här står den direkt till
                                 vänster om NÄSTA — samma glaslook som bakåtknappen, och
                                 ml-auto flyttar med till den när pagern syns så paret
-                                sitter ihop i högerkanten. Döljs i väljarläget: då ÄR
-                                kortets innehåll listan över högen. */}
+                                sitter ihop i högerkanten. SYNS ÄVEN I VÄLJARLÄGET
+                                sedan 8/12 (#379, Josef: "den knappen ska också vara
+                                ett steg tidigare. men inte den tillbakaknappen i den
+                                multieventlistan, eftersom man redan är på första
+                                steget"): där bläddrar den i listans hög, raden
+                                markeras och brickan byter bild, och listan ligger
+                                kvar. ← ☰ står fortfarande bara i infovyn. Förut
+                                doldes pagern i väljarläget (16/9). */}
                             {/* TILLBAKA TILL MULTIEVENT-LISTAN (Josef 1/9) - DIREKT
                                 TILL VÄNSTER OM 1/2-PAGERN sedan 7/10 kväll ("där
                                 uppe vid 1/2 åt vänster direkt om den"); satt förut
@@ -4154,7 +4167,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                                     <List size={15} strokeWidth={2.5} className="shrink-0" />
                                 </button>
                             )}
-                            {!chooserActive && sameSpotGroup.length > 1 && (
+                            {sameSpotGroup.length > 1 && (
                                 <button
                                     type="button"
                                     onClick={handleSameSpotNext}
@@ -4167,7 +4180,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                                     className={`pointer-events-auto shrink-0${showBackToGroup ? '' : navMlAuto} h-[38px] px-3 flex items-center gap-1 bg-white/30 backdrop-blur-md rounded-full shadow-xl border border-white/50 text-[#006AA7] box-border select-none hover:bg-white/50 active:scale-95 transition-all`}
                                 >
                                     <span className="text-[12px] font-black tabular-nums leading-none">
-                                        {(sameSpotIndex < 0 ? 0 : sameSpotIndex) + 1}/{sameSpotGroup.length}
+                                        {sameSpotStep.position}/{sameSpotGroup.length}
                                     </span>
                                     <ArrowRight size={13} className="shrink-0" />
                                 </button>
@@ -4193,7 +4206,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                                 disabled={nextDisabled}
                                 aria-label={nextTitle}
                                 title={nextTitle}
-                                className={`group/nasta pointer-events-auto relative shrink-0 h-[38px] box-border flex items-center bg-transparent${(!chooserActive && sameSpotGroup.length > 1) || showBackToGroup ? '' : navMlAuto}${nextDisabled ? ' opacity-40 cursor-not-allowed' : ''}`}
+                                className={`group/nasta pointer-events-auto relative shrink-0 h-[38px] box-border flex items-center bg-transparent${sameSpotGroup.length > 1 || showBackToGroup ? '' : navMlAuto}${nextDisabled ? ' opacity-40 cursor-not-allowed' : ''}`}
                             >
                                 {/* DAGBYTES-LÄGET: samma blå kapsel men med GUL RAM (Josef
                                     2/9: "skit i det att den byter färg, lägg en gul ram i
