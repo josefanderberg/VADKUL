@@ -43,8 +43,8 @@ import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
 import { attachEventClouds, type EventClouds } from './v2MapClouds';
 import { useCloudCover } from '../../hooks/useCloudCover';
-import { attachHotGlitter, type HotGlitter } from './v2MapGlitter';
 import { SNOW_LAYER_ID, snowOpacity } from '../../utils/mapSnow';
+import { attachHotGlitter, type HotGlitter } from './v2MapGlitter';
 import { useHotToday } from '../../hooks/useHotToday';
 import { hotGlitterTargets } from '../../utils/hotToday';
 import { attachPoiSignImages } from './v2MapPoiSignImages';
@@ -767,6 +767,9 @@ interface V2MapProps {
     /** Plattans dag (0 = idag) för molnigheten per trakt (#314, hooks/
      *  useCloudCover); null = ingen enskild dag, då gäller cloudThickness. */
     cloudCoverDay?: number | null;
+    /** Snö på backen (#381): det har snöat på plattans ort och inte varit
+     *  plusgrader sedan dess (hooks/useSnowCover). Marken blir vit inzoomat. */
+    snowCover?: boolean;
 }
 
 export default function V2Map({
@@ -784,9 +787,6 @@ export default function V2Map({
     eventsSettled = true,
     zoomToEventTrigger = 0,
     zoomOutTrigger = 0,
-    /** Snö på backen (#381): det har snöat på plattans ort och inte varit
-     *  plusgrader sedan dess (hooks/useSnowCover). Marken blir vit inzoomat. */
-    snowCover?: boolean;
     zoomRevealTarget = null,
     weekZoomInTrigger = 0,
     daySwitchNonce = 0,
@@ -817,6 +817,7 @@ export default function V2Map({
     startPlats,
     cloudThickness = 1,
     cloudCoverDay = null,
+    snowCover = false,
 }: V2MapProps) {
     // Egna ikoner (#367, #371): brickmodulen ritar i den stil proppen säger.
     // Sätts här, före memona som bakar brickorna, så de läser rätt värde; i
@@ -834,7 +835,6 @@ export default function V2Map({
     // ambient startrörelse": ingen resa, ingen panorering — bara en knappt
     // märkbar linjär inzoomning på platsen medan rutan ligger överst.
     //  - Bara när rutan faktiskt syns överst (chromeHidden = welcomeOpen)
-    snowCover = false,
     //    och INTE under ett djuplänkat eventkort (selectedEvent).
     //  - Aldrig vid prefers-reduced-motion: MapLibre hoppar då DIREKT till
     //    easeTo-målet — en teleport i stället för stillhet.
@@ -910,23 +910,6 @@ export default function V2Map({
     useEffect(() => {
         cloudsRef.current?.setCover(cloudCover);
     }, [mapInstance, cloudCover]);
-    const selectedLat = selectedEvent?.lat;
-    const selectedLng = selectedEvent?.lng;
-    useEffect(() => {
-        cloudsRef.current?.setFocus(
-            selectedLat && selectedLng ? { lat: selectedLat, lng: selectedLng } : null,
-        );
-    }, [mapInstance, selectedLat, selectedLng]);
-    // ── Glitter över dagens mest öppnade event (#318) ──────────────────────
-    // Eget DOM-lager direkt efter GL-canvasen (v2MapGlitter) - skapas efter
-    // molnen, så det hamnar under dem som brickorna. Rör varken källor, lager
-    // eller reveal-systemet; läser bara brickornas reveal-state. Målen sätts
-    // efter plainData nedan.
-    const hotIds = useHotToday();
-    const hotGlitterRef = useRef<HotGlitter | null>(null);
-    useEffect(() => {
-        if (!mapInstance) return;
-        const glitter = attachHotGlitter(mapInstance, 'plain-events');
     // Snö på backen (#381): snölagret ligger alltid i nöjesfältsstilen
     // (utils/mapSnow) och tonas in och ut här. Stilbytet från bootstrap-stilen
     // nollar lagret, så värdet sätts om vid varje 'style.load'. Reservstilen
@@ -945,6 +928,23 @@ export default function V2Map({
             try { map.off('style.load', apply); } catch { /* kartan är redan riven */ }
         };
     }, [mapInstance, snowCover]);
+    const selectedLat = selectedEvent?.lat;
+    const selectedLng = selectedEvent?.lng;
+    useEffect(() => {
+        cloudsRef.current?.setFocus(
+            selectedLat && selectedLng ? { lat: selectedLat, lng: selectedLng } : null,
+        );
+    }, [mapInstance, selectedLat, selectedLng]);
+    // ── Glitter över dagens mest öppnade event (#318) ──────────────────────
+    // Eget DOM-lager direkt efter GL-canvasen (v2MapGlitter) - skapas efter
+    // molnen, så det hamnar under dem som brickorna. Rör varken källor, lager
+    // eller reveal-systemet; läser bara brickornas reveal-state. Målen sätts
+    // efter plainData nedan.
+    const hotIds = useHotToday();
+    const hotGlitterRef = useRef<HotGlitter | null>(null);
+    useEffect(() => {
+        if (!mapInstance) return;
+        const glitter = attachHotGlitter(mapInstance, 'plain-events');
         hotGlitterRef.current = glitter;
         return () => {
             glitter.destroy();
@@ -4797,10 +4797,12 @@ export default function V2Map({
                                 <div class="pin-emoji"></div>
                             </div>
                             ${isSelected ? `<div class="pin-ring" aria-hidden="true" style="--ring-a:${sel.ringA}; --ring-b:${sel.ringB};"></div>` : ''}
+                            ${isSelected ? `<div class="pin-cat" aria-hidden="true" style="background:${sel.ringA};"></div>` : ''}
                             ${countBadge}
                             ${boostBadge}
                             ${tierBadge}
                         </div>
+                        ${isSelected ? '<div class="pin-info" style="display:none"><div class="pin-info-title"></div><div class="pin-info-line"></div></div>' : ''}
                     </div>
                 `;
                 // Symbolen: emojin som text, eller en egen ikon under dev-
@@ -4815,31 +4817,6 @@ export default function V2Map({
                 }
             }
 
-            // Vald grupp med flera event: byt symbol till det event man tittar på,
-            // och räkna ner siffran (kvar att bläddra till) medan man trycker
-            // Nästa — kirurgiskt, utan att riva ner symbolen.
-            if (inGroupSelected && count > 1) {
-                const emojiEl = markerData.element.querySelector('.pin-emoji');
-                            ${isSelected ? `<div class="pin-cat" aria-hidden="true" style="background:${sel.ringA};"></div>` : ''}
-                // setPinSymbol rör bara DOM:en när symbolen faktiskt byts.
-                if (emojiEl) {
-                    setPinSymbol(emojiEl, inGroupSelected, isGoldStar || isTicketmasterGold
-                        ? '#5b3a06'
-                        ${isSelected ? '<div class="pin-info" style="display:none"><div class="pin-info-title"></div><div class="pin-info-line"></div></div>' : ''}
-                        : brickaBodyHex(inGroupSelected) ?? '#334155');
-                }
-                // Den valda brickans kropp och ram följer det bläddrade eventets
-                // färg (samma skäl som i cyclern). Guldet sitter på GRUPPEN (som
-                // GL:s drawGold) och ska inte blinka bort när man bläddrar till
-                // ett oboostat event i högen.
-                if (!isGoldStar && !isTicketmasterGold) {
-                    const c = selectedMarkerColors(brickaBodyHex(inGroupSelected));
-                    const bubble = markerData.element.querySelector('.pin-bubble') as HTMLElement | null;
-                    if (bubble) {
-                        bubble.style.setProperty('--sel-body', c.body);
-                        bubble.style.borderColor = c.ringA;
-                    }
-                    const ring = markerData.element.querySelector('.pin-ring') as HTMLElement | null;
             // VALD bricka: bilden i brickan, kategorimärket i hörnet och
             // kortet under spetsen med titel + tid · arrangör · pris (#377,
             // prov 8/12). Läser sidans FÄRSKA objekt (selectedEvent pekas om
@@ -4858,6 +4835,29 @@ export default function V2Map({
                 }
             }
 
+            // Vald grupp med flera event: byt symbol till det event man tittar på,
+            // och räkna ner siffran (kvar att bläddra till) medan man trycker
+            // Nästa — kirurgiskt, utan att riva ner symbolen.
+            if (inGroupSelected && count > 1) {
+                const emojiEl = markerData.element.querySelector('.pin-emoji');
+                // setPinSymbol rör bara DOM:en när symbolen faktiskt byts.
+                if (emojiEl) {
+                    setPinSymbol(emojiEl, inGroupSelected, isGoldStar || isTicketmasterGold
+                        ? '#5b3a06'
+                        : brickaBodyHex(inGroupSelected) ?? '#334155');
+                }
+                // Den valda brickans kropp och ram följer det bläddrade eventets
+                // färg (samma skäl som i cyclern). Guldet sitter på GRUPPEN (som
+                // GL:s drawGold) och ska inte blinka bort när man bläddrar till
+                // ett oboostat event i högen.
+                if (!isGoldStar && !isTicketmasterGold) {
+                    const c = selectedMarkerColors(brickaBodyHex(inGroupSelected));
+                    const bubble = markerData.element.querySelector('.pin-bubble') as HTMLElement | null;
+                    if (bubble) {
+                        bubble.style.setProperty('--sel-body', c.body);
+                        bubble.style.borderColor = c.ringA;
+                    }
+                    const ring = markerData.element.querySelector('.pin-ring') as HTMLElement | null;
                     if (ring) {
                         ring.style.setProperty('--ring-a', c.ringA);
                         ring.style.setProperty('--ring-b', c.ringB);
@@ -5143,29 +5143,6 @@ export default function V2Map({
                     line-height: 1;
                     z-index: 10;
                 }
-                .badge-saved {
-                    position: absolute;
-                    top: -4px;
-                    right: -4px;
-                    width: 12px;
-                    height: 12px;
-                    background: #5BA3CC;
-                    border-radius: 50%;
-                    border: 2px solid #fff;
-                    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
-                    z-index: 10;
-                }
-                /* ──────────────────────────────────────────────────────────
-                   TILLSTÅNDS-KLASSER (Styrs av containerklassen)
-                ────────────────────────────────────────────────────────── */
-
-                /* 1. Zoom-läge: GL-massan fälls till billiga prickar. DOM-brickorna
-                   är få (bara speciella event) och saknar separat nål, så de står
-                   kvar som brickor även under zoom — utan att poppa in på nytt. */
-                .map-state-needle .v2-custom-marker .pin-element {
-                    display: block;
-                }
-                .map-state-needle .v2-custom-marker.hide-during-zoom {
                 /* VALD BRICKA: BILDEN, KATEGORIMÄRKET OCH KORTET UNDER (#377,
                    prov 8/12, Josef: "tid, arrangör, och om det kostar. alltså
                    under eventbrickan ... en stor bild också istället för
@@ -5261,6 +5238,29 @@ export default function V2Map({
                     .pin-element.has-photo .pin-cat { animation: none; }
                     .pin-photo { transition: none; }
                 }
+                .badge-saved {
+                    position: absolute;
+                    top: -4px;
+                    right: -4px;
+                    width: 12px;
+                    height: 12px;
+                    background: #5BA3CC;
+                    border-radius: 50%;
+                    border: 2px solid #fff;
+                    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+                    z-index: 10;
+                }
+                /* ──────────────────────────────────────────────────────────
+                   TILLSTÅNDS-KLASSER (Styrs av containerklassen)
+                ────────────────────────────────────────────────────────── */
+
+                /* 1. Zoom-läge: GL-massan fälls till billiga prickar. DOM-brickorna
+                   är få (bara speciella event) och saknar separat nål, så de står
+                   kvar som brickor även under zoom — utan att poppa in på nytt. */
+                .map-state-needle .v2-custom-marker .pin-element {
+                    display: block;
+                }
+                .map-state-needle .v2-custom-marker.hide-during-zoom {
                     display: none !important;
                 }
 
