@@ -87,9 +87,21 @@ export function badgeObstacleIconSizeExpr(): unknown[] {
     return ['interpolate', ['linear'], ['zoom'],
         ...GL_ICON_SIZE_STOPS.flatMap(([z, v]) => [z, ['case', STOR, v * PHOTO_BRICKA_SCALE, v]])];
 }
-// Titellagrets lägen: bara under spetsen för bildbrickorna, annars alla åtta.
+// BILDBRICKANS LÄGEN (#383): alla åtta som en vanlig bricka (Josef 8/12 kväll:
+// "de kan ju placeras på andra sidor av eventmarkören om det inte får plats"),
+// men kroppen är PHOTO_BRICKA_SCALE gånger större och växer uppåt från spetsen
+// - lägena vid sidan och över flyttas ut lika mycket. Under spetsen är orört.
+export function photoPlacement([anchor, [x, y]]: TitlePlacement): TitlePlacement {
+    if (anchor.startsWith('top')) return [anchor, [x, y]];
+    if (anchor.startsWith('bottom')) return [anchor, [x, y * PHOTO_BRICKA_SCALE]];
+    return [anchor, [x * PHOTO_BRICKA_SCALE, y * PHOTO_BRICKA_SCALE]];
+}
+export function photoTitleAnchorOffsetsBySide(): unknown[] {
+    return bySideExpression(o => anchorOffsetsLiteral(o.map(photoPlacement)));
+}
+// Titellagrets lägen: bildbrickornas uppskalade, annars de vanliga.
 export function plainTitleAnchorOffsets(): unknown[] {
-    return ['case', STOR, selectedTitleAnchorOffsetsBySide(), titleAnchorOffsetsBySide()];
+    return ['case', STOR, photoTitleAnchorOffsetsBySide(), titleAnchorOffsetsBySide()];
 }
 
 // Etiketternas textstorlek per zoom (px) - samma steg som lagrens text-size.
@@ -286,44 +298,28 @@ export function labelTimeWithInfo(
 export interface EventLabelProps { labelCat: string; labelTitle: string; labelTime: string; labelSoon: boolean; labelChip: string; labelFree: boolean; labelRest: string }
 
 // ── Bildbrickornas etikett (#383) ───────────────────────────────────────────
-// Josef 8/12 kväll: "titeln som visas ... får inte flyttas medan de växlar.
-// sen gör tydligare så man ser om 15 min alltså som en chip, och också om det
-// står gratis så kan det också vara i en sådan badge ... en rektangel med
-// border-radius". Bildbrickans titel står därför på EN rad i ETT fast läge
-// (rakt under spetsen - inga variabla lägen, så den hoppar inte när högen
-// bläddrar eller brickan byter sida av bilden), och under den en chiprad:
-// tiden i varm gul chip och Gratis i grön. Arrangör och övrigt pris står som
-// vanlig text under chipen. Måtten är i em av respektive lagers textstorlek.
-export const PHOTO_TITLE_OFFSET: readonly [number, number] = [0, 0.35];
-export const PHOTO_CHIP_FONT_SCALE = 0.85;
-/** Chipradens överkant under titeln (en titelrad + luft), i chipens em. */
-export const PHOTO_CHIP_OFFSET_Y = 2.3;
-/** Halva luckan mellan två chips, i chipens em (plus chipens egen padding). */
-export const PHOTO_CHIP_GAP_X = 0.45;
-/** Arrangörsradens överkant under chipraden, i samma em. */
-export const PHOTO_REST_OFFSET_Y = 4.1;
-export const PHOTO_CHIP_TIME_BG = '#fde047';
-export const PHOTO_CHIP_TIME_INK = '#3f2d00';
-export const PHOTO_CHIP_FREE_BG = '#16a34a';
-export const PHOTO_CHIP_FREE_INK = '#ffffff';
-// Chipets bakgrundsbild: en rundad rektangel som MapLibre sträcker runt texten
-// (icon-text-fit). Måtten i bildpixlar vid pixelRatio 2; hörnen (RADIUS) ligger
-// utanför de sträckbara banden och behåller sin rundning.
-export const PHOTO_CHIP_IMG = { w: 40, h: 32, radius: 13, pixelRatio: 2 } as const;
-export function photoChipStretch(): { stretchX: [number, number][]; stretchY: [number, number][] } {
-    const { w, h, radius } = PHOTO_CHIP_IMG;
-    return { stretchX: [[radius, w - radius]], stretchY: [[radius, h - radius]] };
-}
-/** Chipets ankare och förskjutning: två chips möts i mitten, ett ensamt står mitt under. */
-export function photoChipPlacement(which: 'time' | 'free'): { anchor: unknown[]; offset: unknown[] } {
-    const paired = ['all', ['!=', ['coalesce', ['get', 'labelChip'], ''], ''], ['boolean', ['get', 'labelFree'], false]];
-    const side = which === 'time' ? 'top-right' : 'top-left';
-    const dx = which === 'time' ? -PHOTO_CHIP_GAP_X : PHOTO_CHIP_GAP_X;
-    return {
-        anchor: ['case', paired, side, 'top'],
-        offset: ['case', paired, ['literal', [dx, PHOTO_CHIP_OFFSET_Y]], ['literal', [0, PHOTO_CHIP_OFFSET_Y]]],
-    };
-}
+// Josef 8/12 kväll, tre varv: (1) "gör tydligare så man ser om 15 min alltså
+// som en chip, och också om det står gratis ... en rektangel med border-radius
+// ... som bakgrund", (2) "titeln ... får inte flyttas medan de växlar", och
+// (3) efter att titlarna stod ALLTID: "det blir klart för mycket text när de
+// står tätt. kanske bara ha där man är och sen på sådana som har plats. de kan
+// ju placeras på andra sidor av eventmarkören om det inte får plats. det
+// gäller samma priolista för vilka som ska visa titel".
+// Därför: bildbrickans etikett ligger i SAMMA titellager som alla andra (en
+// krockhantering, en prioordning, faller bort när den inte får plats) och får
+// stå på alla åtta lägen, uppskalade efter den större kroppen. Chipen är
+// BILDER i texten (v2MapChipImage), så titel, chips och arrangörsrad är en
+// symbol och flyttas ihop. Den valda brickan har alltid sitt kort (#377).
+export const CHIP_TIME_PREFIX = 'chip:t:';
+export const CHIP_FREE_IMAGE = 'chip:gratis';
+/** 1x1 genomskinlig: bildplatsen i texten när brickan inte har något chip. */
+export const CHIP_NONE_IMAGE = 'chip:none';
+export const CHIP_TIME_BG = '#fde047';
+export const CHIP_TIME_INK = '#3f2d00';
+export const CHIP_FREE_BG = '#16a34a';
+export const CHIP_FREE_INK = '#ffffff';
+/** Bild-id för tidschipet med den här texten. */
+export function chipTimeImageId(text: string): string { return CHIP_TIME_PREFIX + text; }
 
 // Titellagrens text-field (MapLibres format-uttryck): titeln, och när
 // labelTime finns en egen mindre rad under med tiden - varm gul inom två
@@ -332,13 +328,25 @@ export const LABEL_TIME_FONT_SCALE = 0.85;
 export const LABEL_TIME_SOON_COLOR = '#fde047';
 export const LABEL_TIME_COLOR = '#e2e8f0';
 export function titleTextField(): unknown[] {
+    const hasTime = ['!=', ['coalesce', ['get', 'labelTime'], ''], ''];
+    const timeChip = ['all', STOR, ['!=', ['coalesce', ['get', 'labelChip'], ''], '']];
+    const freeChip = ['all', STOR, ['boolean', ['get', 'labelFree'], false]];
+    const rest = ['coalesce', ['get', 'labelRest'], ''];
     return [
         'format',
         ['get', 'labelTitle'], {},
-        ['case', ['!=', ['coalesce', ['get', 'labelTime'], ''], ''], ['concat', '\n', ['get', 'labelTime']], ''],
+        ['case', hasTime, '\n', ''], {},
+        // Bildbrickan (#383): tiden och Gratis som chip-bilder; övriga brickor
+        // får den genomskinliga platshållaren (en bild måste alltid anges).
+        ['image', ['case', timeChip, ['concat', CHIP_TIME_PREFIX, ['get', 'labelChip']], CHIP_NONE_IMAGE]], {},
+        ['case', freeChip, ' ', ''], {},
+        ['image', ['case', freeChip, CHIP_FREE_IMAGE, CHIP_NONE_IMAGE]], {},
+        // Texten på samma rad: bildbrickan har arrangör · pris efter chipen,
+        // övriga brickor hela tidsraden som förut.
+        ['case', STOR, ['case', ['!=', rest, ''], ['concat', ' ', rest], ''], ['coalesce', ['get', 'labelTime'], '']],
         {
             'font-scale': LABEL_TIME_FONT_SCALE,
-            'text-color': ['case', ['boolean', ['get', 'labelSoon'], false], LABEL_TIME_SOON_COLOR, LABEL_TIME_COLOR],
+            'text-color': ['case', STOR, LABEL_TIME_COLOR, ['boolean', ['get', 'labelSoon'], false], LABEL_TIME_SOON_COLOR, LABEL_TIME_COLOR],
         },
     ];
 }

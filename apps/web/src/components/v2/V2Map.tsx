@@ -39,9 +39,10 @@ import {
     LABEL_TEXT_SIZE_STOPS, eventLabels, labelFeaturesFrom, labelTimeWithInfo, titleTextField,
     obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, obstacleIcon, titleAnchorOffsets,
     wishLabels, badgeObstacleIconSizeExpr, plainTitleAnchorOffsets,
-    PHOTO_TITLE_OFFSET, PHOTO_CHIP_FONT_SCALE, PHOTO_REST_OFFSET_Y, PHOTO_CHIP_TIME_BG, PHOTO_CHIP_TIME_INK, PHOTO_CHIP_FREE_BG, PHOTO_CHIP_FREE_INK, PHOTO_CHIP_IMG, photoChipPlacement, photoChipStretch, LABEL_TIME_COLOR,
+    CHIP_FREE_IMAGE, CHIP_NONE_IMAGE, CHIP_TIME_BG, CHIP_TIME_INK, CHIP_FREE_BG, CHIP_FREE_INK, chipTimeImageId,
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
+import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
 import { brickPhoto, brickPhotoReady, brickPhotoTag, brickPhotoUrl, onBrickPhotoLoaded, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
 import { attachEventClouds, type EventClouds } from './v2MapClouds';
@@ -414,23 +415,19 @@ const PAST_DIM_EXPR: maplibregl.ExpressionSpecification =
 // egen titel (samma ankare/offset) och visas därför BARA när titeln inte
 // fick plats; får ingen av dem plats visas inget. -top är den valda gruppens
 // lager (alltid överst, placeras först av alla → titeln vinner alltid där).
-// -photo är BILDBRICKORNAS titellager (#383, Josef 8/12 kväll: "alla som visar
-// bild i eventmarkören måste visa titeln också, annars kan man råka tro att
-// titeln är till en annan bild som ligger över. Så ha alltid med titeln"):
-// samma titel + tidsrad, men med text-allow-overlap så den ALDRIG faller bort
-// i trängseln. Ligger över titellagret (placeras före → andras titlar viker
-// undan) och över brickorna (läses även när en grannbricka ligger intill).
-// Bildbrickorna är bortfiltrerade ur de två vanliga lagren.
-const LABEL_LAYER_IDS = ['plain-events-labels', 'plain-events-labels-titles', 'plain-events-labels-photo', 'plain-events-labels-top'] as const;
+const LABEL_LAYER_IDS = ['plain-events-labels', 'plain-events-labels-titles', 'plain-events-labels-top'] as const;
 // Allt som slås av/på med etiketterna: utan synliga etiketter (zoom-gesten,
 // etikett-toggeln) ska krockytorna inte heller tränga undan baskartans ortsnamn.
-// Bildbrickornas chiprad under titeln (#383): tiden, Gratis och arrangörsraden.
-const PHOTO_CHIP_TIME_LAYER_ID = 'plain-events-labels-photo-time';
-const PHOTO_CHIP_FREE_LAYER_ID = 'plain-events-labels-photo-free';
-const PHOTO_REST_LAYER_ID = 'plain-events-labels-photo-rest';
-const PHOTO_CHIP_TIME_IMAGE = 'label-chip-time';
-const PHOTO_CHIP_FREE_IMAGE = 'label-chip-free';
-const LABEL_TOGGLE_LAYER_IDS = [...LABEL_LAYER_IDS, PHOTO_CHIP_TIME_LAYER_ID, PHOTO_CHIP_FREE_LAYER_ID, PHOTO_REST_LAYER_ID, LABEL_OBSTACLE_LAYER_ID, LABEL_OBSTACLE_BADGE_LAYER_ID] as const;
+// Lägg chipbilden i kartan om den saknas (#383). Bilderna försvinner vid
+// stilbyte, därför frågas kartan varje gång. Tidschipen läggs in av
+// etikettsynken INNAN texten som pekar på dem skrivs till källan.
+function ensureChipImage(map: maplibregl.Map, id: string, text: string, bg: string, ink: string): void {
+    if (map.hasImage(id)) return;
+    const data = makeChipImageData(text, bg, ink);
+    if (!data) return;
+    try { map.addImage(id, data, { pixelRatio: CHIP_PIXEL_RATIO }); } catch { /* finns redan */ }
+}
+const LABEL_TOGGLE_LAYER_IDS = [...LABEL_LAYER_IDS, LABEL_OBSTACLE_LAYER_ID, LABEL_OBSTACLE_BADGE_LAYER_ID] as const;
 // ── Z-växlingen för överlappande brickor ──────────────────────────────────────
 // Grannbrickor (egna grupper >11 m isär) som täcker varandra på skärmen turas
 // om att ligga överst. Mekaniken är en SPEGELKÄLLA: brickan som "har ordet"
@@ -2098,6 +2095,16 @@ export default function V2Map({
             // före kategori när den får plats) — signaturen bär alltid båda
             // fälten, och sedan #262 brickans sida. (Zoom-tiern C/T vid z13
             // gick med steg-uttrycket.)
+            // Tidschipen (#383) måste finnas som bilder innan texten som pekar
+            // på dem når källan. Före signaturkollen: ett stilbyte kan ha
+            // rensat bilderna utan att texten ändrats.
+            if (!map.hasImage(CHIP_NONE_IMAGE)) {
+                try { map.addImage(CHIP_NONE_IMAGE, { width: 1, height: 1, data: new Uint8Array(4) }); } catch { /* finns redan */ }
+            }
+            ensureChipImage(map, CHIP_FREE_IMAGE, 'Gratis', CHIP_FREE_BG, CHIP_FREE_INK);
+            for (const f of feats) {
+                if (f.properties.big && f.properties.labelChip) ensureChipImage(map, chipTimeImageId(f.properties.labelChip), f.properties.labelChip, CHIP_TIME_BG, CHIP_TIME_INK);
+            }
             const sig = feats.map(f => `${f.properties.key}${f.properties.labelCat}${f.properties.labelTitle}${f.properties.labelTime}${f.properties.labelSoon ? 1 : 0}${f.properties[TITLE_SIDE_PROP]}`).join('');
             if (sig === labelSigRef.current) return;
             labelSigRef.current = sig;
@@ -2254,6 +2261,12 @@ export default function V2Map({
                     });
                 } catch { /* finns redan */ }
             }
+            // Chipen i bildbrickornas etikett (#383): platshållaren och Gratis
+            // finns alltid, tidschipen läggs in av etikettsynken.
+            if (!map.hasImage(CHIP_NONE_IMAGE)) {
+                try { map.addImage(CHIP_NONE_IMAGE, { width: 1, height: 1, data: new Uint8Array(4) }); } catch { /* finns redan */ }
+            }
+            ensureChipImage(map, CHIP_FREE_IMAGE, 'Gratis', CHIP_FREE_BG, CHIP_FREE_INK);
             for (const layerId of LABEL_LAYER_IDS) {
                 if (map.getLayer(layerId)) continue;
                 const isTop = layerId === 'plain-events-labels-top';
@@ -2261,10 +2274,7 @@ export default function V2Map({
                 // alla zoomar; bas-lagret visar KATEGORIN och vinner bara när
                 // titeln inte fick plats (se LABEL_LAYER_IDS-kommentaren —
                 // zoom-steget vid z13 är ersatt 7/10 kväll).
-                const isPhoto = layerId === 'plain-events-labels-photo';
-                const isTitle = layerId === 'plain-events-labels-titles' || isTop || isPhoto;
-                const big = ['==', ['coalesce', ['get', 'big'], false], true];
-                const notSelected = ['<', ['coalesce', ['get', 'sortKey'], 0], 1_000_000];
+                const isTitle = layerId === 'plain-events-labels-titles' || isTop;
                 const placement: maplibregl.SymbolLayerSpecification['layout'] = isTitle
                     ? {
                         // Under, höger, vänster, över, sedan snett under/över -
@@ -2272,24 +2282,14 @@ export default function V2Map({
                         // kanter inåt först (#262, brickans `side`).
                         // Den valda (-top) bara under spetsen: brickan är
                         // dubbelt så stor och täcker sidorna och över (#270).
-                        // Bildbrickorna (#383, `big`) likadant: större kropp.
-                        // BILDBRICKANS TITEL STÅR I ETT FAST LÄGE (#383, Josef
-                        // 8/12 kväll: "den får inte flyttas medan de växlar"):
-                        // rakt under spetsen, inga variabla lägen - annars
-                        // hoppade den när högen bläddrade till en titel med
-                        // annan längd eller brickan bytte sida av bilden.
-                        ...(isPhoto
-                            ? { 'text-anchor': 'top' as const, 'text-offset': [PHOTO_TITLE_OFFSET[0], PHOTO_TITLE_OFFSET[1]] as [number, number] }
-                            : {
-                                'text-variable-anchor-offset': (isTop ? selectedTitleAnchorOffsetsBySide() : plainTitleAnchorOffsets()) as unknown as ReturnType<typeof titleAnchorOffsets>,
-                                'text-justify': 'auto' as const,
-                            }),
+                        // Bildbrickorna (#383, `big`): alla lägen, uppskalade
+                        // efter den större kroppen (plainTitleAnchorOffsets).
+                        'text-variable-anchor-offset': (isTop ? selectedTitleAnchorOffsetsBySide() : plainTitleAnchorOffsets()) as unknown as ReturnType<typeof titleAnchorOffsets>,
+                        'text-justify': 'auto',
                         // Spärren mot kategorin för samma bricka (se LABEL_SLOT_IMAGE).
                         // Valfri (#204): är platsen under spetsen tagen av en
                         // grannbricka ska titeln ändå kunna stå vid sidan.
-                        // Bildbrickornas titel står alltid (se LABEL_LAYER_IDS).
-                        ...(isPhoto ? { 'text-allow-overlap': true } : {}),
-                        ...(isTop || isPhoto ? {} : {
+                        ...(isTop ? {} : {
                             'icon-image': LABEL_SLOT_IMAGE,
                             'icon-anchor': 'center' as const,
                             'icon-offset': [0, LABEL_SLOT_OFFSET_PX],
@@ -2311,19 +2311,16 @@ export default function V2Map({
                     // zoomar (#196) - kollisionen väljer de som får plats.
                     ...(isTitle ? {} : { minzoom: LABEL_CAT_MIN_ZOOM }),
                     // Vald grupp = sortKey ≥ 1e6 (samma gräns som brick-staplingen).
-                    filter: (isTop
+                    filter: isTop
                         ? ['>=', ['coalesce', ['get', 'sortKey'], 0], 1_000_000]
-                        : isPhoto ? ['all', notSelected, big]
-                        : ['all', notSelected, ['!', big]]) as maplibregl.FilterSpecification,
+                        : ['<', ['coalesce', ['get', 'sortKey'], 0], 1_000_000],
                     layout: {
                         // Titeln + tidsraden under den när eventet börjar inom 5 h (#270).
-                        // Bildbrickan: bara titeln, på EN rad - tiden och
-                        // priset står som chips i egna lager under (nedan).
-                        'text-field': (isPhoto ? ['get', 'labelTitle'] : isTitle ? titleTextField() : ['get', 'labelCat']) as maplibregl.ExpressionSpecification,
+                        'text-field': (isTitle ? titleTextField() : ['get', 'labelCat']) as maplibregl.ExpressionSpecification,
                         'text-font': ['Open Sans Bold'],
                         'text-size': zoomStopsExpr(LABEL_TEXT_SIZE_STOPS),
                         ...placement,
-                        'text-max-width': isPhoto ? 40 : 12,
+                        'text-max-width': 12,
                         // Placeringen sker i STIGANDE sort-key-ordning (lägst
                         // placeras först och vinner kollisionen) — negationen ger
                         // boostat/stora grupper etikettprioritet, spegelvänt
@@ -2344,97 +2341,7 @@ export default function V2Map({
                         // titlar viker undan platsen, men ritar ingenting.
                         'text-opacity': isTop ? 0 : DIM_FACTOR_EXPR,
                     },
-                }, isTop || isPhoto ? undefined : 'plain-events');
-            }
-            // BILDBRICKORNAS CHIPRAD (#383, Josef 8/12 kväll: "gör tydligare så
-            // man ser om 15 min alltså som en chip, och också om det står
-            // gratis ... en rektangel med border-radius ... som bakgrund"):
-            // tiden i gul chip och Gratis i grön, under titeln, och under dem
-            // arrangör · pris som vanlig text. Chipets bakgrund är en rundad
-            // rektangel som MapLibre sträcker runt texten (icon-text-fit).
-            // Stilbyten rensar bilderna, därför här.
-            const chipImages: [string, string][] = [[PHOTO_CHIP_TIME_IMAGE, PHOTO_CHIP_TIME_BG], [PHOTO_CHIP_FREE_IMAGE, PHOTO_CHIP_FREE_BG]];
-            for (const [imageId, bg] of chipImages) {
-                if (map.hasImage(imageId)) continue;
-                const { w, h, radius, pixelRatio } = PHOTO_CHIP_IMG;
-                const c = document.createElement('canvas');
-                c.width = w; c.height = h;
-                const ctx = c.getContext('2d');
-                if (!ctx) continue;
-                ctx.beginPath();
-                // roundRect saknas i äldre Safari (< 16): rak rektangel hellre
-                // än ett kast mitt i kartans lageruppbyggnad.
-                if (typeof ctx.roundRect === 'function') ctx.roundRect(1, 1, w - 2, h - 2, radius - 1);
-                else ctx.rect(1, 1, w - 2, h - 2);
-                ctx.fillStyle = bg;
-                ctx.fill();
-                ctx.lineWidth = 1.5;
-                ctx.strokeStyle = 'rgba(15,23,42,0.35)';
-                ctx.stroke();
-                try { map.addImage(imageId, ctx.getImageData(0, 0, w, h), { pixelRatio, ...photoChipStretch() }); } catch { /* finns redan */ }
-            }
-            const photoOnly = ['all', ['<', ['coalesce', ['get', 'sortKey'], 0], 1_000_000], ['==', ['coalesce', ['get', 'big'], false], true]];
-            const chipSize = zoomStopsExpr(LABEL_TEXT_SIZE_STOPS.map(([z, v]) => [z, v * PHOTO_CHIP_FONT_SCALE] as const));
-            const chipLayers = [
-                { id: PHOTO_CHIP_TIME_LAYER_ID, which: 'time' as const, image: PHOTO_CHIP_TIME_IMAGE, ink: PHOTO_CHIP_TIME_INK, field: ['get', 'labelChip'], has: ['!=', ['coalesce', ['get', 'labelChip'], ''], ''] },
-                { id: PHOTO_CHIP_FREE_LAYER_ID, which: 'free' as const, image: PHOTO_CHIP_FREE_IMAGE, ink: PHOTO_CHIP_FREE_INK, field: 'Gratis', has: ['boolean', ['get', 'labelFree'], false] },
-            ];
-            const labelVisibility = (isZoomingRef.current || labelsHiddenRef.current) ? 'none' as const : 'visible' as const;
-            for (const chip of chipLayers) {
-                if (map.getLayer(chip.id)) continue;
-                const at = photoChipPlacement(chip.which);
-                map.addLayer({
-                    id: chip.id,
-                    type: 'symbol',
-                    source: 'plain-events-labels',
-                    filter: ['all', photoOnly, chip.has] as unknown as maplibregl.FilterSpecification,
-                    layout: {
-                        'text-field': chip.field as maplibregl.ExpressionSpecification,
-                        'text-font': ['Open Sans Bold'],
-                        'text-size': chipSize,
-                        'text-anchor': at.anchor as maplibregl.ExpressionSpecification,
-                        'text-offset': at.offset as maplibregl.ExpressionSpecification,
-                        'text-max-width': 40,
-                        'icon-image': chip.image,
-                        'icon-text-fit': 'both',
-                        'icon-text-fit-padding': [2, 6, 2, 6],
-                        // Står alltid, som titeln - chipen hör till bilden.
-                        'text-allow-overlap': true,
-                        'icon-allow-overlap': true,
-                        'symbol-sort-key': ['*', -1, ['coalesce', ['get', 'sortKey'], ['get', 'count']]],
-                        'visibility': labelVisibility,
-                    },
-                    paint: {
-                        'text-color': chip.ink,
-                        'text-opacity': DIM_FACTOR_EXPR,
-                        'icon-opacity': DIM_FACTOR_EXPR,
-                    },
-                });
-            }
-            if (!map.getLayer(PHOTO_REST_LAYER_ID)) {
-                map.addLayer({
-                    id: PHOTO_REST_LAYER_ID,
-                    type: 'symbol',
-                    source: 'plain-events-labels',
-                    filter: ['all', photoOnly, ['!=', ['coalesce', ['get', 'labelRest'], ''], '']] as unknown as maplibregl.FilterSpecification,
-                    layout: {
-                        'text-field': ['get', 'labelRest'],
-                        'text-font': ['Open Sans Bold'],
-                        'text-size': chipSize,
-                        'text-anchor': 'top',
-                        'text-offset': [0, PHOTO_REST_OFFSET_Y],
-                        'text-max-width': 40,
-                        'text-allow-overlap': true,
-                        'symbol-sort-key': ['*', -1, ['coalesce', ['get', 'sortKey'], ['get', 'count']]],
-                        'visibility': labelVisibility,
-                    },
-                    paint: {
-                        'text-color': LABEL_TIME_COLOR,
-                        'text-halo-color': 'rgba(51,65,85,0.8)',
-                        'text-halo-width': 2,
-                        'text-opacity': DIM_FACTOR_EXPR,
-                    },
-                });
+                }, isTop ? undefined : 'plain-events');
             }
             // KROCKLAGREN (#204, se LABEL_OBSTACLE_LAYER_ID): osynliga rutor över
             // de tända brickornas kropp och "+N"-pill, direkt under brick-lagret

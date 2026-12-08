@@ -3,7 +3,7 @@ import {
     categoryLabel, eventLabels, labelFeaturesFrom, truncateLabel, wishLabels, LABEL_MAX_CHARS,
     LABEL_BADGE_BOX, LABEL_BODY_BOX, LABEL_CAT_PLACEMENT, LABEL_TEXT_SIZE_STOPS, LABEL_TITLE_PLACEMENTS,
     boxesOverlap, labelSlotBox, labelTextBox, labelTimeLeft, labelTimeWithInfo, titleTextField, obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, SELECTED_OBSTACLE_ICON_SIZE, obstacleBoxAt, obstacleIcon, titleAnchorOffsets, titleAnchorOffsetsBySide,
-    badgeObstacleIconSizeExpr, plainTitleAnchorOffsets, photoChipPlacement, photoChipStretch, PHOTO_CHIP_IMG,
+    badgeObstacleIconSizeExpr, plainTitleAnchorOffsets, photoPlacement, photoTitleAnchorOffsetsBySide, chipTimeImageId, CHIP_FREE_IMAGE, CHIP_NONE_IMAGE,
     type LabelAnchor, type LabelBox,
 } from './v2MapLabel';
 import { DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, PHOTO_BRICKA_SCALE, SELECTED_MARKER_SCALE, interpolateZoomStops } from './v2MapBricka';
@@ -298,18 +298,18 @@ describe('bildbrickan har en egen storlek (#383)', () => {
         expect(PHOTO_BRICKA_SCALE).toBeLessThan(SELECTED_MARKER_SCALE);
     });
 
-    it('titeln står bara under spetsen och krockar inte med den större kroppen', () => {
+    it('titeln har egna uppskalade lägen och krockar inte med den större kroppen', () => {
         const uttryck = plainTitleAnchorOffsets();
         expect(uttryck[0]).toBe('case');
         expect(uttryck[1]).toEqual(['boolean', ['get', 'big'], false]);
-        expect(uttryck[2]).toEqual(selectedTitleAnchorOffsetsBySide());
+        expect(uttryck[2]).toEqual(photoTitleAnchorOffsetsBySide());
         expect(uttryck[3]).toEqual(titleAnchorOffsetsBySide());
         for (const zoom of ZOOMS) {
             const icon = interpolateZoomStops(GL_ICON_SIZE_STOPS, zoom) * PHOTO_BRICKA_SCALE;
             const text = interpolateZoomStops(LABEL_TEXT_SIZE_STOPS, zoom);
             const body = obstacleBoxAt(LABEL_BODY_BOX, icon);
-            for (const anchor of ['top', 'top-left', 'top-right'] as const) {
-                const [, offset] = LABEL_TITLE_PLACEMENTS.find(([a]) => a === anchor)!;
+            // Alla åtta lägen, flyttade ut efter den större kroppen.
+            for (const [anchor, offset] of LABEL_TITLE_PLACEMENTS.map(photoPlacement)) {
                 for (const w of [24, 60, 130]) {
                     expect(boxesOverlap(labelTextBox(anchor, offset, text, w, 2), body), `${anchor} z${zoom} w${w}`).toBe(false);
                 }
@@ -379,23 +379,28 @@ describe('bildbrickornas chips (#383)', () => {
         expect(eventLabels('Loppis', 'market', t)).toMatchObject({ labelChip: 'om 15 min', labelFree: true, labelRest: 'PRO' });
     });
 
-    it('två chips möts i mitten, ett ensamt står mitt under titeln', () => {
-        const time = photoChipPlacement('time');
-        const free = photoChipPlacement('free');
-        expect(time.anchor.slice(2)).toEqual(['top-right', 'top']);
-        expect(free.anchor.slice(2)).toEqual(['top-left', 'top']);
-        // Samma höjd i båda lägena, speglad sidoförskjutning när de står ihop.
-        const [, , tPair, tAlone] = time.offset as [string, unknown, ['literal', number[]], ['literal', number[]]];
-        const [, , fPair] = free.offset as [string, unknown, ['literal', number[]]];
-        expect(tPair[1][0]).toBe(-fPair[1][0]);
-        expect(tPair[1][1]).toBe(tAlone[1][1]);
-        expect(tAlone[1][0]).toBe(0);
+    it('chipen är bilder i titellagrets text, bara för bildbrickor', () => {
+        const f = JSON.stringify(titleTextField());
+        expect(f).toContain('"image"');
+        expect(f).toContain(CHIP_FREE_IMAGE);
+        // Brickor utan bild får platshållaren - en bild måste alltid anges.
+        expect(f).toContain(CHIP_NONE_IMAGE);
+        expect(chipTimeImageId('om 15 min')).toBe('chip:t:om 15 min');
+        expect(f).toContain('chip:t:');
     });
 
-    it('chipbildens hörn ligger utanför de sträckbara banden', () => {
-        const { stretchX, stretchY } = photoChipStretch();
-        expect(stretchX[0][0]).toBe(PHOTO_CHIP_IMG.radius);
-        expect(stretchX[0][1]).toBe(PHOTO_CHIP_IMG.w - PHOTO_CHIP_IMG.radius);
-        expect(stretchY[0][0]).toBeLessThan(stretchY[0][1]);
+    it('bildbrickans titel får stå på alla åtta lägen, sidorna och över flyttade ut', () => {
+        expect(photoPlacement(['top', [0, 0.35]])).toEqual(['top', [0, 0.35]]);
+        expect(photoPlacement(['top-left', [-0.5, 0.35]])).toEqual(['top-left', [-0.5, 0.35]]);
+        const [, [lx, ly]] = photoPlacement(['left', [2.4, -2.5]]);
+        expect(lx).toBeCloseTo(2.4 * PHOTO_BRICKA_SCALE);
+        expect(ly).toBeCloseTo(-2.5 * PHOTO_BRICKA_SCALE);
+        const [, [bx, by]] = photoPlacement(['bottom', [0, -5.3]]);
+        expect(bx).toBe(0);
+        expect(by).toBeCloseTo(-5.3 * PHOTO_BRICKA_SCALE);
+        // Alla åtta lägen finns kvar i varje sidas ordning.
+        const expr = photoTitleAnchorOffsetsBySide() as unknown[];
+        const mitten = expr[expr.length - 1] as ['literal', unknown[]];
+        expect(mitten[1].length).toBe(LABEL_TITLE_PLACEMENTS.length * 2);
     });
 });
