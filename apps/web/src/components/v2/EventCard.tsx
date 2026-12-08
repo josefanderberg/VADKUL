@@ -1,6 +1,7 @@
 'use client';
 
 import EventSymbol from '@/components/ui/EventSymbol';
+import { searchRowHost, searchRowTime } from '@/utils/searchRow';
 import { Flamma } from '@/components/ui/LevandeIkoner';
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, Fragment, type ReactNode } from 'react';
 import { isVadkulHostedEvent, LinkEvent, type EventRsvpStatus } from '../../types';
@@ -301,6 +302,9 @@ interface NearbyEventsListProps {
     activeFilters?: ActiveFilter[];
     onRemoveFilter?: (key: string) => void;
     filterChips?: ReactNode;
+    /** Söket (sökarket eller kortets sök, #400): raderna blir sökrader -
+     *  symbolen i kolumnen, ingen kategoritagg, "06:00 · arrangör · avstånd". */
+    searchRows?: boolean;
 }
 
 /** Ett påslaget kartfilter som bricka i listans flikrad (7/10 sent). */
@@ -611,10 +615,14 @@ function NearbyDupList({ dups, repTitle, onSelect, className }: {
     );
 }
 
-function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWithoutImage = false, dups, saved = false, onToggleSave, dated = false }: {
+function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWithoutImage = false, dups, saved = false, onToggleSave, dated = false, searchRow = false }: {
     evt: LinkEvent;
     /** Datum i tidsangivelsen - rader utan dagrubrik (fria sökets lista). */
     dated?: boolean;
+    /** Sökets rad (#400): symbolen i kolumnen i stället för bilden, ingen
+     *  kategoritagg och inforaden "06:00 · arrangör · avstånd". Bara den
+     *  kompakta layouten - listan under eventkortet är oförändrad. */
+    searchRow?: boolean;
     distanceKm: number | null;
     now: number;
     onSelect: (evt: LinkEvent) => void;
@@ -822,7 +830,36 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     // none - trycket går till radknappen under). Bildlösa event, och bilder
     // som inte laddar, visar eventets emoji i samma ruta, så raden aldrig
     // byter form. Höger padding lämnar plats åt hjärtat.
-    const thumb = evt.coverImage && imgFailed === 'no' ? evt.coverImage : null;
+    const thumb = !searchRow && evt.coverImage && imgFailed === 'no' ? evt.coverImage : null;
+    // SÖKETS INFORAD (#400, Josef 9/12: "ta bort den taggen typ kurs. Det
+    // räcker att bara 06:00 står man fattar om det är tid. sen arrangör och
+    // sen hur långt det är dit"): tid · arrangör · avstånd, utan ikoner och
+    // kategoritagg - symbolen i kolumnen säger redan vad det är. Arrangören
+    // är det enda som kortas när det blir trångt. Pris och "kommer" står kvar
+    // sist, som i kortlistan.
+    const searchTime = searchRow ? searchRowTime(evt.time, now, evt.hasSpecificTime !== false, dated) : '';
+    const searchHost = searchRow ? searchRowHost(evt.hostName, evt.url) : null;
+    const searchInfo = (
+        <div className="flex items-center gap-x-1.5 text-[11px] font-bold text-slate-500 dark:text-zinc-400 overflow-hidden">
+            {[
+                searchTime && <span key="t" className="shrink-0 whitespace-nowrap tabular-nums">{searchTime}</span>,
+                searchHost && <span key="h" className="truncate min-w-0">{searchHost}</span>,
+                distanceKm !== null && <span key="d" className="shrink-0 whitespace-nowrap">{formatDistanceKm(distanceKm)}</span>,
+            ].filter(Boolean).flatMap((part, i) => (i === 0 ? [part] : [<span key={`s${i}`} aria-hidden className="shrink-0 text-slate-300 dark:text-zinc-600">·</span>, part]))}
+            {priceLabel && (
+                <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap ml-0.5">
+                    <Ticket size={11} className="text-primary" />
+                    {priceLabel}
+                </span>
+            )}
+            {attendees > 0 && (
+                <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap ml-0.5">
+                    <Users size={11} className="text-primary" />
+                    {attendees} kommer
+                </span>
+            )}
+        </div>
+    );
     return (
         <li ref={rowRef} className="relative group/row !border-t-0">
             <button
@@ -848,7 +885,7 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                             )}
                             <StatusBadge status={status} />
                         </div>
-                        {infoRow(true)}
+                        {searchRow ? searchInfo : infoRow(true)}
                     </div>
                     <ChevronRight size={16} className="text-slate-400 shrink-0" />
                 </div>
@@ -918,7 +955,7 @@ function EvaporatingFilterChip({ filter: f, onRemove }: { filter: ActiveFilter; 
     );
 }
 
-function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastItems, now, onSelect, onLoadMore, coachMarkerRef, imagesOnly = false, tab = 'all', onTabChange, allCount = 0, popularCount = 0, days = [], rankedRows, boostedRows, segmentCounts, fromToday, listZoom, daysHasMore = false, onLoadMoreDays, onLoadLaterDays, savedIds, onToggleSave, activeFilters = [], onRemoveFilter, filterChips }: NearbyEventsListProps) {
+function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastItems, now, onSelect, onLoadMore, coachMarkerRef, imagesOnly = false, tab = 'all', onTabChange, allCount = 0, popularCount = 0, days = [], rankedRows, boostedRows, segmentCounts, fromToday, listZoom, daysHasMore = false, onLoadMoreDays, onLoadLaterDays, savedIds, onToggleSave, activeFilters = [], onRemoveFilter, filterChips, searchRows = false }: NearbyEventsListProps) {
     const [showPast, setShowPast] = useState(false);
     // Kategoriraden utfälld under flikraden (filtersymbolen, 7/10 sent).
     const [chipsOpen, setChipsOpen] = useState(false);
@@ -1066,7 +1103,7 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
                     <ul className="divide-y divide-border">
                         {rankedRows.map(({ evt, distanceKm, dups }, i) => (
                             <Fragment key={evt.id}>
-                                <NearbyRow evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} dated />
+                                <NearbyRow searchRow={searchRows} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} dated />
                                 {i === 3 && coachMarkerRef && (
                                     <li ref={coachMarkerRef} aria-hidden className="h-px" />
                                 )}
@@ -1095,7 +1132,7 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
                             </h3>
                             <ul className="divide-y divide-border">
                                 {boostedRows.map(({ evt, distanceKm, dups }) => (
-                                    <NearbyRow key={`boost:${evt.id}`} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} dated />
+                                    <NearbyRow searchRow={searchRows} key={`boost:${evt.id}`} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} dated />
                                 ))}
                             </ul>
                         </section>
@@ -1153,7 +1190,7 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
                                 <ul className="divide-y divide-border">
                                     {day.rows.map(({ evt, distanceKm, dups }, i) => (
                                         <Fragment key={evt.id}>
-                                            <NearbyRow evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} />
+                                            <NearbyRow searchRow={searchRows} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} />
                                             {before + i === 3 && coachMarkerRef && (
                                                 <li ref={coachMarkerRef} aria-hidden className="h-px" />
                                             )}
@@ -1182,7 +1219,7 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
             <ul className="divide-y divide-border">
                 {upcomingItems.map(({ evt, distanceKm, dups }, i) => (
                     <Fragment key={evt.id}>
-                        <NearbyRow evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} />
+                        <NearbyRow searchRow={searchRows} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} />
                         {i === markerIdx && coachMarkerRef && (
                             <li ref={coachMarkerRef} aria-hidden className="h-px" />
                         )}
@@ -1222,7 +1259,7 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
                     {showPast && (
                         <ul className="divide-y divide-border opacity-70">
                             {pastItems.map(({ evt, distanceKm, dups }) => (
-                                <NearbyRow key={evt.id} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} />
+                                <NearbyRow searchRow={searchRows} key={evt.id} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} />
                             ))}
                         </ul>
                     )}
@@ -4680,6 +4717,8 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                             activeFilters={activeFilters}
                             onRemoveFilter={onRemoveFilter}
                             filterChips={searchOnly ? undefined : filterChips}
+                            // Sökets rader (#400): sökarket och kortets sök.
+                            searchRows={searchOnly || !!cardQNorm}
                         />
                     )}
                     {/* INGET MATCHAR (11/10): med sökterm och noll träffar
