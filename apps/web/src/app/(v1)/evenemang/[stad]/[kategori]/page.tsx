@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import {
     CITIES, CATEGORY_PAGES,
-    categoryBySlug, getCityCategoryEvents, getCityEvents, getCityOptInEvents, getNationalUpcomingCount, getCityCategoryChips, countBySource, getCategoryCombos, dayLabel, cityTitle, categoryTitle,
+    categoryBySlug, getCityCategoryEvents, getCityEvents, getCityOptInEvents, getNationalUpcomingCount, getCityCategoryChips, countBySource, getCategoryCombos, dayLabel, cityTitle, categoryTitle, seasonalCategory, categoryLead,
     todayKey, weekendKeys, weekKeys, countByDayKeys, countsSentence, topVenues, exampleTitles, svList,
 } from '../../cityData';
 import { categoryChipHref } from '@/utils/categoryChips';
@@ -49,8 +49,11 @@ export async function generateMetadata({ params }: { params: Promise<{ stad: str
     const { stad, kategori } = await params;
     const combo = await resolveCombo(stad, kategori);
     if (!combo || !combo.hasPage) return {}; // redirect-stubbar behöver ingen metadata
-    const { city, cat } = combo;
-    const { events } = await getCityCategoryEvents(city, cat.dataKey);
+    const { city, cat: baseCat } = combo;
+    const { events } = await getCityCategoryEvents(city, baseCat.dataKey);
+    // Marknadssidan heter "Julmarknader, …" över jul när listan har
+    // julmarknader (#364, julmarknader.ts) - annars är cat = baseCat.
+    const cat = seasonalCategory(baseCat, events);
     // "idag & i helgen" i titeln fångar långsvansen ("konserter kalmar i
     // helgen") — siffrorna hålls färska av den dagliga auto-deployen.
     // Beskrivningen tar med både helg- och vecko-talet (countsSentence i
@@ -59,7 +62,7 @@ export async function generateMetadata({ params }: { params: Promise<{ stad: str
     const weekendCountMeta = countByDayKeys(events, weekendKeys());
     const weekCount = countByDayKeys(events, weekKeys());
     const counts = countsSentence(todayCount, weekendCountMeta, weekCount);
-    const description = `${events.length} kommande evenemang: ${cat.intro(city.name)} i ${city.name} med omnejd.${counts} Se allt som händer på VADKUL-kartan, gratis.`;
+    const description = `${categoryLead(baseCat, events, city.name)}${counts} Se allt som händer på VADKUL-kartan, gratis.`;
     return {
         title: categoryTitle(cat, city.name),
         description,
@@ -89,12 +92,14 @@ export default async function CityCategoryPage({ params }: { params: Promise<{ s
     const { stad, kategori } = await params;
     const combo = await resolveCombo(stad, kategori);
     if (!combo) notFound();
-    const { city, cat } = combo;
+    const { city, cat: baseCat } = combo;
     // Under tröskeln → stadssidan med kategorifiltret på (samma adress som
     // chips utan undersida länkar till). redirect(), inte permanentRedirect:
     // kategorin kan växa tillbaka över tröskeln nästa säsong.
-    if (!combo.hasPage) redirect(categoryChipHref(city.slug, cat.slug, false));
-    const { events, updatedAt } = await getCityCategoryEvents(city, cat.dataKey);
+    if (!combo.hasPage) redirect(categoryChipHref(city.slug, baseCat.slug, false));
+    const { events, updatedAt } = await getCityCategoryEvents(city, baseCat.dataKey);
+    // Rubrik, intro, FAQ och JSON-LD följer säsongen (#364) - se generateMetadata.
+    const cat = seasonalCategory(baseCat, events);
 
     // Korslänkar: stadens övriga kategorisidor + samma kategori i andra städer.
     const combos = await getCategoryCombos();
@@ -219,7 +224,7 @@ export default async function CityCategoryPage({ params }: { params: Promise<{ s
                             label: categoryLabel(c.dataKey),
                             count,
                             hasPage,
-                            title: categoryTitle(c, city.name),
+                            title: categoryTitle(seasonalCategory(c, allCityEvents), city.name),
                         }))}
                         sourceCounts={sourceCounts}
                     />

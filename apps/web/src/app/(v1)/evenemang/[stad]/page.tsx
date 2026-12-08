@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import {
     CITIES, MIN_INDEXABLE_EVENTS, distKm,
-    getCityEvents, getCityOptInEvents, getNationalUpcomingCount, getCityCategoryChips, countBySource, pickRecommended, dayLabel, cityTitle, categoryTitle,
+    getCityEvents, getCityOptInEvents, getNationalUpcomingCount, getCityCategoryChips, countBySource, pickRecommended, dayLabel, cityTitle, categoryTitle, seasonalCategory,
     todayKey, weekendKeys, weekKeys, countByDayKeys, countsSentence, topVenues, exampleTitles, svList,
 } from '../cityData';
 import CategoryChips from '../CategoryChips';
@@ -261,7 +261,8 @@ export default async function CityPage({ params }: { params: Promise<{ stad: str
                             label: categoryLabel(cat.dataKey),
                             count,
                             hasPage,
-                            title: categoryTitle(cat, city.name),
+                            // seasonalCategory: marknadssidan heter Julmarknader över jul (#364).
+                            title: categoryTitle(seasonalCategory(cat, events), city.name),
                         }))}
                         sourceCounts={sourceCounts}
                         popCount={events.reduce((n, e) => n + (e.pop ? 1 : 0), 0)}

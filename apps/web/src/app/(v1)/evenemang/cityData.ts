@@ -8,6 +8,7 @@ import { isAffiliateUrl } from '@/utils/ticketmasterEvent';
 import { applyVenueFixInPlace } from '@/data/venueFixes';
 import { buildCardIndex } from '@/utils/eventKey';
 import { organizerPageSlug } from '@/utils/organizerPages';
+import { ärJulmarknadSäsong, antalJulmarknader, julmarknadsLedning } from './julmarknader';
 
 // Stadssidornas dataunderlag. Läser samma events-JSON som kartan använder som
 // fallback (public/events-*.json) — vid BUILD, så sidorna är helt statiska.
@@ -553,6 +554,42 @@ export const categoryBySlug = (slug: string) => CATEGORY_PAGES.find(c => c.slug 
  *  dokumenttiteln vid kategoribytet på plats (CategoryChips). */
 export const cityTitle = (cityName: string) => `Vad händer i ${cityName}? Evenemang & saker att göra idag`;
 export const categoryTitle = (cat: CategoryPage, cityName: string) => `${cat.h1(cityName)} — idag & i helgen`;
+
+/** Marknadssidans julvariant (#364): se julmarknader.ts för varför och när.
+ *  "marknader" och "loppisar" står kvar i alla tre, de bär sidans vanliga
+ *  sökfraser. */
+const JULMARKNADER: Pick<CategoryPage, 'h1' | 'intro' | 'noun'> = {
+    h1: c => `Julmarknader, marknader & loppisar i ${c}`,
+    intro: () => 'julmarknader, marknader, loppisar, mässor och försäljningar',
+    noun: 'julmarknader, marknader och loppisar',
+};
+
+type SäsongsEvent = { category: string; title: string };
+
+/** Julmarknader bland eventen - 0 för andra kategorier och utanför säsongen. */
+function julmarknaderPåSidan(cat: CategoryPage, events: readonly SäsongsEvent[], dagKey: string): number {
+    return cat.dataKey === 'market' && ärJulmarknadSäsong(dagKey) ? antalJulmarknader(events) : 0;
+}
+
+/** Kategorin som den ska heta IDAG: marknadssidan blir "Julmarknader, …"
+ *  under säsongen när listan har minst en julmarknad, annars kategorin
+ *  oförändrad. `events` får vara stadens alla event eller bara kategorins.
+ *  Slug, dataKey, label och emoji rörs aldrig - adressen och chippet är
+ *  desamma året runt. */
+export function seasonalCategory(cat: CategoryPage, events: readonly SäsongsEvent[], dagKey: string = todayKey()): CategoryPage {
+    return julmarknaderPåSidan(cat, events, dagKey) > 0 ? { ...cat, ...JULMARKNADER } : cat;
+}
+
+/** Första meningen i kategorisidans meta-beskrivning. Julvarianten leder
+ *  med julmarknadernas eget antal - det är talet den som sökte "julmarknad
+ *  <stad>" vill se i utdraget. */
+export function categoryLead(cat: CategoryPage, events: readonly SäsongsEvent[], cityName: string, dagKey: string = todayKey()): string {
+    const antal = events.filter(e => e.category === cat.dataKey).length;
+    const jul = julmarknaderPåSidan(cat, events, dagKey);
+    return jul > 0
+        ? julmarknadsLedning(jul, antal, cityName)
+        : `${antal} kommande evenemang: ${cat.intro(cityName)} i ${cityName} med omnejd.`;
+}
 
 /** Stadens kommande event i en kategori (tidssorterade). */
 export async function getCityCategoryEvents(city: City, dataKey: string) {
