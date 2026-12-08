@@ -3,7 +3,7 @@ import {
     categoryLabel, eventLabels, labelFeaturesFrom, truncateLabel, wishLabels, LABEL_MAX_CHARS,
     LABEL_BADGE_BOX, LABEL_BODY_BOX, LABEL_CAT_PLACEMENT, LABEL_TEXT_SIZE_STOPS, LABEL_TITLE_PLACEMENTS,
     boxesOverlap, labelSlotBox, labelTextBox, labelTimeLeft, labelTimeWithInfo, titleTextField, obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, SELECTED_OBSTACLE_ICON_SIZE, obstacleBoxAt, obstacleIcon, titleAnchorOffsets, titleAnchorOffsetsBySide,
-    badgeObstacleIconSizeExpr, plainTitleAnchorOffsets,
+    badgeObstacleIconSizeExpr, plainTitleAnchorOffsets, photoChipPlacement, photoChipStretch, PHOTO_CHIP_IMG,
     type LabelAnchor, type LabelBox,
 } from './v2MapLabel';
 import { DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, PHOTO_BRICKA_SCALE, SELECTED_MARKER_SCALE, interpolateZoomStops } from './v2MapBricka';
@@ -49,7 +49,7 @@ describe('categoryLabel', () => {
 describe('eventLabels', () => {
     it('kategori + kapad titel för eventet brickan visar', () => {
         expect(eventLabels('Yoga i det fria vid stranden', 'sport'))
-            .toEqual({ labelCat: 'Sport', labelTitle: 'Yoga i det fria vi…', labelTime: '', labelSoon: false });
+            .toEqual({ labelCat: 'Sport', labelTitle: 'Yoga i det fria vi…', labelTime: '', labelSoon: false, labelChip: '', labelFree: false, labelRest: '' });
     });
 
     it('okänd kategori faller tillbaka på Övrigt', () => {
@@ -106,7 +106,7 @@ describe('labelTimeLeft (#270)', () => {
 
     it('eventLabels bär tidsraden', () => {
         expect(eventLabels('Kvällskonsert', 'music', om(47)))
-            .toEqual({ labelCat: 'Musik', labelTitle: 'Kvällskonsert', labelTime: 'om 45 min', labelSoon: true });
+            .toEqual({ labelCat: 'Musik', labelTitle: 'Kvällskonsert', labelTime: 'om 45 min', labelSoon: true, labelChip: '', labelFree: false, labelRest: '' });
     });
 
     it('titellagrens text-field: titeln och en egen rad bara när tiden finns', () => {
@@ -119,7 +119,7 @@ describe('labelTimeLeft (#270)', () => {
 
 describe('wishLabels', () => {
     it('markerar önskan på båda zoomnivåerna', () => {
-        expect(wishLabels('Foodtruck-festival')).toEqual({ labelCat: 'Önskan', labelTitle: 'Önskas: Foodtruck-…', labelTime: '', labelSoon: false });
+        expect(wishLabels('Foodtruck-festival')).toEqual({ labelCat: 'Önskan', labelTitle: 'Önskas: Foodtruck-…', labelTime: '', labelSoon: false, labelChip: '', labelFree: false, labelRest: '' });
     });
 });
 
@@ -350,13 +350,14 @@ describe('labelTimeWithInfo (#377)', () => {
     const om = (min: number, extra: object = {}) => labelTimeWithInfo({ time: new Date(now + min * 60_000), ...extra }, now);
 
     it('lägger arrangör och pris efter tiden när eventet börjar inom två timmar', () => {
-        expect(om(45, { hostName: 'Palladium', price: '420' })).toEqual({ text: 'om 45 min · Palladium · 420 kr', soon: true });
-        expect(om(-10, { hostName: 'PRO', price: 'Fri entré' })).toEqual({ text: 'pågår · PRO · Gratis', soon: true });
+        expect(om(45, { hostName: 'Palladium', price: '420' })).toEqual({ text: 'om 45 min · Palladium · 420 kr', soon: true, chip: 'om 45 min', free: false, rest: 'Palladium · 420 kr' });
+        // Gratis blir ett eget chip och står därför inte i resten.
+        expect(om(-10, { hostName: 'PRO', price: 'Fri entré' })).toEqual({ text: 'pågår · PRO · Gratis', soon: true, chip: 'pågår', free: true, rest: 'PRO' });
     });
 
     it('låter delar som saknas falla bort', () => {
-        expect(om(45)).toEqual({ text: 'om 45 min', soon: true });
-        expect(om(45, { hostName: '  ', price: 0 })).toEqual({ text: 'om 45 min · Gratis', soon: true });
+        expect(om(45)).toEqual({ text: 'om 45 min', soon: true, chip: 'om 45 min', free: false, rest: '' });
+        expect(om(45, { hostName: '  ', price: 0 })).toEqual({ text: 'om 45 min · Gratis', soon: true, chip: 'om 45 min', free: true, rest: '' });
     });
 
     it('rör inte raden längre bort än två timmar, och ger ingen rad utan klockslag', () => {
@@ -368,5 +369,33 @@ describe('labelTimeWithInfo (#377)', () => {
     it('kapar ett långt arrangörsnamn som en titel', () => {
         const out = om(45, { hostName: 'Föreningen för mycket långa arrangörsnamn i Småland' });
         expect(out?.text.endsWith('…')).toBe(true);
+    });
+});
+
+describe('bildbrickornas chips (#383)', () => {
+    it('eventLabels bär chipfälten från labelTimeWithInfo', () => {
+        const now = new Date(2026, 11, 8, 12, 0).getTime();
+        const t = labelTimeWithInfo({ time: new Date(now + 15 * 60_000), hostName: 'PRO', price: 'Gratis' }, now);
+        expect(eventLabels('Loppis', 'market', t)).toMatchObject({ labelChip: 'om 15 min', labelFree: true, labelRest: 'PRO' });
+    });
+
+    it('två chips möts i mitten, ett ensamt står mitt under titeln', () => {
+        const time = photoChipPlacement('time');
+        const free = photoChipPlacement('free');
+        expect(time.anchor.slice(2)).toEqual(['top-right', 'top']);
+        expect(free.anchor.slice(2)).toEqual(['top-left', 'top']);
+        // Samma höjd i båda lägena, speglad sidoförskjutning när de står ihop.
+        const [, , tPair, tAlone] = time.offset as [string, unknown, ['literal', number[]], ['literal', number[]]];
+        const [, , fPair] = free.offset as [string, unknown, ['literal', number[]]];
+        expect(tPair[1][0]).toBe(-fPair[1][0]);
+        expect(tPair[1][1]).toBe(tAlone[1][1]);
+        expect(tAlone[1][0]).toBe(0);
+    });
+
+    it('chipbildens hörn ligger utanför de sträckbara banden', () => {
+        const { stretchX, stretchY } = photoChipStretch();
+        expect(stretchX[0][0]).toBe(PHOTO_CHIP_IMG.radius);
+        expect(stretchX[0][1]).toBe(PHOTO_CHIP_IMG.w - PHOTO_CHIP_IMG.radius);
+        expect(stretchY[0][0]).toBeLessThan(stretchY[0][1]);
     });
 });

@@ -231,7 +231,10 @@ export function truncateLabel(text: string, max = LABEL_MAX_CHARS): string {
 export const LABEL_TIME_HORIZON_MS = 5 * 60 * 60_000;
 export const LABEL_TIME_SOON_MS = 2 * 60 * 60_000;
 const LABEL_TIME_ONGOING_MS = 60 * 60_000;
-export interface LabelTime { text: string; soon: boolean }
+// chip/free/rest = samma innehåll uppdelat för BILDBRICKORNAS chips (se
+// PHOTO_CHIP_* nedan): tiden för sig, om eventet är gratis, och resten
+// (arrangör · pris som inte är gratis). Sätts bara av labelTimeWithInfo.
+export interface LabelTime { text: string; soon: boolean; chip?: string; free?: boolean; rest?: string }
 export function labelTimeLeft(
     ev: { time?: Date | null; hasSpecificTime?: boolean },
     nowMs: number,
@@ -266,13 +269,61 @@ export function labelTimeWithInfo(
     const time = labelTimeLeft(ev, nowMs);
     if (!time?.soon) return time;
     const host = (ev.hostName ?? '').replace(/\s+/g, ' ').trim();
-    const parts = [time.text, host ? truncateLabel(host) : '', normalizePriceLabel(ev.price) ?? ''].filter(Boolean);
-    return { text: parts.join(' · '), soon: true };
+    const who = host ? truncateLabel(host) : '';
+    const price = normalizePriceLabel(ev.price) ?? '';
+    const free = price === 'Gratis';
+    return {
+        text: [time.text, who, price].filter(Boolean).join(' · '), soon: true,
+        chip: time.text, free, rest: [who, free ? '' : price].filter(Boolean).join(' · '),
+    };
 }
 
 // Etiketternas fält på en feature. labelTime är '' när ingen tidsrad ska stå
 // (fälten finns alltid, så signaturen och samePlainFeatures har något att jämföra).
-export interface EventLabelProps { labelCat: string; labelTitle: string; labelTime: string; labelSoon: boolean }
+// labelChip/labelFree/labelRest är bildbrickornas uppdelning av tidsraden
+// (#383): chip = tiden, free = Gratis-chipet, rest = arrangör · pris. De följer
+// alltid labelTime, så signaturerna behöver bara jämföra labelTime.
+export interface EventLabelProps { labelCat: string; labelTitle: string; labelTime: string; labelSoon: boolean; labelChip: string; labelFree: boolean; labelRest: string }
+
+// ── Bildbrickornas etikett (#383) ───────────────────────────────────────────
+// Josef 8/12 kväll: "titeln som visas ... får inte flyttas medan de växlar.
+// sen gör tydligare så man ser om 15 min alltså som en chip, och också om det
+// står gratis så kan det också vara i en sådan badge ... en rektangel med
+// border-radius". Bildbrickans titel står därför på EN rad i ETT fast läge
+// (rakt under spetsen - inga variabla lägen, så den hoppar inte när högen
+// bläddrar eller brickan byter sida av bilden), och under den en chiprad:
+// tiden i varm gul chip och Gratis i grön. Arrangör och övrigt pris står som
+// vanlig text under chipen. Måtten är i em av respektive lagers textstorlek.
+export const PHOTO_TITLE_OFFSET: readonly [number, number] = [0, 0.35];
+export const PHOTO_CHIP_FONT_SCALE = 0.85;
+/** Chipradens överkant under titeln (en titelrad + luft), i chipens em. */
+export const PHOTO_CHIP_OFFSET_Y = 2.3;
+/** Halva luckan mellan två chips, i chipens em (plus chipens egen padding). */
+export const PHOTO_CHIP_GAP_X = 0.45;
+/** Arrangörsradens överkant under chipraden, i samma em. */
+export const PHOTO_REST_OFFSET_Y = 4.1;
+export const PHOTO_CHIP_TIME_BG = '#fde047';
+export const PHOTO_CHIP_TIME_INK = '#3f2d00';
+export const PHOTO_CHIP_FREE_BG = '#16a34a';
+export const PHOTO_CHIP_FREE_INK = '#ffffff';
+// Chipets bakgrundsbild: en rundad rektangel som MapLibre sträcker runt texten
+// (icon-text-fit). Måtten i bildpixlar vid pixelRatio 2; hörnen (RADIUS) ligger
+// utanför de sträckbara banden och behåller sin rundning.
+export const PHOTO_CHIP_IMG = { w: 40, h: 32, radius: 13, pixelRatio: 2 } as const;
+export function photoChipStretch(): { stretchX: [number, number][]; stretchY: [number, number][] } {
+    const { w, h, radius } = PHOTO_CHIP_IMG;
+    return { stretchX: [[radius, w - radius]], stretchY: [[radius, h - radius]] };
+}
+/** Chipets ankare och förskjutning: två chips möts i mitten, ett ensamt står mitt under. */
+export function photoChipPlacement(which: 'time' | 'free'): { anchor: unknown[]; offset: unknown[] } {
+    const paired = ['all', ['!=', ['coalesce', ['get', 'labelChip'], ''], ''], ['boolean', ['get', 'labelFree'], false]];
+    const side = which === 'time' ? 'top-right' : 'top-left';
+    const dx = which === 'time' ? -PHOTO_CHIP_GAP_X : PHOTO_CHIP_GAP_X;
+    return {
+        anchor: ['case', paired, side, 'top'],
+        offset: ['case', paired, ['literal', [dx, PHOTO_CHIP_OFFSET_Y]], ['literal', [0, PHOTO_CHIP_OFFSET_Y]]],
+    };
+}
 
 // Titellagrens text-field (MapLibres format-uttryck): titeln, och när
 // labelTime finns en egen mindre rad under med tiden - varm gul inom två
@@ -303,13 +354,14 @@ export function eventLabels(title: string, category: string | undefined, time: L
     return {
         labelCat: categoryLabel(category), labelTitle: truncateLabel(title),
         labelTime: time?.text ?? '', labelSoon: time?.soon ?? false,
+        labelChip: time?.chip ?? '', labelFree: time?.free ?? false, labelRest: time?.rest ?? '',
     };
 }
 
 // Önske-brickornas etiketter ("wish:"-nycklar): kategorinivån säger bara att
 // det är en önskan, titelnivån visar vad som önskas. Önskningar har ingen tid.
 export function wishLabels(title: string): EventLabelProps {
-    return { labelCat: 'Önskan', labelTitle: truncateLabel(`Önskas: ${title}`), labelTime: '', labelSoon: false };
+    return { labelCat: 'Önskan', labelTitle: truncateLabel(`Önskas: ${title}`), labelTime: '', labelSoon: false, labelChip: '', labelFree: false, labelRest: '' };
 }
 
 // Spegelkällans innehåll: de features vars reveal-opacity passerat 0.5 och som
