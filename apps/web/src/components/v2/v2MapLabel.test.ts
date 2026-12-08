@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
     categoryLabel, eventLabels, labelFeaturesFrom, truncateLabel, wishLabels, LABEL_MAX_CHARS,
-    LABEL_BADGE_BOX, LABEL_BODY_BOX, LABEL_CAT_PLACEMENT, LABEL_TEXT_SIZE_STOPS, LABEL_TITLE_PLACEMENTS,
+    LABEL_BADGE_BOX, LABEL_BODY_BOX, LABEL_SAT_BOXES, LABEL_CAT_PLACEMENT, LABEL_TEXT_SIZE_STOPS, LABEL_TITLE_PLACEMENTS,
     boxesOverlap, labelSlotBox, labelTextBox, labelTimeLeft, labelTimeWithInfo, titleTextField, obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, SELECTED_OBSTACLE_ICON_SIZE, obstacleBoxAt, obstacleIcon, titleAnchorOffsets, titleAnchorOffsetsBySide,
     badgeObstacleIconSizeExpr, plainTitleAnchorOffsets, photoPlacement, photoTitleAnchorOffsetsBySide, chipTimeImageId, CHIP_FREE_IMAGE, CHIP_NONE_IMAGE,
     type LabelAnchor, type LabelBox,
 } from './v2MapLabel';
-import { DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, PHOTO_BRICKA_SCALE, SELECTED_MARKER_SCALE, interpolateZoomStops } from './v2MapBricka';
+import { BRICKA_SAT_MAX, BRICKA_SAT_R, DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, PHOTO_BRICKA_SCALE, SELECTED_MARKER_SCALE, brickaSatCenter, interpolateZoomStops } from './v2MapBricka';
 
 describe('truncateLabel', () => {
     it('lämnar korta titlar orörda', () => {
@@ -324,6 +324,34 @@ describe('bildbrickan har en egen storlek (#383)', () => {
         expect(steg[1]).toEqual(['boolean', ['get', 'big'], false]);
         expect(steg[2]).toBeCloseTo(GL_ICON_SIZE_STOPS[0][1] * PHOTO_BRICKA_SCALE);
         expect(steg[3]).toBe(GL_ICON_SIZE_STOPS[0][1]);
+    });
+});
+
+describe('bildcirklarnas krockrutor (#383)', () => {
+    it('en ruta per cirkel som täcker den, och ingen krockar med kroppen eller pillen', () => {
+        expect(LABEL_SAT_BOXES).toHaveLength(BRICKA_SAT_MAX);
+        LABEL_SAT_BOXES.forEach((box, i) => {
+            const c = brickaSatCenter(i);
+            expect(box.x0).toBeLessThanOrEqual(c.dx - BRICKA_SAT_R);
+            expect(box.x1).toBeGreaterThanOrEqual(c.dx + BRICKA_SAT_R);
+            expect(box.y0).toBeLessThanOrEqual(-(c.up + BRICKA_SAT_R));
+            expect(box.y1).toBeGreaterThanOrEqual(-(c.up - BRICKA_SAT_R));
+            expect(boxesOverlap(box, LABEL_BODY_BOX)).toBe(false);
+            expect(boxesOverlap(box, LABEL_BADGE_BOX)).toBe(false);
+        });
+    });
+
+    it('titeln under spetsen går fri från cirklarna, på alla zoomar', () => {
+        for (const zoom of [9, 11, 13, 14, 16, 18]) {
+            const icon = interpolateZoomStops(GL_ICON_SIZE_STOPS, zoom) * PHOTO_BRICKA_SCALE;
+            const text = interpolateZoomStops(LABEL_TEXT_SIZE_STOPS, zoom);
+            const under = LABEL_TITLE_PLACEMENTS.map(photoPlacement).find(([a]) => a === 'top')!;
+            for (const box of LABEL_SAT_BOXES) {
+                for (const w of [24, 60, 130]) {
+                    expect(boxesOverlap(labelTextBox(under[0], under[1], text, w, 2), obstacleBoxAt(box, icon)), `z${zoom} w${w}`).toBe(false);
+                }
+            }
+        }
     });
 });
 

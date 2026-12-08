@@ -70,7 +70,7 @@ describe('soonPhotoEvent (#383, multibrickan)', () => {
     });
 });
 
-describe('soonPhotoEvents (#383, högen bläddrar)', () => {
+describe('soonPhotoEvents (#383, brickan + bildcirklarna)', () => {
     const OTHER = COVER.replace(SHA, 'a'.repeat(40));
     const a = { id: 'a', time: at(15, 25), coverImage: COVER };
     const b = { id: 'b', time: at(16, 10), coverImage: OTHER };

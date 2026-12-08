@@ -395,6 +395,72 @@ export function zoomStopsExpr(stops: ReadonlyArray<readonly [number, number]>): 
 // bottom-center-ankaret (spetsen) inte flyttas.
 const BADGE_SIDE_PAD = 6;
 
+// ── Bildcirklarna vid sidan (#383) ──────────────────────────────────────────
+/**
+ * BILDCIRKLARNA VID SIDAN (#383, Josef 8/12 kväll: "när det finns 2 som är
+ * inom 2 timmar som är nästan på varandra. då blir bläddringen för snabb och
+ * man ser inte alltid. kan du inte göra en av dem till en cirkel med bilden i.
+ * så att den syns på någon av sidorna, men man ser att den refererar till den
+ * platsen. Så kan vi se fler fulla bilder"): har en hög två eller fler event
+ * som pågår eller börjar snart, med bild, står bildbrickan STILL på det första
+ * och nästa visas som en rund bild till höger om kroppen (ett tredje till
+ * vänster), med en tunn vit lina ner till spetsen - samma plats. Ersätter
+ * bläddringen mellan bilderna. Fler än så syns bara i "+N".
+ *
+ * Cirklarna bakas in i brickans egen bild (bredare canvas, symmetriskt så
+ * spetsen står kvar på koordinaten), så de tänds, tonas, staplas och göms
+ * exakt som brickan. Måtten är brickbildens logiska px (icon-size 1, före
+ * PHOTO_BRICKA_SCALE) relativt koordinaten: `dx` åt sidan, `up` uppåt.
+ * Placeringen går fri från "+N"-pillen (övre högra), silverstjärnan (övre
+ * vänstra) och kategorimärket (nere till vänster).
+ */
+export const BRICKA_SAT_MAX = 2;
+export const BRICKA_SAT_R = 13;
+export const BRICKA_SAT_DX = 39;
+export const BRICKA_SAT_UP = 26;
+// Extra träffyta runt cirkeln (logiska px), som brickornas generösa klickyta.
+const BRICKA_SAT_HIT_SLOP = 4;
+// Luften cirklarna kräver på canvasens sidor: cirkelns ytterkant + ram och
+// skugga, minus den halva bredd brickan redan har.
+const SAT_SIDE_PAD = Math.ceil(
+    BRICKA_SAT_DX + BRICKA_SAT_R + 5.5
+    - (Math.round(BRICKA_IMG_S * Math.SQRT2 + BRICKA_IMG_PAD * 2) / 2 + BADGE_SIDE_PAD),
+);
+
+/** Cirkel nr `i`:s mitt (0 = höger, 1 = vänster), i brickbildens px. */
+export function brickaSatCenter(i: number): { dx: number; up: number } {
+    return { dx: (i === 0 ? 1 : -1) * BRICKA_SAT_DX, up: BRICKA_SAT_UP };
+}
+
+/**
+ * Vilken av brickans `count` bildcirklar ligger under pekaren? `dx`/`dy` =
+ * pekaren minus koordinaten i skärm-px (y nedåt), `scale` = brickans faktiska
+ * skala (lagrets icon-size gånger PHOTO_BRICKA_SCALE). -1 = ingen.
+ */
+export function brickaSatAt(dx: number, dy: number, scale: number, count: number): number {
+    const n = Math.min(count, BRICKA_SAT_MAX);
+    for (let i = 0; i < n; i++) {
+        const c = brickaSatCenter(i);
+        if (Math.hypot(dx - c.dx * scale, dy + c.up * scale) <= (BRICKA_SAT_R + BRICKA_SAT_HIT_SLOP) * scale) return i;
+    }
+    return -1;
+}
+
+/** En bildcirkel att baka in: den laddade bilden (null = bara färgen) och ramens färg. */
+export type BrickaSat = { img: HTMLImageElement | null; color?: string };
+
+// Ritar en bild mittbeskuren i en cirkel (banan måste redan vara satt).
+function drawCoverInPath(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, size: number): void {
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!(iw > 0 && ih > 0)) return;
+    const side = Math.min(iw, ih);
+    ctx.save();
+    ctx.clip();
+    ctx.drawImage(img, (iw - side) / 2, (ih - side) / 2, side, side, x, y, size, size);
+    ctx.restore();
+}
+
 // Baka en bricka som ImageData för GL-symbol-lagret. bodyColor = kategori-/käll-
 // färg (utelämnad → mörk standard); selected → DOM-markörens valda look (blek
 // opak kropp + ram i brickans färg, se selBase nedan); saved → vit kropp
@@ -433,14 +499,20 @@ export const BRICKA_DPR = 2.5;
 // #377). Bilden måste vara laddad med CORS - annars kastar getImageData och
 // anroparen får baka utan. Önskningar får aldrig bild. Samma mått som utan
 // bild, så map.updateImage kan byta symbol mot bild på plats.
-export function makeBrickaImageData(emoji: string, bodyColor?: string, selected = false, saved = false, wish = false, starred = false, count = 0, gold = false, pop = false, fav = false, dpr = BRICKA_DPR, tier?: StarTier, photo?: HTMLImageElement | null): { data: ImageData; pixelRatio: number } | null {
+// sats = BILDCIRKLARNA VID SIDAN (#383, se BRICKA_SAT_MAX): högens nästa
+// snart-event, högst två, med linor ner till spetsen. Bredare canvas.
+export function makeBrickaImageData(emoji: string, bodyColor?: string, selected = false, saved = false, wish = false, starred = false, count = 0, gold = false, pop = false, fav = false, dpr = BRICKA_DPR, tier?: StarTier, photo?: HTMLImageElement | null, sats?: ReadonlyArray<BrickaSat>): { data: ImageData; pixelRatio: number } | null {
     if (typeof document === 'undefined') return null;
     const withPhoto = !!photo && !wish;
     const DPR = dpr;
     const S = BRICKA_IMG_S;      // brickans kropp (logiska px), nära DOM:ens 44
     const pad = BRICKA_IMG_PAD;  // luft för kant + skugga
     const diag = S * Math.SQRT2;
-    const W = Math.round(diag + pad * 2) + BADGE_SIDE_PAD * 2;
+    // Bildcirklarna (#383) breddar canvasen på båda sidor - beror bara på att
+    // de skickas med, aldrig på om bilderna laddat, så symbolbakningen och
+    // bildbakningen av samma id får samma mått (kravet för updateImage).
+    const satList = !wish && !selected && sats ? sats.slice(0, BRICKA_SAT_MAX) : [];
+    const W = Math.round(diag + pad * 2) + BADGE_SIDE_PAD * 2 + (satList.length ? SAT_SIDE_PAD * 2 : 0);
     const H = Math.round(diag + pad * 2);
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(W * DPR);
@@ -453,6 +525,27 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
     ctx.scale(DPR, DPR);
     const cx = W / 2;
     const cy = H - pad - diag / 2; // kroppens mitt; spetsen hamnar ~pad ovanför nederkant
+
+    // Linorna från bildcirklarna (#383) ner till spetsen ritas FÖRST, så
+    // kroppen och kategorimärket ligger ovanpå och linan möts i spetsen -
+    // cirkeln hör till samma plats.
+    if (satList.length) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(0,0,0,0.4)';
+        ctx.shadowBlur = 2;
+        ctx.shadowOffsetY = 1;
+        for (let i = 0; i < satList.length; i++) {
+            const c = brickaSatCenter(i);
+            ctx.beginPath();
+            ctx.moveTo(cx + c.dx, H - c.up);
+            ctx.lineTo(cx, H - pad);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
 
     ctx.save();
     ctx.translate(cx, cy);
@@ -623,6 +716,34 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
         }
     } else {
         ctx.fillText(emoji, cx - emojiInkOffsetX(emoji, emojiFont), cy);
+    }
+
+    // Bildcirklarna (#383): eventets bild mittbeskuren i en cirkel, ramen i
+    // eventets egen färg med samma ljusare nyans som brickornas kant. Utan
+    // laddad bild står färgen ensam (samma mått ändå).
+    for (let i = 0; i < satList.length; i++) {
+        const sat = satList[i];
+        const c = brickaSatCenter(i);
+        const sx = cx + c.dx;
+        const sy = H - c.up;
+        const R = BRICKA_SAT_R;
+        const ring = sat.color ?? '#1e293b';
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(sx, sy, R, 0, Math.PI * 2);
+        ctx.fillStyle = ring;
+        ctx.shadowColor = 'rgba(0,0,0,0.35)';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetY = 2;
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        if (sat.img) drawCoverInPath(ctx, sat.img, sx - R, sy - R, R * 2);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = ring;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.stroke();
+        ctx.restore();
     }
 
     // Önskans ✨ — svävar strax UTANFÖR kroppens övre högra axel (ryms i

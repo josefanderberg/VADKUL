@@ -20,7 +20,7 @@ import { EVENT_CATEGORIES, EventCategoryType } from '../../utils/categories';
 import {
     BRICKA_CENTER_ABOVE_COORD, BRICKA_IMG_PAD, BRICKA_IMG_S,
     COUNT_BADGE_CORNER_X, COUNT_BADGE_CORNER_Y, COUNT_BADGE_D, DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, GL_ICON_SIZE_TOP,
-    SELECTED_MARKER_SCALE, PHOTO_BRICKA_SCALE,
+    SELECTED_MARKER_SCALE, PHOTO_BRICKA_SCALE, BRICKA_SAT_MAX, BRICKA_SAT_R, brickaSatCenter,
 } from './v2MapBricka';
 import { normalizePriceLabel } from '@/utils/priceLabel';
 
@@ -134,6 +134,13 @@ export const LABEL_BADGE_BOX: LabelBox = {
     y0: -COUNT_BADGE_CORNER_Y - BADGE_D_IMG / 2,
     y1: -COUNT_BADGE_CORNER_Y + BADGE_D_IMG / 2,
 };
+// BILDCIRKLARNAS RUTOR (#383): en per cirkel (0 = höger, 1 = vänster), i
+// samma bildpx - krocklagren skalar dem med bildbrickans icon-size
+// (badgeObstacleIconSizeExpr), så titlarna viker undan cirklarna också.
+export const LABEL_SAT_BOXES: readonly LabelBox[] = Array.from({ length: BRICKA_SAT_MAX }, (_, i) => {
+    const c = brickaSatCenter(i);
+    return { x0: c.dx - BRICKA_SAT_R, x1: c.dx + BRICKA_SAT_R, y0: -(c.up + BRICKA_SAT_R), y1: -(c.up - BRICKA_SAT_R) };
+});
 // Krocklagrets bild + placering för en ruta: en genomskinlig bild i rutans
 // storlek (heltal, avrundad uppåt) med övre vänstra hörnet i rutans hörn
 // (icon-anchor 'top-left' + icon-offset, som MapLibre skalar med icon-size).

@@ -56,11 +56,13 @@ export function soonPhotoEvent<T extends PhotoEvent>(
 
 /**
  * ALLA event i högen som pågår eller börjar snart och har en laddad bild, i
- * högens ordning. Är de två eller fler BLÄDDRAR brickan mellan deras bilder
- * (Josef 8/12 kväll: "om det är flera event som är inom 2 timmar så ska ju de
- * också bläddras genom automatiskt, som multieventbrickorna gör vanligtvis").
- * Två event med samma omslag räknas som ett - samma bild två gånger är ingen
- * bläddring.
+ * högens ordning. Det första är brickans ansikte; är de två eller fler visas
+ * nästa (högst två) som RUNDA BILDER VID SIDAN av brickan, med en lina ner
+ * till spetsen (V2Map deriveGroupBrick, BRICKA_SAT_MAX i v2MapBricka). Det
+ * ersätter bläddringen mellan bilderna (Josef 8/12 kväll: "då blir
+ * bläddringen för snabb och man ser inte alltid. kan du inte göra en av dem
+ * till en cirkel med bilden i"). Två event med samma omslag räknas som ett -
+ * samma bild två gånger säger ingenting nytt.
  */
 export function soonPhotoEvents<T extends PhotoEvent>(
     group: readonly T[],

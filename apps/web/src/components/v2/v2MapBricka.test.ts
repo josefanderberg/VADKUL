@@ -16,6 +16,18 @@ import {
     GL_ICON_SIZE_TOP,
     interpolateZoomStops,
     zoomStopsExpr,
+    BRICKA_CENTER_ABOVE_COORD,
+    BRICKA_IMG_PAD,
+    BRICKA_IMG_S,
+    BRICKA_SAT_MAX,
+    BRICKA_SAT_R,
+    BRICKA_TIER_STAR_R,
+    COUNT_BADGE_CORNER_X,
+    COUNT_BADGE_CORNER_Y,
+    COUNT_BADGE_D,
+    PHOTO_BRICKA_SCALE,
+    brickaSatAt,
+    brickaSatCenter,
 } from './v2MapBricka';
 
 // "Har varit"-logiken delas av ALLA ytor (kartan, EventCard, SavedSection,
@@ -168,5 +180,71 @@ describe('GL_ICON_SIZE_STOPS (#204)', () => {
 
     it('bygger samma uttryck som lagren hade förut', () => {
         expect(zoomStopsExpr(GL_ICON_SIZE_STOPS)).toEqual(['interpolate', ['linear'], ['zoom'], 4, 0.78, 9, 0.9, 13, GL_ICON_SIZE_TOP]);
+    });
+});
+
+describe('bildcirklarna vid sidan (#383)', () => {
+    // Allt i brickbildens px relativt koordinaten: x åt höger, up uppåt.
+    const r = BRICKA_IMG_S / 2;
+    const body = { x: 0, up: BRICKA_CENTER_ABOVE_COORD };
+    const dist = (a: { x: number; up: number }, b: { x: number; up: number }) => Math.hypot(a.x - b.x, a.up - b.up);
+    const sat = (i: number) => { const c = brickaSatCenter(i); return { x: c.dx, up: c.up }; };
+
+    it('första cirkeln står till höger, nästa till vänster, på samma höjd', () => {
+        expect(BRICKA_SAT_MAX).toBe(2);
+        expect(brickaSatCenter(0).dx).toBeGreaterThan(0);
+        expect(brickaSatCenter(1).dx).toBe(-brickaSatCenter(0).dx);
+        expect(brickaSatCenter(1).up).toBe(brickaSatCenter(0).up);
+    });
+
+    it('cirklarna går fria från kroppen, pillen, silverstjärnan och kategorimärket', () => {
+        for (let i = 0; i < BRICKA_SAT_MAX; i++) {
+            // Kroppen är i praktiken en cirkel med radie S/2.
+            expect(dist(sat(i), body) - r - BRICKA_SAT_R).toBeGreaterThan(2);
+        }
+        // "+N"-pillen i övre högra hörnet (minsta mått, bakad ÷GL_ICON_SIZE_TOP).
+        const d = COUNT_BADGE_D / GL_ICON_SIZE_TOP;
+        const pillBottom = COUNT_BADGE_CORNER_Y - d / 2;
+        expect(pillBottom - (sat(0).up + BRICKA_SAT_R)).toBeGreaterThan(2);
+        expect(COUNT_BADGE_CORNER_X + d / 2).toBeGreaterThan(sat(0).x - BRICKA_SAT_R); // samma kolumn - höjden skiljer dem
+        // Silverstjärnan vid vänstra axeln.
+        const star = { x: -BRICKA_IMG_S * 0.42, up: BRICKA_CENTER_ABOVE_COORD + BRICKA_IMG_S * 0.42 };
+        expect(dist(sat(1), star) - BRICKA_IMG_S * BRICKA_TIER_STAR_R - BRICKA_SAT_R).toBeGreaterThan(2);
+        // Kategorimärket nere till vänster (radie S·0,2, 1,5 px vit kant).
+        const mark = { x: -BRICKA_IMG_S * 0.36, up: BRICKA_CENTER_ABOVE_COORD - BRICKA_IMG_S * 0.36 };
+        expect(dist(sat(1), mark) - BRICKA_IMG_S * 0.2 - 0.75 - BRICKA_SAT_R - 1.25).toBeGreaterThan(1);
+    });
+
+    it('linan till spetsen går utanför kroppens cirkel', () => {
+        const tip = { x: 0, up: BRICKA_IMG_PAD };
+        for (let i = 0; i < BRICKA_SAT_MAX; i++) {
+            const a = sat(i);
+            const len = dist(a, tip);
+            // Avståndet från kroppens mitt till linjen genom cirkeln och spetsen.
+            const cross = Math.abs((tip.x - a.x) * (body.up - a.up) - (tip.up - a.up) * (body.x - a.x)) / len;
+            expect(cross).toBeGreaterThan(r);
+        }
+    });
+
+    it('träffen räknas i brickans skala, cirkel för cirkel', () => {
+        for (const zoom of [9, 13, 16]) {
+            const scale = interpolateZoomStops(GL_ICON_SIZE_STOPS, zoom) * PHOTO_BRICKA_SCALE;
+            for (let i = 0; i < BRICKA_SAT_MAX; i++) {
+                const c = brickaSatCenter(i);
+                // Skärmens y går nedåt: cirkeln står ovanför koordinaten.
+                expect(brickaSatAt(c.dx * scale, -c.up * scale, scale, 2)).toBe(i);
+                expect(brickaSatAt((c.dx + Math.sign(c.dx) * BRICKA_SAT_R) * scale, -c.up * scale, scale, 2)).toBe(i);
+            }
+            // Mitt i kroppen och under spetsen är ingen cirkel.
+            expect(brickaSatAt(0, -BRICKA_CENTER_ABOVE_COORD * scale, scale, 2)).toBe(-1);
+            expect(brickaSatAt(0, 10, scale, 2)).toBe(-1);
+        }
+    });
+
+    it('bara så många cirklar som brickan har', () => {
+        const c = brickaSatCenter(1);
+        expect(brickaSatAt(c.dx, -c.up, 1, 1)).toBe(-1);
+        expect(brickaSatAt(c.dx, -c.up, 1, 0)).toBe(-1);
+        expect(brickaSatAt(c.dx, -c.up, 1, 5)).toBe(1);
     });
 });

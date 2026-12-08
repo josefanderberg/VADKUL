@@ -31,11 +31,11 @@ import {
     BRICKA_CENTER_ABOVE_COORD, BRICKA_DARK_BG, GL_ICON_SIZE_STOPS, GL_ICON_SIZE_TOP, WISH_DOT_HEX,
     BRICKA_BODY_ALPHA, brickaBaseId, brickaBodyHex, eventEmoji, groupIsPast, groupKeyOf, groupStartsWithinHour, isEventPast,
     makeBrickaImageData, selectedMarkerColors, setBrickaSymbolStyle, setPinSymbol, sourceGradientCss, zoomStopsExpr, SELECTED_MARKER_SCALE,
-    BRICKA_DPR, PHOTO_BRICKA_SCALE,
+    BRICKA_DPR, PHOTO_BRICKA_SCALE, BRICKA_SAT_MAX, brickaSatAt, interpolateZoomStops,
 } from './v2MapBricka';
 import type { BrickaSymbolStyle } from '../../utils/brickaSymbolStyle';
 import {
-    LABEL_BADGE_BOX, LABEL_BODY_BOX, LABEL_CAT_PLACEMENT, LABEL_SLOT_OFFSET_PX, LABEL_SLOT_SIZE_PX,
+    LABEL_BADGE_BOX, LABEL_BODY_BOX, LABEL_SAT_BOXES, LABEL_CAT_PLACEMENT, LABEL_SLOT_OFFSET_PX, LABEL_SLOT_SIZE_PX,
     LABEL_TEXT_SIZE_STOPS, eventLabels, labelFeaturesFrom, labelTimeWithInfo, titleTextField,
     obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, obstacleIcon, titleAnchorOffsets,
     wishLabels, badgeObstacleIconSizeExpr, plainTitleAnchorOffsets,
@@ -109,6 +109,10 @@ const LABEL_OBSTACLE_LAYER_ID = 'plain-events-label-obstacles';
 const LABEL_OBSTACLE_BADGE_LAYER_ID = 'plain-events-label-obstacles-badge';
 const LABEL_OBSTACLE_IMAGE = 'vadkul-label-obstacle';
 const LABEL_OBSTACLE_BADGE_IMAGE = 'vadkul-label-obstacle-badge';
+// Bildcirklarnas rutor (#383, LABEL_SAT_BOXES): ett lager per cirkel, filtrerat
+// på featurens `sat` (antal cirklar).
+const LABEL_OBSTACLE_SAT_LAYER_IDS = ['plain-events-label-obstacles-sat0', 'plain-events-label-obstacles-sat1'] as const;
+const LABEL_OBSTACLE_SAT_IMAGES = ['vadkul-label-obstacle-sat0', 'vadkul-label-obstacle-sat1'] as const;
 
 // ════════════════════════════════════════════════════════════════════════════
 // V2Map — kartan är appens hjärta. Grov karta över filen:
@@ -148,7 +152,10 @@ type PlainFeature = {
     // big = bildbrickan (#383), PHOTO_BRICKA_SCALE gånger större: etikettlagren
     // och klickytan räknar med den. Följer icon (`:ph:` i id:t), så
     // samePlainFeatures behöver inte jämföra den separat.
-    properties: { icon: string; key: string; count: number; color: string; sortKey: number; past: boolean; dim: boolean; labelCat: string; labelTitle: string; labelTime: string; labelSoon: boolean; labelChip: string; labelFree: boolean; labelRest: string; big?: boolean };
+    // sat = antal bildcirklar vid sidan av bildbrickan (#383, högst
+    // BRICKA_SAT_MAX): krockrutorna och klickytan läser den. Följer också icon
+    // (`:sat:` i id:t).
+    properties: { icon: string; key: string; count: number; color: string; sortKey: number; past: boolean; dim: boolean; labelCat: string; labelTitle: string; labelTime: string; labelSoon: boolean; labelChip: string; labelFree: boolean; labelRest: string; big?: boolean; sat?: number };
 };
 
 // En cyklande multibrickas rotation: den EGNA cykel-bildens id + frames i tur-
@@ -158,7 +165,7 @@ type PlainFeature = {
 type CycleRotation = {
     icon: string;
     count: number;
-    frames: { emoji: string; color?: string; saved?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; eventId: string; photo?: string }[];
+    frames: { emoji: string; color?: string; saved?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; eventId: string }[];
 };
 
 // Det event vars frame en cyklande multibricka visar JUST NU. frameIdx (pumpens
@@ -173,7 +180,9 @@ function shownCycleEvent(rot: CycleRotation | undefined, frameIdx: Map<string, n
 
 // Info-posten en brick-bild bakas ur (argumenten till makeBrickaImageData).
 // photo = miniatyrens adress när brickan visar eventets bild (#383).
-type BrickIconInfo = { emoji: string; color?: string; selected?: boolean; saved?: boolean; starred?: boolean; wish?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; count?: number; photo?: string };
+// sats = bildcirklarna vid sidan (#383): högens nästa snart-event, bildadress +
+// ramfärg, i ordningen höger, vänster.
+type BrickIconInfo = { emoji: string; color?: string; selected?: boolean; saved?: boolean; starred?: boolean; wish?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; count?: number; photo?: string; sats?: { photo: string; color?: string }[] };
 
 // ── EN grupps brick-utseende ──────────────────────────────────────────────────
 // Härleder representant, flaggor (sav/star/guld/pop), bild-id:n och ev. cykel-
@@ -198,7 +207,7 @@ function deriveGroupBrick(
     icons: Map<string, BrickIconInfo>,
     rotations: Map<string, CycleRotation> | null,
     favoriteCategories: ReadonlySet<string> | null = null,
-): { rep: LinkEvent; emoji: string; color?: string; drawStar: boolean; badgeCount: number; finalIcon: string; photo: boolean } | null {
+): { rep: LinkEvent; emoji: string; color?: string; drawStar: boolean; badgeCount: number; finalIcon: string; photo: boolean; sats: string[] } | null {
     // Stjärn-gåvan ⭐: ett (ännu inte passerat) stjärnmärkt event blir
     // gruppens REPRESENTANT — dess emoji/färg visas på brickan, även i
     // multi-event-grupper. Passerad stjärna = förbrukad → vanlig rep.
@@ -369,24 +378,22 @@ function deriveGroupBrick(
             photoShown = true;
         }
     }
-    // HÖGEN BLÄDDRAR MELLAN BILDERNA (#383, Josef 8/12 kväll: "om det är flera
-    // event som är inom 2 timmar så ska ju de också bläddras genom
-    // automatiskt, som multieventbrickorna gör vanligtvis"): två eller fler
-    // snart-event med laddad bild → en egen rotation med EN bildruta per
-    // event, alla i bildbrickans storlek (samma mått, kravet för updateImage).
-    // Pumpen, etiketten och klicket följer rutan som för vanliga multibrickor.
+    // BILDCIRKLARNA VID SIDAN (#383, Josef 8/12 kväll: "då blir bläddringen
+    // för snabb och man ser inte alltid. kan du inte göra en av dem till en
+    // cirkel med bilden i. så att den syns på någon av sidorna"): har högen
+    // fler snart-event med laddad bild står brickan STILL på det första och
+    // nästa (högst BRICKA_SAT_MAX) bakas in som runda bilder vid sidan, med en
+    // lina ner till spetsen. Ersätter bläddringen mellan bilderna (samma
+    // kväll). Eget id per uppsättning: cirklarnas omslag ingår.
+    let sats: LinkEvent[] = [];
     if (photoShown && rep === soonRep && soonAll.length > 1) {
-        const frames: CycleRotation['frames'] = soonAll.map(ev => ({
-            emoji: eventEmoji(ev), color: brickaBodyHex(ev) ?? undefined,
-            saved: drawSav, gold: drawGold, pop: drawPop, fav: drawFav, tier: drawTier,
-            eventId: ev.id, photo: brickPhotoUrl(ev, nowMs)!,
-        }));
-        const cycleId = `cycle:${key}:c${badgeCount}:ph:${frames.map(f => brickPhotoTag(f.photo!)).join('|')}`;
-        if (!icons.has(cycleId)) icons.set(cycleId, { ...icons.get(iconId)!, photo: frames[0].photo });
-        if (rotations) rotations.set(key, { icon: cycleId, count: badgeCount, frames });
-        finalIcon = cycleId;
+        sats = soonAll.slice(1, 1 + BRICKA_SAT_MAX);
+        const satInfo = sats.map(ev => ({ photo: brickPhotoUrl(ev, nowMs)!, color: brickaBodyHex(ev) ?? undefined }));
+        const satId = `${finalIcon}:sat:${satInfo.map(x => `${brickPhotoTag(x.photo)}${x.color ?? ''}`).join('|')}`;
+        if (!icons.has(satId)) icons.set(satId, { ...icons.get(finalIcon)!, sats: satInfo });
+        finalIcon = satId;
     }
-    return { rep, emoji, color, drawStar, badgeCount, finalIcon, photo: photoShown };
+    return { rep, emoji, color, drawStar, badgeCount, finalIcon, photo: photoShown, sats: sats.map(ev => ev.id) };
 }
 
 // Opacity-faktor för "har varit"-grupper: 0.5 när properties.past är satt,
@@ -427,7 +434,7 @@ function ensureChipImage(map: maplibregl.Map, id: string, text: string, bg: stri
     if (!data) return;
     try { map.addImage(id, data, { pixelRatio: CHIP_PIXEL_RATIO }); } catch { /* finns redan */ }
 }
-const LABEL_TOGGLE_LAYER_IDS = [...LABEL_LAYER_IDS, LABEL_OBSTACLE_LAYER_ID, LABEL_OBSTACLE_BADGE_LAYER_ID] as const;
+const LABEL_TOGGLE_LAYER_IDS = [...LABEL_LAYER_IDS, LABEL_OBSTACLE_LAYER_ID, LABEL_OBSTACLE_BADGE_LAYER_ID, ...LABEL_OBSTACLE_SAT_LAYER_IDS] as const;
 // ── Z-växlingen för överlappande brickor ──────────────────────────────────────
 // Grannbrickor (egna grupper >11 m isär) som täcker varandra på skärmen turas
 // om att ligga överst. Mekaniken är en SPEGELKÄLLA: brickan som "har ordet"
@@ -1394,6 +1401,9 @@ export default function V2Map({
         // det första i växlingen. Nyckel = GRUPPNYCKELN; värdet bär cykel-bildens
         // id + frames med eventId (klicket öppnar det event vars frame visas).
         const rotations = new Map<string, CycleRotation>();
+        // Bildcirklarna vid sidan (#383): gruppnyckel → cirklarnas event-id i
+        // ordningen höger, vänster - klicket på en cirkel öppnar det eventet.
+        const satellites = new Map<string, string[]>();
         // Det VALDA eventet behålls i GL-lagret (utöver sin DOM-markör) så att brickan
         // man är "på" ALLTID syns. Eftersom det valda ALLTID är "special" ritas just
         // dess GL-bricka med sin riktiga look INBAKAD (vit ram = vald, vit kropp =
@@ -1410,7 +1420,8 @@ export default function V2Map({
             // stjärn-representant, guld, cykling m.m. bor där numera.
             const brick = deriveGroupBrick(group, key, nowMs, isSel, savedEventIds, starredEventIds, discardedEventIds, highlightEmoji, icons, rotations, favoriteCategories);
             if (!brick) continue;
-            const { rep, color, drawStar, finalIcon, photo } = brick;
+            const { rep, color, drawStar, finalIcon, photo, sats } = brick;
+            if (sats.length) satellites.set(key, sats);
             // Emoji-raden under stadsrutan: matchar gruppen den framklickade
             // sorten? Vi frågar hela gruppen, inte bara brickans visade emoji —
             // en multibricka cyklar mellan sina emojis, och den ska räknas som
@@ -1450,6 +1461,7 @@ export default function V2Map({
                     dim: !hit,
                     ...labels,
                     big: photo,
+                    sat: sats.length,
                 },
             });
         }
@@ -1478,7 +1490,7 @@ export default function V2Map({
         // flytta den valda featuren sist så dess prick också hamnar överst.
         const selIdx = features.findIndex(f => f.properties.sortKey >= 1_000_000);
         if (selIdx >= 0 && selIdx < features.length - 1) features.push(...features.splice(selIdx, 1));
-        return { features, icons, rotations };
+        return { features, icons, rotations, satellites };
         // minuteTick håller past-dämpningen (50 %) i takt med klockan — utan den
         // uppdateras "har varit"-statusen bara när datan råkar byggas om. Oförändrade
         // minuter kortsluts av samePlainFeatures-vakten → ingen onödig setData.
@@ -1563,6 +1575,8 @@ export default function V2Map({
     const bakedIconsRef = useRef<Map<string, { data: ImageData; pixelRatio: number }>>(new Map());
     // Multi-gruppernas frame-rotationer per GRUPPNYCKEL (byggda i plainData).
     const cycleRotationsRef = useRef<Map<string, CycleRotation>>(new Map());
+    // Bildcirklarnas event per gruppnyckel (#383, plainData.satellites).
+    const brickSatsRef = useRef<Map<string, string[]>>(new Map());
     // Aktuellt frame-index per cykel-BILD-id = vad bilden visar JUST NU (pumpen
     // skriver). Nytt bild-id ⇒ nybakad bild på frame 0 ⇒ saknat index läses som
     // 0. GL-klicket och DOM-synken slår upp här (via shownCycleEvent) för att
@@ -1719,8 +1733,11 @@ export default function V2Map({
         // andra. Symbolen som står tills bilden laddat bakas likadant, så
         // updateImage får samma mått.
         const photoScaled = !!info.photo;
+        // Bildcirklarna (#383) har redan laddat (urvalet kräver det); en bild
+        // som ändå saknas lämnar bara cirkelns färg - måtten är desamma.
+        const sats = info.sats?.map(sat => ({ img: brickPhoto(sat.photo, () => {}), color: sat.color }));
         const bake = (photo?: HTMLImageElement | null) => {
-            const b = makeBrickaImageData(info.emoji, info.color, info.selected, info.saved, info.wish, info.starred, info.count ?? 0, info.gold, info.pop, info.fav, photoScaled ? BRICKA_DPR * PHOTO_BRICKA_SCALE : undefined, info.tier, photo);
+            const b = makeBrickaImageData(info.emoji, info.color, info.selected, info.saved, info.wish, info.starred, info.count ?? 0, info.gold, info.pop, info.fav, photoScaled ? BRICKA_DPR * PHOTO_BRICKA_SCALE : undefined, info.tier, photo, sats);
             return b && photoScaled ? { data: b.data, pixelRatio: BRICKA_DPR } : b;
         };
         let baked = bakedIconsRef.current.get(id);
@@ -2105,7 +2122,7 @@ export default function V2Map({
             for (const f of feats) {
                 if (f.properties.big && f.properties.labelChip) ensureChipImage(map, chipTimeImageId(f.properties.labelChip), f.properties.labelChip, CHIP_TIME_BG, CHIP_TIME_INK);
             }
-            const sig = feats.map(f => `${f.properties.key}${f.properties.labelCat}${f.properties.labelTitle}${f.properties.labelTime}${f.properties.labelSoon ? 1 : 0}${f.properties[TITLE_SIDE_PROP]}`).join('');
+            const sig = feats.map(f => `${f.properties.key}${f.properties.labelCat}${f.properties.labelTitle}${f.properties.labelTime}${f.properties.labelSoon ? 1 : 0}${f.properties[TITLE_SIDE_PROP]}${f.properties.sat ?? 0}`).join('');
             if (sig === labelSigRef.current) return;
             labelSigRef.current = sig;
             src.setData({ type: 'FeatureCollection', features: feats as unknown as GeoJSON.Feature[] });
@@ -2348,9 +2365,15 @@ export default function V2Map({
             // = ovanför titel- och kategorilagren, så de placeras före texten och
             // texten viker undan. allow-overlap: rutorna står alltid kvar;
             // ignore-placement false: de skrivs in i krockindexet.
-            const obstacles = [
+            // Bildcirklarna (#383) får var sin ruta, filtrerad på antalet
+            // cirklar; de finns bara på bildbrickor och växer som pillen.
+            const obstacles: { id: string; image: string; icon: ReturnType<typeof obstacleIcon>; badgeOnly: boolean; filter?: maplibregl.FilterSpecification }[] = [
                 { id: LABEL_OBSTACLE_LAYER_ID, image: LABEL_OBSTACLE_IMAGE, icon: obstacleIcon(LABEL_BODY_BOX), badgeOnly: false },
                 { id: LABEL_OBSTACLE_BADGE_LAYER_ID, image: LABEL_OBSTACLE_BADGE_IMAGE, icon: obstacleIcon(LABEL_BADGE_BOX), badgeOnly: true },
+                ...LABEL_SAT_BOXES.map((box, i) => ({
+                    id: LABEL_OBSTACLE_SAT_LAYER_IDS[i], image: LABEL_OBSTACLE_SAT_IMAGES[i], icon: obstacleIcon(box), badgeOnly: true,
+                    filter: ['>', ['coalesce', ['get', 'sat'], 0], i] as maplibregl.FilterSpecification,
+                })),
             ];
             for (const o of obstacles) {
                 if (!map.hasImage(o.image)) {
@@ -2364,7 +2387,7 @@ export default function V2Map({
                     type: 'symbol',
                     source: 'plain-events-labels',
                     // Pillen bakas bara på grupper (count > 1, deriveGroupBrick).
-                    ...(o.badgeOnly ? { filter: ['>', ['coalesce', ['get', 'count'], 1], 1] as maplibregl.FilterSpecification } : {}),
+                    ...(o.filter ? { filter: o.filter } : o.badgeOnly ? { filter: ['>', ['coalesce', ['get', 'count'], 1], 1] as maplibregl.FilterSpecification } : {}),
                     layout: {
                         'icon-image': o.image,
                         'icon-anchor': 'top-left',
@@ -2985,6 +3008,7 @@ export default function V2Map({
         plainFeatureByKeyRef.current = byKey;
         usedIconsRef.current = plainData.icons;
         cycleRotationsRef.current = plainData.rotations;
+        brickSatsRef.current = plainData.satellites;
         // cycleFrameIndexRef rensas MEDVETET inte här: en vald grupps rotation
         // försvinner tillfälligt (valda cyklar inte) men GL-bilden ligger kvar i
         // kartan på sin senaste frame — kommer samma bild-id tillbaka vid
@@ -3422,18 +3446,10 @@ export default function V2Map({
             // siffra och får ALDRIG delas med en bild utan (eller med annan)
             // badge, annars byter pumpen bort siffran vid nästa tick.
             const bakedFrame = (fr: CycleRotation['frames'][number]) => {
-                const frameId = `${brickaBaseId(fr.emoji, fr.color)}${fr.saved ? ':sav' : ''}${fr.gold ? ':tm' : ''}${fr.fav ? ':fav' : ''}${fr.tier ? ':sil' : ''}:c${pick.rot.count}${fr.photo ? `:ph:${brickPhotoTag(fr.photo)}` : ''}`;
+                const frameId = `${brickaBaseId(fr.emoji, fr.color)}${fr.saved ? ':sav' : ''}${fr.gold ? ':tm' : ''}${fr.fav ? ':fav' : ''}${fr.tier ? ':sil' : ''}:c${pick.rot.count}`;
                 let baked = bakedIconsRef.current.get(frameId);
                 if (!baked) {
-                    // Bildruta (#383): bakas i bildbrickans storlek med den
-                    // redan laddade bilden - samma mått som rotationens bild.
-                    // Går bilden inte att rita hoppas rutan över denna gång.
-                    const img = fr.photo ? brickPhoto(fr.photo, () => {}) : null;
-                    if (fr.photo && !img) return undefined;
-                    let b: ReturnType<typeof makeBrickaImageData> = null;
-                    try {
-                        b = makeBrickaImageData(fr.emoji, fr.color, false, fr.saved, false, false, pick.rot.count, fr.gold, fr.pop, fr.fav, fr.photo ? BRICKA_DPR * PHOTO_BRICKA_SCALE : undefined, fr.tier, img);
-                    } catch { return undefined; }
+                    const b = makeBrickaImageData(fr.emoji, fr.color, false, fr.saved, false, false, pick.rot.count, fr.gold, fr.pop, fr.fav, undefined, fr.tier);
                     if (b) { bakedIconsRef.current.set(frameId, b); baked = b; }
                 }
                 return baked;
@@ -4003,6 +4019,9 @@ export default function V2Map({
             // ~brickbredd: samma träffkänsla som ikonens gamla hit-box.
             const HIT_RADIUS_PX = 34;
             const byKey = plainFeatureByKeyRef.current;
+            // Bildbrickornas faktiska skala vid den här zoomen - bildcirklarna
+            // (#383) sitter långt från mitten och prövas mot sina egna rutor.
+            const photoScale = interpolateZoomStops(GL_ICON_SIZE_STOPS, m.getZoom()) * PHOTO_BRICKA_SCALE;
             let bestKey: string | undefined;
             let bestD = Infinity;
             let bestCount = 0;
@@ -4021,7 +4040,10 @@ export default function V2Map({
                 // Avståndet räknas i brickans egen skala, så en bildbricka
                 // inte förlorar klicket mot en mindre granne mitt i sin kropp.
                 const k = f.properties.big ? PHOTO_BRICKA_SCALE : 1;
-                const d = Math.hypot(pp.x - e.point.x, pp.y - (e.point.y + ANCHOR_LIFT_PX * k)) / k;
+                // Pekaren på en bildcirkel (#383) = träff mitt i brickan.
+                const onSat = (f.properties.sat ?? 0) > 0
+                    && brickaSatAt(e.point.x - pp.x, e.point.y - pp.y, photoScale, f.properties.sat ?? 0) >= 0;
+                const d = onSat ? 0 : Math.hypot(pp.x - e.point.x, pp.y - (e.point.y + ANCHOR_LIFT_PX * k)) / k;
                 if (d > HIT_RADIUS_PX) return;
                 // Närmast pekaren vinner; nära-oavgjort (≤3 px) → flest event
                 // (samma prioritet som z-staplingen).
@@ -4030,6 +4052,17 @@ export default function V2Map({
                 }
             });
             return bestKey;
+        };
+        // Bildcirkelns event (#383) under pekaren för brickan `key`, annars
+        // undefined. Samma skala och rutor som pickHoverKey.
+        const pickSatEventId = (m: maplibregl.Map, e: maplibregl.MapLayerMouseEvent, key: string): string | undefined => {
+            const f = plainFeatureByKeyRef.current.get(key);
+            const n = f?.properties.sat ?? 0;
+            if (!f || n <= 0) return undefined;
+            const pp = m.project([f.geometry.coordinates[0], f.geometry.coordinates[1]]);
+            const photoScale = interpolateZoomStops(GL_ICON_SIZE_STOPS, m.getZoom()) * PHOTO_BRICKA_SCALE;
+            const i = brickaSatAt(e.point.x - pp.x, e.point.y - pp.y, photoScale, n);
+            return i >= 0 ? brickSatsRef.current.get(key)?.[i] : undefined;
         };
 
         const onGlMarkerClick = (e: maplibregl.MapLayerMouseEvent) => {
@@ -4075,7 +4108,10 @@ export default function V2Map({
                 // (t.ex. alla frames samma emoji) → redan valt event i gruppen,
                 // sen första KOMMANDE (passerade ska inte öppnas av brick-klicket
                 // när kommande finns), sist group[0].
-                const rep = picked
+                // Tryck på en bildcirkel vid sidan (#383) öppnar DET eventet.
+                const satId = key ? pickSatEventId(map, e, key) : undefined;
+                const rep = (satId ? group.find(ev => ev.id === satId) : undefined)
+                    || picked
                     || shownCycleEvent(key ? cycleRotationsRef.current.get(key) : undefined, cycleFrameIndexRef.current, group)
                     || group.find(ev => ev.id === selectedEventValRef.current?.id)
                     // Högen står still på ett snart-event med bild (#383):
