@@ -135,7 +135,7 @@ export const LABEL_BADGE_BOX: LabelBox = {
     y0: -COUNT_BADGE_CORNER_Y - BADGE_D_IMG / 2,
     y1: -COUNT_BADGE_CORNER_Y + BADGE_D_IMG / 2,
 };
-// BILDCIRKLARNAS RUTOR (#383): en per cirkel (0 = höger, 1 = vänster), i
+// BILDCIRKLARNAS RUTOR (#383): en per cirkel (0 = vänster, 1 = höger sedan #399), i
 // samma bildpx - krocklagren skalar dem med bildbrickans icon-size
 // (badgeObstacleIconSizeExpr), så titlarna viker undan cirklarna också.
 export const LABEL_SAT_BOXES: readonly LabelBox[] = Array.from({ length: BRICKA_SAT_MAX }, (_, i) => {

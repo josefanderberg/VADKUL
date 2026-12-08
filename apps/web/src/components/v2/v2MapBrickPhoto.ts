@@ -106,10 +106,12 @@ export function soonPhotoEvents<T extends PhotoEvent>(
  * BILDKARUSELLEN (#392, Josef 8/12 kväll: "varför bläddrar inte multieventet
  * automatiskt. alltså de som har bilder. så att den går sakta och byts"):
  * ramarna för en hög med `n` öppna bild-event (soonPhotoEvents-ordningen).
- * Ram k visar event k stort, nästa (k+1) i cirkeln till HÖGER och föregående
- * (k-1) till VÄNSTER. Vid bytet blir den högra cirkeln stor och den stora
- * flyttar ut till vänster. Två event: bara högra cirkeln (vänster vore samma
- * bild). Högst `maxSats` cirklar. Färre än två event = ingen karusell.
+ * Ram k visar event k stort, nästa (k+1) i cirkel 0 och föregående (k-1) i
+ * cirkel 1. Cirkel 0 står till VÄNSTER sedan #399 (Josef 9/12: "Sen ska det gå
+ * i motsatt riktning så de bläddrar framåt", brickaSatCenter): vid bytet blir
+ * den vänstra cirkeln stor och den stora flyttar ut till höger. Två event:
+ * bara vänstra cirkeln (höger vore samma bild). Högst `maxSats` cirklar.
+ * Färre än två event = ingen karusell.
  */
 export function photoCarouselFrames(n: number, maxSats: number): { main: number; sats: number[] }[] {
     if (n < 2) return [];

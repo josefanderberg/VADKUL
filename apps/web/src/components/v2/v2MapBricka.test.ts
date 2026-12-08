@@ -190,9 +190,14 @@ describe('bildcirklarna vid sidan (#383)', () => {
     const dist = (a: { x: number; up: number }, b: { x: number; up: number }) => Math.hypot(a.x - b.x, a.up - b.up);
     const sat = (i: number) => { const c = brickaSatCenter(i); return { x: c.dx, up: c.up }; };
 
-    it('första cirkeln står till höger, nästa till vänster, på samma höjd', () => {
+    // Sedan #399 står cirkel 0 (nästa bild) till VÄNSTER: karusellen glider
+    // vänster -> mitten -> höger.
+    const left = () => sat(0);
+    const right = () => sat(1);
+
+    it('första cirkeln (nästa) står till vänster, den andra till höger, på samma höjd (#399)', () => {
         expect(BRICKA_SAT_MAX).toBe(2);
-        expect(brickaSatCenter(0).dx).toBeGreaterThan(0);
+        expect(brickaSatCenter(0).dx).toBeLessThan(0);
         expect(brickaSatCenter(1).dx).toBe(-brickaSatCenter(0).dx);
         expect(brickaSatCenter(1).up).toBe(brickaSatCenter(0).up);
     });
@@ -205,14 +210,14 @@ describe('bildcirklarna vid sidan (#383)', () => {
         // "+N"-pillen i övre högra hörnet (minsta mått, bakad ÷GL_ICON_SIZE_TOP).
         const d = COUNT_BADGE_D / GL_ICON_SIZE_TOP;
         const pillBottom = COUNT_BADGE_CORNER_Y - d / 2;
-        expect(pillBottom - (sat(0).up + BRICKA_SAT_R)).toBeGreaterThan(2);
-        expect(COUNT_BADGE_CORNER_X + d / 2).toBeGreaterThan(sat(0).x - BRICKA_SAT_R); // samma kolumn - höjden skiljer dem
+        expect(pillBottom - (right().up + BRICKA_SAT_R)).toBeGreaterThan(2);
+        expect(COUNT_BADGE_CORNER_X + d / 2).toBeGreaterThan(right().x - BRICKA_SAT_R); // samma kolumn - höjden skiljer dem
         // Silverstjärnan vid vänstra axeln.
         const star = { x: -BRICKA_IMG_S * 0.42, up: BRICKA_CENTER_ABOVE_COORD + BRICKA_IMG_S * 0.42 };
-        expect(dist(sat(1), star) - BRICKA_IMG_S * BRICKA_TIER_STAR_R - BRICKA_SAT_R).toBeGreaterThan(2);
+        expect(dist(left(), star) - BRICKA_IMG_S * BRICKA_TIER_STAR_R - BRICKA_SAT_R).toBeGreaterThan(2);
         // Kategorimärket nere till vänster (radie S·0,2, 1,5 px vit kant).
         const mark = { x: -BRICKA_IMG_S * 0.36, up: BRICKA_CENTER_ABOVE_COORD - BRICKA_IMG_S * 0.36 };
-        expect(dist(sat(1), mark) - BRICKA_IMG_S * 0.2 - 0.75 - BRICKA_SAT_R - 1.25).toBeGreaterThan(1);
+        expect(dist(left(), mark) - BRICKA_IMG_S * 0.2 - 0.75 - BRICKA_SAT_R - 1.25).toBeGreaterThan(1);
     });
 
     it('linan till spetsen går utanför kroppens cirkel', () => {

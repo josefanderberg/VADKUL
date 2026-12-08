@@ -403,9 +403,11 @@ const BADGE_SIDE_PAD = 6;
  * så att den syns på någon av sidorna, men man ser att den refererar till den
  * platsen. Så kan vi se fler fulla bilder"): har en hög två eller fler event
  * som pågår eller börjar snart, med bild, står bildbrickan STILL på det första
- * och nästa visas som en rund bild till höger om kroppen (ett tredje till
- * vänster), med en tunn vit lina ner till spetsen - samma plats. Ersätter
- * bläddringen mellan bilderna. Fler än så syns bara i "+N".
+ * och nästa visas som en rund bild vid sidan av kroppen (ett tredje på andra
+ * sidan), med en tunn vit lina ner till spetsen - samma plats. Ersätter
+ * bläddringen mellan bilderna. Fler än så syns bara i "+N". Sedan #399 står
+ * nästa till VÄNSTER (brickaSatCenter), och högen kan samla bildbrickor från
+ * flera platser som ligger på varandra (v2MapPhotoMerge).
  *
  * Cirklarna bakas in i brickans egen bild (bredare canvas, symmetriskt så
  * spetsen står kvar på koordinaten), så de tänds, tonas, staplas och göms
@@ -427,9 +429,15 @@ const SAT_SIDE_PAD = Math.ceil(
     - (Math.round(BRICKA_IMG_S * Math.SQRT2 + BRICKA_IMG_PAD * 2) / 2 + BADGE_SIDE_PAD),
 );
 
-/** Cirkel nr `i`:s mitt (0 = höger, 1 = vänster), i brickbildens px. */
+/**
+ * Cirkel nr `i`:s mitt (0 = VÄNSTER, 1 = höger), i brickbildens px.
+ * KARUSELLEN GÅR ÅT ANDRA HÅLLET (#399, Josef 9/12: "Sen ska det gå i motsatt
+ * riktning så de bläddrar framåt"): cirkel 0 är nästa bild (photoCarouselFrames)
+ * och står till vänster, så bilderna glider vänster -> mitten -> höger. Var
+ * höger först (#383/#392).
+ */
 export function brickaSatCenter(i: number): { dx: number; up: number } {
-    return { dx: (i === 0 ? 1 : -1) * BRICKA_SAT_DX, up: BRICKA_SAT_UP };
+    return { dx: (i === 0 ? -1 : 1) * BRICKA_SAT_DX, up: BRICKA_SAT_UP };
 }
 
 /**

@@ -148,7 +148,8 @@ describe('de bästa i bild öppna på andra dagar (#393)', () => {
 });
 
 describe('photoCarouselFrames (#392, bildhögen bläddrar)', () => {
-    it('visar nästa till höger och föregående till vänster', () => {
+    // Cirkel 0 står till vänster sedan #399 (brickaSatCenter), cirkel 1 till höger.
+    it('visar nästa i cirkel 0 (vänster) och föregående i cirkel 1 (höger)', () => {
         expect(photoCarouselFrames(3, 2)).toEqual([
             { main: 0, sats: [1, 2] },
             { main: 1, sats: [2, 0] },
@@ -156,7 +157,7 @@ describe('photoCarouselFrames (#392, bildhögen bläddrar)', () => {
         ]);
     });
 
-    it('den högra cirkeln blir stor och den stora flyttar ut till vänster', () => {
+    it('den vänstra cirkeln blir stor och den stora flyttar ut till höger (#399)', () => {
         const frames = photoCarouselFrames(5, 2);
         for (let k = 0; k < frames.length; k++) {
             const next = frames[(k + 1) % frames.length];
@@ -165,7 +166,7 @@ describe('photoCarouselFrames (#392, bildhögen bläddrar)', () => {
         }
     });
 
-    it('två event: bara högra cirkeln, de byter plats', () => {
+    it('två event: bara vänstra cirkeln, de byter plats', () => {
         expect(photoCarouselFrames(2, 2)).toEqual([
             { main: 0, sats: [1] },
             { main: 1, sats: [0] },

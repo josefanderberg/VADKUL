@@ -45,6 +45,7 @@ import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
 import { brickPhoto, brickPhotoReady, brickPhotoTag, brickPhotoUrl, dueCarousel, onBrickPhotoLoaded, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 import { DAY_PICKS_MAX, pickDayOpenIds, type OpenOnDay } from './v2MapDayPicks';
+import { PHOTO_CAROUSEL_MAX, applyPhotoMerge, parsePhotoMergeKey, photoMergeClusters, photoMergeKeyOf, photoMergeRank, type PhotoMergeCandidate } from './v2MapPhotoMerge';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
 import { attachEventClouds, type EventClouds } from './v2MapClouds';
 import { useCloudCover } from '../../hooks/useCloudCover';
@@ -192,7 +193,7 @@ function shownCycleEvent(rot: CycleRotation | undefined, frameIdx: Map<string, n
 // Info-posten en brick-bild bakas ur (argumenten till makeBrickaImageData).
 // photo = miniatyrens adress när brickan visar eventets bild (#383).
 // sats = bildcirklarna vid sidan (#383): högens nästa snart-event, bildadress +
-// ramfärg, i ordningen höger, vänster.
+// ramfärg, i ordningen vänster, höger (#399).
 type BrickIconInfo = { emoji: string; color?: string; selected?: boolean; saved?: boolean; starred?: boolean; wish?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; count?: number; photo?: string; sats?: { photo: string; color?: string }[] };
 
 // ── EN grupps brick-utseende ──────────────────────────────────────────────────
@@ -254,7 +255,7 @@ function deriveGroupBrick(
     // bilden. Stjärna, boost och framklickad sort går före. Inte för den
     // valda (DOM-markören).
     const soonAll = group.length > 1 && !isSel
-        ? soonPhotoEvents(group, nowMs, brickPhotoReady, e => discardedEventIds.has(e.id) || isEventPast(e, nowMs), popularOpen)
+        ? soonPhotoEvents(group, nowMs, brickPhotoReady, e => discardedEventIds.has(e.id) || isEventPast(e, nowMs), popularOpen).slice(0, PHOTO_CAROUSEL_MAX)
         : [];
     const soonRep = soonAll[0];
     const rep = pickedRep ?? starredRep ?? boostedRep ?? soonRep ?? group.find(e => !isEventPast(e, nowMs)) ?? group[0];
@@ -403,7 +404,9 @@ function deriveGroupBrick(
     // OCH HÖGEN BLÄDDRAR LÅNGSAMT (#392, Josef samma kväll: "varför bläddrar
     // inte multieventet automatiskt. alltså de som har bilder. så att den går
     // sakta och byts"): en karusell med en ram per event - stort i mitten,
-    // nästa till höger, föregående till vänster (photoCarouselFrames). Egen
+    // nästa till vänster, föregående till höger sedan #399 (photoCarouselFrames,
+    // brickaSatCenter). Sedan #399 kan högen också samla bildbrickor från
+    // flera platser som ligger på varandra (mergedGroups i komponenten). Egen
     // långsam pump (PHOTO_CYCLE_STEP_MS), inte symbolpumpens halvsekund som
     // fällde bläddringen i cc8adac5. Bild-id:t är gruppens eget (key ingår)
     // och bär flaggorna (iconId) plus varje rams omslag, färg och symbol, så
@@ -1084,6 +1087,11 @@ export default function V2Map({
     // bilden laddat - räkna om plainData då. Samlat: bilderna landar ofta i
     // klump, en omräkning per kvartssekund räcker.
     const [photoTick, setPhotoTick] = useState(0);
+    // BILDHÖGARNA ÖVER FLERA PLATSER (#399): zoomen högarna räknas vid, i
+    // halva steg. Sätts när kartan stannat (applyBounds), så högarna slås
+    // ihop och delas upp efter en zoom, aldrig mitt i gesten. null = ingen
+    // sammanslagning än (före första målningen).
+    const [mergeZoom, setMergeZoom] = useState<number | null>(null);
     // Läses av etikettspegeln och brickklicket (#389), som inte räknas om med
     // plainData. Bär dagens öppna mängd (dayOpen, #393) - sätts där den räknas.
     const popularOpenRef = useRef<OpenOnDay>(false);
@@ -1373,9 +1381,13 @@ export default function V2Map({
     }, [events]);
 
     // Stabil ref till grupperna så GL-lagrets klick-handler (registreras en gång)
-    // kan slå upp grupp utifrån feature-nyckeln.
+    // kan slå upp grupp utifrån feature-nyckeln. Pekar på de SAMMANSLAGNA
+    // grupperna (mergedGroups, #399) - samma nycklar som GL-lagrets features;
+    // sätts där de räknas. rawGroupsRef = en grupp per plats, för klicket på
+    // en sammanslagen hög (eventets egen plats avgör väljarlistan).
     const groupsRef = useRef(groups);
-    groupsRef.current = groups;
+    const rawGroupsRef = useRef(groups);
+    rawGroupsRef.current = groups;
 
 
     // En grupp är "speciell" om den behöver den rika DOM-brickan (animationer,
@@ -1448,6 +1460,50 @@ export default function V2Map({
     );
     popularOpenRef.current = dayOpen;
 
+    // ── BILDBRICKOR SOM LIGGER PÅ VARANDRA SLÅS IHOP (#399, ägarbeslut 9/12,
+    // Josef: "Jag vill att bollarna ska vara för de som ändå är på varandra.
+    // alltså kombinera om det är fler som visar bild på kartan och vi är så
+    // utzoomade så att de [krockar]" ... "Eller zooma in för att de ska delas
+    // upp i fler") ── Öppna bildbrickor från OLIKA platser som täcker varandra
+    // vid kartans zoom blir EN hög: ledaren (flest öppna bilder, sedan
+    // populär, sedan rang) står kvar på sin plats och tar grannarnas event,
+    // och deriveGroupBrick gör den till samma bildkarusell med cirklar som en
+    // hög på en och samma plats (#383/#392) - en text under, den i mitten.
+    // Kandidater = grupper som just nu visar bild (deriveGroupBrick: photo),
+    // inte den valda (DOM-markören), inte stjärn-/boostade (deras bricka står
+    // still på stjärnan) och inget alls medan en sort är framklickad (brickan
+    // står då still på sorten). Klustringen i v2MapPhotoMerge (testad) räknas
+    // i världspixlar, så högarna ändras bara när man zoomar. Strängnyckeln gör
+    // att grupperna bara byggs om när högarna faktiskt ändras.
+    const photoMergeKey = useMemo(() => {
+        if (mergeZoom == null || highlightEmoji != null) return '';
+        const nowMs = Date.now();
+        const selId = selectedEvent?.id;
+        const skip = (e: LinkEvent) => discardedEventIds.has(e.id) || isEventPast(e, nowMs);
+        const cands: PhotoMergeCandidate[] = [];
+        for (const [key, group] of groups) {
+            if (selId != null && group.some(e => e.id === selId)) continue;
+            // Billig förgallring: minst ett öppet event med laddad bild.
+            if (!group.some(e => { const url = skip(e) ? null : brickPhotoUrl(e, nowMs, dayOpen); return !!url && brickPhotoReady(url); })) continue;
+            // Samma härledning som plainData (med en slit-och-släng-registrering).
+            const brick = deriveGroupBrick(group, key, nowMs, false, savedEventIds, starredEventIds, discardedEventIds, null, new Map(), null, favoriteCategories, dayOpen);
+            if (!brick?.photo || brick.drawStar) continue;
+            const open = soonPhotoEvents(group, nowMs, brickPhotoReady, skip, dayOpen);
+            const rep = brick.rep;
+            cands.push({ key, lat: rep.lat!, lng: rep.lng!, rank: photoMergeRank(Math.max(open.length, 1), group.some(e => e.pop && !skip(e)), rep.rankScore) });
+        }
+        if (cands.length < 2) return '';
+        return photoMergeKeyOf(photoMergeClusters(cands, mergeZoom));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [groups, mergeZoom, highlightEmoji, selectedEvent, savedEventIds, starredEventIds, discardedEventIds, favoriteCategories, dayOpen, photoTick, minuteTick]);
+    const photoMerge = useMemo(() => parsePhotoMergeKey(photoMergeKey), [photoMergeKey]);
+    const mergedGroups = useMemo(() => applyPhotoMerge(groups, photoMerge), [groups, photoMerge]);
+    groupsRef.current = mergedGroups;
+    // Ledarna för de sammanslagna högarna: klicket (eventets egen plats) och
+    // reveal-rangen (högen tänds bland de populära) läser dem.
+    const photoMergeRef = useRef(photoMerge);
+    photoMergeRef.current = photoMerge;
+
     // GL-lagret: alla ICKE-speciella grupper (huvuddelen). Byggs som GeoJSON +
     // den uppsättning brick-bilder (emoji × ev. källfärg) som behöver bakas. Hela
     // världen ligger i källan — MapLibre kullar och avkrockar själv på GPU:n
@@ -1469,7 +1525,7 @@ export default function V2Map({
         // id + frames med eventId (klicket öppnar det event vars frame visas).
         const rotations = new Map<string, CycleRotation>();
         // Bildcirklarna vid sidan (#383): gruppnyckel → cirklarnas event-id i
-        // ordningen höger, vänster - klicket på en cirkel öppnar det eventet.
+        // ordningen vänster, höger (#399) - klicket på en cirkel öppnar det eventet.
         // Ram 0 i karusellen (#392); när högen bläddrat läser klicket ramen
         // som visas (pickSatEventId).
         const satellites = new Map<string, string[]>();
@@ -1479,7 +1535,9 @@ export default function V2Map({
         // sparad) — annars täckte den kantlösa standard-GL-brickan DOM-markörens look
         // (anchor-glapp) → "ingen vit ram / ingen vit bakgrund".
         const selId = selectedEvent?.id;
-        for (const [key, group] of groups) {
+        // mergedGroups (#399): bildbrickor som ligger på varandra är redan
+        // en hög här - grannarnas egna features (och texter) finns inte.
+        for (const [key, group] of mergedGroups) {
             const isSel = selId != null && group.some(e => e.id === selId);
             const special = isSpecialGroup(group, key, nowMs);
             if (!isSel && special) continue;
@@ -1564,7 +1622,7 @@ export default function V2Map({
         // uppdateras "har varit"-statusen bara när datan råkar byggas om. Oförändrade
         // minuter kortsluts av samePlainFeatures-vakten → ingen onödig setData.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [groups, isSpecialGroup, selectedEvent, savedEventIds, discardedEventIds, starredEventIds, wishes, minuteTick, photoTick, highlightEmoji, favoriteCategories, symbolStyle, dayOpen]);
+    }, [mergedGroups, isSpecialGroup, selectedEvent, savedEventIds, discardedEventIds, starredEventIds, wishes, minuteTick, photoTick, highlightEmoji, favoriteCategories, symbolStyle, dayOpen]);
     // Glittrets mål (#318): brickorna i lagret vars grupp har ett av dagens
     // mest öppnade event som inte varit, mest öppnade först. Den valda gruppen
     // glittrar inte (den är den stora DOM-brickan). minuteTick räknar om
@@ -1573,9 +1631,9 @@ export default function V2Map({
     useEffect(() => {
         const nowMs = Date.now();
         hotGlitterRef.current?.setTargets(
-            hotGlitterTargets(plainData.features, groups, hotIds, selectedEventId, e => !isEventPast(e, nowMs)),
+            hotGlitterTargets(plainData.features, mergedGroups, hotIds, selectedEventId, e => !isEventPast(e, nowMs)),
         );
-    }, [mapInstance, plainData, groups, hotIds, selectedEventId]);
+    }, [mapInstance, plainData, mergedGroups, hotIds, selectedEventId]);
     const plainFeaturesRef = useRef<PlainFeature[]>([]);
     // Nyckel → feature-uppslag för klick-/hover-träffar (pickHoverKey): byggs en
     // gång per databygge så träffbedömningen kan gå via de ~50 tända nycklarna
@@ -3098,9 +3156,12 @@ export default function V2Map({
             // populära: en öppen bildbricka som inte tänds syns bara som prick.
             const open = popularOpenRef.current;
             const dayPick = typeof open === 'object' && !!groupsRef.current.get(f.properties.key)?.some(ev => open.has(ev.id));
+            // En sammanslagen bildhög (#399) tänds i samma skikt: grannarna
+            // kan ha varit tända, och utan lyftet blev högen bara en prick.
+            const merged = photoMergeRef.current.has(f.properties.key);
             return {
                 key: f.properties.key, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1],
-                pop: !!(info?.pop || info?.gold) || dayPick,
+                pop: !!(info?.pop || info?.gold) || dayPick || merged,
                 // Favoritkategori (#271): efter populära/guld, före övriga.
                 fav: !!info?.fav,
             };
@@ -3407,7 +3468,7 @@ export default function V2Map({
         // fram (drömska brickor som syns för alla, tills de gått ut/uppfyllts).
         for (const w of wishes) sticky.add(`wish:${w.id}`);
         reapplyAllRevealRef.current();
-    }, [selectedEvent, savedEventIds, starredEventIds, groups, wishes]);
+    }, [selectedEvent, savedEventIds, starredEventIds, mergedGroups, wishes]);
 
     // ── Emoji-/färgväxling för multi-event-BRICKOR (GL) ───────────────────────
     // Multi-grupperna är GL-brickor numera (DOM-markör finns bara för den VALDA
@@ -4308,6 +4369,17 @@ export default function V2Map({
                     || soonPhotoEvent(group, Date.now(), brickPhotoReady, ev => isEventPast(ev, Date.now()), popularOpenRef.current)
                     || group.find(ev => !isEventPast(ev, Date.now()))
                     || group[0];
+                // SAMMANSLAGEN BILDHÖG (#399): högen bär event från flera
+                // platser. Trycket öppnar eventet man tryckte på (cirkeln
+                // eller den stora i mitten) - väljarlistan bara när DESS
+                // plats har flera event, precis som en vanlig hög där.
+                if (key && photoMergeRef.current.has(key) && isValidLatLng(rep.lat, rep.lng)) {
+                    const own = rawGroupsRef.current.get(groupKeyOf(rep.lat!, rep.lng!));
+                    if (own && own.length > 1) onSelectGroupRef.current?.(own, rep);
+                    onSelectEventRef.current(rep);
+                    zoomInOnFirstEventClick(rep);
+                    return;
+                }
                 // rep väljs (kortet öppnas/kameran justeras som vanligt) och
                 // gruppen skickas upp — kortet visar väljarlistan tills valet.
                 onSelectGroupRef.current?.(group, rep);
@@ -4407,6 +4479,7 @@ export default function V2Map({
             moveEndLastAt = performance.now();
             const b = map.getBounds();
             setMapBounds(b);
+            setMergeZoom(Math.round(map.getZoom() * 2) / 2);
             if (onCenterChangeRef.current) {
                 const center = map.getCenter();
                 onCenterChangeRef.current(center.lat, center.lng, map.getZoom(), {
@@ -4465,6 +4538,7 @@ export default function V2Map({
         map.once('load', () => {
             const b0 = map.getBounds();
             setMapBounds(b0);
+            setMergeZoom(Math.round(map.getZoom() * 2) / 2);
             // Installera GL-markörlagret + pusha första datan.
             syncPlainLayerRef.current();
             if (onCenterChangeRef.current) {
