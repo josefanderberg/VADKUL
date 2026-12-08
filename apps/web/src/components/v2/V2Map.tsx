@@ -413,7 +413,14 @@ const PAST_DIM_EXPR: maplibregl.ExpressionSpecification =
 // egen titel (samma ankare/offset) och visas därför BARA när titeln inte
 // fick plats; får ingen av dem plats visas inget. -top är den valda gruppens
 // lager (alltid överst, placeras först av alla → titeln vinner alltid där).
-const LABEL_LAYER_IDS = ['plain-events-labels', 'plain-events-labels-titles', 'plain-events-labels-top'] as const;
+// -photo är BILDBRICKORNAS titellager (#383, Josef 8/12 kväll: "alla som visar
+// bild i eventmarkören måste visa titeln också, annars kan man råka tro att
+// titeln är till en annan bild som ligger över. Så ha alltid med titeln"):
+// samma titel + tidsrad, men med text-allow-overlap så den ALDRIG faller bort
+// i trängseln. Ligger över titellagret (placeras före → andras titlar viker
+// undan) och över brickorna (läses även när en grannbricka ligger intill).
+// Bildbrickorna är bortfiltrerade ur de två vanliga lagren.
+const LABEL_LAYER_IDS = ['plain-events-labels', 'plain-events-labels-titles', 'plain-events-labels-photo', 'plain-events-labels-top'] as const;
 // Allt som slås av/på med etiketterna: utan synliga etiketter (zoom-gesten,
 // etikett-toggeln) ska krockytorna inte heller tränga undan baskartans ortsnamn.
 const LABEL_TOGGLE_LAYER_IDS = [...LABEL_LAYER_IDS, LABEL_OBSTACLE_LAYER_ID, LABEL_OBSTACLE_BADGE_LAYER_ID] as const;
@@ -2247,7 +2254,10 @@ export default function V2Map({
                 // alla zoomar; bas-lagret visar KATEGORIN och vinner bara när
                 // titeln inte fick plats (se LABEL_LAYER_IDS-kommentaren —
                 // zoom-steget vid z13 är ersatt 7/10 kväll).
-                const isTitle = layerId === 'plain-events-labels-titles' || isTop;
+                const isPhoto = layerId === 'plain-events-labels-photo';
+                const isTitle = layerId === 'plain-events-labels-titles' || isTop || isPhoto;
+                const big = ['==', ['coalesce', ['get', 'big'], false], true];
+                const notSelected = ['<', ['coalesce', ['get', 'sortKey'], 0], 1_000_000];
                 const placement: maplibregl.SymbolLayerSpecification['layout'] = isTitle
                     ? {
                         // Under, höger, vänster, över, sedan snett under/över -
@@ -2261,7 +2271,9 @@ export default function V2Map({
                         // Spärren mot kategorin för samma bricka (se LABEL_SLOT_IMAGE).
                         // Valfri (#204): är platsen under spetsen tagen av en
                         // grannbricka ska titeln ändå kunna stå vid sidan.
-                        ...(isTop ? {} : {
+                        // Bildbrickornas titel står alltid (se LABEL_LAYER_IDS).
+                        ...(isPhoto ? { 'text-allow-overlap': true } : {}),
+                        ...(isTop || isPhoto ? {} : {
                             'icon-image': LABEL_SLOT_IMAGE,
                             'icon-anchor': 'center' as const,
                             'icon-offset': [0, LABEL_SLOT_OFFSET_PX],
@@ -2283,9 +2295,10 @@ export default function V2Map({
                     // zoomar (#196) - kollisionen väljer de som får plats.
                     ...(isTitle ? {} : { minzoom: LABEL_CAT_MIN_ZOOM }),
                     // Vald grupp = sortKey ≥ 1e6 (samma gräns som brick-staplingen).
-                    filter: isTop
+                    filter: (isTop
                         ? ['>=', ['coalesce', ['get', 'sortKey'], 0], 1_000_000]
-                        : ['<', ['coalesce', ['get', 'sortKey'], 0], 1_000_000],
+                        : isPhoto ? ['all', notSelected, big]
+                        : ['all', notSelected, ['!', big]]) as maplibregl.FilterSpecification,
                     layout: {
                         // Titeln + tidsraden under den när eventet börjar inom 5 h (#270).
                         'text-field': (isTitle ? titleTextField() : ['get', 'labelCat']) as maplibregl.ExpressionSpecification,
@@ -2313,7 +2326,7 @@ export default function V2Map({
                         // titlar viker undan platsen, men ritar ingenting.
                         'text-opacity': isTop ? 0 : DIM_FACTOR_EXPR,
                     },
-                }, isTop ? undefined : 'plain-events');
+                }, isTop || isPhoto ? undefined : 'plain-events');
             }
             // KROCKLAGREN (#204, se LABEL_OBSTACLE_LAYER_ID): osynliga rutor över
             // de tända brickornas kropp och "+N"-pill, direkt under brick-lagret
