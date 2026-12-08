@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
     categoryLabel, eventLabels, labelFeaturesFrom, truncateLabel, wishLabels, LABEL_MAX_CHARS,
     LABEL_BADGE_BOX, LABEL_BODY_BOX, LABEL_CAT_PLACEMENT, LABEL_TEXT_SIZE_STOPS, LABEL_TITLE_PLACEMENTS,
-    boxesOverlap, labelSlotBox, labelTextBox, labelTimeLeft, titleTextField, obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, SELECTED_OBSTACLE_ICON_SIZE, obstacleBoxAt, obstacleIcon, titleAnchorOffsets, titleAnchorOffsetsBySide,
+    boxesOverlap, labelSlotBox, labelTextBox, labelTimeLeft, labelTimeWithInfo, titleTextField, obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, SELECTED_OBSTACLE_ICON_SIZE, obstacleBoxAt, obstacleIcon, titleAnchorOffsets, titleAnchorOffsetsBySide,
+    badgeObstacleIconSizeExpr, plainTitleAnchorOffsets,
     type LabelAnchor, type LabelBox,
 } from './v2MapLabel';
-import { DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, SELECTED_MARKER_SCALE, interpolateZoomStops } from './v2MapBricka';
+import { DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, PHOTO_BRICKA_SCALE, SELECTED_MARKER_SCALE, interpolateZoomStops } from './v2MapBricka';
 
 describe('truncateLabel', () => {
     it('lämnar korta titlar orörda', () => {
@@ -276,12 +277,53 @@ describe('den valda brickan är dubbelt så stor (#270)', () => {
         }
     });
 
-    it('krocklagrets icon-size: zoomstegen, och den valda fast', () => {
+    it('krocklagrets icon-size: zoomstegen, den valda fast och bildbrickan större (#383)', () => {
         const e = obstacleIconSizeExpr();
         expect(e.slice(0, 3)).toEqual(['interpolate', ['linear'], ['zoom']]);
         expect(e[3]).toBe(GL_ICON_SIZE_STOPS[0][0]);
-        expect((e[4] as unknown[])[2]).toBe(SELECTED_OBSTACLE_ICON_SIZE);
-        expect((e[4] as unknown[])[3]).toBe(GL_ICON_SIZE_STOPS[0][1]);
+        const steg = e[4] as unknown[];
+        expect(steg[0]).toBe('case');
+        expect(steg[2]).toBe(SELECTED_OBSTACLE_ICON_SIZE);
+        expect(steg[3]).toEqual(['boolean', ['get', 'big'], false]);
+        expect(steg[4]).toBeCloseTo(GL_ICON_SIZE_STOPS[0][1] * PHOTO_BRICKA_SCALE);
+        expect(steg[5]).toBe(GL_ICON_SIZE_STOPS[0][1]);
+    });
+});
+
+describe('bildbrickan har en egen storlek (#383)', () => {
+    const ZOOMS = [9, 11, 13, 14, 16, 18];
+
+    it('är större än en vanlig bricka men mindre än den valda', () => {
+        expect(PHOTO_BRICKA_SCALE).toBeGreaterThan(1);
+        expect(PHOTO_BRICKA_SCALE).toBeLessThan(SELECTED_MARKER_SCALE);
+    });
+
+    it('titeln står bara under spetsen och krockar inte med den större kroppen', () => {
+        const uttryck = plainTitleAnchorOffsets();
+        expect(uttryck[0]).toBe('case');
+        expect(uttryck[1]).toEqual(['boolean', ['get', 'big'], false]);
+        expect(uttryck[2]).toEqual(selectedTitleAnchorOffsetsBySide());
+        expect(uttryck[3]).toEqual(titleAnchorOffsetsBySide());
+        for (const zoom of ZOOMS) {
+            const icon = interpolateZoomStops(GL_ICON_SIZE_STOPS, zoom) * PHOTO_BRICKA_SCALE;
+            const text = interpolateZoomStops(LABEL_TEXT_SIZE_STOPS, zoom);
+            const body = obstacleBoxAt(LABEL_BODY_BOX, icon);
+            for (const anchor of ['top', 'top-left', 'top-right'] as const) {
+                const [, offset] = LABEL_TITLE_PLACEMENTS.find(([a]) => a === anchor)!;
+                for (const w of [24, 60, 130]) {
+                    expect(boxesOverlap(labelTextBox(anchor, offset, text, w, 2), body), `${anchor} z${zoom} w${w}`).toBe(false);
+                }
+            }
+        }
+    });
+
+    it('pillens krockruta växer med bildbrickan', () => {
+        const e = badgeObstacleIconSizeExpr();
+        expect(e.slice(0, 3)).toEqual(['interpolate', ['linear'], ['zoom']]);
+        const steg = e[4] as unknown[];
+        expect(steg[1]).toEqual(['boolean', ['get', 'big'], false]);
+        expect(steg[2]).toBeCloseTo(GL_ICON_SIZE_STOPS[0][1] * PHOTO_BRICKA_SCALE);
+        expect(steg[3]).toBe(GL_ICON_SIZE_STOPS[0][1]);
     });
 });
 
@@ -300,5 +342,31 @@ describe('obstacleIcon', () => {
         const b = obstacleBoxAt(LABEL_BODY_BOX, 1);
         expect(b.y1).toBeLessThan(0);
         expect(b.x0).toBe(-b.x1);
+    });
+});
+
+describe('labelTimeWithInfo (#377)', () => {
+    const now = new Date(2026, 11, 8, 12, 0).getTime();
+    const om = (min: number, extra: object = {}) => labelTimeWithInfo({ time: new Date(now + min * 60_000), ...extra }, now);
+
+    it('lägger arrangör och pris efter tiden när eventet börjar inom två timmar', () => {
+        expect(om(45, { hostName: 'Palladium', price: '420' })).toEqual({ text: 'om 45 min · Palladium · 420 kr', soon: true });
+        expect(om(-10, { hostName: 'PRO', price: 'Fri entré' })).toEqual({ text: 'pågår · PRO · Gratis', soon: true });
+    });
+
+    it('låter delar som saknas falla bort', () => {
+        expect(om(45)).toEqual({ text: 'om 45 min', soon: true });
+        expect(om(45, { hostName: '  ', price: 0 })).toEqual({ text: 'om 45 min · Gratis', soon: true });
+    });
+
+    it('rör inte raden längre bort än två timmar, och ger ingen rad utan klockslag', () => {
+        expect(om(200, { hostName: 'Palladium', price: '420' })).toEqual({ text: 'om 3 h', soon: false });
+        expect(om(600, { hostName: 'Palladium' })).toBeNull();
+        expect(om(45, { hasSpecificTime: false, hostName: 'Palladium' })).toBeNull();
+    });
+
+    it('kapar ett långt arrangörsnamn som en titel', () => {
+        const out = om(45, { hostName: 'Föreningen för mycket långa arrangörsnamn i Småland' });
+        expect(out?.text.endsWith('…')).toBe(true);
     });
 });

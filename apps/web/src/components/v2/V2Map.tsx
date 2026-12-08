@@ -35,7 +35,7 @@ import {
 import type { BrickaSymbolStyle } from '../../utils/brickaSymbolStyle';
 import {
     LABEL_BADGE_BOX, LABEL_BODY_BOX, LABEL_CAT_PLACEMENT, LABEL_SLOT_OFFSET_PX, LABEL_SLOT_SIZE_PX,
-    LABEL_TEXT_SIZE_STOPS, eventLabels, labelFeaturesFrom, labelTimeLeft, titleTextField,
+    LABEL_TEXT_SIZE_STOPS, eventLabels, labelFeaturesFrom, labelTimeWithInfo, titleTextField,
     obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, obstacleIcon, titleAnchorOffsets,
     titleAnchorOffsetsBySide, wishLabels,
 } from './v2MapLabel';
@@ -1348,7 +1348,7 @@ export default function V2Map({
             // etiketten ALLTID beskriver den synliga framen.
             // Tidsraden (#270): tiden kvar för samma event, i steg (minuteTick
             // räknar om plainData varje minut, texten byts var femte).
-            const { labelCat, labelTitle, labelTime, labelSoon } = eventLabels(rep.title, rep.category, labelTimeLeft(rep, nowMs));
+            const { labelCat, labelTitle, labelTime, labelSoon } = eventLabels(rep.title, rep.category, labelTimeWithInfo(rep, nowMs));
             features.push({
                 type: 'Feature',
                 geometry: { type: 'Point', coordinates: [rep.lng!, rep.lat!] },
@@ -1983,7 +1983,7 @@ export default function V2Map({
                 const ev = rot && rot.icon === f.properties.icon
                     ? shownCycleEvent(rot, cycleFrameIndexRef.current, groupsRef.current.get(f.properties.key) ?? [])
                     : null;
-                return { ...f, properties: { ...f.properties, ...(ev ? eventLabels(ev.title, ev.category, labelTimeLeft(ev, nowMs)) : {}), [TITLE_SIDE_PROP]: side } };
+                return { ...f, properties: { ...f.properties, ...(ev ? eventLabels(ev.title, ev.category, labelTimeWithInfo(ev, nowMs)) : {}), [TITLE_SIDE_PROP]: side } };
             });
             // Titlarna visas på ALLA etikett-zoomar sedan 7/10 kväll (titel
             // före kategori när den får plats) — signaturen bär alltid båda

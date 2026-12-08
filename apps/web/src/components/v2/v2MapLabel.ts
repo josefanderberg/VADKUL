@@ -20,8 +20,9 @@ import { EVENT_CATEGORIES, EventCategoryType } from '../../utils/categories';
 import {
     BRICKA_CENTER_ABOVE_COORD, BRICKA_IMG_PAD, BRICKA_IMG_S,
     COUNT_BADGE_CORNER_X, COUNT_BADGE_CORNER_Y, COUNT_BADGE_D, DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, GL_ICON_SIZE_TOP,
-    SELECTED_MARKER_SCALE,
+    SELECTED_MARKER_SCALE, PHOTO_BRICKA_SCALE,
 } from './v2MapBricka';
+import { normalizePriceLabel } from '@/utils/priceLabel';
 
 // ── Var titeln får stå (#196, #204) ─────────────────────────────────────────
 // Josef 13/11 (#196): "sen kan vi även sätta titel åt vänster, höger och över".
@@ -70,10 +71,25 @@ export const SELECTED_OBSTACLE_ICON_SIZE = SELECTED_MARKER_SCALE * DOM_BRICKA_BO
 // Krocklagrets icon-size: zoomstegen som brickan, men den valda (sortKey ≥ 1e6,
 // samma gräns som -top-lagret) får den fasta storleken. Zoom-interpolationen
 // måste ligga ytterst i ett layout-uttryck, därför case per steg.
+// BILDBRICKORNA (#383) är PHOTO_BRICKA_SCALE gånger större (bakade så, samma
+// icon-size som de andra): deras krockruta växer lika mycket, och deras titel
+// står bara under spetsen som den valdas - sidorna och över ligger bakom den
+// större kroppen. Featurens `big` bär flaggan.
+const STOR = ['boolean', ['get', 'big'], false];
 export function obstacleIconSizeExpr(): unknown[] {
     const vald = ['>=', ['coalesce', ['get', 'sortKey'], 0], 1_000_000];
     return ['interpolate', ['linear'], ['zoom'],
-        ...GL_ICON_SIZE_STOPS.flatMap(([z, v]) => [z, ['case', vald, SELECTED_OBSTACLE_ICON_SIZE, v]])];
+        ...GL_ICON_SIZE_STOPS.flatMap(([z, v]) => [z, ['case', vald, SELECTED_OBSTACLE_ICON_SIZE, STOR, v * PHOTO_BRICKA_SCALE, v]])];
+}
+// "+N"-pillens krockruta: zoomstegen som brickan, gånger bildbrickornas skala
+// (pillen bakas in i bilden och växer med den).
+export function badgeObstacleIconSizeExpr(): unknown[] {
+    return ['interpolate', ['linear'], ['zoom'],
+        ...GL_ICON_SIZE_STOPS.flatMap(([z, v]) => [z, ['case', STOR, v * PHOTO_BRICKA_SCALE, v]])];
+}
+// Titellagrets lägen: bara under spetsen för bildbrickorna, annars alla åtta.
+export function plainTitleAnchorOffsets(): unknown[] {
+    return ['case', STOR, selectedTitleAnchorOffsetsBySide(), titleAnchorOffsetsBySide()];
 }
 
 // Etiketternas textstorlek per zoom (px) - samma steg som lagrens text-size.
@@ -233,6 +249,25 @@ export function labelTimeLeft(
     if (min < 60) return { text: `om ${min} min`, soon: true };
     const rest = min % 60;
     return { text: rest ? `om ${Math.floor(min / 60)} h ${rest}` : `om ${Math.floor(min / 60)} h`, soon: true };
+}
+
+// ARRANGÖR OCH PRIS PÅ TIDSRADEN FÖR DET SOM PÅGÅR ELLER BÖRJAR SNART (#377,
+// Josef 8/12: "jag vill ju att fler ska visas öppna. alltså inte bara den som
+// är vald" - valet: de som pågår eller börjar inom två timmar, mindre än den
+// valda). De brickorna bär redan bilden (#383); här får den varma raden under
+// titeln samma innehåll som den valda brickans kort: `om 45 min · Arrangör ·
+// 420 kr`. Bara inom LABEL_TIME_SOON_MS - längre bort står tiden ensam som
+// förut. Värd och pris kommer med kortlagret och faller bort tills det landat;
+// kategorin fylls aldrig i som arrangör. Värden kapas som en titel.
+export function labelTimeWithInfo(
+    ev: { time?: Date | null; hasSpecificTime?: boolean; hostName?: string | null; price?: number | string | null },
+    nowMs: number,
+): LabelTime | null {
+    const time = labelTimeLeft(ev, nowMs);
+    if (!time?.soon) return time;
+    const host = (ev.hostName ?? '').replace(/\s+/g, ' ').trim();
+    const parts = [time.text, host ? truncateLabel(host) : '', normalizePriceLabel(ev.price) ?? ''].filter(Boolean);
+    return { text: parts.join(' · '), soon: true };
 }
 
 // Etiketternas fält på en feature. labelTime är '' när ingen tidsrad ska stå
