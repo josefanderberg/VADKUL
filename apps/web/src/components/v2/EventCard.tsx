@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, Fragment, type ReactNode } from 'react';
 import { isVadkulHostedEvent, LinkEvent, type EventRsvpStatus } from '../../types';
 import EventRsvpFooter, { EventRsvpTopBar } from './EventRsvpFooter';
@@ -739,8 +740,8 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                             onFailed={handleImgFailed}
                         />
                         <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 px-4 md:px-6 pb-2 pt-8 bg-gradient-to-t from-black/75 via-black/35 to-transparent">
-                            <span className="text-lg leading-none shrink-0 drop-shadow" aria-hidden>
-                                {eventEmoji(evt)}
+                            <span className="text-lg leading-none shrink-0 drop-shadow text-white" aria-hidden>
+                                <EventSymbol emoji={eventEmoji(evt)} category={evt.category} ink="text" />
                             </span>
                             <h4 className="flex-1 min-w-0 font-black text-sm text-white truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
                                 {evt.title}
@@ -849,7 +850,7 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                         className="absolute inset-0 w-full h-full object-cover"
                         onError={() => { failedCoverImages.add(thumb); setImgFailed('fallback'); }}
                     />
-                ) : eventEmoji(evt)}
+                ) : <EventSymbol emoji={eventEmoji(evt)} category={evt.category} />}
                 {boosted && <BoostStar small className="absolute top-1 left-1" />}
                 {tier && <TierStar tier={tier} small className="absolute top-1 left-1" />}
             </span>
@@ -887,7 +888,7 @@ function EvaporatingFilterChip({ filter: f, onRemove }: { filter: ActiveFilter; 
                 leaving ? 'smoke-hint-blown' : 'active:scale-95 transition'
             }`}
         >
-            <span aria-hidden className="normal-case">{f.emoji}</span>
+            <span aria-hidden className="normal-case"><EventSymbol emoji={f.emoji} ink="text" /></span>
             {f.label}
             <XIcon size={10} strokeWidth={3} aria-hidden />
         </button>
@@ -4100,7 +4101,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                             >
                                 {backEvent ? (
                                     <>
-                                        {eventEmoji(backEvent)}
+                                        <EventSymbol emoji={eventEmoji(backEvent)} category={backEvent.category} />
                                         {/* Liten bakåt-pil så det syns att brickan tar en tillbaka. */}
                                         <span aria-hidden className="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-[#006AA7] text-white border border-white flex items-center justify-center">
                                             <ArrowLeft size={10} />
@@ -4208,7 +4209,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                                     {/* Emoji för nästa event + liten framåt-pil. */}
                                     {nextEvent ? (
                                         <span aria-hidden className="relative flex items-center justify-center w-8 h-8 text-lg leading-none">
-                                            {eventEmoji(nextEvent)}
+                                            <EventSymbol emoji={eventEmoji(nextEvent)} category={nextEvent.category} ink="text" />
                                             {/* Liten framåt-pil så det syns att brickan tar en vidare. */}
                                             <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#006AA7] text-white border border-white flex items-center justify-center">
                                                 <ArrowRight size={10} />

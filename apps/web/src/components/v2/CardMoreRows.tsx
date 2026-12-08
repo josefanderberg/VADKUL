@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import { ArrowRight } from 'lucide-react';
 import HScrollRow from '@/components/ui/HScrollRow';
 import { getDayLabel } from '@/components/v2/FloatingNavbar';
@@ -107,7 +108,7 @@ export default function CardMoreRows({ organizerRow, onSelect, cityLink, searchQ
                                         />
                                     ) : (
                                         <span aria-hidden className="shrink-0 w-12 h-12 rounded-lg bg-slate-100 dark:bg-zinc-800 border border-border flex items-center justify-center text-xl leading-none">
-                                            {eventEmoji(evt)}
+                                            <EventSymbol emoji={eventEmoji(evt)} category={evt.category} />
                                         </span>
                                     )}
                                     <span className="flex-1 min-w-0">

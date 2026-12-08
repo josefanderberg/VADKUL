@@ -1,3 +1,4 @@
+import EventSymbol from '@/components/ui/EventSymbol';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { getShareEvent, shareTimeLabel, type ShareEvent } from './shareData';
@@ -89,7 +90,7 @@ export default async function EventSharePage({ params }: { params: Promise<{ slu
             <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(buildShareEventLd(event, slug)) }} />
             <MapRedirect event={event} />
             <div className="text-center max-w-sm">
-                <div className="text-5xl" aria-hidden>{event.emoji}</div>
+                <div className="text-5xl" aria-hidden><EventSymbol emoji={event.emoji} category={event.category} /></div>
                 <h1 className="mt-4 text-xl font-black text-slate-900">{event.title}</h1>
                 <p className="mt-2 text-sm text-slate-600 font-medium">{shareTimeLabel(event)}</p>
                 {event.locationName && <p className="text-sm text-slate-500 font-medium">{event.locationName}</p>}

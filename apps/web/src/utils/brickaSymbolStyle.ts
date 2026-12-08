@@ -4,7 +4,7 @@
  * ikonformerna (utils/brickaIcons) - de laddas bara med kartan.
  */
 
-/** Hur brickans symbol ritas. 'emoji' = som i produktion. */
+/** Hur brickans symbol ritas. 'linje' = produktionens stil sedan #371. */
 export type BrickaSymbolStyle = 'emoji' | 'linje' | 'platta';
 
 /** Testknappens varv och texter. */

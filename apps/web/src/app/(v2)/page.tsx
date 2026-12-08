@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from 'react';
 import { EventWish, LinkEvent, isVadkulHostedEvent, type EventRsvpStatus } from '@/types';
 import { linkEventService, isBoostShownEveryDay } from '@/services/linkEventService';
@@ -58,7 +59,7 @@ import { sumDayCounts } from '@/utils/dayCounts';
 import { cityPageHref, nearestCityPage } from '@/utils/cityPages';
 import { takeEventSeed, fetchDeepLinkEvent, mergeDeepLinkEvent } from '@/utils/eventSeed';
 import { loadCreateDraft, saveCreateDraft, clearCreateDraft, draftTimeStillValid } from '@/utils/createDraft';
-import { isEventPast, latestPastAt, loadBrickaIcons } from '@/components/v2/v2MapBricka';
+import { isEventPast, latestPastAt } from '@/components/v2/v2MapBricka';
 import { shouldAutoBumpDay } from '@/utils/autoDayBump';
 import { normalizeTipUrl } from '@/utils/tipUrl';
 import { isNewSince, readAndStampVisit, NEW_SINCE_MIN_COUNT } from '@/utils/newSinceLastVisit';
@@ -4062,15 +4063,10 @@ export default function HomePage() {
     const sweptWeather = useWeatherSweep(plattaWeather, dayOffset);
     const mapWeatherSymbol = sweptWeather.symbol;
     const mapWeatherTime = sweptWeather.timeMs;
-    // EGNA IKONER PÅ BRICKORNA, PROV I DEV-LÄGET (#367): testknappen (bara
-    // npm run dev) växlar stilen, och kartan bakar om brickorna när proppen
-    // ändras. I produktion ändras den aldrig från 'emoji'.
-    const [symbolStyle, setSymbolStyle] = useState<BrickaSymbolStyle>('emoji');
-    // Ikonformerna laddas först här (egen bit av paketet), sedan byts stilen.
-    const handleSymbolStyle = (next: BrickaSymbolStyle) => {
-        if (next === 'emoji') { setSymbolStyle(next); return; }
-        void loadBrickaIcons().then(() => setSymbolStyle(next));
-    };
+    // EGNA IKONER PÅ BRICKORNA (#367, standard sedan #371): de vita ikonerna
+    // gäller i produktion. Testknappen (bara npm run dev) växlar stilen för
+    // jämförelse, och kartan bakar om brickorna när proppen ändras.
+    const [symbolStyle, setSymbolStyle] = useState<BrickaSymbolStyle>('linje');
 
     // ── Var kartan LANDAR ────────────────────────────────────────────────────
     // I staden du är i, inte Stockholm (Josef 9/8). Ligger här nere för att
@@ -5479,7 +5475,7 @@ export default function HomePage() {
                 aria-label={`Visar bara ${categoryLabel(cat)} — tryck för att släppa kategorin`}
                 className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3 py-1.5 text-xs font-bold text-slate-800 shadow-lg border border-white/50 hover:bg-white active:scale-95 transition animate-in fade-in duration-200"
             >
-                <span aria-hidden>{EVENT_CATEGORIES[cat].emoji}</span>
+                <span aria-hidden><EventSymbol emoji={EVENT_CATEGORIES[cat].emoji} category={cat} /></span>
                 {categoryLabel(cat)}
                 <X size={13} strokeWidth={3} className="text-slate-400" aria-hidden />
             </button>
@@ -5491,7 +5487,7 @@ export default function HomePage() {
                 aria-label={`Visar bara ${sourceLabel} — tryck för att visa allt`}
                 className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3 py-1.5 text-xs font-bold text-slate-800 shadow-lg border border-white/50 hover:bg-white active:scale-95 transition animate-in fade-in duration-200"
             >
-                <span aria-hidden>{SOURCE_EMOJI[mapSource] ?? '•'}</span>
+                <span aria-hidden><EventSymbol emoji={SOURCE_EMOJI[mapSource] ?? '•'} ink="text" /></span>
                 {sourceLabel}
                 <X size={13} strokeWidth={3} className="text-slate-400" aria-hidden />
             </button>
@@ -5947,7 +5943,7 @@ export default function HomePage() {
                 Direkt ovanför kartan (z-0), under kromet; klick går igenom. */}
             <MapPrecipitation symbol={mapWeatherSymbol} timeMs={mapWeatherTime} />
             {/* Testknapp för egna ikoner på brickorna (#367) - bara npm run dev. */}
-            <IconTestButton style={symbolStyle} onChange={handleSymbolStyle} />
+            <IconTestButton style={symbolStyle} onChange={setSymbolStyle} />
 
 
 
@@ -6124,7 +6120,7 @@ export default function HomePage() {
                                 className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white dark:[&>option]:bg-slate-800 dark:[&>option]:text-white font-normal text-base focus:border-green-500 focus:outline-none"
                             >
                                 {Object.values(EVENT_CATEGORIES).map(cat => (
-                                    <option key={cat.id} value={cat.id}>{cat.emoji} {cat.label}</option>
+                                    <option key={cat.id} value={cat.id}>{cat.label}</option>
                                 ))}
                             </select>
                         </label>
@@ -6461,7 +6457,7 @@ export default function HomePage() {
             {nearbyIsEmpty && emptyPromptAllowedAt(mapZoom) && (
                 <div className="fixed inset-x-0 bottom-[228px] z-[1150] flex justify-center px-4 pointer-events-none">
                     <div className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full bg-white/95 backdrop-blur-md shadow-xl border border-white/50 pl-3 pr-1.5 py-1.5 text-sm animate-in fade-in duration-300">
-                        <span aria-hidden>{popularOnly ? '🔥' : julOnly ? '🎄' : mapCategories.size > 0 ? EVENT_CATEGORIES[[...mapCategories][0]].emoji : canOfferWeek ? '📅' : '🤷'}</span>
+                        <span aria-hidden>{popularOnly ? '🔥' : julOnly ? '🎄' : mapCategories.size > 0 ? <EventSymbol emoji={EVENT_CATEGORIES[[...mapCategories][0]].emoji} category={[...mapCategories][0]} /> : canOfferWeek ? '📅' : '🤷'}</span>
                         {/* 🔥-läget först: siffran är noll för att FILTRET smalnat
                             bort allt — svaret är då "släpp filtret", inte "zooma
                             ut" (samma ribba överallt är ägarbeslut 10/9). Har
@@ -6734,7 +6730,7 @@ export default function HomePage() {
                         </div>
                         <h3 className="text-lg font-bold text-slate-800 leading-snug">{selectedWish.title}</h3>
                         <p className="text-xs text-slate-500">
-                            {(EVENT_CATEGORIES[selectedWish.category] ?? EVENT_CATEGORIES.other).emoji}{' '}
+                            <EventSymbol emoji={(EVENT_CATEGORIES[selectedWish.category] ?? EVENT_CATEGORIES.other).emoji} category={selectedWish.category} />{' '}
                             {(EVENT_CATEGORIES[selectedWish.category] ?? EVENT_CATEGORIES.other).label}
                             {' · '}Önskat av {selectedWish.hostName}
                         </p>

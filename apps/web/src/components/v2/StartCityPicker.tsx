@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, LocateFixed, MapPin, Play, Search, X } from 'lucide-react';
 import { logEvent } from 'firebase/analytics';
@@ -472,7 +473,7 @@ export default function StartCityPicker({ current, answered = true, withCategori
                                         onClick={() => toggleKat(k)}
                                         className={`${chipBase} ${on ? chipOn : chipOff}`}
                                     >
-                                        <span aria-hidden className="mr-1">{EVENT_CATEGORIES[k].emoji}</span>
+                                        <span aria-hidden className="mr-1"><EventSymbol emoji={EVENT_CATEGORIES[k].emoji} category={k} ink={on ? 'text' : 'kategori'} /></span>
                                         {EVENT_CATEGORIES[k].label}
                                     </button>
                                 );

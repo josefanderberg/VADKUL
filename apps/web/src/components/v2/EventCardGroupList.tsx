@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import { useState, type ReactNode } from 'react';
 import { ChevronRight, Clock } from 'lucide-react';
 import { LinkEvent } from '../../types';
@@ -165,7 +166,7 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
                             className="shrink-0 w-12 h-12 rounded-lg object-cover bg-slate-200 dark:bg-zinc-700"
                         />
                     ) : (
-                        <span className={`shrink-0 w-12 h-12 rounded-lg flex items-center justify-center text-xl leading-none ${isSel ? 'bg-white/20' : 'bg-slate-100 dark:bg-zinc-800 border border-border'}`} aria-hidden>{eventEmoji(ev)}</span>
+                        <span className={`shrink-0 w-12 h-12 rounded-lg flex items-center justify-center text-xl leading-none ${isSel ? 'bg-white/20' : 'bg-slate-100 dark:bg-zinc-800 border border-border'}`} aria-hidden><EventSymbol emoji={eventEmoji(ev)} category={ev.category} ink={isSel ? 'text' : 'kategori'} /></span>
                     )}
                     <span className="flex-1 min-w-0">
                         <span className={`block font-bold text-sm truncate ${isSel ? 'text-white' : 'text-slate-800 dark:text-zinc-100'}`}>{ev.title}</span>

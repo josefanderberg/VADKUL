@@ -1,16 +1,20 @@
 /**
- * EGNA IKONER PÅ BRICKORNA - PROV I DEV-LÄGET (#367, Josef 8/12 2026: "kan vi
- * skapa tydligare ikoner själva för eventen. så att vi inte behöver använda
- * emoji", och att det ska gå att prova utan att det deployas: "att vi kan
- * testa byta mot andra ikoner på eventen").
+ * EGNA IKONER I STÄLLET FÖR EMOJI (#367, Josef 8/12 2026: "kan vi skapa
+ * tydligare ikoner själva för eventen. så att vi inte behöver använda
+ * emoji"). Började som ett prov i dev-läget och är STANDARD sedan #371
+ * (Josef samma dag: "skitbra ikoner. ha dem nu istället. byt på både app och
+ * web" och "byt dem i alla kategorier och framför titeln på eventen på alla
+ * sidor"): kartans brickor, kategoriraderna och eventraderna ritar ikonen.
  *
  * Emojin är fortfarande det eventen bär (pipelinen väljer en per event, 279
  * olika 8/12). Här översätts den till en enfärgad, ritad ikon: de vanligaste
  * emojierna har en egen ikon (EMOJI_ICON, täcker cirka 95 % av eventen),
  * resten får kategorins ikon via brickans färg, och finns ingen alls ritas
- * emojin som förut. Stilen väljs med testknappen som bara finns i
- * `npm run dev` (IconTestButton); i produktion är stilen alltid 'emoji' och
- * inget av det här ritas.
+ * emojin som förut. Utanför kartan ritar components/ui/EventSymbol ikonen
+ * (symbolIconFor nedan). Appen bakar sina ikoner ur SAMMA former och
+ * tabeller (vadkul-app/scripts/baka-brickor.mjs) - ändras något här ska
+ * appen bakas om. Testknappen i `npm run dev` (IconTestButton) kan
+ * fortfarande växla brickorna till emoji för jämförelse.
  *
  * BYTA EN IKON: lägg en path i BRICKA_ICON_PATHS (24 x 24-rutnät, ritas som
  * LINJE med rundade ändar, ingen fyllning) och peka emojin dit i EMOJI_ICON.
@@ -176,4 +180,18 @@ export function brickaIconFor(emoji: string, bodyColor?: string | null): BrickaI
 /** Ikonen som SVG-sträng (linje i `ink`) - för markörer som byggs med innerHTML. Bara egna data i strängen. */
 export function brickaIconSvgHtml(name: BrickaIconName, sizePx: number, ink: string): string {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${BRICKA_ICON_GRID} ${BRICKA_ICON_GRID}" width="${sizePx}" height="${sizePx}" fill="none" stroke="${ink}" stroke-width="${BRICKA_ICON_STROKE}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;"><path d="${BRICKA_ICON_PATHS[name]}"/></svg>`;
+}
+
+/**
+ * Symbolen UTANFÖR kartan (#371): listrader, kort, kategorirader och
+ * stadssidor ritar samma ikon som brickan. Här finns kategorin att gå på
+ * direkt (inte brickans färg): emojins egen ikon, annars kategorins. null =
+ * ingen ikon finns (okänd emoji utan känd kategori) - då skrivs emojin.
+ * `hex` är kategorins färg, för ytor som ritar ikonen i den.
+ */
+export function symbolIconFor(emoji?: string | null, category?: string | null): { icon: BrickaIconName | null; hex: string | null } {
+    const cat = category && category in EVENT_CATEGORIES ? (category as keyof typeof EVENT_CATEGORIES) : null;
+    const hex = cat ? EVENT_CATEGORIES[cat].markerHex : null;
+    const own = emoji ? EMOJI_ICON[normEmoji(emoji)] : undefined;
+    return { icon: own ?? (cat ? CATEGORY_ICON[cat] : null), hex };
 }

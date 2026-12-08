@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import HScrollRow from '@/components/ui/HScrollRow';
@@ -195,7 +196,7 @@ export default function CategoryChipRow({
                 title={marked ? `Visa bara ${categoryLabel(cat).toLowerCase()} - samma kategori som eventet du tittar på` : undefined}
                 className={`${CHIP} ${on ? t.on : marked ? t.mark : t.idle}`}
             >
-                <span aria-hidden>{EVENT_CATEGORIES[cat].emoji}</span>
+                <span aria-hidden><EventSymbol emoji={EVENT_CATEGORIES[cat].emoji} category={cat} ink={on ? 'text' : 'kategori'} /></span>
                 {categoryLabel(cat)}
                 <span className={`tabular-nums ${on ? t.countOn : t.countIdle}`}>{count}</span>
             </button>
@@ -240,7 +241,7 @@ export default function CategoryChipRow({
                             onClick={() => onSelectSource(on ? null : s.key)}
                             className={`${CHIP} ${on ? t.on : t.idle}`}
                         >
-                            <span aria-hidden>{SOURCE_EMOJI[s.key] ?? '•'}</span>
+                            <span aria-hidden><EventSymbol emoji={SOURCE_EMOJI[s.key] ?? '•'} ink="text" /></span>
                             {s.label}
                             <span className={`tabular-nums ${on ? t.countOn : t.countIdle}`}>{sourceCounts.get(s.key) ?? 0}</span>
                         </button>

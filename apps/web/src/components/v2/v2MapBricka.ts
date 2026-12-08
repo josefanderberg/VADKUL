@@ -20,6 +20,7 @@
 import { isVadkulHostedEvent, LinkEvent } from '../../types';
 import { EVENT_CATEGORIES, EventCategoryType, emojiForCategory } from '../../utils/categories';
 import { starPoints, STAR_TIER_COLORS, type StarTier } from '../../utils/starTier';
+import * as iconsMod from '../../utils/brickaIcons';
 import type { BrickaIconName } from '../../utils/brickaIcons';
 import type { BrickaSymbolStyle } from '../../utils/brickaSymbolStyle';
 
@@ -111,25 +112,18 @@ export function eventEmoji(ev: LinkEvent): string {
     return ev.emoji || emojiForCategory(ev.category);
 }
 
-// ── EGNA IKONER I STÄLLET FÖR EMOJI: PROV I DEV-LÄGET (#367) ─────────────────
-// Stilen är ett modulvärde som V2Map sätter ur sin symbolStyle-prop, och den
-// proppen ändras bara av testknappen i `npm run dev` (IconTestButton på
-// sidan). I produktion är den alltid 'emoji', och då är
-// allt nedan en no-op: bild-id:n är exakt de gamla och emojin ritas som förut.
-// Ikonerna och vilken emoji som får vilken bor i utils/brickaIcons.
-let symbolStyle: BrickaSymbolStyle = 'emoji';
+// ── EGNA IKONER I STÄLLET FÖR EMOJI (#367, standard sedan #371) ──────────────
+// Josef 8/12 2026 efter provet i dev: "skitbra ikoner. ha dem nu istället" -
+// de vita ikonerna ('linje') är brickans symbol i produktion. Stilen är ett
+// modulvärde som V2Map sätter ur sin symbolStyle-prop; proppen ändras bara
+// av testknappen i `npm run dev` (IconTestButton på sidan), som fortfarande
+// kan växla till emoji och till plattan för jämförelse.
+// Ikonerna och vilken emoji som får vilken bor i utils/brickaIcons. En emoji
+// utan ikon (och utan kategori att falla tillbaka på) ritas som emoji.
+let symbolStyle: BrickaSymbolStyle = 'linje';
 export function setBrickaSymbolStyle(style: BrickaSymbolStyle): void { symbolStyle = style; }
 export function getBrickaSymbolStyle(): BrickaSymbolStyle { return symbolStyle; }
 
-// Ikonformerna (utils/brickaIcons, cirka 19 kB) laddas FÖRST när testknappen
-// väljer en ikonstil - den här modulen ligger i sidans huvudpaket, och ett
-// vanligt import hade skickat formerna till varje besökare. Utan laddade
-// former ritas emojin, oavsett stil.
-type BrickaIconsModule = typeof import('../../utils/brickaIcons');
-let iconsMod: BrickaIconsModule | null = null;
-export async function loadBrickaIcons(): Promise<void> {
-    if (!iconsMod) iconsMod = await import('../../utils/brickaIcons');
-}
 
 /**
  * Början på en brickas bild-id: `bricka:<färg>:<emoji>`. Stilen står med när
@@ -145,13 +139,12 @@ export function brickaBaseId(emoji: string, color?: string | null): string {
 // VADKUL-värdade event delar grönt med Marknad, så deras färg pekar inte ut
 // någon kategori - utan egen ikon för emojin ritas emojin.
 function brickaIconName(emoji: string, bodyColor?: string | null): BrickaIconName | null {
-    if (symbolStyle === 'emoji' || !iconsMod) return null;
+    if (symbolStyle === 'emoji') return null;
     return iconsMod.brickaIconFor(emoji, bodyColor === USER_EVENT_HEX ? null : bodyColor);
 }
 
 const iconPathCache = new Map<BrickaIconName, Path2D>();
 function drawBrickaIcon(ctx: CanvasRenderingContext2D, name: BrickaIconName, cx: number, cy: number, box: number, ink: string, shadow: boolean): void {
-    if (!iconsMod) return;
     let path = iconPathCache.get(name);
     if (!path) { path = new Path2D(iconsMod.BRICKA_ICON_PATHS[name]); iconPathCache.set(name, path); }
     const k = box / iconsMod.BRICKA_ICON_GRID;
@@ -183,7 +176,7 @@ export function setPinSymbol(el: Element, ev: LinkEvent, ink: string): void {
     const key = name ? `${name}|${ink}` : `emoji|${emoji}`;
     if (el.getAttribute('data-symbol') === key) return;
     el.setAttribute('data-symbol', key);
-    if (name && iconsMod) el.innerHTML = iconsMod.brickaIconSvgHtml(name, 24, ink);
+    if (name) el.innerHTML = iconsMod.brickaIconSvgHtml(name, 24, ink);
     else el.textContent = emoji;
 }
 
@@ -540,8 +533,8 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
     ctx.font = emojiFont;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // EGEN IKON i stället för emojin (#367, bara när testknappen i dev valt
-    // en ikonstil; annars är iconName alltid null). 'linje' = vit ikon direkt
+    // EGEN IKON i stället för emojin (#367, standard sedan #371; iconName är
+    // null i emoji-stilen och när ikon saknas). 'linje' = vit ikon direkt
     // på kroppen - mörk nyans på de ljusa kropparna (vald, sparad) och på
     // guld. 'platta' = vit rund platta med ikonen i brickans färg.
     const iconName = wish ? null : brickaIconName(emoji, bodyColor);

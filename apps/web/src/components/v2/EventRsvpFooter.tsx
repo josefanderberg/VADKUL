@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, UserPlus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -286,7 +287,7 @@ export function EventRsvpTopBar({ event, myRsvp, onSetRsvp, onInvite, cta = null
             className="bg-card border-b border-border shadow-md px-3 pt-2 pb-2.5 flex flex-col gap-2 animate-in fade-in slide-in-from-top-1 duration-200"
         >
             <div className="flex items-center gap-2 min-w-0">
-                <span aria-hidden className="shrink-0 text-xl leading-none">{eventEmoji(event)}</span>
+                <span aria-hidden className="shrink-0 text-xl leading-none"><EventSymbol emoji={eventEmoji(event)} category={event.category} /></span>
                 <p className="flex-1 min-w-0 truncate text-sm font-black text-black dark:text-white">{event.title}</p>
                 {/* Annons-märkningen följer provisionslänken även här (den
                     långa texten bor i raden i kortet). */}

@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -302,7 +303,7 @@ function Row({ e, cityName, expanded, onToggle, isSaved, likeCount = 0, onToggle
                             />
                             {badge && <span className="absolute top-2 left-2 z-10 flex">{badge}</span>}
                             <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 px-4 pb-2 pt-8 bg-gradient-to-t from-black/75 via-black/35 to-transparent">
-                                <span className="text-lg leading-none shrink-0 drop-shadow" aria-hidden>{gold ? '⭐' : spotEmoji(e)}</span>
+                                <span className="text-lg leading-none shrink-0 drop-shadow text-white" aria-hidden>{gold ? '⭐' : <EventSymbol emoji={spotEmoji(e)} category={e.category} ink="text" />}</span>
                                 <h4 className="flex-1 min-w-0 font-black text-sm text-white truncate [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">{e.title}</h4>
                                 {spanChip}
                                 {catChip}
@@ -316,7 +317,7 @@ function Row({ e, cityName, expanded, onToggle, isSaved, likeCount = 0, onToggle
                 <div className="flex items-stretch">
                     <a href={`/?event=${encodeURIComponent(e.id)}`} onClick={onClick} className="flex flex-1 min-w-0 items-start gap-3 pl-4 py-3">
                         <span aria-hidden className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-lg leading-none mt-0.5 ${frame.bubble}`}>
-                            {spotEmoji(e)}
+                            <EventSymbol emoji={spotEmoji(e)} category={e.category} />
                         </span>
                         <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2">

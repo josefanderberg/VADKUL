@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LinkEvent } from '@/types';
 import { buildMyEventRows } from '@/utils/myEventRows';
@@ -913,7 +914,7 @@ export default function ProfilePanel({ open, onClose, myEvents, allEvents = NO_E
                                             onClick={() => optInCategories.onToggle(cat.id)}
                                             className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
                                         >
-                                            <span aria-hidden className="w-4 text-center leading-none shrink-0">{cat.emoji}</span>
+                                            <span aria-hidden className="w-4 text-center leading-none shrink-0"><EventSymbol emoji={cat.emoji} ink="text" /></span>
                                             <span className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-200">{cat.label}</span>
                                             <span
                                                 aria-hidden

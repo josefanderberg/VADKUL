@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BRICKA_DARK_BG, sourceGradientCss } from '@/components/v2/v2MapBricka';
 import { periodKeys, todayKey } from './periods';
@@ -115,8 +116,8 @@ export default function CityMapHeroMarkers({ markers, bigMapHref }: {
                             animationDelay: `${Math.min(i * 45, 500)}ms`,
                         }}
                     >
-                        <span className="flex items-center justify-center w-full h-full -rotate-45 text-[19px] leading-none">
-                            {e.emoji || '📍'}
+                        <span className="flex items-center justify-center w-full h-full -rotate-45 text-[19px] leading-none text-white">
+                            <EventSymbol emoji={e.emoji || '📍'} category={e.category} ink="text" size="19px" />
                         </span>
                     </span>
                     {count > 1 && (

@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '../ui/EventSymbol';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as maplibregl from 'maplibre-gl';
@@ -261,8 +262,8 @@ function deriveGroupBrick(
     // ett kvitto: ingen sortKey-, staplings- eller reveal-lyftning.
     const drawTier = drawStar ? undefined : groupStarTier(group, e => !isEventPast(e, nowMs));
     const tierTag = drawTier ? ':sil' : '';
-    // brickaBaseId bär ikonstilen i id:t under dev-provet (#367); i
-    // produktion är det exakt `bricka:<färg>:<emoji>` som förut.
+    // brickaBaseId bär ikonstilen i id:t (#367): `bricka@linje:<färg>:<emoji>`
+    // med de egna ikonerna, `bricka:<färg>:<emoji>` i emoji-stilen.
     const baseIcon = brickaBaseId(emoji, color);
     // count i bild-id:t: "+N"-siffran bakas IN i bilden (se v2MapBricka),
     // så två grupper med samma emoji men olika antal får OLIKA bilder —
@@ -600,9 +601,9 @@ interface V2MapProps {
      *  dem får tjockare ram och går före övriga i reveal-urvalet. Inget
      *  göms. Tom/utelämnad = dagens utseende. Håll referensen stabil. */
     favoriteCategories?: ReadonlySet<string>;
-    /** EGNA IKONER, PROV I DEV-LÄGET (#367): stilen testknappen valt.
-     *  Kartan för den vidare till brickmodulen och bakar om brickorna när
-     *  den ändras. Utelämnad = 'emoji', som i produktion. */
+    /** EGNA IKONER (#367, standard sedan #371): brickans symbolstil. Kartan
+     *  för den vidare till brickmodulen och bakar om brickorna när den
+     *  ändras (testknappen i dev). Utelämnad = 'linje', de vita ikonerna. */
     symbolStyle?: BrickaSymbolStyle;
     cardExpanded?: boolean;
     /** Rapporterar kartans mitt + zoomnivå + synliga bounds efter varje rörelse
@@ -773,7 +774,7 @@ export default function V2Map({
     savedEventIds = new Set(),
     discardedEventIds = new Set(),
     favoriteCategories,
-    symbolStyle = 'emoji',
+    symbolStyle = 'linje',
     cardExpanded = false,
     onCenterChange,
     onMapDrag,
@@ -812,9 +813,9 @@ export default function V2Map({
     cloudThickness = 1,
     cloudCoverDay = null,
 }: V2MapProps) {
-    // Dev-provet med egna ikoner (#367): brickmodulen ritar i den stil
-    // proppen säger. Sätts här, före memona som bakar brickorna, så de läser
-    // rätt värde; i produktion är det alltid 'emoji' (en ren tilldelning).
+    // Egna ikoner (#367, #371): brickmodulen ritar i den stil proppen säger.
+    // Sätts här, före memona som bakar brickorna, så de läser rätt värde; i
+    // produktion är det alltid 'linje' (en ren tilldelning).
     setBrickaSymbolStyle(symbolStyle);
     const mapContainerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
@@ -4881,7 +4882,7 @@ export default function V2Map({
                     <div className="flex max-w-[236px] flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-2xl bg-slate-900/85 backdrop-blur-md px-3 py-1.5 shadow-2xl border border-white/15 animate-in fade-in duration-150">
                         {hoverPeek.items.slice(0, HOVER_PEEK_MAX_EMOJI).map(({ emoji, count }) => (
                             <span key={emoji} className="flex shrink-0 items-center gap-0.5 whitespace-nowrap leading-none">
-                                <span className="text-base">{emoji}</span>
+                                <span className="text-base text-white"><EventSymbol emoji={emoji} ink="text" /></span>
                                 {count > 1 && (
                                     <span className="text-[10px] font-black tabular-nums text-white/70">×{count}</span>
                                 )}

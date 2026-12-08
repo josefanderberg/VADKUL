@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import Link from 'next/link';
 import { writeEventSeed } from '@/utils/eventSeed';
 import dynamic from 'next/dynamic';
@@ -408,7 +409,7 @@ function EventRow({ e, dimmed, isSaved, likeCount = 0, onToggleSave, nowTs, expa
                             onFailed={() => setImgFailed(true)}
                         />
                         <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 px-4 pb-2 pt-8 bg-gradient-to-t from-black/75 via-black/35 to-transparent">
-                            <span className="text-lg leading-none shrink-0 drop-shadow" aria-hidden>{e.emoji}</span>
+                            <span className="text-lg leading-none shrink-0 drop-shadow text-white" aria-hidden><EventSymbol emoji={e.emoji} category={e.category} ink="text" /></span>
                             <h4 className="flex-1 min-w-0 font-black text-sm text-white truncate [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">{e.title}</h4>
                             {dups.length > 0 && (
                                 <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-white/25 backdrop-blur-sm text-[10px] font-black text-white tabular-nums" title={`${dups.length + 1} tillfällen`}>
@@ -460,7 +461,7 @@ function EventRow({ e, dimmed, isSaved, likeCount = 0, onToggleSave, nowTs, expa
         <li ref={liRef} data-row-id={e.id} className={`[contain-intrinsic-size:auto_4.5rem] ${liBase}`}>
             <div className="flex items-stretch">
                 <Link href={e.href} className="flex-1 min-w-0 flex items-start gap-3 pl-4 py-3" onClick={ev => pick(ev, e)} aria-expanded={expanded}>
-                    <span className="shrink-0 w-9 h-9 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-lg leading-none mt-0.5" aria-hidden>{e.emoji}</span>
+                    <span className="shrink-0 w-9 h-9 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-lg leading-none mt-0.5" aria-hidden><EventSymbol emoji={e.emoji} category={e.category} /></span>
                     <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
                             <span className="text-sm font-bold text-slate-900 dark:text-zinc-100 leading-snug truncate">{e.title}</span>

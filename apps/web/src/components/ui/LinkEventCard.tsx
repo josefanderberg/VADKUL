@@ -1,3 +1,4 @@
+import EventSymbol from '@/components/ui/EventSymbol';
 import { usableImageUrl } from '@/lib/deepLinkEventIndex';
 import { Trash2, Clock, MapPin, Ticket, Heart, Navigation, Sparkles, Users, Check, Rocket, ArrowRight, Star, MessageCircle, List, Pencil, X, Image as ImageIcon } from 'lucide-react';
 import { createPortal } from 'react-dom';
@@ -653,7 +654,7 @@ export default function LinkEventCard({ linkEvent, isAdmin = false, distance, on
                     Fast 2-radshöjd: enradstitlar centreras vertikalt. */}
                 <div className="min-w-0 h-[2.8rem] md:h-[3.2rem] flex items-center overflow-hidden mb-3">
                     <h3 className="font-black text-black dark:text-white leading-tight text-lg md:text-xl group-hover:text-primary transition-colors line-clamp-2 w-full">
-                        <span aria-hidden className="mr-2 text-[1.5em] leading-none align-middle">{titleEmoji}</span>
+                        <span aria-hidden className="mr-2 text-[1.5em] leading-none align-middle"><EventSymbol emoji={titleEmoji} category={catKey} size="1em" /></span>
                         {/* Silverstjärnan (#365) direkt efter emojin -
                             samma kvitto som på kartbrickan. I textflödet, så
                             titelradens fasta höjd och radklippning står kvar. */}

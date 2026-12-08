@@ -1,5 +1,6 @@
 'use client';
 
+import { brickaIconSvgHtml, symbolIconFor } from '@/utils/brickaIcons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
     THEMEPARK_LAND_COLOR_NEAR,
@@ -91,8 +92,13 @@ function buildBrickaEl(e: HeroLiveEvent, count: number, delayMs: number): HTMLDi
               `background:#fff;color:#0f172a;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;` +
               `box-shadow:0 1px 3px rgb(0 0 0/.35)">${count}</span>`
             : '');
-    // Emojin sätts som text (inte HTML) — titlarna rör aldrig innerHTML.
-    (root.querySelector('.hero-bricka > span') as HTMLElement).textContent = e.emoji || '📍';
+    // Symbolen: egen ikon i vitt som kartans brickor (#371), annars emojin som
+    // TEXT (inte HTML) - fältet kommer från användare och AI-audit, och
+    // titlarna rör aldrig innerHTML. SVG-strängen bär bara egna data.
+    const symbolEl = root.querySelector('.hero-bricka > span') as HTMLElement;
+    const { icon } = symbolIconFor(e.emoji, e.category);
+    if (icon) symbolEl.innerHTML = brickaIconSvgHtml(icon, 19, '#ffffff');
+    else symbolEl.textContent = e.emoji || '📍';
     return root;
 }
 

@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -255,7 +256,7 @@ export default function CategoryChips({ citySlug, cityName, cityTitle, allCount,
                             data-on={isOn}
                             className={`${BASE} ${isOn ? ON : IDLE}`}
                         >
-                            <span aria-hidden>{cat.emoji}</span>
+                            <span aria-hidden><EventSymbol emoji={cat.emoji} ink="text" /></span>
                             {cat.label}
                             <span className={`font-black ${isOn ? 'text-white/70' : 'text-slate-400 dark:text-zinc-500'}`}>{cat.count}</span>
                         </Link>

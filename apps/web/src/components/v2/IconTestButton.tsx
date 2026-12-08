@@ -4,7 +4,8 @@
  * TESTKNAPP för egna ikoner på brickorna (#367, Josef 8/12: "kan vi skapa
  * tydligare ikoner själva för eventen. så att vi inte behöver använda emoji"
  * och "att vi kan testa byta mot andra ikoner på eventen"). Bara i
- * `npm run dev` - renderar ingenting i produktion, där stilen alltid är
+ * `npm run dev` - renderar ingenting i produktion, där stilen sedan #371 alltid är
+ * 'linje' (de vita ikonerna); före #371 var den
  * emoji. Samma mönster som väderknappen i #308. Varje tryck stegar till nästa
  * stil: Emoji -> Egna ikoner (vita) -> Egna ikoner (vit platta) -> Emoji.
  *

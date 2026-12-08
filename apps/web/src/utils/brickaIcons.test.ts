@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    brickaIconFor, brickaIconSvgHtml, BRICKA_ICON_PATHS, CATEGORY_ICON, EMOJI_ICON, normEmoji,
+    brickaIconFor, brickaIconSvgHtml, BRICKA_ICON_PATHS, CATEGORY_ICON, EMOJI_ICON, normEmoji, symbolIconFor,
 } from './brickaIcons';
 import { BRICKA_SYMBOL_STYLES } from './brickaSymbolStyle';
 import { EVENT_CATEGORIES } from './categories';
@@ -66,5 +66,27 @@ describe('testknappens varv', () => {
     it('börjar på emoji, som i produktion', () => {
         expect(BRICKA_SYMBOL_STYLES[0].style).toBe('emoji');
         expect(new Set(BRICKA_SYMBOL_STYLES.map(s => s.style)).size).toBe(BRICKA_SYMBOL_STYLES.length);
+    });
+});
+
+describe('symbolIconFor (listor, kort och kategorirader, #371)', () => {
+    it('emojins egen ikon går före kategorins, färgen är kategorins', () => {
+        expect(symbolIconFor('🏒', 'sport')).toEqual({ icon: 'hockey', hex: EVENT_CATEGORIES.sport.markerHex });
+        expect(symbolIconFor('🍽️', 'music')).toEqual({ icon: 'utensils', hex: EVENT_CATEGORIES.music.markerHex });
+    });
+    it('okänd eller saknad emoji får kategorins ikon', () => {
+        expect(symbolIconFor('🦄', 'music').icon).toBe('music');
+        expect(symbolIconFor(undefined, 'sport').icon).toBe('trophy');
+        expect(symbolIconFor(null, 'family').icon).toBe('blocks');
+    });
+    it('utan känd kategori: emojins ikon utan färg, annars ingen ikon', () => {
+        expect(symbolIconFor('⛪', 'svenskakyrkan')).toEqual({ icon: 'church', hex: null });
+        expect(symbolIconFor('🦄')).toEqual({ icon: null, hex: null });
+        expect(symbolIconFor('📍', null)).toEqual({ icon: null, hex: null });
+    });
+    it('varje kategoris egen emoji har en ikon - kategoriraderna visar aldrig emoji', () => {
+        for (const cat of Object.values(EVENT_CATEGORIES)) {
+            expect(symbolIconFor(cat.emoji).icon, cat.id).toBeTruthy();
+        }
     });
 });

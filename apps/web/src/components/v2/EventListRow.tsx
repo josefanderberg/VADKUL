@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import type { ReactNode } from 'react';
 import { isVadkulHostedEvent, LinkEvent } from '@/types';
 import { EVENT_CATEGORIES, EventCategoryType } from '@/utils/categories';
@@ -49,7 +50,7 @@ export default function EventListRow({ evt, onPick, right, dimmed = false, highl
                     }`}
                     aria-hidden
                 >
-                    {eventEmoji(evt)}
+                    <EventSymbol emoji={eventEmoji(evt)} category={evt.category} />
                     {/* Boost-stjärnan på emoji-cirkeln (4/11) - samma som listan under kortet. */}
                     {isFeaturedNow(evt.featuredUntil)
                         ? <BoostStar small className="absolute -top-1 -left-1.5" />

@@ -1,3 +1,4 @@
+import EventSymbol from '@/components/ui/EventSymbol';
 import Link from 'next/link';
 import { dayKey, hourOf, type City, type CityEvent } from './cityData';
 import { EVENT_CATEGORIES, type EventCategoryType } from '@/utils/categories';
@@ -271,8 +272,8 @@ export default function CityMapHero({ city, events, recommended, organizerSlug }
                             className="hero-bricka block w-[32px] h-[32px] rounded-full rounded-br-none border-[1.5px] border-white/30 shadow-md"
                             style={{ background: b.bg, transform: 'translate(-50%, -92%) rotate(45deg)', animationDelay: `${120 + i * 70}ms` }}
                         >
-                            <span className="flex items-center justify-center w-full h-full -rotate-45 text-[19px] leading-none">
-                                {b.emoji}
+                            <span className="flex items-center justify-center w-full h-full -rotate-45 text-[19px] leading-none text-white">
+                                <EventSymbol emoji={b.emoji} ink="text" size="19px" />
                             </span>
                         </span>
                     </span>

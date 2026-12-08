@@ -1,3 +1,4 @@
+import EventSymbol from '@/components/ui/EventSymbol';
 import { safeJsonLd } from '@/utils/jsonLd';
 import Link from 'next/link';
 import type { Metadata } from 'next';
@@ -180,7 +181,7 @@ export default async function CityCategoryPage({ params }: { params: Promise<{ s
             />
             <div className="max-w-2xl mx-auto px-5 pt-6 pb-10">
                 <h1 className="text-3xl font-black text-[#006AA7] dark:text-sky-400 tracking-tight">
-                    <span aria-hidden>{cat.emoji}</span> {cat.h1(city.name)}
+                    <span aria-hidden><EventSymbol emoji={cat.emoji} ink="text" /></span> {cat.h1(city.name)}
                 </h1>
                 {/* Samma delade dagfilter som stadssidan: kart-heron och
                     daglistan är ETT filter (dayFilter.tsx). */}
@@ -249,7 +250,7 @@ export default async function CityCategoryPage({ params }: { params: Promise<{ s
                                     href={`/evenemang/${city.slug}/${c.slug}`}
                                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs font-bold text-slate-700 dark:text-zinc-300 hover:border-[#006AA7]/40 dark:hover:border-sky-400/40 hover:text-[#006AA7] dark:hover:text-sky-400 transition-colors"
                                 >
-                                    <span aria-hidden>{c.emoji}</span>
+                                    <span aria-hidden><EventSymbol emoji={c.emoji} ink="text" /></span>
                                     {categoryLabel(c.dataKey)}
                                     <span className="text-slate-400 dark:text-zinc-500 font-black">{count}</span>
                                 </Link>

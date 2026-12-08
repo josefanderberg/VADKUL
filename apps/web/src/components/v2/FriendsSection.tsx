@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronRight, UserPlus, UserX, Users, X } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -420,7 +421,7 @@ export default function FriendsSection({ panelOpen, allEvents, onPickEvent }: Fr
                                                             const inData = (allEvents ?? []).some(e => e.id === evt.id);
                                                             const inner = (
                                                                 <>
-                                                                    <span className="shrink-0 text-sm leading-none" aria-hidden>{evt.emoji || '📍'}</span>
+                                                                    <span className="shrink-0 text-sm leading-none" aria-hidden><EventSymbol emoji={evt.emoji || '📍'} category={evt.category} /></span>
                                                                     <span className="flex-1 min-w-0">
                                                                         <span className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 truncate">{evt.title}</span>
                                                                         <span className="block text-[10px] font-semibold text-slate-400 first-letter:uppercase">
