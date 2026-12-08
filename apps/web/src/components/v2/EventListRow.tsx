@@ -7,6 +7,7 @@ import { formatEventDate } from '@/utils/dateUtils';
 import { highlightSegments } from '@/utils/eventSearch';
 import { isFeaturedNow } from '@/utils/featured';
 import BoostStar from '../ui/BoostStar';
+import TierStar from '../ui/TierStar';
 import { Clock, MapPin } from 'lucide-react';
 
 /** Samma emoji-logik som kartnålarna: AI:ns per-event-emoji, annars kategorins. */
@@ -50,7 +51,10 @@ export default function EventListRow({ evt, onPick, right, dimmed = false, highl
                 >
                     {eventEmoji(evt)}
                     {/* Boost-stjärnan på emoji-cirkeln (4/11) - samma som listan under kortet. */}
-                    {isFeaturedNow(evt.featuredUntil) && <BoostStar small className="absolute -top-1 -left-1.5" />}
+                    {isFeaturedNow(evt.featuredUntil)
+                        ? <BoostStar small className="absolute -top-1 -left-1.5" />
+                        // Silver-/bronsstjärnan (#365) på samma plats - guldet går före.
+                        : evt.starTier && <TierStar tier={evt.starTier} small className="absolute -top-1 -left-1.5" />}
                 </span>
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">

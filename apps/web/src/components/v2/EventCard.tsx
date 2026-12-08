@@ -24,6 +24,7 @@ import { eventDays, isPopularListed, LIST_HORIZON_DAYS, takeRows } from '@/utils
 import { featuredFirst, isFeaturedAt } from '@/utils/featured';
 import { favoritesFirst, isFavoriteEvent, pickFavoriteFirst } from '@/utils/favoriteCategories';
 import BoostStar from '../ui/BoostStar';
+import TierStar from '../ui/TierStar';
 import { listSegmentKey, splitDaysIntoRings } from '@/utils/listZoomRings';
 import { linkEventService } from '@/services/linkEventService';
 import { sheetStops, nextStopAbove, nextStopBelow, snapRelease, releaseVelocity } from '@/utils/sheetSnap';
@@ -654,6 +655,8 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     // Boost-stjärnan uppe till vänster på raden (4/11) - på bilden, eller på
     // emoji-cirkeln i den kompakta layouten. Samma regel som kortet/kartan.
     const boosted = isFeaturedAt(evt.featuredUntil, now);
+    // Silver-/bronsstjärnan (#365) på samma plats - guldet går före.
+    const tier = boosted ? undefined : evt.starTier;
 
     // EN inforad (avstånd, plats, klocka, pris, kommer) — delas av båda
     // layouterna; platsnamnet är det enda som trunkeras när det blir trångt.
@@ -771,6 +774,7 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                 </button>
                 {heartBtn(true)}
                 {boosted && <BoostStar className="absolute top-2 left-2.5 z-[5]" />}
+                {tier && <TierStar tier={tier} className="absolute top-2 left-2.5 z-[5]" />}
                 {dups && dups.length > 0 && (
                     <NearbyDupList dups={dups} repTitle={evt.title} onSelect={onSelect} className="px-4 md:px-6 pb-2.5 -mt-0.5" />
                 )}
@@ -847,6 +851,7 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                     />
                 ) : eventEmoji(evt)}
                 {boosted && <BoostStar small className="absolute top-1 left-1" />}
+                {tier && <TierStar tier={tier} small className="absolute top-1 left-1" />}
             </span>
         </li>
     );

@@ -12,6 +12,7 @@ import { timelineWindowRange, type TimelineWindowRange } from '../utils/timeline
 import { tilesForBounds, boundsCoveredBy, composeAreaRows, descBucketFor, type Bounds } from '../utils/eventTiles';
 import { apiEventToLinkEvent } from '../utils/eventSeed';
 import { isApiBot, isBotRefusal } from '../utils/apiBot';
+import { starTierFromCode } from '../utils/starTier';
 
 // ── Botar får ingen eventdata ──────────────────────────────────────────────
 // API:t svarar botar 403 (utils/apiBot), men klienten föll förut vidare till
@@ -559,6 +560,8 @@ function mapDestinationsToLinkEvents(events: any[]): LinkEvent[] {
             isLocationVerified: evt.isLocationVerified || false,
             emoji: evt.emoji || undefined,
             pop: evt.pop || undefined,
+            // Silver-/bronsstjärnan (#365) - aggregatets bokstav `st`.
+            starTier: starTierFromCode(evt.st),
             firstSeen: typeof evt.fs === 'string' ? evt.fs : undefined,
             hasSpecificTime: hasSpecificTimeOf(evt, time),
             endDate,

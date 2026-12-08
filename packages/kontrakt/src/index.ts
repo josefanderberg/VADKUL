@@ -31,7 +31,8 @@
  *    platstexten, 1/12 2026, skyltbilder.ts = bilderna i matställenas
  *    skyltkort och kaklens OSM-nyckel, 1/12 2026, skyltUndantag.ts =
  *    anmälan av en skylt som är fel och undantagen kartan läser: dölj, byt
- *    namn, utan bilder eller länk, 3/12 2026)
+ *    namn, utan bilder eller länk, 3/12 2026, starTier.ts = silver- och
+ *    bronsstjärnan: klick på Anmäl ger silver, visningar ger brons, 8/12 2026)
  *
  * REGLER: paketet får aldrig bero på firebase, react eller node-API:er —
  * det ska gå att importera oförändrat i Next, Cloud Functions och React
@@ -64,3 +65,4 @@ export * from './coverThumb';
 export * from './skyltbilder';
 export * from './skyltUndantag';
 export * from './placeCheck';
+export * from './starTier';

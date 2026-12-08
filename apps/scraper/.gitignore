@@ -15,6 +15,8 @@ scraper_run_history.json
 keyword_test_results.json
 arrangorer-statistik.json
 arrangorer-statistik.json.tmp
+star-tiers-cache.json
+star-tiers-cache.json.tmp
 
 # IG-schemakön (inläggstexter i utkastform, maskin-lokal — se utils/igQueue.ts)
 ig-queue.json

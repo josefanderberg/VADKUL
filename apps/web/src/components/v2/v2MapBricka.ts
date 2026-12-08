@@ -19,6 +19,7 @@
 
 import { isVadkulHostedEvent, LinkEvent } from '../../types';
 import { EVENT_CATEGORIES, EventCategoryType, emojiForCategory } from '../../utils/categories';
+import { starPoints, STAR_TIER_COLORS, type StarTier } from '../../utils/starTier';
 
 export const ONE_HOUR_MS = 60 * 60 * 1000;
 
@@ -327,15 +328,25 @@ const BADGE_SIDE_PAD = 6;
 // (se COUNT_BADGE-kommentaren ovan för varför den inte är ett eget lager).
 // gold = GULD-kropp UTAN ⭐ (Ticketmaster, ägarbeslut 1/9: "som boost-eventen")
 // — ⭐-badgen förblir boostens/stjärngåvans kvitto och följer bara starred.
+// tier = SILVER-/BRONSSTJÄRNAN (#365, Josef 8/12: silver = någon har klickat
+// på Anmäl, brons = eventet har visningar): en liten ritad stjärna vid
+// VÄNSTRA axeln - den högra är "+N"-pillens. Rör varken kropp eller ram, och
+// ritas inte på guld-⭐-brickor eller önskningar (anroparen skickar den inte
+// då; bakningen vaktar ändå). Argumentet står SIST, efter dpr, så äldre
+// positionella anrop (vadkul-apps baka-brickor.mjs) inte flyttas.
 /** Ramens tjocklek (logiska px) för brickor i en favoritkategori (#271). */
 export const BRICKA_FAV_BORDER_PX = 4;
+
+/** Silver-/bronsstjärnans yttre radie som andel av brickans sida (#365) -
+ *  ungefär ⭐-emojins storlek vid andra axeln. */
+export const BRICKA_TIER_STAR_R = 0.19;
 
 /** Upplösningen brickorna bakas i (px per logisk px). Webben bakar alltid
  *  så här; vadkul-apps scripts/baka-brickor.mjs bakar den valda brickan i
  *  det dubbla (#340) via `dpr`-argumentet. */
 export const BRICKA_DPR = 2.5;
 
-export function makeBrickaImageData(emoji: string, bodyColor?: string, selected = false, saved = false, wish = false, starred = false, count = 0, gold = false, pop = false, fav = false, dpr = BRICKA_DPR): { data: ImageData; pixelRatio: number } | null {
+export function makeBrickaImageData(emoji: string, bodyColor?: string, selected = false, saved = false, wish = false, starred = false, count = 0, gold = false, pop = false, fav = false, dpr = BRICKA_DPR, tier?: StarTier): { data: ImageData; pixelRatio: number } | null {
     if (typeof document === 'undefined') return null;
     const DPR = dpr;
     const S = BRICKA_IMG_S;      // brickans kropp (logiska px), nära DOM:ens 44
@@ -466,6 +477,34 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
     if (starred) {
         ctx.font = `${Math.round(S * 0.34)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif`;
         ctx.fillText('⭐', cx + S * 0.42, cy - S * 0.42);
+    }
+
+    // Silver-/bronsstjärnan (#365) vid VÄNSTRA axeln, spegelvänt mot ⭐/✨.
+    // Ritad form (utils/starTier) med metallskiftning och mörk kontur:
+    // konturen stryks först så fyllningen täcker dess inre halva.
+    if (tier && !starred && !wish) {
+        const c = STAR_TIER_COLORS[tier];
+        const R = S * BRICKA_TIER_STAR_R;
+        ctx.save();
+        ctx.translate(cx - S * 0.42, cy - S * 0.42);
+        ctx.beginPath();
+        starPoints(R).forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+        ctx.closePath();
+        ctx.lineJoin = 'round';
+        ctx.shadowColor = 'rgba(0,0,0,0.35)';
+        ctx.shadowBlur = 2;
+        ctx.shadowOffsetY = 1;
+        ctx.lineWidth = S * 0.07;
+        ctx.strokeStyle = c.edge;
+        ctx.stroke();
+        ctx.shadowColor = 'transparent';
+        const metal = ctx.createLinearGradient(-R, -R, R, R);
+        metal.addColorStop(0, c.light);
+        metal.addColorStop(0.5, c.mid);
+        metal.addColorStop(1, c.dark);
+        ctx.fillStyle = metal;
+        ctx.fill();
+        ctx.restore();
     }
 
     // "+N"-pillen — vit med mörk siffra i övre högra hörnet. Ritas SIST så den

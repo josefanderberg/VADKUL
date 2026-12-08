@@ -11,6 +11,7 @@ import { isValidLatLng, WEEK_VIEW_MIN_ZOOM, zoomForSpan, sameCityView, LABEL_TIT
 import { parsePlatsParam, readStartCity } from '../../utils/startCity';
 import { isTicketmasterEvent } from '../../utils/ticketmasterEvent';
 import { compareRevealRank, isFavoriteEvent } from '../../utils/favoriteCategories';
+import { groupStarTier, starSvgHtml, STAR_TIER_TEXT, type StarTier } from '../../utils/starTier';
 import { nextFront, overlapClusters, type OverlapPoint } from '../../utils/overlapCycle';
 import { zoomOutStepsToReveal } from '../../utils/viewportTour';
 import { isEventFeatured } from '../../services/linkEventService';
@@ -146,7 +147,7 @@ type PlainFeature = {
 type CycleRotation = {
     icon: string;
     count: number;
-    frames: { emoji: string; color?: string; saved?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; eventId: string }[];
+    frames: { emoji: string; color?: string; saved?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; eventId: string }[];
 };
 
 // Det event vars frame en cyklande multibricka visar JUST NU. frameIdx (pumpens
@@ -160,7 +161,7 @@ function shownCycleEvent(rot: CycleRotation | undefined, frameIdx: Map<string, n
 }
 
 // Info-posten en brick-bild bakas ur (argumenten till makeBrickaImageData).
-type BrickIconInfo = { emoji: string; color?: string; selected?: boolean; saved?: boolean; starred?: boolean; wish?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; count?: number };
+type BrickIconInfo = { emoji: string; color?: string; selected?: boolean; saved?: boolean; starred?: boolean; wish?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; count?: number };
 
 // ── EN grupps brick-utseende ──────────────────────────────────────────────────
 // Härleder representant, flaggor (sav/star/guld/pop), bild-id:n och ev. cykel-
@@ -250,14 +251,23 @@ function deriveGroupBrick(
     // urvalet läser den därifrån.
     const drawFav = !!favoriteCategories && favoriteCategories.size > 0
         && group.some(e => isFavoriteEvent(e, favoriteCategories) && !isEventPast(e, nowMs));
+    // SILVER-/BRONSSTJÄRNAN (#365, ägarbeslut 8/12, Josef: "göra så event kan
+    // få silver stjärnor. om någon klickat på anmäl" och brons när de har
+    // visningar): gruppens högsta nivå bland de event som inte har varit,
+    // som en liten ritad stjärna vid brickans vänstra axel. Följer GRUPPEN
+    // (som pop/fav) så den inte blinkar när emoji-cykeln byter frame.
+    // Guldstjärnan (boost/stjärngåva) går före - då ritas ingen nivå. Bara
+    // ett kvitto: ingen sortKey-, staplings- eller reveal-lyftning.
+    const drawTier = drawStar ? undefined : groupStarTier(group, e => !isEventPast(e, nowMs));
+    const tierTag = drawTier === 'silver' ? ':sil' : drawTier === 'bronze' ? ':brz' : '';
     const baseIcon = color ? `bricka:${color}:${emoji}` : `bricka:${emoji}`;
     // count i bild-id:t: "+N"-siffran bakas IN i bilden (se v2MapBricka),
     // så två grupper med samma emoji men olika antal får OLIKA bilder —
     // och ett ändrat antal ger ett nytt id (gamla bilden återanvänds
     // aldrig med fel siffra).
     const badgeCount = group.length > 1 ? group.length : 0;
-    const iconId = `${baseIcon}${drawSel ? ':sel' : ''}${drawSav ? ':sav' : ''}${drawStar ? ':star' : drawGold ? ':tm' : ''}${drawPop ? ':pop' : ''}${drawFav ? ':fav' : ''}${badgeCount ? `:c${badgeCount}` : ''}`;
-    if (!icons.has(iconId)) icons.set(iconId, { emoji, color, selected: drawSel, saved: drawSav, starred: drawStar, gold: drawGold, pop: drawPop, fav: drawFav, count: badgeCount });
+    const iconId = `${baseIcon}${drawSel ? ':sel' : ''}${drawSav ? ':sav' : ''}${drawStar ? ':star' : drawGold ? ':tm' : ''}${drawPop ? ':pop' : ''}${drawFav ? ':fav' : ''}${tierTag}${badgeCount ? `:c${badgeCount}` : ''}`;
+    if (!icons.has(iconId)) icons.set(iconId, { emoji, color, selected: drawSel, saved: drawSav, starred: drawStar, gold: drawGold, pop: drawPop, fav: drawFav, tier: drawTier, count: badgeCount });
     // Bygg gruppens rotation (ej för den valda — den sköts av DOM-synken).
     // Blir den ≥2 frames pekar brickan på gruppens EGEN cykel-bild i
     // stället för rep-ikonen.
@@ -294,8 +304,10 @@ function deriveGroupBrick(
             // mellan guld och kategori-färg när pumpen byter pixlar.
             // drawPop följer gruppen (som guldet): kanten ska inte
             // blinka av/på när cykeln byter frame.
-            frames.push({ emoji: em, color: col, saved: drawSav, gold: drawGold, pop: drawPop, fav: drawFav, eventId: ev.id });
-            frameIds.push(`${col ? `bricka:${col}:${em}` : `bricka:${em}`}${drawSav ? ':sav' : ''}${drawGold ? ':tm' : ''}${drawPop ? ':pop' : ''}${drawFav ? ':fav' : ''}`);
+            // drawTier följer också gruppen: silver-/bronsstjärnan står
+            // kvar genom hela bildspelet.
+            frames.push({ emoji: em, color: col, saved: drawSav, gold: drawGold, pop: drawPop, fav: drawFav, tier: drawTier, eventId: ev.id });
+            frameIds.push(`${col ? `bricka:${col}:${em}` : `bricka:${em}`}${drawSav ? ':sav' : ''}${drawGold ? ':tm' : ''}${drawPop ? ':pop' : ''}${drawFav ? ':fav' : ''}${tierTag}`);
         }
         if (frames.length > 1) {
             // Gruppnyckeln i bild-id:t → aldrig delat mellan grupper.
@@ -307,7 +319,7 @@ function deriveGroupBrick(
             const cycleId = `cycle:${key}:c${badgeCount}:${frameIds.join('|')}`;
             // Registrera cykel-bilden med frame 0 som utgångsutseende så
             // syncPlainLayer bakar + addImage:ar den som alla andra.
-            if (!icons.has(cycleId)) icons.set(cycleId, { emoji: frames[0].emoji, color: frames[0].color, saved: frames[0].saved, gold: frames[0].gold, pop: frames[0].pop, fav: frames[0].fav, count: badgeCount });
+            if (!icons.has(cycleId)) icons.set(cycleId, { emoji: frames[0].emoji, color: frames[0].color, saved: frames[0].saved, gold: frames[0].gold, pop: frames[0].pop, fav: frames[0].fav, tier: frames[0].tier, count: badgeCount });
             if (rotations) rotations.set(key, { icon: cycleId, count: badgeCount, frames });
             finalIcon = cycleId;
         }
@@ -1588,7 +1600,7 @@ export default function V2Map({
         if (!info) return;
         let baked = bakedIconsRef.current.get(id);
         if (!baked) {
-            const b = makeBrickaImageData(info.emoji, info.color, info.selected, info.saved, info.wish, info.starred, info.count ?? 0, info.gold, info.pop, info.fav);
+            const b = makeBrickaImageData(info.emoji, info.color, info.selected, info.saved, info.wish, info.starred, info.count ?? 0, info.gold, info.pop, info.fav, undefined, info.tier);
             if (b) { bakedIconsRef.current.set(id, b); baked = b; }
         }
         if (baked) map.addImage(id, baked.data, { pixelRatio: baked.pixelRatio });
@@ -3245,10 +3257,10 @@ export default function V2Map({
             // siffra och får ALDRIG delas med en bild utan (eller med annan)
             // badge, annars byter pumpen bort siffran vid nästa tick.
             const bakedFrame = (fr: CycleRotation['frames'][number]) => {
-                const frameId = `${fr.color ? `bricka:${fr.color}:${fr.emoji}` : `bricka:${fr.emoji}`}${fr.saved ? ':sav' : ''}${fr.gold ? ':tm' : ''}${fr.fav ? ':fav' : ''}:c${pick.rot.count}`;
+                const frameId = `${fr.color ? `bricka:${fr.color}:${fr.emoji}` : `bricka:${fr.emoji}`}${fr.saved ? ':sav' : ''}${fr.gold ? ':tm' : ''}${fr.fav ? ':fav' : ''}${fr.tier === 'silver' ? ':sil' : fr.tier === 'bronze' ? ':brz' : ''}:c${pick.rot.count}`;
                 let baked = bakedIconsRef.current.get(frameId);
                 if (!baked) {
-                    const b = makeBrickaImageData(fr.emoji, fr.color, false, fr.saved, false, false, pick.rot.count, fr.gold, fr.pop, fr.fav);
+                    const b = makeBrickaImageData(fr.emoji, fr.color, false, fr.saved, false, false, pick.rot.count, fr.gold, fr.pop, fr.fav, undefined, fr.tier);
                     if (b) { bakedIconsRef.current.set(frameId, b); baked = b; }
                 }
                 return baked;
@@ -4517,13 +4529,18 @@ export default function V2Map({
             // isEventPast som all dämpning).
             const isTicketmasterGold = !isGoldStar && group.some(e => isTicketmasterEvent(e) && !isEventPast(e, Date.now()));
 
+            // Silver-/bronsstjärnan (#365) - samma gruppregel som GL-lagrets
+            // drawTier, annars tappar brickan stjärnan när den väljs och
+            // byts mot DOM-markören. Guldstjärnan går före.
+            const starTier = isGoldStar ? undefined : groupStarTier(group, e => !isEventPast(e, Date.now()));
+
             // Skapa en stateKey för att undvika att bygga om DOM i onödan.
             // För multi-event-grupper använder vi ett stabilt 'multi'-värde så
             // att stateKey inte ändras varje slideshow-tick (annars rivs brickan
             // ner och byggs upp igen + pop-in-animationen återstartas). Själva
             // emoji-bytet sker kirurgiskt längre ner.
             const stateKeyCategory = count > 1 ? 'multi' : (rep.category ?? 'other');
-            const stateKey = `${isSelected}:${isRevealed}:${isSaved}:${isDiscarded}:${count}:${stateKeyCategory}:${startsWithinHour}:${isUserCreated}:${isFeatured}:${isStarredGold}:${isTicketmasterGold}`;
+            const stateKey = `${isSelected}:${isRevealed}:${isSaved}:${isDiscarded}:${count}:${stateKeyCategory}:${startsWithinHour}:${isUserCreated}:${isFeatured}:${isStarredGold}:${isTicketmasterGold}:${starTier ?? ''}`;
 
             let markerData = markersRef.current.get(key);
 
@@ -4702,6 +4719,13 @@ export default function V2Map({
                     ? '<div style="position:absolute;top:-5px;left:-5px;width:18px;height:18px;border-radius:50%;background:linear-gradient(145deg,#fde68a,#f59e0b);box-shadow:0 1px 4px rgba(180,83,9,0.6);display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1;z-index:2;">⭐</div>'
                     : '';
 
+                // Silver-/bronsstjärnan (#365) i samma hörn som boost-badgen
+                // (de förekommer aldrig ihop): bara den ritade stjärnan, som
+                // GL-brickans vid vänstra axeln. Strängen bär inga användardata.
+                const tierBadge = starTier
+                    ? `<div title="${STAR_TIER_TEXT[starTier].title}" style="position:absolute;top:-6px;left:-6px;width:18px;height:18px;z-index:2;">${starSvgHtml(starTier, 18)}</div>`
+                    : '';
+
                 // Fördela uppdykandet så att alla markörer poppar in under totalt 4 sekunder (4000ms), men visa det valda direkt (0ms delay)
                 const N = visibleGroups.length;
                 const animDelay = isSelected ? 0 : (N > 1 ? (index / (N - 1)) * 4000 : 0);
@@ -4737,6 +4761,7 @@ export default function V2Map({
                             ${isSelected ? `<div class="pin-ring" aria-hidden="true" style="--ring-a:${sel.ringA}; --ring-b:${sel.ringB};"></div>` : ''}
                             ${countBadge}
                             ${boostBadge}
+                            ${tierBadge}
                         </div>
                     </div>
                 `;

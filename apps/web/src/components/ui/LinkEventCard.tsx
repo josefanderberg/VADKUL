@@ -20,6 +20,7 @@ import { linkEventService, isEventFeatured, type RsvpAttendee } from '../../serv
 import { fetchBoostCredit, type BoostChoice } from '../../services/boostService';
 import BoostTierPicker from './BoostTierPicker';
 import BoostStar from './BoostStar';
+import TierStar from './TierStar';
 import LinkedText from './LinkedText';
 import { getEventLikes } from '../../services/eventStatsService';
 import { displayedLikeCount } from '../../utils/likeCount';
@@ -441,6 +442,11 @@ export default function LinkEventCard({ linkEvent, isAdmin = false, distance, on
     // Aktiv boost → guldstjärnan uppe till vänster (4/11). Samma regel som
     // kartan (isEventFeatured): passerad boost = ingen stjärna.
     const boosted = isEventFeatured(linkEvent);
+    // Silver-/bronsstjärnan (#365, Josef 8/12): silver = någon har klickat på
+    // Anmäl, brons = eventet har visningar. Nivån är bakad i aggregatet (upp
+    // till ett dygn gammal) och bär ingen siffra - 👁-siffran är fortsatt
+    // borttagen (31/8). Guldpillen "Boostat" går före.
+    const starTier = boosted ? undefined : linkEvent.starTier;
 
     // Eventets emoji (samma logik som kartnålen/EventCard): per-event-emoji, annars
     // kategori-fallback. Visas i början av titeln.
@@ -647,7 +653,12 @@ export default function LinkEventCard({ linkEvent, isAdmin = false, distance, on
                     Fast 2-radshöjd: enradstitlar centreras vertikalt. */}
                 <div className="min-w-0 h-[2.8rem] md:h-[3.2rem] flex items-center overflow-hidden mb-3">
                     <h3 className="font-black text-black dark:text-white leading-tight text-lg md:text-xl group-hover:text-primary transition-colors line-clamp-2 w-full">
-                        <span aria-hidden className="mr-2 text-[1.5em] leading-none align-middle">{titleEmoji}</span>{linkEvent.title}
+                        <span aria-hidden className="mr-2 text-[1.5em] leading-none align-middle">{titleEmoji}</span>
+                        {/* Silver-/bronsstjärnan (#365) direkt efter emojin -
+                            samma kvitto som på kartbrickan. I textflödet, så
+                            titelradens fasta höjd och radklippning står kvar. */}
+                        {starTier && <TierStar tier={starTier} bare className="mr-1.5 align-middle" />}
+                        {linkEvent.title}
                     </h3>
                 </div>
 
@@ -702,6 +713,10 @@ export default function LinkEventCard({ linkEvent, isAdmin = false, distance, on
                     )}
                     {/* (👁-visningsbadgen som stod här är borttagen 31/8 —
                         se kommentaren vid recordEventView-inforutan ovan.) */}
+                    {/* Silver-/bronsstjärnans förklaring i text (#365), sist
+                        i raden: "Har visningar" / "Klick på anmäl". Nivån,
+                        aldrig siffran. */}
+                    {starTier && <TierStar tier={starTier} pill className="shrink-0" />}
                     {/* (Multievent-pagern "3/7" satt här t.o.m. 16/9 men åt upp
                         platsraden på mobil — tid, avstånd och plats fick inte
                         plats. Den bor nu bredvid NÄSTA-knappen ovanför kortet,

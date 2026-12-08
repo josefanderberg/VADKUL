@@ -12,6 +12,7 @@ import { cleanHostName } from '../scrapers/facebook/hostFallback';
 import { uploadPrepackedBlobs } from '../utils/aggregateBlobs';
 import { AggregatedDocIds } from '../utils/aggregatedDocIds';
 import { buildAppFeeds, loadCities, APP_FEED_DAYS } from '../utils/appFeed';
+import { loadStarTiers, type StarTierCode } from '../utils/starTiers';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -44,6 +45,11 @@ interface DestinationLayer {
      *  utan en Firestore-läsning per rad; kartkortet läser live i stället.
      *  Upp till ett dygn gammal - webben justerar egna tryck optimistiskt. */
     likes?: number;
+    /** Silver- eller bronsstjärnan (#365, utils/starTiers): 's' = någon har
+     *  klickat på Anmäl, 'b' = eventet har visningar. BARA nivån, aldrig
+     *  siffran (besökssiffror är interna), och bara på event som har den
+     *  (bytes × 30k event). Speglas av LinkEvent.starTier i kontraktet. */
+    st?: StarTierCode;
 }
 
 /** Värdnamnet (inte en delsträng) avgör — facebook.com och dess subdomäner. */
@@ -142,6 +148,14 @@ export async function runAggregation(opts: { includeUnpublished?: boolean } = {}
         console.warn('   ⚠️  Kunde inte läsa gilla-siffrorna ur eventStats - aggregatet byggs utan dem.', e);
     }
 
+    // Silver- och bronsstjärnan (#365): nivån per aktivt event ur eventStats.
+    // Frågorna är begränsade av antalet aktiva event och svaret sparas på disk
+    // i sex timmar (audit-daemonen kör aggregatet många gånger per dygn) - se
+    // utils/starTiers. Kastar aldrig: utan svar byggs aggregatet utan stjärnor.
+    const starTierByEventId = await loadStarTiers(db, rows.map(r => r.url));
+    let silverCount = 0;
+    let bronzeCount = 0;
+
     const updatedAt = new Date().toISOString();
 
     // 2. Build the progressive layers
@@ -228,6 +242,10 @@ export async function runAggregation(opts: { includeUnpublished?: boolean } = {}
         const fsDay = firstSeenExport(row.createdAt, firstSeenNowMs);
         if (fsDay) firstSeenCount++;
 
+        const starTier = starTierByEventId.get(id);
+        if (starTier === 's') silverCount++;
+        else if (starTier === 'b') bronzeCount++;
+
         destinations.push({
             id,
             title: row.title || '',
@@ -246,7 +264,8 @@ export async function runAggregation(opts: { includeUnpublished?: boolean } = {}
             pop,
             ps,
             fs: fsDay,
-            likes: likesByEventId.get(id)
+            likes: likesByEventId.get(id),
+            st: starTier
         });
 
         // Bara det destinations INTE redan bär. Tomma värden utelämnas — webben
@@ -282,6 +301,7 @@ export async function runAggregation(opts: { includeUnpublished?: boolean } = {}
         console.log(`   ⏭  ${skippedNoUrl} event utan url hoppades över (saknar aggregat-nyckel).`);
     }
     console.log(`   🔥 ${popCount} av ${destinations.length} event klassade som Populära (${destinations.length ? Math.round(popCount / destinations.length * 100) : 0} %)`);
+    console.log(`   ⭐ ${silverCount} event med silverstjärna (klick på Anmäl), ${bronzeCount} med bronsstjärna (visningar)`);
     console.log(`   🆕 ${firstSeenCount} event bär först-sedd-dag (≤14 dagar) — grunden för "Nytt sedan sist"`);
     if (droppedCoords > 0) {
         console.log(`   ⚠️  ${droppedCoords} event hade ogiltiga koordinater (utanför WGS84) — sanerade till 0,0 i kartlagret`);
