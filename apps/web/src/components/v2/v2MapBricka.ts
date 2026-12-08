@@ -356,17 +356,27 @@ export const GL_ICON_SIZE_TOP = 0.98;
 // står kvar på koordinaten. Etikettlagren räknar med samma tal
 // (v2MapLabel: krockrutan under den valda och dess titel bara under spetsen).
 export const SELECTED_MARKER_SCALE = 2;
+// DOM-brickans kropp i px (.pin-bubble) - GL-brickans är BRICKA_IMG_S.
+export const DOM_BRICKA_BODY_PX = 44;
 /**
  * BILDBRICKORNAS EGEN STORLEK (#383, Josef 8/12: "bilderna är för små. kan du
  * göra dem i dess egna storlek?"): brickor som pågår eller börjar inom 2 h och
- * bär eventets bild är så här mycket större än en vanlig bricka - mellan den
- * vanliga och den valda (SELECTED_MARKER_SCALE), så den valda fortfarande
- * sticker ut. Bakas i motsvarande högre upplösning (V2Map bakeSingleIcon), så
- * bilden blir skarp; etikettlagren, krockrutan och klickytan räknar med den.
+ * bär eventets bild är större än en vanlig bricka. Bakas i motsvarande högre
+ * upplösning (V2Map bakeSingleIcon), så bilden blir skarp; etikettlagren,
+ * krockrutan, klickytan, hoverbubblan och sammanslagningens radie räknar med den.
+ *
+ * LIKA STOR SOM DEN VALDA SYMBOLBRICKAN (#404, ägarbeslut 9/12, Josef: "gör så
+ * de är större. även de eventuella cirklar. Man ser vilken man valt för det är
+ * med en vit pratbubbla under ju ... De kan vara lika stora som när den är vald
+ * fast det är en symbol. men när den är vald så är den så stor som när det är
+ * vald och med bild"): kroppen är på skärmen lika stor som den valda
+ * DOM-brickan utan bild (SELECTED_MARKER_SCALE x DOM_BRICKA_BODY_PX) vid full
+ * ikonstorlek (zoom 13 och inåt), ungefär 2,24. Cirklarna vid sidan bakas i
+ * samma skala och växer med. Den valda med bild är fortfarande störst
+ * (PHOTO_GROW i v2MapSelectedInfo) och har den vita infobubblan under. Var 1,6,
+ * mellan vanlig och vald.
  */
-export const PHOTO_BRICKA_SCALE = 1.6;
-// DOM-brickans kropp i px (.pin-bubble) - GL-brickans är BRICKA_IMG_S.
-export const DOM_BRICKA_BODY_PX = 44;
+export const PHOTO_BRICKA_SCALE = (SELECTED_MARKER_SCALE * DOM_BRICKA_BODY_PX) / (BRICKA_IMG_S * GL_ICON_SIZE_TOP);
 
 export const GL_ICON_SIZE_STOPS: ReadonlyArray<readonly [number, number]> = [
     [4, 0.78], [9, 0.9], [13, GL_ICON_SIZE_TOP],

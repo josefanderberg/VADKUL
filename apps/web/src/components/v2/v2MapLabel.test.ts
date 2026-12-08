@@ -294,9 +294,15 @@ describe('den valda brickan är dubbelt så stor (#270)', () => {
 describe('bildbrickan har en egen storlek (#383)', () => {
     const ZOOMS = [9, 11, 13, 14, 16, 18];
 
-    it('är större än en vanlig bricka men mindre än den valda', () => {
-        expect(PHOTO_BRICKA_SCALE).toBeGreaterThan(1);
-        expect(PHOTO_BRICKA_SCALE).toBeLessThan(SELECTED_MARKER_SCALE);
+    it('är lika stor på skärmen som den valda symbolbrickan, men mindre än den valda med bild (#404)', async () => {
+        // Josef 9/12: "De kan vara lika stora som när den är vald fast det är en
+        // symbol. men när den är vald så är den så stor som när det är vald och med bild."
+        const top = GL_ICON_SIZE_STOPS[GL_ICON_SIZE_STOPS.length - 1][1];
+        expect(PHOTO_BRICKA_SCALE).toBeGreaterThan(SELECTED_MARKER_SCALE);
+        expect(PHOTO_BRICKA_SCALE * top).toBeCloseTo(SELECTED_OBSTACLE_ICON_SIZE, 6);
+        expect(SELECTED_OBSTACLE_ICON_SIZE).toBeCloseTo(SELECTED_MARKER_SCALE * DOM_BRICKA_BODY_PX / 40, 6);
+        const { PHOTO_GROW } = await import('./v2MapSelectedInfo');
+        expect(PHOTO_BRICKA_SCALE * top).toBeLessThan(SELECTED_OBSTACLE_ICON_SIZE * PHOTO_GROW);
     });
 
     it('titeln har egna uppskalade lägen och krockar inte med den större kroppen', () => {
