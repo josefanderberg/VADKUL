@@ -4,8 +4,8 @@
  * andra än de närboende).
  *
  * Opt-in-källorna (utils/sources) göms som förut i översikten, i listan man
- * scrollar, i siffrorna och på populärt. Men den som zoomat in till sitt
- * kvarter (OPT_IN_MAP_MIN_ZOOM) ser deras markörer på kartan utan något kryss,
+ * scrollar, i siffrorna och på populärt. Men den som zoomat in till sin
+ * stadsdel (OPT_IN_MAP_MIN_ZOOM) ser deras markörer på kartan utan något kryss,
  * som om källorna vore ikryssade: kategori- och 🔥-filtret gäller dem precis
  * som när de är ikryssade, och de går att öppna. Ingen ny hämtning görs -
  * eventen ligger redan i destinationslagret.
@@ -14,10 +14,13 @@
  * Fler i kategoriraden) får den som förut, på alla zoomnivåer och i listan.
  */
 
-/** Zoomen där källorna tänds på kartan: samma kvartersnivå som det nära
- *  skyltlagret (POI_SIGN_NEAR_MIN_ZOOM i @vadkul/kontrakt). Ticketen lät 15
- *  eller 16 stå öppet; 16 är ett steg till om 15 visar sig för tätt. */
-export const OPT_IN_MAP_MIN_ZOOM = 15;
+/** Zoomen där källorna tänds på kartan. 15 (#240) var för snävt: en mobil
+ *  visar då bara ca 500 m och man hittade nästan aldrig några. Sedan #386
+ *  (ägarbeslut 8/12, Josef: "Ja, zoom 13") tänds de på 13, där mobilen visar
+ *  ca 2 km och de lägger till en handfull brickor kring en stadskärna. Sänk
+ *  inte till stadsnivå (12 och under) utan att fråga: där dränker de
+ *  översikten, som var skälet till opt-in 31/8. */
+export const OPT_IN_MAP_MIN_ZOOM = 13;
 
 /** Källorna som tänds inzoomat. Samma nycklar som SOURCE_DEFS. */
 export const INZOOM_SOURCE_KEYS: readonly string[] = ['svenskakyrkan', 'pro', 'korpen'];

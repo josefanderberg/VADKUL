@@ -2,7 +2,7 @@
 // därför bara när användaren aktivt kryssar i dem (opt-in). När de väl är på
 // integreras de visuellt som vilka event som helst — de ritas med sin vanliga
 // LLM-kategorifärg på kartan (ingen egen käll-/mörk markörfärg längre).
-// Undantag sedan 15/11 (#240, utils/optInZoom): inzoomat till kvartersnivå
+// Undantag sedan 15/11 (#240, utils/optInZoom): inzoomat (zoom 13 sedan #386)
 // ritar kartan källorna även utan kryss; listan och siffrorna gör det inte.
 //
 // Klassningen (classifySource) används enbart av opt-in-filtret; källan

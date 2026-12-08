@@ -9,7 +9,7 @@ import {
 import { classifySource, SOURCE_DEFS } from './sources';
 
 describe('optInSourcesOnMapAt', () => {
-    it('tänds från kvartersnivån och uppåt', () => {
+    it('tänds från gränsen och uppåt', () => {
         expect(optInSourcesOnMapAt(OPT_IN_MAP_MIN_ZOOM)).toBe(true);
         expect(optInSourcesOnMapAt(OPT_IN_MAP_MIN_ZOOM + 2.3)).toBe(true);
     });
@@ -20,8 +20,9 @@ describe('optInSourcesOnMapAt', () => {
         expect(optInSourcesOnMapAt(null)).toBe(false);
     });
 
-    it('gränsen ligger på 15 eller 16 som ticketen sa', () => {
-        expect([15, 16]).toContain(OPT_IN_MAP_MIN_ZOOM);
+    it('gränsen ligger på 13 (#386) och aldrig på stadsnivå', () => {
+        expect(OPT_IN_MAP_MIN_ZOOM).toBe(13);
+        expect(optInSourcesOnMapAt(12)).toBe(false);
     });
 });
 

@@ -2554,7 +2554,7 @@ export default function HomePage() {
         [searchFilteredEvents, matchesFilter],
     );
     // Kartans markörer: utzoomat exakt visibleEvents (samma referens), från
-    // kvartersnivån (OPT_IN_MAP_MIN_ZOOM) även kyrkan, PRO och Korpen. Beror
+    // OPT_IN_MAP_MIN_ZOOM (13 sedan #386) även kyrkan, PRO och Korpen. Beror
     // bara på om gränsen är passerad, inte på varje zoomsteg, så kartan bygger
     // om sina lager en gång när gränsen passeras.
     const optInOnMap = optInSourcesOnMapAt(mapZoom);
