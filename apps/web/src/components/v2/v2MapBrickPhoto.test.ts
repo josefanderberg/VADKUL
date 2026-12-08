@@ -122,6 +122,31 @@ describe('populära öppna på andra dagar än idag (#389)', () => {
     });
 });
 
+describe('de bästa i bild öppna på andra dagar (#393)', () => {
+    const tomorrow = (h: number, m = 0) => new Date(2026, 11, 9, h, m);
+    const pop = { id: 'p', time: tomorrow(19), coverImage: COVER, pop: true };
+    const julbord = { id: 'julbord', time: tomorrow(15, 30), coverImage: COVER.replace(SHA, 'c'.repeat(40)) };
+    const ovrig = { id: 'q', time: tomorrow(20), coverImage: COVER.replace(SHA, 'b'.repeat(40)) };
+
+    it('en vald bricka i mängden är öppen, de populära också, övriga inte', () => {
+        const open = new Set(['julbord']);
+        expect(isOpenBrick(julbord, now, open)).toBe(true);
+        expect(isOpenBrick(pop, now, open)).toBe(true);
+        expect(isOpenBrick(ovrig, now, open)).toBe(false);
+        expect(brickPhotoUrl(julbord, now, open)).toBe(julbord.coverImage.replace('.jpg', '-t96.jpg'));
+    });
+
+    it('tom mängd = bara de populära, som #389', () => {
+        expect(isOpenBrick(pop, now, new Set())).toBe(true);
+        expect(isOpenBrick(julbord, now, new Set())).toBe(false);
+    });
+
+    it('högen tar med de valda som bildcirklar, i högens ordning', () => {
+        const open = new Set(['julbord']);
+        expect(soonPhotoEvents([ovrig, julbord, pop], now, () => true, undefined, open)).toEqual([julbord, pop]);
+    });
+});
+
 describe('photoCarouselFrames (#392, bildhögen bläddrar)', () => {
     it('visar nästa till höger och föregående till vänster', () => {
         expect(photoCarouselFrames(3, 2)).toEqual([

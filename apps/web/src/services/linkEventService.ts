@@ -562,6 +562,8 @@ function mapDestinationsToLinkEvents(events: any[]): LinkEvent[] {
             isLocationVerified: evt.isLocationVerified || false,
             emoji: evt.emoji || undefined,
             pop: evt.pop || undefined,
+            // Rangpoängen (#393): `ps` på populära, `rs` på de bästa övriga med bild.
+            rankScore: typeof evt.ps === 'number' ? evt.ps : typeof evt.rs === 'number' ? evt.rs : undefined,
             // Silverstjärnan (#365) - aggregatets bokstav `st`.
             starTier: starTierFromCode(evt.st),
             firstSeen: typeof evt.fs === 'string' ? evt.fs : undefined,

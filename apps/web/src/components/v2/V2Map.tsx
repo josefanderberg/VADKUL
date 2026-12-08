@@ -44,6 +44,7 @@ import {
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
 import { brickPhoto, brickPhotoReady, brickPhotoTag, brickPhotoUrl, duePhotoCarousel, onBrickPhotoLoaded, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
+import { DAY_PICKS_MAX, pickDayOpenIds, type OpenOnDay } from './v2MapDayPicks';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
 import { attachEventClouds, type EventClouds } from './v2MapClouds';
 import { useCloudCover } from '../../hooks/useCloudCover';
@@ -218,8 +219,9 @@ function deriveGroupBrick(
     rotations: Map<string, CycleRotation> | null,
     favoriteCategories: ReadonlySet<string> | null = null,
     // En annan dag än idag (#389): de 🔥-populära räknas som öppna (bild,
-    // bildcirklar), se isOpenBrick i v2MapBrickPhoto.
-    popularOpen = false,
+    // bildcirklar), se isOpenBrick i v2MapBrickPhoto. Sedan #393 en mängd: de
+    // populära plus de bästa i kartans bild (v2MapDayPicks).
+    popularOpen: OpenOnDay = false,
 ): { rep: LinkEvent; emoji: string; color?: string; drawStar: boolean; badgeCount: number; finalIcon: string; photo: boolean; sats: string[] } | null {
     // Stjärn-gåvan ⭐: ett (ännu inte passerat) stjärnmärkt event blir
     // gruppens REPRESENTANT — dess emoji/färg visas på brickan, även i
@@ -1083,9 +1085,8 @@ export default function V2Map({
     // klump, en omräkning per kvartssekund räcker.
     const [photoTick, setPhotoTick] = useState(0);
     // Läses av etikettspegeln och brickklicket (#389), som inte räknas om med
-    // plainData.
-    const popularOpenRef = useRef(popularOpen);
-    popularOpenRef.current = popularOpen;
+    // plainData. Bär dagens öppna mängd (dayOpen, #393) - sätts där den räknas.
+    const popularOpenRef = useRef<OpenOnDay>(false);
     useEffect(() => {
         let timer: ReturnType<typeof setTimeout> | null = null;
         const off = onBrickPhotoLoaded(() => {
@@ -1422,6 +1423,29 @@ export default function V2Map({
         return out;
     }, [groups, mapBounds, selectedEvent, isSpecialGroup]);
 
+    // DE BÄSTA I BILD PÅ ANDRA DAGAR (#393, ägarbeslut 8/12 kväll): utöver de
+    // 🔥-populära (#389) öppnas de högst rankade eventen inom kartans synliga
+    // yta, upp till DAY_PICKS_MAX (de populära inräknade) - annars fick Växjö
+    // 0-4 bildbrickor per dag och Alvesta inga. Idag (popularOpen false) gäller
+    // bara snart-regeln som förut. Urvalet följer mapBounds (strypt till ~5 ggr
+    // per sekund), men plainData räknas bara om när id:na faktiskt ändras:
+    // nyckeln är en sträng, och mängden byggs om först när den byter.
+    const dayPickKey = useMemo(() => {
+        if (!popularOpen) return null;
+        const box = mapBounds
+            ? { west: mapBounds.getWest(), south: mapBounds.getSouth(), east: mapBounds.getEast(), north: mapBounds.getNorth() }
+            : null;
+        const nowMs = Date.now();
+        const all: LinkEvent[] = [];
+        for (const group of groups.values()) all.push(...group);
+        return pickDayOpenIds(all, box, DAY_PICKS_MAX, ev => discardedEventIds.has(ev.id) || isEventPast(ev as LinkEvent, nowMs)).join('\n');
+    }, [popularOpen, groups, mapBounds, discardedEventIds]);
+    const dayOpen = useMemo<OpenOnDay>(
+        () => (dayPickKey == null ? false : new Set(dayPickKey ? dayPickKey.split('\n') : [])),
+        [dayPickKey],
+    );
+    popularOpenRef.current = dayOpen;
+
     // GL-lagret: alla ICKE-speciella grupper (huvuddelen). Byggs som GeoJSON +
     // den uppsättning brick-bilder (emoji × ev. källfärg) som behöver bakas. Hela
     // världen ligger i källan — MapLibre kullar och avkrockar själv på GPU:n
@@ -1461,7 +1485,7 @@ export default function V2Map({
             // ningen bor i deriveGroupBrick (modulnivå) så förbakningen av
             // intilliggande dagar använder EXAKT samma logik. Kommentarerna om
             // stjärn-representant, guld, cykling m.m. bor där numera.
-            const brick = deriveGroupBrick(group, key, nowMs, isSel, savedEventIds, starredEventIds, discardedEventIds, highlightEmoji, icons, rotations, favoriteCategories, popularOpen);
+            const brick = deriveGroupBrick(group, key, nowMs, isSel, savedEventIds, starredEventIds, discardedEventIds, highlightEmoji, icons, rotations, favoriteCategories, dayOpen);
             if (!brick) continue;
             const { rep, color, drawStar, finalIcon, photo, sats } = brick;
             if (sats.length) satellites.set(key, sats);
@@ -1479,7 +1503,7 @@ export default function V2Map({
             // etiketten ALLTID beskriver den synliga framen.
             // Tidsraden (#270): tiden kvar för samma event, i steg (minuteTick
             // räknar om plainData varje minut, texten byts var femte).
-            const labels = eventLabels(rep.title, rep.category, labelTimeWithInfo(rep, nowMs, popularOpen));
+            const labels = eventLabels(rep.title, rep.category, labelTimeWithInfo(rep, nowMs, dayOpen));
             features.push({
                 type: 'Feature',
                 geometry: { type: 'Point', coordinates: [rep.lng!, rep.lat!] },
@@ -1538,7 +1562,7 @@ export default function V2Map({
         // uppdateras "har varit"-statusen bara när datan råkar byggas om. Oförändrade
         // minuter kortsluts av samePlainFeatures-vakten → ingen onödig setData.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [groups, isSpecialGroup, selectedEvent, savedEventIds, discardedEventIds, starredEventIds, wishes, minuteTick, photoTick, highlightEmoji, favoriteCategories, symbolStyle, popularOpen]);
+    }, [groups, isSpecialGroup, selectedEvent, savedEventIds, discardedEventIds, starredEventIds, wishes, minuteTick, photoTick, highlightEmoji, favoriteCategories, symbolStyle, dayOpen]);
     // Glittrets mål (#318): brickorna i lagret vars grupp har ett av dagens
     // mest öppnade event som inte varit, mest öppnade först. Den valda gruppen
     // glittrar inte (den är den stora DOM-brickan). minuteTick räknar om
@@ -3070,9 +3094,13 @@ export default function V2Map({
             // Populärranken (7/10 kväll): pop-flaggan/guldet bor i den bakade
             // brick-infon (ikon-registret), inte i featuren — slå upp per ikon.
             const info = plainData.icons.get(f.properties.icon);
+            // De bästa i bild på andra dagar (#393) tänds i samma skikt som de
+            // populära: en öppen bildbricka som inte tänds syns bara som prick.
+            const open = popularOpenRef.current;
+            const dayPick = typeof open === 'object' && !!groupsRef.current.get(f.properties.key)?.some(ev => open.has(ev.id));
             return {
                 key: f.properties.key, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1],
-                pop: !!(info?.pop || info?.gold),
+                pop: !!(info?.pop || info?.gold) || dayPick,
                 // Favoritkategori (#271): efter populära/guld, före övriga.
                 fav: !!info?.fav,
             };

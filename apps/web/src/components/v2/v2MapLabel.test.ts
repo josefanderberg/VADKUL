@@ -425,6 +425,22 @@ describe('labelTimeWithInfo för populära på andra dagar (#389)', () => {
     });
 });
 
+describe('labelTimeWithInfo för de bästa i bild på andra dagar (#393)', () => {
+    const now = new Date(2026, 11, 8, 12, 0).getTime();
+    const tomorrow = new Date(2026, 11, 9, 15, 30);
+
+    it('ett valt event får samma rad som de populära', () => {
+        expect(labelTimeWithInfo({ id: 'julbord', time: tomorrow, hostName: "Knock 'em Down" }, now, new Set(['julbord'])))
+            .toEqual({ text: "15:30 · Knock 'em Down", soon: false, chip: '15:30', free: false, rest: "Knock 'em Down" });
+    });
+
+    it('utanför mängden ingen rad, de populära alltid', () => {
+        expect(labelTimeWithInfo({ id: 'annat', time: tomorrow, hostName: 'PRO' }, now, new Set(['julbord']))).toBeNull();
+        expect(labelTimeWithInfo({ id: 'p', time: tomorrow, pop: true, hostName: 'PRO' }, now, new Set()))
+            .toMatchObject({ chip: '15:30', soon: false });
+    });
+});
+
 describe('bildbrickornas chips (#383)', () => {
     it('eventLabels bär chipfälten från labelTimeWithInfo', () => {
         const now = new Date(2026, 11, 8, 12, 0).getTime();

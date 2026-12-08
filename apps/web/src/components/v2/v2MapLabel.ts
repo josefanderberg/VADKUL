@@ -17,6 +17,7 @@
 
 import { bySideExpression, TITLE_PLACEMENTS, type TitleAnchor, type TitlePlacement } from '@vadkul/kontrakt';
 import { EVENT_CATEGORIES, EventCategoryType } from '../../utils/categories';
+import { isOpenOnDay, type OpenOnDay } from './v2MapDayPicks';
 import {
     BRICKA_CENTER_ABOVE_COORD, BRICKA_IMG_PAD, BRICKA_IMG_S,
     COUNT_BADGE_CORNER_X, COUNT_BADGE_CORNER_Y, COUNT_BADGE_D, DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, GL_ICON_SIZE_TOP,
@@ -289,12 +290,13 @@ export function labelTimeLeft(
 // ingenting om en annan dag. Inte varm (soon false): det är inte snart. Utan
 // klockslag står bara arrangör · pris; finns inget av dem ingen rad alls.
 export function labelTimeWithInfo(
-    ev: { time?: Date | null; hasSpecificTime?: boolean; hostName?: string | null; price?: number | string | null; pop?: boolean },
+    ev: { id?: string; time?: Date | null; hasSpecificTime?: boolean; hostName?: string | null; price?: number | string | null; pop?: boolean },
     nowMs: number,
-    popularOpen = false,
+    popularOpen: OpenOnDay = false,
 ): LabelTime | null {
     const time = labelTimeLeft(ev, nowMs);
-    const popular = !time?.soon && popularOpen && ev.pop === true;
+    // De bästa i bild (#393) får samma rad som de populära: en mängd från kartan.
+    const popular = !time?.soon && isOpenOnDay(ev, popularOpen);
     if (!time?.soon && !popular) return time;
     const host = (ev.hostName ?? '').replace(/\s+/g, ' ').trim();
     const who = host ? truncateLabel(host) : '';

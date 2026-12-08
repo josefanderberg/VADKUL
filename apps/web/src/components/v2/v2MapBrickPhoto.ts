@@ -1,6 +1,7 @@
 import { coverThumbUrl } from '@vadkul/kontrakt';
 import { labelTimeLeft } from './v2MapLabel';
 import { usableImageUrl } from '@/lib/deepLinkEventIndex';
+import { isOpenOnDay, type OpenOnDay } from './v2MapDayPicks';
 
 /**
  * BILDEN I BRICKAN FÖR DET SOM PÅGÅR ELLER BÖRJAR SNART (#383, ägarbeslut
@@ -28,7 +29,7 @@ import { usableImageUrl } from '@/lib/deepLinkEventIndex';
  * gäller alltså bara de värdarna. Bucketens egna bilder har CORS sedan 8/12.
  */
 
-type PhotoEvent = { time?: Date | null; hasSpecificTime?: boolean; coverImage?: string | null; pop?: boolean };
+type PhotoEvent = { id?: string; time?: Date | null; hasSpecificTime?: boolean; coverImage?: string | null; pop?: boolean };
 
 /**
  * ÄR BRICKAN ÖPPEN? Pågår eller börjar snart (ovan), eller - när kartan visar
@@ -38,14 +39,19 @@ type PhotoEvent = { time?: Date | null; hasSpecificTime?: boolean; coverImage?: 
  * utan det syntes bildbrickorna aldrig där. "Populär" är pipelinens pop-flagga
  * (samma som 🔥-filtret); den kräver inget klockslag - dagen är redan vald.
  * Sidan sätter popularOpen (dayOffset > 0); idag gäller bara snart-regeln.
+ *
+ * DE BÄSTA I BILD (#393, Josef 8/12 kväll: "Ja, gör det"): på andra dagar
+ * skickar kartan en MÄNGD i stället för true - de populära plus de högst
+ * rankade inom kartans synliga yta, upp till fem (v2MapDayPicks). Annars fick
+ * Växjö 0-4 bildbrickor per dag och Alvesta inga.
  */
-export function isOpenBrick(ev: PhotoEvent, nowMs: number, popularOpen = false): boolean {
+export function isOpenBrick(ev: PhotoEvent, nowMs: number, popularOpen: OpenOnDay = false): boolean {
     if (labelTimeLeft(ev, nowMs)?.soon) return true;
-    return popularOpen && ev.pop === true;
+    return isOpenOnDay(ev, popularOpen);
 }
 
 /** Miniatyrens adress när brickan ska visa bilden, annars null. */
-export function brickPhotoUrl(ev: PhotoEvent, nowMs: number, popularOpen = false): string | null {
+export function brickPhotoUrl(ev: PhotoEvent, nowMs: number, popularOpen: OpenOnDay = false): string | null {
     if (!isOpenBrick(ev, nowMs, popularOpen)) return null;
     return coverThumbUrl(ev.coverImage) ?? usableImageUrl(ev.coverImage) ?? null;
 }
@@ -64,7 +70,7 @@ export function soonPhotoEvent<T extends PhotoEvent>(
     nowMs: number,
     ready: (url: string) => boolean,
     skip: (ev: T) => boolean = () => false,
-    popularOpen = false,
+    popularOpen: OpenOnDay = false,
 ): T | undefined {
     return soonPhotoEvents(group, nowMs, ready, skip, popularOpen)[0];
 }
@@ -84,7 +90,7 @@ export function soonPhotoEvents<T extends PhotoEvent>(
     nowMs: number,
     ready: (url: string) => boolean,
     skip: (ev: T) => boolean = () => false,
-    popularOpen = false,
+    popularOpen: OpenOnDay = false,
 ): T[] {
     const seen = new Set<string>();
     return group.filter(ev => {

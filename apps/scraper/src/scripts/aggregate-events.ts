@@ -2,7 +2,7 @@ import { db } from '../config/firebase';
 import { publicUrl } from '../utils/affiliateUrl';
 import { sqlite, allTatortNames } from '../utils/sqliteHelper';
 import { applyVenueFixInPlace } from '../data/venueFixes';
-import { buildTitleFreq, popularRank, normTitlePop } from '../utils/popularEvent';
+import { buildTitleFreq, popularRank, rankScore, normTitlePop, type PopularInput } from '../utils/popularEvent';
 import { firstSeenExport } from '../utils/firstSeenExport';
 import { eventKey } from '../utils/eventKey';
 import { publishableImageUrl } from '../utils/imageFilter';
@@ -36,6 +36,10 @@ interface DestinationLayer {
      *  på pop-event. Låter helgtipset välja det mest populära i stället för
      *  det tidigaste bland de populära (Josef 21/9). */
     ps?: number;
+    /** Rangpoängen (utils/popularEvent rankScore, #393) - BARA på event som
+     *  inte är populära, har en bild och når RANK_FLOOR. Kartan öppnar de
+     *  bästa i bild på andra dagar än idag och rangordnar på `ps ?? rs`. */
+    rs?: number;
     /** Först sedd i pipelinen (YYYY-MM-DD, UTC) — BARA med för event yngre än
      *  14 dagar (utils/firstSeenExport; bytes × 30k event). Webbens "Nytt
      *  sedan sist"-banner jämför fältet mot besökarens förra besök. */
@@ -179,6 +183,7 @@ export async function runAggregation(opts: { includeUnpublished?: boolean } = {}
     // repeatCount i cityData.
     const titleFreq = buildTitleFreq(rows);
     let popCount = 0;
+    let rankedCount = 0;
 
     // Ortdags-uppslaget för 🔥-klassaren ("Rydaholmsdagen", se isTownDay):
     // SCB-registrets namn normaliserade som titlarna. Tomt register (oseedad
@@ -220,23 +225,26 @@ export async function runAggregation(opts: { includeUnpublished?: boolean } = {}
         // "Övrigt" — normalisera här, oavsett hur raden en gång skrevs.
         const category = normalizeCategory(row.category);
 
-        const ps = popularRank(
-            {
-                url: id,
-                title: row.title || '',
-                time: row.time,
-                category,
-                hasSpecificTime,
-                coverImage: row.coverImage,
-                price: row.price,
-                attendees: Number(row.attendees) || 0,
-                locationName: row.locationName,
-            },
-            titleFreq.get(normTitlePop(row.title || '')) ?? 1,
-            isTownName,
-        );
+        const popInput: PopularInput = {
+            url: id,
+            title: row.title || '',
+            time: row.time,
+            category,
+            hasSpecificTime,
+            coverImage: row.coverImage,
+            price: row.price,
+            attendees: Number(row.attendees) || 0,
+            locationName: row.locationName,
+        };
+        const repeatCount = titleFreq.get(normTitlePop(row.title || '')) ?? 1;
+        const ps = popularRank(popInput, repeatCount, isTownName);
         const pop = ps !== undefined ? true as const : undefined;
         if (pop) popCount++;
+        // Rangpoängen (#393) kräver en bild som går att visa: samma lagning som
+        // kortlagret nedan, så en data:-pixel aldrig rankas in i bild.
+        const coverImage = publishableImageUrl(row.coverImage, row.url);
+        const rs = pop ? undefined : rankScore({ ...popInput, coverImage }, repeatCount, isTownName);
+        if (rs !== undefined) rankedCount++;
 
         const fsDay = firstSeenExport(row.createdAt, firstSeenNowMs);
         if (fsDay) firstSeenCount++;
@@ -261,6 +269,7 @@ export async function runAggregation(opts: { includeUnpublished?: boolean } = {}
             emoji: row.emoji || undefined,
             pop,
             ps,
+            rs,
             fs: fsDay,
             likes: likesByEventId.get(id),
             st: starTier
@@ -275,7 +284,7 @@ export async function runAggregation(opts: { includeUnpublished?: boolean } = {}
             // ("https://host:80/…" från Axiell-biblioteken, rotrelativa
             // Sitevision-sökvägar, data:-pixlar). Lagas här så webben OCH
             // app-flödet (bilder joinas ur cards) får en laddbar länk.
-            coverImage: publishableImageUrl(row.coverImage, row.url),
+            coverImage,
             // FB-värdar från före tvätten i hostFallback bär datumsvans ("X den
             // onsdag, oktober 14 2026 med 167 intresserade.") — tvättas här tills
             // raderna åldrats ut, annars blir svansen en egen arrangörssida.
@@ -299,6 +308,7 @@ export async function runAggregation(opts: { includeUnpublished?: boolean } = {}
         console.log(`   ⏭  ${skippedNoUrl} event utan url hoppades över (saknar aggregat-nyckel).`);
     }
     console.log(`   🔥 ${popCount} av ${destinations.length} event klassade som Populära (${destinations.length ? Math.round(popCount / destinations.length * 100) : 0} %)`);
+    console.log(`   ✨ ${rankedCount} event med bild fick rangpoäng (rs, #393) för de bästa i bild på andra dagar`);
     console.log(`   ⭐ ${silverCount} event med silverstjärna (klick på Anmäl)`);
     console.log(`   🆕 ${firstSeenCount} event bär först-sedd-dag (≤14 dagar) — grunden för "Nytt sedan sist"`);
     if (droppedCoords > 0) {

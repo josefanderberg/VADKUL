@@ -236,6 +236,10 @@ export interface LinkEvent {
    *  och bakad i aggregaten. Utelämnas när inte populär — gamla cachade lager
    *  saknar fältet helt, så undefined betyder alltid "inte populär". */
   pop?: boolean;
+  /** Rangpoängen (#393): aggregatets `ps` för populära, `rs` för icke-populära
+   *  med bild som når golvet (apps/scraper utils/popularEvent). Kartan öppnar
+   *  de bästa i bild på andra dagar än idag. Saknas = rankas inte in. */
+  rankScore?: number;
   /** Silverstjärnan (#365, starTier.ts): någon har klickat på Anmäl. Bakas
    *  av pipelinen i aggregatet (fältet `st`), upp till ett dygn gammal.
    *  Saknas = ingen stjärna; guldstjärnan (boost/stjärngåva) går alltid före. */

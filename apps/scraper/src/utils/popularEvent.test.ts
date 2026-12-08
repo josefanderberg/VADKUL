@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
     normTitlePop, buildTitleFreq, popularScore, isPopularEvent, popularRank,
     isSmallVenueHost, isTownDay, POPULAR_THRESHOLD, PopularInput,
+    rankScore, RANK_FLOOR,
 } from './popularEvent';
 
 /** Fredag kväll — bästa tänkbara slot. */
@@ -236,6 +237,49 @@ describe('popularRank (ps-fältet i aggregatet)', () => {
         for (const rc of [1, 2, 8, 64, 400]) {
             for (const e of [base(), base({ title: 'Diskantkören' }), base({ category: 'learning', price: null })]) {
                 expect(popularRank(e, rc) !== undefined).toBe(isPopularEvent(e, rc));
+            }
+        }
+    });
+});
+
+// Julbordsutmaningen på Knock 'em Down (Växjö 8/12): matkväll med bild,
+// onsdag 15.30, ingen biljett - 30 poäng, under ribban men över golvet.
+const julbord = (over: Partial<PopularInput> = {}) => base({
+    url: 'https://upplev.vaxjo.se/evenemang/evenemang/2026-11-24-julbord',
+    title: 'Julbordsutmaningen',
+    time: '2026-12-09T15:30:00',
+    category: 'food',
+    price: null,
+    ...over,
+});
+
+describe('rankScore (rs-fältet i aggregatet, #393)', () => {
+    it('ger poängen för ett icke-populärt event med bild över golvet', () => {
+        const e = julbord();
+        const s = popularScore(e, 1);
+        expect(s).toBeGreaterThanOrEqual(RANK_FLOOR);
+        expect(s).toBeLessThan(POPULAR_THRESHOLD);
+        expect(rankScore(e, 1)).toBe(s);
+    });
+    it('undefined för populära - de bär redan ps', () => {
+        expect(popularRank(base(), 1)).toBeDefined();
+        expect(rankScore(base(), 1)).toBeUndefined();
+    });
+    it('undefined utan bild: en öppen bricka är en bildbricka', () => {
+        expect(rankScore(julbord({ coverImage: null }), 1)).toBeUndefined();
+        expect(rankScore(julbord({ coverImage: '' }), 1)).toBeUndefined();
+    });
+    it('undefined under golvet (rutiner, bioserier) och vid veto', () => {
+        // Samma titel 20 gånger = verksamhet: rutindetektorn drar under golvet.
+        expect(popularScore(julbord(), 20)).toBeLessThan(RANK_FLOOR);
+        expect(rankScore(julbord(), 20)).toBeUndefined();
+        expect(rankScore(julbord({ url: 'https://www.svenskakyrkan.se/kalender/2' }), 1)).toBeUndefined();
+        expect(rankScore(julbord({ title: 'Sagostund på biblioteket', url: 'https://bibliotek.vaxjo.se/1' }), 1)).toBeUndefined();
+    });
+    it('överlappar aldrig popularRank', () => {
+        for (const rc of [1, 2, 8, 64]) {
+            for (const e of [base(), julbord(), julbord({ price: '532 kr', time: '2026-12-12T18:00:00' })]) {
+                expect(popularRank(e, rc) !== undefined && rankScore(e, rc) !== undefined).toBe(false);
             }
         }
     });

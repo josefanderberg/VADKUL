@@ -253,3 +253,29 @@ export function popularRank(
     const s = popularScore(e, repeatCount, isTownName);
     return s >= POPULAR_THRESHOLD ? s : undefined;
 }
+
+/** Golvet för rangpoängen (#393). Under det ligger rutinerna: bioserier och
+ *  återkommande titlar får minuspoäng ("Wicker" -39 i Örebro), och medianen
+ *  för ej vetade event med bild var 18 (8/12 2026). */
+export const RANK_FLOOR = 20;
+
+/**
+ * RANGPOÄNGEN FÖR DE ICKE-POPULÄRA (#393, ägarbeslut 8/12 kväll): kartan
+ * öppnar på andra dagar än idag de bästa eventen i bild, inte bara de
+ * 🔥-populära. Ribban 40 är absolut, så en ort som Växjö hade 0-4 populära
+ * per dag och Alvesta inga alls. Aggregatet bakar poängen som `rs` bredvid
+ * `ps`, och kartan rangordnar på `ps ?? rs` inom sin synliga yta.
+ *
+ * Samma poäng och veto som popularRank, men bara för event som INTE är
+ * populära (de bär redan `ps`), som har en bild (en öppen bricka är en
+ * bildbricka) och som når RANK_FLOOR. Annars undefined.
+ */
+export function rankScore(
+    e: PopularInput,
+    repeatCount: number,
+    isTownName?: (stem: string) => boolean,
+): number | undefined {
+    if (!e.coverImage || isVetoed(e)) return undefined;
+    const s = popularScore(e, repeatCount, isTownName);
+    return s >= RANK_FLOOR && s < POPULAR_THRESHOLD ? s : undefined;
+}
