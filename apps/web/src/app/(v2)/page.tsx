@@ -77,8 +77,8 @@ import MapPrecipitation from '@/components/v2/MapPrecipitation';
 import IconTestButton from '@/components/v2/IconTestButton';
 import type { BrickaSymbolStyle } from '@/utils/brickaSymbolStyle';
 import { useWeatherSweep } from '@/hooks/useWeatherSweep';
-import { cloudThicknessForSymbol } from '@/utils/smhiWeather';
 import { useSnowCover } from '@/hooks/useSnowCover';
+import { cloudThicknessForSymbol } from '@/utils/smhiWeather';
 import { findPlaceMismatch, formatPinDistance, parsePhotonHits, photonSearchUrl, PLACE_CHECK_DEBOUNCE_MS, placeCheckQuery, type PlaceHit, type PlaceMismatch } from '@/utils/placeCheck';
 import { SIDE_PANEL_W } from '@/utils/sidePanel';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -885,9 +885,9 @@ export default function HomePage() {
         const onKey = (e: KeyboardEvent) => {
             if (e.key !== 'Escape') return;
             if (repicking) { setRepicking(false); return; }
-            closeCreateFlow();
             // Platsvalet före formuläret: inget är skrivet än som inte redan
             // låg i fälten, closeCreateFlow sparar bara utkast i editing.
+            closeCreateFlow();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
@@ -5942,7 +5942,12 @@ export default function HomePage() {
                 eventsSettled={eventsSettledForView}
                 // Första prick-rundan målad → släpp cards/descriptions-hämtningen
                 // (de ska inte konkurrera med tiles + prickar om bandbredden).
-                onFirstPaint={linkEventService.releaseHeavyLayers}
+                // KORTLAGRET BEGÄRS NU OCKSÅ (#383, ägarbeslut 8/12): det bär
+                // omslagen, och brickor som pågår eller börjar inom 2 h visar
+                // eventets bild - även för den som bara tittar på kartan. Förut
+                // hämtades lagret först när ett kort öppnades. Kostar rutornas
+                // kortlager (~0,1 MB brotli runt en stad, CDN-cachat).
+                onFirstPaint={() => { linkEventService.releaseHeavyLayers(); void linkEventService.requestCards(); }}
                 // Prickarna utritade → tom-läget får äntligen uttala sig.
                 onPaintedChange={setMapPainted}
                 // Målat-kvitto per push-runda → landningspulsens hålltid

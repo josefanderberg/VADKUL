@@ -1,0 +1,110 @@
+import { coverThumbUrl } from '@vadkul/kontrakt';
+import { labelTimeLeft } from './v2MapLabel';
+import { usableImageUrl } from '@/lib/deepLinkEventIndex';
+
+/**
+ * BILDEN I BRICKAN FÖR DET SOM PÅGÅR ELLER BÖRJAR SNART (#383, ägarbeslut
+ * 8/12, Josef: "kan du göra så att de som pågår eller är snart att de
+ * eventbrickorna redan visa med bilder. Då vet man vad man kan göra nu
+ * direkt").
+ *
+ * Smalnar av 1/12-beslutet (#316, "Inget, behåll emoji"): alla andra brickor
+ * bär fortfarande symbolen. "Snart" är samma gräns som den gula tidsraden
+ * under titeln (labelTimeLeft soon, #270): börjar inom 2 h, eller har börjat
+ * men inte "har varit" (start + 1 h). Event utan klockslag får ingen bild -
+ * vi vet inte när på dagen de är.
+ *
+ * Bilden är omslagets 96 px-miniatyr (#316, ~4 kB) och aldrig originalet
+ * (~110 kB): brickan visar ~40 px. Omslag utan miniatyr (användarnas egna
+ * bilder, externa adresser) behåller symbolen - de kan inte heller ritas in
+ * i en GL-bild utan CORS.
+ *
+ * OMSLAG UTAN MINIATYR HOTLINKAS (#383, Josef 8/12 kväll: "kan vi inte
+ * hotlinka bilderna? så att de visas när de laddat. så har vi flera"): saknar
+ * omslaget miniatyr (användarnas egna bilder, externa adresser) begärs
+ * originalet i stället, och brickan byter till bilden när den laddat. Svarar
+ * värden utan CORS-huvud går bilden inte att rita in i brickan - då står
+ * symbolen kvar, utan ny begäran. Stycket ovan om att de behåller symbolen
+ * gäller alltså bara de värdarna. Bucketens egna bilder har CORS sedan 8/12.
+ */
+
+type PhotoEvent = { time?: Date | null; hasSpecificTime?: boolean; coverImage?: string | null };
+
+/** Miniatyrens adress när brickan ska visa bilden, annars null. */
+export function brickPhotoUrl(ev: PhotoEvent, nowMs: number): string | null {
+    if (!labelTimeLeft(ev, nowMs)?.soon) return null;
+    return coverThumbUrl(ev.coverImage) ?? usableImageUrl(ev.coverImage) ?? null;
+}
+
+/**
+ * Bildens del av brick-id:t: omslagets sha1 (40 hex), så två event med samma
+ * omslag delar bakad bild och ett nytt omslag ger ett nytt id.
+ */
+export function brickPhotoTag(url: string): string {
+    const m = /([0-9a-f]{40})-t\d+\.jpg$/.exec(url);
+    if (m) return m[1];
+    // Hotlinkat original: en kort hash av adressen, så brick-id:t inte bär en
+    // hel URL (kolon och snedstreck) och samma bild ändå delar bakning.
+    let h = 5381;
+    for (let i = 0; i < url.length; i++) h = ((h << 5) + h + url.charCodeAt(i)) >>> 0;
+    return `u${h.toString(16)}`;
+}
+
+// ── Laddningen (webbläsaren) ────────────────────────────────────────────────
+// En gång per adress och session. crossOrigin krävs: bilden ritas in i en
+// canvas som läses tillbaka (getImageData) till MapLibre, och utan CORS-huvud
+// från bucketen misslyckas laddningen - då står symbolen kvar (failed, ingen
+// ny begäran).
+type PhotoState = { img: HTMLImageElement | null; failed: boolean; waiters: Array<(img: HTMLImageElement) => void> };
+const photos = new Map<string, PhotoState>();
+// Kartan lyssnar här och räknar om brickorna när en bild landat (#383): en
+// bildbricka är större, så brickan byter först när bilden finns.
+const loadedListeners = new Set<() => void>();
+
+function startLoad(url: string): PhotoState {
+    let st = photos.get(url);
+    if (st) return st;
+    const state: PhotoState = { img: null, failed: false, waiters: [] };
+    photos.set(url, state);
+    st = state;
+    if (typeof Image === 'undefined') { state.failed = true; return state; }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.onload = () => {
+        state.img = img;
+        const waiting = state.waiters;
+        state.waiters = [];
+        for (const fn of waiting) fn(img);
+        for (const fn of loadedListeners) fn();
+    };
+    img.onerror = () => { state.failed = true; state.waiters = []; };
+    img.src = url;
+    return state;
+}
+
+/**
+ * Den laddade bilden, eller null medan den laddar (onLoad anropas då när den
+ * landat) eller om den inte gick att ladda.
+ */
+export function brickPhoto(url: string, onLoad: (img: HTMLImageElement) => void): HTMLImageElement | null {
+    const st = startLoad(url);
+    if (st.img) return st.img;
+    if (st.failed) return null;
+    st.waiters.push(onLoad);
+    return null;
+}
+
+/**
+ * Har bilden laddat? Startar laddningen första gången (utan väntare) - då
+ * meddelas onBrickPhotoLoaded när den landat. Misslyckad bild = false för gott.
+ */
+export function brickPhotoReady(url: string): boolean {
+    return !!startLoad(url).img;
+}
+
+/** Anropas varje gång en bild har laddat. Returnerar avregistreringen. */
+export function onBrickPhotoLoaded(fn: () => void): () => void {
+    loadedListeners.add(fn);
+    return () => { loadedListeners.delete(fn); };
+}

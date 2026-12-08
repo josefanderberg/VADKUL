@@ -31,15 +31,17 @@ import {
     BRICKA_CENTER_ABOVE_COORD, BRICKA_DARK_BG, GL_ICON_SIZE_STOPS, GL_ICON_SIZE_TOP, WISH_DOT_HEX,
     BRICKA_BODY_ALPHA, brickaBaseId, brickaBodyHex, eventEmoji, groupIsPast, groupKeyOf, groupStartsWithinHour, isEventPast,
     makeBrickaImageData, selectedMarkerColors, setBrickaSymbolStyle, setPinSymbol, sourceGradientCss, zoomStopsExpr, SELECTED_MARKER_SCALE,
+    BRICKA_DPR, PHOTO_BRICKA_SCALE,
 } from './v2MapBricka';
 import type { BrickaSymbolStyle } from '../../utils/brickaSymbolStyle';
 import {
     LABEL_BADGE_BOX, LABEL_BODY_BOX, LABEL_CAT_PLACEMENT, LABEL_SLOT_OFFSET_PX, LABEL_SLOT_SIZE_PX,
     LABEL_TEXT_SIZE_STOPS, eventLabels, labelFeaturesFrom, labelTimeWithInfo, titleTextField,
     obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, obstacleIcon, titleAnchorOffsets,
-    titleAnchorOffsetsBySide, wishLabels,
+    wishLabels, badgeObstacleIconSizeExpr, plainTitleAnchorOffsets,
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
+import { brickPhoto, brickPhotoReady, brickPhotoTag, brickPhotoUrl, onBrickPhotoLoaded } from './v2MapBrickPhoto';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
 import { attachEventClouds, type EventClouds } from './v2MapClouds';
 import { useCloudCover } from '../../hooks/useCloudCover';
@@ -141,7 +143,10 @@ type PlainFeature = {
     // stadsrutan → tonas ned och hamnar under de matchande i staplingen.
     // labelCat/labelTitle = etikettlagrens text (titeln när den får plats,
     // kategorin som reserv) — läses av spegelkällan 'plain-events-labels'.
-    properties: { icon: string; key: string; count: number; color: string; sortKey: number; past: boolean; dim: boolean; labelCat: string; labelTitle: string; labelTime: string; labelSoon: boolean };
+    // big = bildbrickan (#383), PHOTO_BRICKA_SCALE gånger större: etikettlagren
+    // och klickytan räknar med den. Följer icon (`:ph:` i id:t), så
+    // samePlainFeatures behöver inte jämföra den separat.
+    properties: { icon: string; key: string; count: number; color: string; sortKey: number; past: boolean; dim: boolean; labelCat: string; labelTitle: string; labelTime: string; labelSoon: boolean; big?: boolean };
 };
 
 // En cyklande multibrickas rotation: den EGNA cykel-bildens id + frames i tur-
@@ -165,7 +170,8 @@ function shownCycleEvent(rot: CycleRotation | undefined, frameIdx: Map<string, n
 }
 
 // Info-posten en brick-bild bakas ur (argumenten till makeBrickaImageData).
-type BrickIconInfo = { emoji: string; color?: string; selected?: boolean; saved?: boolean; starred?: boolean; wish?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; count?: number };
+// photo = miniatyrens adress när brickan visar eventets bild (#383).
+type BrickIconInfo = { emoji: string; color?: string; selected?: boolean; saved?: boolean; starred?: boolean; wish?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; count?: number; photo?: string };
 
 // ── EN grupps brick-utseende ──────────────────────────────────────────────────
 // Härleder representant, flaggor (sav/star/guld/pop), bild-id:n och ev. cykel-
@@ -190,7 +196,7 @@ function deriveGroupBrick(
     icons: Map<string, BrickIconInfo>,
     rotations: Map<string, CycleRotation> | null,
     favoriteCategories: ReadonlySet<string> | null = null,
-): { rep: LinkEvent; emoji: string; color?: string; drawStar: boolean; badgeCount: number; finalIcon: string } | null {
+): { rep: LinkEvent; emoji: string; color?: string; drawStar: boolean; badgeCount: number; finalIcon: string; photo: boolean } | null {
     // Stjärn-gåvan ⭐: ett (ännu inte passerat) stjärnmärkt event blir
     // gruppens REPRESENTANT — dess emoji/färg visas på brickan, även i
     // multi-event-grupper. Passerad stjärna = förbrukad → vanlig rep.
@@ -330,7 +336,29 @@ function deriveGroupBrick(
             finalIcon = cycleId;
         }
     }
-    return { rep, emoji, color, drawStar, badgeCount, finalIcon };
+    // BILDEN I BRICKAN (#383, ägarbeslut 8/12): pågår eller börjar inom 2 h
+    // → omslagets miniatyr i stället för symbolen (urvalet i v2MapBrickPhoto).
+    // Inte för den valda (DOM-markören ovanpå har egen bild, #377) och inte
+    // för cyklande multibrickor (pumpen byter pixlarna frame för frame). Eget
+    // id med omslagets sha1: bakeSingleIcon ritar symbolen tills bilden
+    // laddat och byter sedan på plats. minuteTick räknar om plainData, så
+    // brickan får symbolen tillbaka när eventet har varit.
+    // Bildbrickan är också STÖRRE (PHOTO_BRICKA_SCALE, Josef 8/12: "bilderna
+    // är för små"), så brickan byter först när bilden HAR laddat: tills dess
+    // (och för gott om den inte går att ladda - värd utan CORS, 404) står den
+    // vanliga brickan kvar. brickPhotoReady startar laddningen, och V2Map
+    // räknar om plainData när en bild landat (onBrickPhotoLoaded).
+    let photoShown = false;
+    if (finalIcon === iconId && !drawSel) {
+        const photo = brickPhotoUrl(rep, nowMs);
+        if (photo && brickPhotoReady(photo)) {
+            const photoId = `${iconId}:ph:${brickPhotoTag(photo)}`;
+            if (!icons.has(photoId)) icons.set(photoId, { ...icons.get(iconId)!, photo });
+            finalIcon = photoId;
+            photoShown = true;
+        }
+    }
+    return { rep, emoji, color, drawStar, badgeCount, finalIcon, photo: photoShown };
 }
 
 // Opacity-faktor för "har varit"-grupper: 0.5 när properties.past är satt,
@@ -969,6 +997,18 @@ export default function V2Map({
         const id = setInterval(() => setMinuteTick(t => t + 1), 60_000);
         return () => clearInterval(id);
     }, []);
+    // BILDBRICKORNA (#383): en bricka blir bildbricka (större) först när
+    // bilden laddat - räkna om plainData då. Samlat: bilderna landar ofta i
+    // klump, en omräkning per kvartssekund räcker.
+    const [photoTick, setPhotoTick] = useState(0);
+    useEffect(() => {
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const off = onBrickPhotoLoaded(() => {
+            if (timer) return;
+            timer = setTimeout(() => { timer = null; setPhotoTick(t => t + 1); }, 250);
+        });
+        return () => { off(); if (timer) clearTimeout(timer); };
+    }, []);
 
     // Stads-bildspel övergång:
     const [transitionCityName, setTransitionCityName] = useState<string | null>(null);
@@ -1333,7 +1373,7 @@ export default function V2Map({
             // stjärn-representant, guld, cykling m.m. bor där numera.
             const brick = deriveGroupBrick(group, key, nowMs, isSel, savedEventIds, starredEventIds, discardedEventIds, highlightEmoji, icons, rotations, favoriteCategories);
             if (!brick) continue;
-            const { rep, color, drawStar, finalIcon } = brick;
+            const { rep, color, drawStar, finalIcon, photo } = brick;
             // Emoji-raden under stadsrutan: matchar gruppen den framklickade
             // sorten? Vi frågar hela gruppen, inte bara brickans visade emoji —
             // en multibricka cyklar mellan sina emojis, och den ska räknas som
@@ -1372,6 +1412,7 @@ export default function V2Map({
                     past: groupIsPast(group, nowMs),
                     dim: !hit,
                     labelCat, labelTitle, labelTime, labelSoon,
+                    big: photo,
                 },
             });
         }
@@ -1405,7 +1446,7 @@ export default function V2Map({
         // uppdateras "har varit"-statusen bara när datan råkar byggas om. Oförändrade
         // minuter kortsluts av samePlainFeatures-vakten → ingen onödig setData.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [groups, isSpecialGroup, selectedEvent, savedEventIds, discardedEventIds, starredEventIds, wishes, minuteTick, highlightEmoji, favoriteCategories, symbolStyle]);
+    }, [groups, isSpecialGroup, selectedEvent, savedEventIds, discardedEventIds, starredEventIds, wishes, minuteTick, photoTick, highlightEmoji, favoriteCategories, symbolStyle]);
     // Glittrets mål (#318): brickorna i lagret vars grupp har ett av dagens
     // mest öppnade event som inte varit, mest öppnade först. Den valda gruppen
     // glittrar inte (den är den stora DOM-brickan). minuteTick räknar om
@@ -1635,9 +1676,37 @@ export default function V2Map({
         if (!id || map.hasImage(id)) return;
         const info = (icons ?? usedIconsRef.current).get(id);
         if (!info) return;
+        // BILDBRICKANS STORLEK (#383): bakas i PHOTO_BRICKA_SCALE gånger högre
+        // upplösning men läggs in med den vanliga pixeltätheten - då ritar
+        // MapLibre den så mycket större, skarp, med samma icon-size som de
+        // andra. Symbolen som står tills bilden laddat bakas likadant, så
+        // updateImage får samma mått.
+        const photoScaled = !!info.photo;
+        const bake = (photo?: HTMLImageElement | null) => {
+            const b = makeBrickaImageData(info.emoji, info.color, info.selected, info.saved, info.wish, info.starred, info.count ?? 0, info.gold, info.pop, info.fav, photoScaled ? BRICKA_DPR * PHOTO_BRICKA_SCALE : undefined, info.tier, photo);
+            return b && photoScaled ? { data: b.data, pixelRatio: BRICKA_DPR } : b;
+        };
         let baked = bakedIconsRef.current.get(id);
         if (!baked) {
-            const b = makeBrickaImageData(info.emoji, info.color, info.selected, info.saved, info.wish, info.starred, info.count ?? 0, info.gold, info.pop, info.fav, undefined, info.tier);
+            // BILDBRICKAN (#383): laddad bild → bakas in direkt. Annars bakas
+            // symbolen nu (brickan får aldrig stå utan bild i lagret) och byts
+            // på plats när miniatyren landat - samma mått, så updateImage
+            // räcker. Laddar den inte (bucketen utan CORS, 404) står symbolen
+            // kvar. Kastar bakningen ändå (smittad canvas) blir det symbolen.
+            let img: HTMLImageElement | null = null;
+            if (info.photo) {
+                img = brickPhoto(info.photo, (loaded) => {
+                    let withPhoto: ReturnType<typeof bake> = null;
+                    try { withPhoto = bake(loaded); } catch { return; }
+                    if (!withPhoto) return;
+                    bakedIconsRef.current.set(id, withPhoto);
+                    if (map.hasImage(id)) {
+                        try { map.updateImage(id, withPhoto.data); } catch { /* stilbyte i skarven */ }
+                    }
+                });
+            }
+            let b: ReturnType<typeof bake> = null;
+            try { b = bake(img); } catch { b = bake(null); }
             if (b) { bakedIconsRef.current.set(id, b); baked = b; }
         }
         if (baked) map.addImage(id, baked.data, { pixelRatio: baked.pixelRatio });
@@ -2160,7 +2229,8 @@ export default function V2Map({
                         // kanter inåt först (#262, brickans `side`).
                         // Den valda (-top) bara under spetsen: brickan är
                         // dubbelt så stor och täcker sidorna och över (#270).
-                        'text-variable-anchor-offset': (isTop ? selectedTitleAnchorOffsetsBySide() : titleAnchorOffsetsBySide()) as unknown as ReturnType<typeof titleAnchorOffsets>,
+                        // Bildbrickorna (#383, `big`) likadant: större kropp.
+                        'text-variable-anchor-offset': (isTop ? selectedTitleAnchorOffsetsBySide() : plainTitleAnchorOffsets()) as unknown as ReturnType<typeof titleAnchorOffsets>,
                         'text-justify': 'auto',
                         // Spärren mot kategorin för samma bricka (se LABEL_SLOT_IMAGE).
                         // Valfri (#204): är platsen under spetsen tagen av en
@@ -2248,7 +2318,8 @@ export default function V2Map({
                         'icon-offset': o.icon.offset,
                         // Den valda brickans kropp är dubbelt så stor (#270):
                         // rutan över den växer med, pillens ruta gör det inte.
-                        'icon-size': (o.badgeOnly ? zoomStopsExpr(GL_ICON_SIZE_STOPS) : obstacleIconSizeExpr()) as maplibregl.ExpressionSpecification,
+                        // Bildbrickorna (#383) är större: båda rutorna växer med.
+                        'icon-size': (o.badgeOnly ? badgeObstacleIconSizeExpr() : obstacleIconSizeExpr()) as maplibregl.ExpressionSpecification,
                         'icon-padding': 0,
                         'icon-allow-overlap': true,
                         'icon-ignore-placement': false,
@@ -3869,7 +3940,6 @@ export default function V2Map({
             const ANCHOR_LIFT_PX = 28;
             // ~brickbredd: samma träffkänsla som ikonens gamla hit-box.
             const HIT_RADIUS_PX = 34;
-            const qx = e.point.x, qy = e.point.y + ANCHOR_LIFT_PX;
             const byKey = plainFeatureByKeyRef.current;
             let bestKey: string | undefined;
             let bestD = Infinity;
@@ -3884,7 +3954,12 @@ export default function V2Map({
                 // Önskningar saknar `dim` → alltid klickbara.
                 if (highlightEmojiRef.current != null && f.properties.dim) return;
                 const pp = m.project([f.geometry.coordinates[0], f.geometry.coordinates[1]]);
-                const d = Math.hypot(pp.x - qx, pp.y - qy);
+                // Bildbrickan (#383) är större: mitten sitter högre och
+                // träffytan är bredare, i samma skala.
+                // Avståndet räknas i brickans egen skala, så en bildbricka
+                // inte förlorar klicket mot en mindre granne mitt i sin kropp.
+                const k = f.properties.big ? PHOTO_BRICKA_SCALE : 1;
+                const d = Math.hypot(pp.x - e.point.x, pp.y - (e.point.y + ANCHOR_LIFT_PX * k)) / k;
                 if (d > HIT_RADIUS_PX) return;
                 // Närmast pekaren vinner; nära-oavgjort (≤3 px) → flest event
                 // (samma prioritet som z-staplingen).

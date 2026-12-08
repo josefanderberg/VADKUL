@@ -356,6 +356,15 @@ export const GL_ICON_SIZE_TOP = 0.98;
 // står kvar på koordinaten. Etikettlagren räknar med samma tal
 // (v2MapLabel: krockrutan under den valda och dess titel bara under spetsen).
 export const SELECTED_MARKER_SCALE = 2;
+/**
+ * BILDBRICKORNAS EGEN STORLEK (#383, Josef 8/12: "bilderna är för små. kan du
+ * göra dem i dess egna storlek?"): brickor som pågår eller börjar inom 2 h och
+ * bär eventets bild är så här mycket större än en vanlig bricka - mellan den
+ * vanliga och den valda (SELECTED_MARKER_SCALE), så den valda fortfarande
+ * sticker ut. Bakas i motsvarande högre upplösning (V2Map bakeSingleIcon), så
+ * bilden blir skarp; etikettlagren, krockrutan och klickytan räknar med den.
+ */
+export const PHOTO_BRICKA_SCALE = 1.6;
 // DOM-brickans kropp i px (.pin-bubble) - GL-brickans är BRICKA_IMG_S.
 export const DOM_BRICKA_BODY_PX = 44;
 
@@ -417,8 +426,16 @@ export const BRICKA_TIER_STAR_R = 0.19;
  *  det dubbla (#340) via `dpr`-argumentet. */
 export const BRICKA_DPR = 2.5;
 
-export function makeBrickaImageData(emoji: string, bodyColor?: string, selected = false, saved = false, wish = false, starred = false, count = 0, gold = false, pop = false, fav = false, dpr = BRICKA_DPR, tier?: StarTier): { data: ImageData; pixelRatio: number } | null {
+// photo = BILDEN I BRICKAN (#383, ägarbeslut 8/12: brickor som pågår eller
+// börjar inom 2 h, urvalet i v2MapBrickPhoto): omslagets miniatyr klipps in i
+// kroppen, ramen står kvar i brickans färg och symbolen flyttar till ett runt
+// märke nere till vänster (samma plats som den valda DOM-brickans .pin-cat,
+// #377). Bilden måste vara laddad med CORS - annars kastar getImageData och
+// anroparen får baka utan. Önskningar får aldrig bild. Samma mått som utan
+// bild, så map.updateImage kan byta symbol mot bild på plats.
+export function makeBrickaImageData(emoji: string, bodyColor?: string, selected = false, saved = false, wish = false, starred = false, count = 0, gold = false, pop = false, fav = false, dpr = BRICKA_DPR, tier?: StarTier, photo?: HTMLImageElement | null): { data: ImageData; pixelRatio: number } | null {
     if (typeof document === 'undefined') return null;
+    const withPhoto = !!photo && !wish;
     const DPR = dpr;
     const S = BRICKA_IMG_S;      // brickans kropp (logiska px), nära DOM:ens 44
     const pad = BRICKA_IMG_PAD;  // luft för kant + skugga
@@ -498,6 +515,24 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
         ctx.fill();
         ctx.shadowColor = 'transparent';
     }
+    // Bilden (#383) i kroppen: klipps till samma bana som fyllningen, ritas
+    // upprätt och mittbeskuren över kroppens CIRKEL (S x S) - hela bilden
+    // syns i cirkeln, och spetsen under behåller brickans färg som en nål.
+    // (Förr en ruta lika stor som diagonalen, som skar bort en tredjedel av
+    // bilden - Josef 8/12: "bilderna är för små".) Banan står kvar efter
+    // restore, så ramen nedan stryks ovanpå bilden.
+    if (withPhoto && photo) {
+        const iw = photo.naturalWidth || photo.width;
+        const ih = photo.naturalHeight || photo.height;
+        if (iw > 0 && ih > 0) {
+            const side = Math.min(iw, ih);
+            ctx.save();
+            ctx.clip();
+            ctx.rotate(-Math.PI / 4);
+            ctx.drawImage(photo, (iw - side) / 2, (ih - side) / 2, side, side, -S / 2, -S / 2, S, S);
+            ctx.restore();
+        }
+    }
     // Ram: vald = brickans egen färg (30/9, se selBase ovan); stjärnmärkt = varm
     // ljusgul kant mot guldkroppen; sparad = ljusblå (#5BA3CC, samma som DOM);
     // önskan = STRECKAD vit (drömlinje).
@@ -511,7 +546,9 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
     // tjockare border"): samma ljusare nyans, tydligt tjockare (4 px) - går
     // före 🔥:s 3 px. Vald, guld, sparad och önskan behåller sina kanter.
     if (wish) ctx.setLineDash([5, 4]);
-    ctx.lineWidth = selected ? 3.5 : goldBody || saved ? 2.5 : fav && !wish ? BRICKA_FAV_BORDER_PX : pop ? 3 : 2;
+    const lineWidth = selected ? 3.5 : goldBody || saved ? 2.5 : fav && !wish ? BRICKA_FAV_BORDER_PX : pop ? 3 : 2;
+    // Med bild minst 3 px, så brickans färg syns runt bilden (#383).
+    ctx.lineWidth = withPhoto ? Math.max(lineWidth, 3) : lineWidth;
     if (selBase) {
         // Ramen i brickans egen färg (30/9) - inte den gamla vita.
         ctx.strokeStyle = selBase;
@@ -538,7 +575,34 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
     // på kroppen - mörk nyans på de ljusa kropparna (vald, sparad) och på
     // guld. 'platta' = vit rund platta med ikonen i brickans färg.
     const iconName = wish ? null : brickaIconName(emoji, bodyColor);
-    if (iconName) {
+    if (withPhoto) {
+        // KATEGORIMÄRKET (#383): runt, i brickans färg med vit kant, på
+        // kroppens kant nere till vänster - stjärnorna och "+N" äger de övre
+        // hörnen. Ikonen (eller emojin) vit i märket.
+        const mr = S * 0.2;
+        const mx = cx - S * 0.36;
+        const my = cy + S * 0.36;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(mx, my, mr, 0, Math.PI * 2);
+        ctx.fillStyle = goldBody ? '#f59e0b' : bodyColor ?? '#1e293b';
+        ctx.shadowColor = 'rgba(0,0,0,0.35)';
+        ctx.shadowBlur = 3;
+        ctx.shadowOffsetY = 1;
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+        if (iconName) {
+            drawBrickaIcon(ctx, iconName, mx, my, mr * 1.3, '#ffffff', false);
+        } else {
+            const badgeFont = `${Math.round(mr * 1.2)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif`;
+            ctx.font = badgeFont;
+            ctx.fillText(emoji, mx - emojiInkOffsetX(emoji, badgeFont), my);
+        }
+    } else if (iconName) {
         const darkInk = selBase
             ? mixHex(selBase, '#000000', 0.35)
             : goldBody ? '#5b3a06' : bodyColor ?? '#1e293b';

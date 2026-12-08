@@ -359,8 +359,10 @@ function loadDescBucket(bucket: number, fallbackId?: string): Promise<void> {
 // affiliate-länken. Markörer, räknare, dagslistor och kategorifilter bygger
 // helt på destinations — så lagret laddas inte alls vid start utan begärs av
 // (1) LinkEventCard vid mount och (2) sökningen (eventSearch matchar hostName
-// + kortets url) vid första söktermen. Besökare som bara tittar på kartan
-// laddar aldrig lagret. Gaten är engångs; pollarna tar med lagret först efter
+// + kortets url) vid första söktermen. SEDAN #383 (8/12) begär kartsidan det
+// också efter första målningen: brickor som pågår eller börjar inom 2 h visar
+// omslaget, så även den som bara tittar på kartan laddar lagret (efter tiles
+// och prickar). Gaten är engångs; pollarna tar med lagret först efter
 // begäran. I rutläget gäller samma sak per ruta.
 let cardsRequested = false;
 let releaseCardsGate: (() => void) | null = null;
