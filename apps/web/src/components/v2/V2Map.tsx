@@ -207,6 +207,9 @@ function deriveGroupBrick(
     icons: Map<string, BrickIconInfo>,
     rotations: Map<string, CycleRotation> | null,
     favoriteCategories: ReadonlySet<string> | null = null,
+    // En annan dag än idag (#389): de 🔥-populära räknas som öppna (bild,
+    // bildcirklar), se isOpenBrick i v2MapBrickPhoto.
+    popularOpen = false,
 ): { rep: LinkEvent; emoji: string; color?: string; drawStar: boolean; badgeCount: number; finalIcon: string; photo: boolean; sats: string[] } | null {
     // Stjärn-gåvan ⭐: ett (ännu inte passerat) stjärnmärkt event blir
     // gruppens REPRESENTANT — dess emoji/färg visas på brickan, även i
@@ -237,7 +240,7 @@ function deriveGroupBrick(
     // annars visade en hög med flera kategorier aldrig bilden. Stjärna, boost
     // och framklickad sort går före. Inte för den valda (DOM-markören).
     const soonAll = group.length > 1 && !isSel
-        ? soonPhotoEvents(group, nowMs, brickPhotoReady, e => discardedEventIds.has(e.id) || isEventPast(e, nowMs))
+        ? soonPhotoEvents(group, nowMs, brickPhotoReady, e => discardedEventIds.has(e.id) || isEventPast(e, nowMs), popularOpen)
         : [];
     const soonRep = soonAll[0];
     const rep = pickedRep ?? starredRep ?? boostedRep ?? soonRep ?? group.find(e => !isEventPast(e, nowMs)) ?? group[0];
@@ -370,7 +373,7 @@ function deriveGroupBrick(
     // räknar om plainData när en bild landat (onBrickPhotoLoaded).
     let photoShown = false;
     if (finalIcon === iconId && !drawSel) {
-        const photo = brickPhotoUrl(rep, nowMs);
+        const photo = brickPhotoUrl(rep, nowMs, popularOpen);
         if (photo && brickPhotoReady(photo)) {
             const photoId = `${iconId}:ph:${brickPhotoTag(photo)}`;
             if (!icons.has(photoId)) icons.set(photoId, { ...icons.get(iconId)!, photo });
@@ -388,7 +391,7 @@ function deriveGroupBrick(
     let sats: LinkEvent[] = [];
     if (photoShown && rep === soonRep && soonAll.length > 1) {
         sats = soonAll.slice(1, 1 + BRICKA_SAT_MAX);
-        const satInfo = sats.map(ev => ({ photo: brickPhotoUrl(ev, nowMs)!, color: brickaBodyHex(ev) ?? undefined }));
+        const satInfo = sats.map(ev => ({ photo: brickPhotoUrl(ev, nowMs, popularOpen)!, color: brickaBodyHex(ev) ?? undefined }));
         const satId = `${finalIcon}:sat:${satInfo.map(x => `${brickPhotoTag(x.photo)}${x.color ?? ''}`).join('|')}`;
         if (!icons.has(satId)) icons.set(satId, { ...icons.get(finalIcon)!, sats: satInfo });
         finalIcon = satId;
@@ -768,6 +771,12 @@ interface V2MapProps {
      *  hamnar under de matchande i staplingen — så man ser direkt VAR i staden
      *  den sorten ligger. null = ingen framhävning, allt ritas normalt. */
     highlightEmoji?: string | null;
+    /** POPULÄRA ÖPPNA (#389, Josef 8/12: "när vi är på andra dagar än idag. då
+     *  kan vi ju visa de populäraste öppna"): true när kartan visar en annan
+     *  dag än idag (sidans dayOffset > 0). Då visas 🔥-populära brickor som
+     *  öppna - eventets bild, bildcirklarna och etiketten med klockslag ·
+     *  arrangör · pris - precis som det som pågår eller börjar snart idag. */
+    popularOpen?: boolean;
     /** Fyrar när användarens GPS-position blir känd/uppdateras (samma position
      *  som den blå plats-pricken). Sidan skickar den vidare till EventCard som
      *  visar avstånd till valt event. */
@@ -873,6 +882,7 @@ export default function V2Map({
     onPickSignpost,
     signpostsHidden = false,
     highlightEmoji = null,
+    popularOpen = false,
     onUserPosChange,
     locationAskNonce = 0,
     wishes = [],
@@ -1045,6 +1055,10 @@ export default function V2Map({
     // bilden laddat - räkna om plainData då. Samlat: bilderna landar ofta i
     // klump, en omräkning per kvartssekund räcker.
     const [photoTick, setPhotoTick] = useState(0);
+    // Läses av etikettspegeln och brickklicket (#389), som inte räknas om med
+    // plainData.
+    const popularOpenRef = useRef(popularOpen);
+    popularOpenRef.current = popularOpen;
     useEffect(() => {
         let timer: ReturnType<typeof setTimeout> | null = null;
         const off = onBrickPhotoLoaded(() => {
@@ -1418,7 +1432,7 @@ export default function V2Map({
             // ningen bor i deriveGroupBrick (modulnivå) så förbakningen av
             // intilliggande dagar använder EXAKT samma logik. Kommentarerna om
             // stjärn-representant, guld, cykling m.m. bor där numera.
-            const brick = deriveGroupBrick(group, key, nowMs, isSel, savedEventIds, starredEventIds, discardedEventIds, highlightEmoji, icons, rotations, favoriteCategories);
+            const brick = deriveGroupBrick(group, key, nowMs, isSel, savedEventIds, starredEventIds, discardedEventIds, highlightEmoji, icons, rotations, favoriteCategories, popularOpen);
             if (!brick) continue;
             const { rep, color, drawStar, finalIcon, photo, sats } = brick;
             if (sats.length) satellites.set(key, sats);
@@ -1436,7 +1450,7 @@ export default function V2Map({
             // etiketten ALLTID beskriver den synliga framen.
             // Tidsraden (#270): tiden kvar för samma event, i steg (minuteTick
             // räknar om plainData varje minut, texten byts var femte).
-            const labels = eventLabels(rep.title, rep.category, labelTimeWithInfo(rep, nowMs));
+            const labels = eventLabels(rep.title, rep.category, labelTimeWithInfo(rep, nowMs, popularOpen));
             features.push({
                 type: 'Feature',
                 geometry: { type: 'Point', coordinates: [rep.lng!, rep.lat!] },
@@ -1495,7 +1509,7 @@ export default function V2Map({
         // uppdateras "har varit"-statusen bara när datan råkar byggas om. Oförändrade
         // minuter kortsluts av samePlainFeatures-vakten → ingen onödig setData.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [groups, isSpecialGroup, selectedEvent, savedEventIds, discardedEventIds, starredEventIds, wishes, minuteTick, photoTick, highlightEmoji, favoriteCategories, symbolStyle]);
+    }, [groups, isSpecialGroup, selectedEvent, savedEventIds, discardedEventIds, starredEventIds, wishes, minuteTick, photoTick, highlightEmoji, favoriteCategories, symbolStyle, popularOpen]);
     // Glittrets mål (#318): brickorna i lagret vars grupp har ett av dagens
     // mest öppnade event som inte varit, mest öppnade först. Den valda gruppen
     // glittrar inte (den är den stora DOM-brickan). minuteTick räknar om
@@ -2106,7 +2120,7 @@ export default function V2Map({
                 const ev = rot && rot.icon === f.properties.icon
                     ? shownCycleEvent(rot, cycleFrameIndexRef.current, groupsRef.current.get(f.properties.key) ?? [])
                     : null;
-                return { ...f, properties: { ...f.properties, ...(ev ? eventLabels(ev.title, ev.category, labelTimeWithInfo(ev, nowMs)) : {}), [TITLE_SIDE_PROP]: side } };
+                return { ...f, properties: { ...f.properties, ...(ev ? eventLabels(ev.title, ev.category, labelTimeWithInfo(ev, nowMs, popularOpenRef.current)) : {}), [TITLE_SIDE_PROP]: side } };
             });
             // Titlarna visas på ALLA etikett-zoomar sedan 7/10 kväll (titel
             // före kategori när den får plats) — signaturen bär alltid båda
@@ -3109,6 +3123,10 @@ export default function V2Map({
                         if (bucket) bucket.push(evt); else gmap.set(key, [evt]);
                     }
                     for (const [key, group] of gmap) {
+                        // Utan popularOpen (#389): de populäras bilder laddas
+                        // först när dagen visas - att förladda grannarnas
+                        // omslag vid varje vy hade kostat bucket-trafik för
+                        // dagar man kanske aldrig stegar till.
                         deriveGroupBrick(group, key, nowMs, false, savedEventIds, starredEventIds, discardedEventIds, null, icons, null, favoriteCategories);
                     }
                 }
@@ -4117,7 +4135,7 @@ export default function V2Map({
                     // Högen står still på ett snart-event med bild (#383):
                     // öppna DET, inte högens första - annars blev den valda
                     // brickan ett annat event utan bild (Josef 8/12 kväll).
-                    || soonPhotoEvent(group, Date.now(), brickPhotoReady, ev => isEventPast(ev, Date.now()))
+                    || soonPhotoEvent(group, Date.now(), brickPhotoReady, ev => isEventPast(ev, Date.now()), popularOpenRef.current)
                     || group.find(ev => !isEventPast(ev, Date.now()))
                     || group[0];
                 // rep väljs (kortet öppnas/kameran justeras som vanligt) och

@@ -281,20 +281,38 @@ export function labelTimeLeft(
 // 420 kr`. Bara inom LABEL_TIME_SOON_MS - längre bort står tiden ensam som
 // förut. Värd och pris kommer med kortlagret och faller bort tills det landat;
 // kategorin fylls aldrig i som arrangör. Värden kapas som en titel.
+//
+// POPULÄRA PÅ ANDRA DAGAR ÄN IDAG (#389, Josef 8/12: "när vi är på andra dagar
+// än idag. då kan vi ju visa de populäraste öppna"): med `popularOpen` får en
+// 🔥-populär bricka samma rad, med KLOCKSLAGET som tidschip (`19:00 · Arrangör
+// · 420 kr`, samma format som den valda brickans kort) - "om 45 min" säger
+// ingenting om en annan dag. Inte varm (soon false): det är inte snart. Utan
+// klockslag står bara arrangör · pris; finns inget av dem ingen rad alls.
 export function labelTimeWithInfo(
-    ev: { time?: Date | null; hasSpecificTime?: boolean; hostName?: string | null; price?: number | string | null },
+    ev: { time?: Date | null; hasSpecificTime?: boolean; hostName?: string | null; price?: number | string | null; pop?: boolean },
     nowMs: number,
+    popularOpen = false,
 ): LabelTime | null {
     const time = labelTimeLeft(ev, nowMs);
-    if (!time?.soon) return time;
+    const popular = !time?.soon && popularOpen && ev.pop === true;
+    if (!time?.soon && !popular) return time;
     const host = (ev.hostName ?? '').replace(/\s+/g, ' ').trim();
     const who = host ? truncateLabel(host) : '';
     const price = normalizePriceLabel(ev.price) ?? '';
     const free = price === 'Gratis';
+    const chip = popular ? clockLabel(ev) : time!.text;
+    const text = [chip, who, price].filter(Boolean).join(' · ');
+    if (!text) return null;
     return {
-        text: [time.text, who, price].filter(Boolean).join(' · '), soon: true,
-        chip: time.text, free, rest: [who, free ? '' : price].filter(Boolean).join(' · '),
+        text, soon: !popular,
+        chip, free, rest: [who, free ? '' : price].filter(Boolean).join(' · '),
     };
+}
+
+/** Klockslaget "19:00", eller '' utan klockslag (samma som selectedPinInfo). */
+function clockLabel(ev: { time?: Date | null; hasSpecificTime?: boolean }): string {
+    if (!ev.time || ev.hasSpecificTime === false || !Number.isFinite(ev.time.getTime())) return '';
+    return ev.time.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
 }
 
 // Etiketternas fält på en feature. labelTime är '' när ingen tidsrad ska stå

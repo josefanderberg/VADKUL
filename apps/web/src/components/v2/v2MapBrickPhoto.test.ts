@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brickPhotoTag, brickPhotoUrl, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
+import { brickPhotoTag, brickPhotoUrl, isOpenBrick, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 
 // Fast "nu": 8/12 2026 kl 15 (TZ låst till Europe/Stockholm i vitest-configen).
 const now = new Date(2026, 11, 8, 15, 0).getTime();
@@ -84,5 +84,40 @@ describe('soonPhotoEvents (#383, brickan + bildcirklarna)', () => {
     it('räknar samma omslag en gång och hoppar över bilder som inte laddat', () => {
         expect(soonPhotoEvents([a, sameCover, b], now, () => true)).toEqual([a, b]);
         expect(soonPhotoEvents([a, b], now, url => url.includes(SHA))).toEqual([a]);
+    });
+});
+
+describe('populära öppna på andra dagar än idag (#389)', () => {
+    // Imorgon kl 19 - långt utanför snart-gränsen.
+    const tomorrow = (h: number, m = 0) => new Date(2026, 11, 9, h, m);
+    const pop = { id: 'p', time: tomorrow(19), coverImage: COVER, pop: true };
+    const plain = { id: 'q', time: tomorrow(20), coverImage: COVER.replace(SHA, 'b'.repeat(40)) };
+
+    it('en populär bricka är öppen bara när kartan visar en annan dag', () => {
+        expect(isOpenBrick(pop, now, true)).toBe(true);
+        expect(isOpenBrick(pop, now, false)).toBe(false);
+        expect(isOpenBrick(pop, now)).toBe(false);
+        expect(isOpenBrick(plain, now, true)).toBe(false);
+    });
+
+    it('ger miniatyren för den populära, inte för vanliga event', () => {
+        expect(brickPhotoUrl(pop, now, true)).toBe(THUMB);
+        expect(brickPhotoUrl(pop, now)).toBeNull();
+        expect(brickPhotoUrl(plain, now, true)).toBeNull();
+    });
+
+    it('kräver inget klockslag - dagen är redan vald', () => {
+        expect(brickPhotoUrl({ ...pop, hasSpecificTime: false }, now, true)).toBe(THUMB);
+    });
+
+    it('snart-regeln gäller som förut även med flaggan', () => {
+        expect(brickPhotoUrl({ time: at(16, 0), coverImage: COVER }, now, true)).toBe(THUMB);
+    });
+
+    it('högen står still på den populära, och flera populära blir bildcirklar', () => {
+        const pop2 = { id: 'r', time: tomorrow(21), coverImage: plain.coverImage, pop: true };
+        expect(soonPhotoEvent([plain, pop], now, () => true, undefined, true)).toBe(pop);
+        expect(soonPhotoEvents([plain, pop, pop2], now, () => true, undefined, true)).toEqual([pop, pop2]);
+        expect(soonPhotoEvents([plain, pop, pop2], now, () => true)).toEqual([]);
     });
 });

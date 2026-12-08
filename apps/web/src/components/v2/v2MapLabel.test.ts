@@ -400,6 +400,31 @@ describe('labelTimeWithInfo (#377)', () => {
     });
 });
 
+describe('labelTimeWithInfo för populära på andra dagar (#389)', () => {
+    const now = new Date(2026, 11, 8, 12, 0).getTime();
+    const tomorrow = new Date(2026, 11, 9, 19, 0);
+
+    it('ger klockslaget som chip och arrangör · pris, inte varm', () => {
+        expect(labelTimeWithInfo({ time: tomorrow, pop: true, hostName: 'Palladium', price: '420' }, now, true))
+            .toEqual({ text: '19:00 · Palladium · 420 kr', soon: false, chip: '19:00', free: false, rest: 'Palladium · 420 kr' });
+        expect(labelTimeWithInfo({ time: tomorrow, pop: true, hostName: 'PRO', price: 'Gratis' }, now, true))
+            .toEqual({ text: '19:00 · PRO · Gratis', soon: false, chip: '19:00', free: true, rest: 'PRO' });
+    });
+
+    it('utan klockslag står bara arrangör · pris, och utan något ingen rad', () => {
+        expect(labelTimeWithInfo({ time: tomorrow, hasSpecificTime: false, pop: true, hostName: 'PRO' }, now, true))
+            .toEqual({ text: 'PRO', soon: false, chip: '', free: false, rest: 'PRO' });
+        expect(labelTimeWithInfo({ time: tomorrow, hasSpecificTime: false, pop: true }, now, true)).toBeNull();
+    });
+
+    it('rör varken idag, vanliga event eller snart-raden', () => {
+        expect(labelTimeWithInfo({ time: tomorrow, pop: true, hostName: 'PRO' }, now)).toBeNull();
+        expect(labelTimeWithInfo({ time: tomorrow, hostName: 'PRO' }, now, true)).toBeNull();
+        const soon = labelTimeWithInfo({ time: new Date(now + 45 * 60_000), pop: true, hostName: 'PRO' }, now, true);
+        expect(soon).toMatchObject({ chip: 'om 45 min', soon: true });
+    });
+});
+
 describe('bildbrickornas chips (#383)', () => {
     it('eventLabels bär chipfälten från labelTimeWithInfo', () => {
         const now = new Date(2026, 11, 8, 12, 0).getTime();

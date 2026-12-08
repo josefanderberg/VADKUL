@@ -28,11 +28,25 @@ import { usableImageUrl } from '@/lib/deepLinkEventIndex';
  * gäller alltså bara de värdarna. Bucketens egna bilder har CORS sedan 8/12.
  */
 
-type PhotoEvent = { time?: Date | null; hasSpecificTime?: boolean; coverImage?: string | null };
+type PhotoEvent = { time?: Date | null; hasSpecificTime?: boolean; coverImage?: string | null; pop?: boolean };
+
+/**
+ * ÄR BRICKAN ÖPPEN? Pågår eller börjar snart (ovan), eller - när kartan visar
+ * en ANNAN DAG ÄN IDAG (`popularOpen`) - 🔥-populär (#389, Josef 8/12: "när vi
+ * är på andra dagar än idag. då kan vi ju visa de populäraste öppna för att
+ * visa bilder och det vi programmerat"). På andra dagar är inget "snart", så
+ * utan det syntes bildbrickorna aldrig där. "Populär" är pipelinens pop-flagga
+ * (samma som 🔥-filtret); den kräver inget klockslag - dagen är redan vald.
+ * Sidan sätter popularOpen (dayOffset > 0); idag gäller bara snart-regeln.
+ */
+export function isOpenBrick(ev: PhotoEvent, nowMs: number, popularOpen = false): boolean {
+    if (labelTimeLeft(ev, nowMs)?.soon) return true;
+    return popularOpen && ev.pop === true;
+}
 
 /** Miniatyrens adress när brickan ska visa bilden, annars null. */
-export function brickPhotoUrl(ev: PhotoEvent, nowMs: number): string | null {
-    if (!labelTimeLeft(ev, nowMs)?.soon) return null;
+export function brickPhotoUrl(ev: PhotoEvent, nowMs: number, popularOpen = false): string | null {
+    if (!isOpenBrick(ev, nowMs, popularOpen)) return null;
     return coverThumbUrl(ev.coverImage) ?? usableImageUrl(ev.coverImage) ?? null;
 }
 
@@ -50,8 +64,9 @@ export function soonPhotoEvent<T extends PhotoEvent>(
     nowMs: number,
     ready: (url: string) => boolean,
     skip: (ev: T) => boolean = () => false,
+    popularOpen = false,
 ): T | undefined {
-    return soonPhotoEvents(group, nowMs, ready, skip)[0];
+    return soonPhotoEvents(group, nowMs, ready, skip, popularOpen)[0];
 }
 
 /**
@@ -62,18 +77,20 @@ export function soonPhotoEvent<T extends PhotoEvent>(
  * ersätter bläddringen mellan bilderna (Josef 8/12 kväll: "då blir
  * bläddringen för snabb och man ser inte alltid. kan du inte göra en av dem
  * till en cirkel med bilden i"). Två event med samma omslag räknas som ett -
- * samma bild två gånger säger ingenting nytt.
+ * samma bild två gånger säger ingenting nytt. Med `popularOpen` (en annan dag
+ * än idag, #389) räknas även de populära som öppna - se isOpenBrick.
  */
 export function soonPhotoEvents<T extends PhotoEvent>(
     group: readonly T[],
     nowMs: number,
     ready: (url: string) => boolean,
     skip: (ev: T) => boolean = () => false,
+    popularOpen = false,
 ): T[] {
     const seen = new Set<string>();
     return group.filter(ev => {
         if (skip(ev)) return false;
-        const url = brickPhotoUrl(ev, nowMs);
+        const url = brickPhotoUrl(ev, nowMs, popularOpen);
         if (!url || seen.has(url) || !ready(url)) return false;
         seen.add(url);
         return true;

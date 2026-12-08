@@ -5942,6 +5942,10 @@ export default function HomePage() {
                 discardedEventIds={discardedEventIds}
                 favoriteCategories={favoriteCategories}
                 symbolStyle={symbolStyle}
+                // En annan dag än idag (#389): de 🔥-populära visas öppna med
+                // bild och klockslag · arrangör · pris. Idag bara det som
+                // pågår eller börjar inom 2 h (#383).
+                popularOpen={dayOffset > 0}
                 cardExpanded={cardExpanded}
                 onCenterChange={handleMapCenterChange}
                 eventsLoaded={eventsLoaded}
@@ -5949,8 +5953,9 @@ export default function HomePage() {
                 // Första prick-rundan målad → släpp cards/descriptions-hämtningen
                 // (de ska inte konkurrera med tiles + prickar om bandbredden).
                 // KORTLAGRET BEGÄRS NU OCKSÅ (#383, ägarbeslut 8/12): det bär
-                // omslagen, och brickor som pågår eller börjar inom 2 h visar
-                // eventets bild - även för den som bara tittar på kartan. Förut
+                // omslagen, och brickor som pågår eller börjar inom 2 h (andra
+                // dagar: de populära, #389) visar eventets bild - även för den
+                // som bara tittar på kartan. Förut
                 // hämtades lagret först när ett kort öppnades. Kostar rutornas
                 // kortlager (~0,1 MB brotli runt en stad, CDN-cachat).
                 onFirstPaint={() => { linkEventService.releaseHeavyLayers(); void linkEventService.requestCards(); }}
