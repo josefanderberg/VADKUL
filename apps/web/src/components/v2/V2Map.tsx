@@ -28,9 +28,10 @@ import { pitchForZoom } from '../../utils/cameraTilt';
 // Brick-utseendet: emoji-/färguppslag + canvas-bakningen av GL-brickbilderna.
 import {
     BRICKA_CENTER_ABOVE_COORD, BRICKA_DARK_BG, GL_ICON_SIZE_STOPS, GL_ICON_SIZE_TOP, WISH_DOT_HEX,
-    BRICKA_BODY_ALPHA, brickaBodyHex, eventEmoji, groupIsPast, groupKeyOf, groupStartsWithinHour, isEventPast,
-    makeBrickaImageData, selectedMarkerColors, sourceGradientCss, zoomStopsExpr, SELECTED_MARKER_SCALE,
+    BRICKA_BODY_ALPHA, brickaBaseId, brickaBodyHex, eventEmoji, groupIsPast, groupKeyOf, groupStartsWithinHour, isEventPast,
+    makeBrickaImageData, selectedMarkerColors, setBrickaSymbolStyle, setPinSymbol, sourceGradientCss, zoomStopsExpr, SELECTED_MARKER_SCALE,
 } from './v2MapBricka';
+import type { BrickaSymbolStyle } from '../../utils/brickaSymbolStyle';
 import {
     LABEL_BADGE_BOX, LABEL_BODY_BOX, LABEL_CAT_PLACEMENT, LABEL_SLOT_OFFSET_PX, LABEL_SLOT_SIZE_PX,
     LABEL_TEXT_SIZE_STOPS, eventLabels, labelFeaturesFrom, labelTimeLeft, titleTextField,
@@ -260,7 +261,9 @@ function deriveGroupBrick(
     // ett kvitto: ingen sortKey-, staplings- eller reveal-lyftning.
     const drawTier = drawStar ? undefined : groupStarTier(group, e => !isEventPast(e, nowMs));
     const tierTag = drawTier ? ':sil' : '';
-    const baseIcon = color ? `bricka:${color}:${emoji}` : `bricka:${emoji}`;
+    // brickaBaseId bär ikonstilen i id:t under dev-provet (#367); i
+    // produktion är det exakt `bricka:<färg>:<emoji>` som förut.
+    const baseIcon = brickaBaseId(emoji, color);
     // count i bild-id:t: "+N"-siffran bakas IN i bilden (se v2MapBricka),
     // så två grupper med samma emoji men olika antal får OLIKA bilder —
     // och ett ändrat antal ger ett nytt id (gamla bilden återanvänds
@@ -307,7 +310,7 @@ function deriveGroupBrick(
             // drawTier följer också gruppen: silverstjärnan står kvar
             // genom hela bildspelet.
             frames.push({ emoji: em, color: col, saved: drawSav, gold: drawGold, pop: drawPop, fav: drawFav, tier: drawTier, eventId: ev.id });
-            frameIds.push(`${col ? `bricka:${col}:${em}` : `bricka:${em}`}${drawSav ? ':sav' : ''}${drawGold ? ':tm' : ''}${drawPop ? ':pop' : ''}${drawFav ? ':fav' : ''}${tierTag}`);
+            frameIds.push(`${brickaBaseId(em, col)}${drawSav ? ':sav' : ''}${drawGold ? ':tm' : ''}${drawPop ? ':pop' : ''}${drawFav ? ':fav' : ''}${tierTag}`);
         }
         if (frames.length > 1) {
             // Gruppnyckeln i bild-id:t → aldrig delat mellan grupper.
@@ -597,6 +600,10 @@ interface V2MapProps {
      *  dem får tjockare ram och går före övriga i reveal-urvalet. Inget
      *  göms. Tom/utelämnad = dagens utseende. Håll referensen stabil. */
     favoriteCategories?: ReadonlySet<string>;
+    /** EGNA IKONER, PROV I DEV-LÄGET (#367): stilen testknappen valt.
+     *  Kartan för den vidare till brickmodulen och bakar om brickorna när
+     *  den ändras. Utelämnad = 'emoji', som i produktion. */
+    symbolStyle?: BrickaSymbolStyle;
     cardExpanded?: boolean;
     /** Rapporterar kartans mitt + zoomnivå + synliga bounds efter varje rörelse
      *  (throttlat). Zoomen driver bl.a. upplåsningen av veckovyn i dagväljaren;
@@ -766,6 +773,7 @@ export default function V2Map({
     savedEventIds = new Set(),
     discardedEventIds = new Set(),
     favoriteCategories,
+    symbolStyle = 'emoji',
     cardExpanded = false,
     onCenterChange,
     onMapDrag,
@@ -804,6 +812,10 @@ export default function V2Map({
     cloudThickness = 1,
     cloudCoverDay = null,
 }: V2MapProps) {
+    // Dev-provet med egna ikoner (#367): brickmodulen ritar i den stil
+    // proppen säger. Sätts här, före memona som bakar brickorna, så de läser
+    // rätt värde; i produktion är det alltid 'emoji' (en ren tilldelning).
+    setBrickaSymbolStyle(symbolStyle);
     const mapContainerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
     // Samma karta som mapRef, men som state — overlays som behöver projicera
@@ -1368,7 +1380,7 @@ export default function V2Map({
         // uppdateras "har varit"-statusen bara när datan råkar byggas om. Oförändrade
         // minuter kortsluts av samePlainFeatures-vakten → ingen onödig setData.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [groups, isSpecialGroup, selectedEvent, savedEventIds, discardedEventIds, starredEventIds, wishes, minuteTick, highlightEmoji, favoriteCategories]);
+    }, [groups, isSpecialGroup, selectedEvent, savedEventIds, discardedEventIds, starredEventIds, wishes, minuteTick, highlightEmoji, favoriteCategories, symbolStyle]);
     // Glittrets mål (#318): brickorna i lagret vars grupp har ett av dagens
     // mest öppnade event som inte varit, mest öppnade först. Den valda gruppen
     // glittrar inte (den är den stora DOM-brickan). minuteTick räknar om
@@ -2948,7 +2960,7 @@ export default function V2Map({
             if (timer) clearTimeout(timer);
             if (idleId != null && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
         };
-    }, [prebakeEvents, savedEventIds, starredEventIds, discardedEventIds, bakeSingleIcon, favoriteCategories]);
+    }, [prebakeEvents, savedEventIds, starredEventIds, discardedEventIds, bakeSingleIcon, favoriteCategories, symbolStyle]);
 
     // Släck ladda-pillen för gott (latch) först när ALLT landat OCH kartan
     // faktiskt målat symbolerna: inga omgångar i kön + minst en genomförd
@@ -3257,7 +3269,7 @@ export default function V2Map({
             // siffra och får ALDRIG delas med en bild utan (eller med annan)
             // badge, annars byter pumpen bort siffran vid nästa tick.
             const bakedFrame = (fr: CycleRotation['frames'][number]) => {
-                const frameId = `${fr.color ? `bricka:${fr.color}:${fr.emoji}` : `bricka:${fr.emoji}`}${fr.saved ? ':sav' : ''}${fr.gold ? ':tm' : ''}${fr.fav ? ':fav' : ''}${fr.tier ? ':sil' : ''}:c${pick.rot.count}`;
+                const frameId = `${brickaBaseId(fr.emoji, fr.color)}${fr.saved ? ':sav' : ''}${fr.gold ? ':tm' : ''}${fr.fav ? ':fav' : ''}${fr.tier ? ':sil' : ''}:c${pick.rot.count}`;
                 let baked = bakedIconsRef.current.get(frameId);
                 if (!baked) {
                     const b = makeBrickaImageData(fr.emoji, fr.color, false, fr.saved, false, false, pick.rot.count, fr.gold, fr.pop, fr.fav, undefined, fr.tier);
@@ -4540,7 +4552,7 @@ export default function V2Map({
             // ner och byggs upp igen + pop-in-animationen återstartas). Själva
             // emoji-bytet sker kirurgiskt längre ner.
             const stateKeyCategory = count > 1 ? 'multi' : (rep.category ?? 'other');
-            const stateKey = `${isSelected}:${isRevealed}:${isSaved}:${isDiscarded}:${count}:${stateKeyCategory}:${startsWithinHour}:${isUserCreated}:${isFeatured}:${isStarredGold}:${isTicketmasterGold}:${starTier ?? ''}`;
+            const stateKey = `${isSelected}:${isRevealed}:${isSaved}:${isDiscarded}:${count}:${stateKeyCategory}:${startsWithinHour}:${isUserCreated}:${isFeatured}:${isStarredGold}:${isTicketmasterGold}:${starTier ?? ''}:${symbolStyle}`;
 
             let markerData = markersRef.current.get(key);
 
@@ -4765,17 +4777,29 @@ export default function V2Map({
                         </div>
                     </div>
                 `;
+                // Symbolen: emojin som text, eller en egen ikon under dev-
+                // provet (#367). Ikonen är vit på färgad kropp och i brickans
+                // egen färg på de ljusa kropparna (vald, sparad).
                 const emojiTarget = markerData.element.querySelector('.pin-emoji');
-                if (emojiTarget) emojiTarget.textContent = emoji;
+                if (emojiTarget) {
+                    const pinInk = isGoldStar || isTicketmasterGold
+                        ? '#5b3a06'
+                        : isSelected || isSaved ? catColorHex ?? '#334155' : '#ffffff';
+                    setPinSymbol(emojiTarget, rep, pinInk);
+                }
             }
 
             // Vald grupp med flera event: byt symbol till det event man tittar på,
             // och räkna ner siffran (kvar att bläddra till) medan man trycker
             // Nästa — kirurgiskt, utan att riva ner symbolen.
             if (inGroupSelected && count > 1) {
-                const selEmoji = eventEmoji(inGroupSelected);
                 const emojiEl = markerData.element.querySelector('.pin-emoji');
-                if (emojiEl && emojiEl.textContent !== selEmoji) emojiEl.textContent = selEmoji;
+                // setPinSymbol rör bara DOM:en när symbolen faktiskt byts.
+                if (emojiEl) {
+                    setPinSymbol(emojiEl, inGroupSelected, isGoldStar || isTicketmasterGold
+                        ? '#5b3a06'
+                        : brickaBodyHex(inGroupSelected) ?? '#334155');
+                }
                 // Den valda brickans kropp och ram följer det bläddrade eventets
                 // färg (samma skäl som i cyclern). Guldet sitter på GRUPPEN (som
                 // GL:s drawGold) och ska inte blinka bort när man bläddrar till
@@ -4819,7 +4843,7 @@ export default function V2Map({
     // när kartan står helt stilla (stateKey ser till att DOM bara byggs om när
     // statusen faktiskt ändrats). starredEventIds: guld-brickan speglar GL:s
     // drawStar och måste byggas om när en stjärna tänds/släcks.
-    }, [visibleGroups, selectedEvent, savedEventIds, discardedEventIds, starredEventIds, minuteTick]);
+    }, [visibleGroups, selectedEvent, savedEventIds, discardedEventIds, starredEventIds, minuteTick, symbolStyle]);
 
     // Bakgrunden bakom kartan syns vid snabb panorering (innan tiles laddat)
     // och som "rymd" bakom klotet — nöjesfältets landfärg, så det aldrig

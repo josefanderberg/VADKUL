@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import {
+    brickaIconFor, brickaIconSvgHtml, BRICKA_ICON_PATHS, CATEGORY_ICON, EMOJI_ICON, normEmoji,
+} from './brickaIcons';
+import { BRICKA_SYMBOL_STYLES } from './brickaSymbolStyle';
+import { EVENT_CATEGORIES } from './categories';
+
+describe('ikonregistret', () => {
+    it('varje emoji och kategori pekar på en ikon som finns', () => {
+        for (const name of [...Object.values(EMOJI_ICON), ...Object.values(CATEGORY_ICON)]) {
+            expect(BRICKA_ICON_PATHS[name], name).toBeTruthy();
+        }
+    });
+    it('varje kategori har en reservikon', () => {
+        for (const id of Object.keys(EVENT_CATEGORIES)) {
+            expect(CATEGORY_ICON[id as keyof typeof CATEGORY_ICON], id).toBeTruthy();
+        }
+    });
+    it('formerna är path-strängar utan tecken som bryter en SVG-attribut', () => {
+        for (const [name, d] of Object.entries(BRICKA_ICON_PATHS)) {
+            expect(/^[Mm]/.test(d), name).toBe(true);
+            expect(/["'<>&]/.test(d), name).toBe(false);
+        }
+    });
+    it('nycklarna i EMOJI_ICON står utan variantväljare', () => {
+        for (const key of Object.keys(EMOJI_ICON)) expect(normEmoji(key)).toBe(key);
+    });
+});
+
+describe('normEmoji', () => {
+    it('tar bort variantväljare och hudton, behåller sammansatta emoji', () => {
+        expect(normEmoji('🍽️')).toBe('🍽');
+        expect(normEmoji('🏋️')).toBe('🏋');
+        expect(normEmoji('🏃🏽')).toBe('🏃');
+        expect(normEmoji('🧑‍💻')).toBe('🧑‍💻');
+    });
+});
+
+describe('brickaIconFor', () => {
+    it('emojins egen ikon går före kategorins', () => {
+        expect(brickaIconFor('🏒', EVENT_CATEGORIES.sport.markerHex)).toBe('hockey');
+        expect(brickaIconFor('🍽️', EVENT_CATEGORIES.music.markerHex)).toBe('utensils');
+    });
+    it('okänd emoji får kategorins ikon via brickans färg', () => {
+        expect(brickaIconFor('🦄', EVENT_CATEGORIES.music.markerHex)).toBe('music');
+        expect(brickaIconFor('🦄', EVENT_CATEGORIES.sport.markerHex.toUpperCase())).toBe('trophy');
+    });
+    it('okänd emoji utan känd färg ger null - emojin ritas som förut', () => {
+        expect(brickaIconFor('🦄')).toBeNull();
+        expect(brickaIconFor('🦄', '#123456')).toBeNull();
+        expect(brickaIconFor('🦄', null)).toBeNull();
+    });
+});
+
+describe('brickaIconSvgHtml', () => {
+    it('ritar ikonen som linje i den givna färgen', () => {
+        const html = brickaIconSvgHtml('music', 24, '#ffffff');
+        expect(html).toContain('stroke="#ffffff"');
+        expect(html).toContain('fill="none"');
+        expect(html).toContain(BRICKA_ICON_PATHS.music);
+        expect(html).toContain('width="24"');
+    });
+});
+
+describe('testknappens varv', () => {
+    it('börjar på emoji, som i produktion', () => {
+        expect(BRICKA_SYMBOL_STYLES[0].style).toBe('emoji');
+        expect(new Set(BRICKA_SYMBOL_STYLES.map(s => s.style)).size).toBe(BRICKA_SYMBOL_STYLES.length);
+    });
+});

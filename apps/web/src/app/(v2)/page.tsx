@@ -58,7 +58,7 @@ import { sumDayCounts } from '@/utils/dayCounts';
 import { cityPageHref, nearestCityPage } from '@/utils/cityPages';
 import { takeEventSeed, fetchDeepLinkEvent, mergeDeepLinkEvent } from '@/utils/eventSeed';
 import { loadCreateDraft, saveCreateDraft, clearCreateDraft, draftTimeStillValid } from '@/utils/createDraft';
-import { isEventPast, latestPastAt } from '@/components/v2/v2MapBricka';
+import { isEventPast, latestPastAt, loadBrickaIcons } from '@/components/v2/v2MapBricka';
 import { shouldAutoBumpDay } from '@/utils/autoDayBump';
 import { normalizeTipUrl } from '@/utils/tipUrl';
 import { isNewSince, readAndStampVisit, NEW_SINCE_MIN_COUNT } from '@/utils/newSinceLastVisit';
@@ -70,6 +70,8 @@ import { useSaveUserCity } from '@/hooks/useSaveUserCity';
 import { useSidePanelMode } from '@/hooks/useSidePanelMode';
 import { useCityWeather } from '@/hooks/useCityWeather';
 import MapPrecipitation from '@/components/v2/MapPrecipitation';
+import IconTestButton from '@/components/v2/IconTestButton';
+import type { BrickaSymbolStyle } from '@/utils/brickaSymbolStyle';
 import { useWeatherSweep } from '@/hooks/useWeatherSweep';
 import { cloudThicknessForSymbol } from '@/utils/smhiWeather';
 import { findPlaceMismatch, formatPinDistance, parsePhotonHits, photonSearchUrl, PLACE_CHECK_DEBOUNCE_MS, placeCheckQuery, type PlaceHit, type PlaceMismatch } from '@/utils/placeCheck';
@@ -4060,6 +4062,15 @@ export default function HomePage() {
     const sweptWeather = useWeatherSweep(plattaWeather, dayOffset);
     const mapWeatherSymbol = sweptWeather.symbol;
     const mapWeatherTime = sweptWeather.timeMs;
+    // EGNA IKONER PÅ BRICKORNA, PROV I DEV-LÄGET (#367): testknappen (bara
+    // npm run dev) växlar stilen, och kartan bakar om brickorna när proppen
+    // ändras. I produktion ändras den aldrig från 'emoji'.
+    const [symbolStyle, setSymbolStyle] = useState<BrickaSymbolStyle>('emoji');
+    // Ikonformerna laddas först här (egen bit av paketet), sedan byts stilen.
+    const handleSymbolStyle = (next: BrickaSymbolStyle) => {
+        if (next === 'emoji') { setSymbolStyle(next); return; }
+        void loadBrickaIcons().then(() => setSymbolStyle(next));
+    };
 
     // ── Var kartan LANDAR ────────────────────────────────────────────────────
     // I staden du är i, inte Stockholm (Josef 9/8). Ligger här nere för att
@@ -5844,6 +5855,7 @@ export default function HomePage() {
                 savedEventIds={savedEventIds}
                 discardedEventIds={discardedEventIds}
                 favoriteCategories={favoriteCategories}
+                symbolStyle={symbolStyle}
                 cardExpanded={cardExpanded}
                 onCenterChange={handleMapCenterChange}
                 eventsLoaded={eventsLoaded}
@@ -5934,6 +5946,8 @@ export default function HomePage() {
             {/* Snö/regn över kartan när dagchipets väder säger det (#308).
                 Direkt ovanför kartan (z-0), under kromet; klick går igenom. */}
             <MapPrecipitation symbol={mapWeatherSymbol} timeMs={mapWeatherTime} />
+            {/* Testknapp för egna ikoner på brickorna (#367) - bara npm run dev. */}
+            <IconTestButton style={symbolStyle} onChange={handleSymbolStyle} />
 
 
 

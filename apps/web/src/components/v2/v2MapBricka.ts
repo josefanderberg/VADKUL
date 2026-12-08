@@ -20,6 +20,8 @@
 import { isVadkulHostedEvent, LinkEvent } from '../../types';
 import { EVENT_CATEGORIES, EventCategoryType, emojiForCategory } from '../../utils/categories';
 import { starPoints, STAR_TIER_COLORS, type StarTier } from '../../utils/starTier';
+import type { BrickaIconName } from '../../utils/brickaIcons';
+import type { BrickaSymbolStyle } from '../../utils/brickaSymbolStyle';
 
 export const ONE_HOUR_MS = 60 * 60 * 1000;
 
@@ -107,6 +109,82 @@ export function groupKeyOf(lat: number, lng: number): string {
 // standard-emoji (okänd kategori → 'other'), sist generisk biljett.
 export function eventEmoji(ev: LinkEvent): string {
     return ev.emoji || emojiForCategory(ev.category);
+}
+
+// ── EGNA IKONER I STÄLLET FÖR EMOJI: PROV I DEV-LÄGET (#367) ─────────────────
+// Stilen är ett modulvärde som V2Map sätter ur sin symbolStyle-prop, och den
+// proppen ändras bara av testknappen i `npm run dev` (IconTestButton på
+// sidan). I produktion är den alltid 'emoji', och då är
+// allt nedan en no-op: bild-id:n är exakt de gamla och emojin ritas som förut.
+// Ikonerna och vilken emoji som får vilken bor i utils/brickaIcons.
+let symbolStyle: BrickaSymbolStyle = 'emoji';
+export function setBrickaSymbolStyle(style: BrickaSymbolStyle): void { symbolStyle = style; }
+export function getBrickaSymbolStyle(): BrickaSymbolStyle { return symbolStyle; }
+
+// Ikonformerna (utils/brickaIcons, cirka 19 kB) laddas FÖRST när testknappen
+// väljer en ikonstil - den här modulen ligger i sidans huvudpaket, och ett
+// vanligt import hade skickat formerna till varje besökare. Utan laddade
+// former ritas emojin, oavsett stil.
+type BrickaIconsModule = typeof import('../../utils/brickaIcons');
+let iconsMod: BrickaIconsModule | null = null;
+export async function loadBrickaIcons(): Promise<void> {
+    if (!iconsMod) iconsMod = await import('../../utils/brickaIcons');
+}
+
+/**
+ * Början på en brickas bild-id: `bricka:<färg>:<emoji>`. Stilen står med när
+ * den inte är emoji (`bricka@linje:...`), så en bricka bakad med ikon aldrig
+ * återanvänder emojibilden ur cachen eller tvärtom.
+ */
+export function brickaBaseId(emoji: string, color?: string | null): string {
+    const tag = symbolStyle === 'emoji' ? '' : `@${symbolStyle}`;
+    return color ? `bricka${tag}:${color}:${emoji}` : `bricka${tag}:${emoji}`;
+}
+
+// Ikonen för en bricka i den valda stilen, eller null = rita emojin.
+// VADKUL-värdade event delar grönt med Marknad, så deras färg pekar inte ut
+// någon kategori - utan egen ikon för emojin ritas emojin.
+function brickaIconName(emoji: string, bodyColor?: string | null): BrickaIconName | null {
+    if (symbolStyle === 'emoji' || !iconsMod) return null;
+    return iconsMod.brickaIconFor(emoji, bodyColor === USER_EVENT_HEX ? null : bodyColor);
+}
+
+const iconPathCache = new Map<BrickaIconName, Path2D>();
+function drawBrickaIcon(ctx: CanvasRenderingContext2D, name: BrickaIconName, cx: number, cy: number, box: number, ink: string, shadow: boolean): void {
+    if (!iconsMod) return;
+    let path = iconPathCache.get(name);
+    if (!path) { path = new Path2D(iconsMod.BRICKA_ICON_PATHS[name]); iconPathCache.set(name, path); }
+    const k = box / iconsMod.BRICKA_ICON_GRID;
+    ctx.save();
+    ctx.translate(cx - box / 2, cy - box / 2);
+    ctx.scale(k, k);
+    ctx.lineWidth = iconsMod.BRICKA_ICON_STROKE;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = ink;
+    if (shadow) {
+        ctx.shadowColor = 'rgba(0,0,0,0.3)';
+        ctx.shadowBlur = 3;
+        ctx.shadowOffsetY = 1.5;
+    }
+    ctx.stroke(path);
+    ctx.restore();
+}
+
+/**
+ * Sätt DOM-markörens symbol (.pin-emoji): emojin som text, eller i ikon-
+ * stilarna en SVG i `ink`. Rör inte DOM:en när symbolen redan är rätt, så
+ * den kan anropas vid varje synk. Emojin sätts med textContent (fältet kommer
+ * från användare och AI-audit); SVG-strängen bär bara egna data.
+ */
+export function setPinSymbol(el: Element, ev: LinkEvent, ink: string): void {
+    const emoji = eventEmoji(ev);
+    const name = brickaIconName(emoji, brickaBodyHex(ev));
+    const key = name ? `${name}|${ink}` : `emoji|${emoji}`;
+    if (el.getAttribute('data-symbol') === key) return;
+    el.setAttribute('data-symbol', key);
+    if (name && iconsMod) el.innerHTML = iconsMod.brickaIconSvgHtml(name, 24, ink);
+    else el.textContent = emoji;
 }
 
 // Hex → [r,g,b]. Stödjer både #rgb och #rrggbb.
@@ -462,7 +540,33 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
     ctx.font = emojiFont;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(emoji, cx - emojiInkOffsetX(emoji, emojiFont), cy);
+    // EGEN IKON i stället för emojin (#367, bara när testknappen i dev valt
+    // en ikonstil; annars är iconName alltid null). 'linje' = vit ikon direkt
+    // på kroppen - mörk nyans på de ljusa kropparna (vald, sparad) och på
+    // guld. 'platta' = vit rund platta med ikonen i brickans färg.
+    const iconName = wish ? null : brickaIconName(emoji, bodyColor);
+    if (iconName) {
+        const darkInk = selBase
+            ? mixHex(selBase, '#000000', 0.35)
+            : goldBody ? '#5b3a06' : bodyColor ?? '#1e293b';
+        if (symbolStyle === 'platta') {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, S * 0.36, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = 'rgba(0,0,0,0.25)';
+            ctx.shadowBlur = 3;
+            ctx.shadowOffsetY = 1;
+            ctx.fill();
+            ctx.restore();
+            drawBrickaIcon(ctx, iconName, cx, cy, S * 0.5, darkInk, false);
+        } else {
+            const light = !!selBase || goldBody || saved;
+            drawBrickaIcon(ctx, iconName, cx, cy, S * 0.6, light ? darkInk : '#ffffff', !light);
+        }
+    } else {
+        ctx.fillText(emoji, cx - emojiInkOffsetX(emoji, emojiFont), cy);
+    }
 
     // Önskans ✨ — svävar strax UTANFÖR kroppens övre högra axel (ryms i
     // canvasens hörn-triangel: |dx|+|dy| ≈ 0,84·S > halva diagonalen ≈ 0,71·S,
