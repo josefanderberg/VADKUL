@@ -45,7 +45,10 @@ export {
     poiSignInfo,
     poiSignKeyForKind,
     poiSignKeyFromImageId,
-    SKYLTBILD_DATA_PATH,
+    lasSkyltbildRutor,
+    SKYLTBILD_RUTOR_PATH,
+    skyltbildRuta,
+    skyltbildRutaPath,
     skyltPostFor,
     // Fel på skylten? och undantagen (#339).
     lasSkyltUndantag,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { osmFranSkyltId, osmSkyltId, SKYLTBILD_MAX_GRATIS, skyltPostFor } from './skyltbilder';
+import { lasSkyltbildRutor, osmFranSkyltId, osmSkyltId, SKYLTBILD_MAX_GRATIS, SKYLTBILD_RUTOR_PATH, skyltbildRuta, skyltbildRutaPath, skyltPostFor } from './skyltbilder';
 
 // Kaklens riktiga id:n, kontrollerade mot OSM-API:t 1/12 2026.
 const LEKPLATS_VAXJO = 17592526118008; // node 340073592
@@ -79,5 +79,33 @@ describe('skyltPostFor', () => {
         expect(skyltPostFor(fil, 17592186044417)).toBeNull();
         expect(skyltPostFor(fil, undefined)).toBeNull();
         expect(skyltPostFor({ poster: { [String(LEKPLATS_VAXJO)]: { bilder: [] } } }, LEKPLATS_VAXJO)).toBeNull();
+    });
+});
+
+describe('skyltbildRuta (#350)', () => {
+    it('ger rad och kolumn i kvarts respektive halva grader', () => {
+        expect(skyltbildRuta(57.7089, 11.9746)).toBe('230_23'); // Göteborg
+        expect(skyltbildRuta(56.8777, 14.8091)).toBe('227_29'); // Växjö
+        expect(skyltbildRuta(59.3293, 18.0686)).toBe('237_36'); // Stockholm
+    });
+
+    it('en punkt på kanten hör till rutan norr och öster om den', () => {
+        expect(skyltbildRuta(57.75, 12.0)).toBe('231_24');
+        expect(skyltbildRuta(57.7499999, 11.9999999)).toBe('230_23');
+    });
+
+    it('null utan läge, sökvägen under /skyltbilder', () => {
+        expect(skyltbildRuta(NaN, 12)).toBeNull();
+        expect(skyltbildRutaPath(Infinity, 12)).toBeNull();
+        expect(skyltbildRutaPath(57.7089, 11.9746)).toBe('/skyltbilder/230_23.json');
+    });
+});
+
+describe('lasSkyltbildRutor (#350)', () => {
+    it('läser rutlistan och släpper skräp', () => {
+        expect(SKYLTBILD_RUTOR_PATH).toBe('/skyltbilder/rutor.json');
+        expect([...lasSkyltbildRutor({ rutor: ['230_23', '227_29', 5, '../x', '-1_-2'] })]).toEqual(['230_23', '227_29', '-1_-2']);
+        expect(lasSkyltbildRutor(null).size).toBe(0);
+        expect(lasSkyltbildRutor({ rutor: 'nej' }).size).toBe(0);
     });
 });

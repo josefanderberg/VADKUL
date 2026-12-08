@@ -29,10 +29,18 @@ import {
     sammanstall,
     sidanArStallets,
     skyltbildQuery,
-    SKYLTBILD_DATA_PATH,
+    skyltbildRuta,
+    SKYLTBILD_DATA_DIR,
+    SKYLTBILD_KONTROLLORTER,
+    SKYLTBILD_RUTOR_PATH,
     SKYLTBILD_MAX_GRATIS,
-    SKYLTBILD_ORTER,
+    SKYLTBILD_RUTA_LAT,
+    SKYLTBILD_RUTA_LNG,
+    SKYLTBILD_SVERIGE,
+    delaPaRutor,
     iRutan,
+    rutnat,
+    rutorFor,
     tunnaOrter,
     type CommonsBild,
     type Kandidat,
@@ -47,8 +55,19 @@ describe('kopian av kontraktets nyckel', () => {
             ['way', 2 ** 44 - 1], ['node', 2 ** 44], ['area', 5], ['node', 0], ['node', 1.5],
         ];
         for (const [typ, id] of fall) expect(osmSkyltId(typ, id)).toBe(original.osmSkyltId(typ, id));
-        expect(SKYLTBILD_DATA_PATH).toBe(original.SKYLTBILD_DATA_PATH);
+        expect(SKYLTBILD_DATA_DIR).toBe(original.SKYLTBILD_DATA_DIR);
+        expect(SKYLTBILD_RUTOR_PATH).toBe(original.SKYLTBILD_RUTOR_PATH);
         expect(SKYLTBILD_MAX_GRATIS).toBe(original.SKYLTBILD_MAX_GRATIS);
+        expect(SKYLTBILD_RUTA_LAT).toBe(original.SKYLTBILD_RUTA_LAT);
+        expect(SKYLTBILD_RUTA_LNG).toBe(original.SKYLTBILD_RUTA_LNG);
+    });
+
+    it('rutorna räknas exakt som kontraktet (annars hämtar webben fel rutfil)', () => {
+        const punkter: [number, number][] = [
+            [57.7089, 11.9746], [56.8777, 14.8091], [59.3293, 18.0686], [55.6050, 13.0038],
+            [67.8558, 20.2253], [57.75, 12.0], [57.7499999, 11.9999999], [0, 0], [-1e-9, -1e-9], [NaN, 12],
+        ];
+        for (const [lat, lng] of punkter) expect(skyltbildRuta(lat, lng)).toBe(original.skyltbildRuta(lat, lng));
     });
 
     it('kaklens riktiga id:n (kontrollerade mot OSM-API:t 1/12 2026)', () => {
@@ -69,15 +88,17 @@ describe('gruppFor och skyltbildQuery', () => {
         expect(gruppFor({ shop: 'bakery' })).toBeNull();
     });
 
-    it('hela Sverige eller en ruta: platser med sajt, Wikidata eller namn, med mittpunkt', () => {
-        const sverige = skyltbildQuery();
+    it('en Sverigeruta eller en provruta: platser med sajt, Wikidata eller namn, med utbredning', () => {
+        const sverige = skyltbildQuery([57.3, 10.9, 59.3, 13.9], true);
         expect(sverige).toContain('area["ISO3166-1"="SE"]');
         expect(sverige).toContain('restaurant|fast_food|cafe|library');
         expect(sverige).toContain('nature_reserve');
         expect(sverige).toContain('wikidata|brand:wikidata');
-        expect(sverige).toContain('["name"](area.se);');
-        expect(sverige).toMatch(/out tags center;$/);
-        expect(skyltbildQuery([56.8, 14.65, 56.95, 14.95])).toContain('(56.8,14.65,56.95,14.95);');
+        expect(sverige).toContain('["name"](area.se)(57.3,10.9,59.3,13.9);');
+        expect(sverige).toMatch(/out tags bb;$/);
+        const prov = skyltbildQuery([56.8, 14.65, 56.95, 14.95]);
+        expect(prov).toContain('(56.8,14.65,56.95,14.95);');
+        expect(prov).not.toContain('area.se');
     });
 });
 
@@ -579,9 +600,9 @@ describe('sammanstall: kedjor, delade sajter och Wikidata-foton (#335)', () => {
 describe('orterna i nattens körning (#335)', () => {
     const VAXJO = [56.80, 14.65, 56.95, 14.95] as const;
 
-    it('nattjobbet kör Växjö och Göteborg, aldrig hela Sverige', () => {
-        expect(SKYLTBILD_ORTER.map(o => o.namn)).toEqual(['Växjö', 'Göteborg']);
-        for (const o of SKYLTBILD_ORTER) {
+    it('kontrollorterna är Växjö och Göteborg, var och en en ort', () => {
+        expect(SKYLTBILD_KONTROLLORTER.map(o => o.namn)).toEqual(['Växjö', 'Göteborg']);
+        for (const o of SKYLTBILD_KONTROLLORTER) {
             const [s, w, n, e] = o.ruta;
             // En ort, inte ett landskap: högst en halv grad åt varje håll.
             expect(n - s).toBeGreaterThan(0);
@@ -600,7 +621,7 @@ describe('orterna i nattens körning (#335)', () => {
     });
 
     it('Göteborgs ruta tar Liseberg, Slottsskogen och Röhsska, inte Växjö', () => {
-        const gbg = SKYLTBILD_ORTER.find(o => o.namn === 'Göteborg')!.ruta;
+        const gbg = SKYLTBILD_KONTROLLORTER.find(o => o.namn === 'Göteborg')!.ruta;
         expect(iRutan(gbg, 57.6953, 11.9920)).toBe(true); // Liseberg
         expect(iRutan(gbg, 57.6847, 11.9437)).toBe(true); // Slottsskogen
         expect(iRutan(gbg, 57.6985, 11.9750)).toBe(true); // Röhsska museet
@@ -622,5 +643,57 @@ describe('orterna i nattens körning (#335)', () => {
         expect(tunnaOrter(orter, { a: {}, b: {} }, kandidater)).toEqual([{ namn: 'Göteborg', poster: 0, minPoster: 1 }]);
         // En post utan kandidat eller läge räknas inte.
         expect(tunnaOrter(orter, { a: {}, x: {}, c: {} }, kandidater)).toEqual([{ namn: 'Växjö', poster: 1, minPoster: 2 }]);
+    });
+});
+
+describe('Sverigekörningen och rutfilerna (#350)', () => {
+    it('rutnätet täcker Sverige utan glapp och kapas vid kanten', () => {
+        const rutor = rutnat(SKYLTBILD_SVERIGE, 2, 3);
+        expect(rutor).toHaveLength(7 * 5);
+        expect(rutor[0]).toEqual([55.3, 10.9, 57.3, 13.9]);
+        expect(rutor[rutor.length - 1]).toEqual([67.3, 22.9, 69.1, 24.2]);
+        // Varje kontrollort ligger i någon ruta.
+        for (const o of SKYLTBILD_KONTROLLORTER) {
+            const [s, w] = o.ruta;
+            expect(rutor.some(r => iRutan(r, s, w))).toBe(true);
+        }
+        expect(rutnat(SKYLTBILD_SVERIGE, 0.5, 1)).toHaveLength(28 * 14);
+    });
+
+    it('rutorFor: en punkt i en ruta, en yta över en gräns i båda, marginalen räknas', () => {
+        expect(rutorFor([57.7089, 11.9746, 57.7089, 11.9746], 0)).toEqual(['230_23']);
+        // Slottsskogen-liknande yta över longitud 12: två rutor.
+        expect(rutorFor([57.68, 11.99, 57.69, 12.01], 0)).toEqual(['230_23', '230_24']);
+        // En punkt 500 m från gränsen följer med till grannen när marginalen är 1 km.
+        expect(rutorFor([57.745, 11.97, 57.745, 11.97], 0.01)).toEqual(['230_23', '231_23']);
+        expect(rutorFor(undefined, 0.01)).toEqual([]);
+    });
+
+    it('delaPaRutor lägger varje post i sina rutor och hoppar över poster utan läge', () => {
+        const poster = { a: { n: 1 }, b: { n: 2 }, c: { n: 3 } };
+        const kandidater = [
+            { nyckel: 'a', granser: [57.70, 11.97, 57.70, 11.97] as const },
+            { nyckel: 'b', granser: [57.68, 11.99, 57.69, 12.01] as const },
+            { nyckel: 'c' },
+        ];
+        const rutor = delaPaRutor(poster, kandidater, 0);
+        expect([...rutor.keys()].sort()).toEqual(['230_23', '230_24']);
+        expect(rutor.get('230_23')).toEqual({ a: { n: 1 }, b: { n: 2 } });
+        expect(rutor.get('230_24')).toEqual({ b: { n: 2 } });
+    });
+
+    it('parseKandidater tar utbredningen ur bounds (out bb) och punkten ur en nod', () => {
+        const lista = parseKandidater({
+            elements: [
+                { type: 'way', id: 30, bounds: { minlat: 57.68, minlon: 11.99, maxlat: 57.69, maxlon: 12.01 }, tags: { leisure: 'park', wikidata: 'Q1' } },
+                { type: 'node', id: 31, lat: 57.70, lon: 11.97, tags: { amenity: 'cafe', website: 'https://kafe.se' } },
+            ],
+        });
+        const park = lista.find(k => k.nyckel === osmSkyltId('way', 30))!;
+        expect(park.granser).toEqual([57.68, 11.99, 57.69, 12.01]);
+        expect(park.lat).toBeCloseTo(57.685);
+        expect(park.lon).toBeCloseTo(12.0);
+        const kafe = lista.find(k => k.nyckel === osmSkyltId('node', 31))!;
+        expect(kafe.granser).toEqual([57.70, 11.97, 57.70, 11.97]);
     });
 });

@@ -1,8 +1,10 @@
 /**
  * Skyltkortets bilder och länkar (#232, #328, #335): ett tryck på en skylt
  * visar bilder av platsen och en länk till dess sida. Nattkedjan på minin
- * bygger en liten fil (apps/web/public/skyltbilder.json), och webben och
- * appen slår upp den tryckta skylten i filen.
+ * bygger små rutfiler (apps/web/public/skyltbilder/<ruta>.json), och webben
+ * och appen hämtar rutan där skylten står och slår upp skylten i den.
+ * Hela Sverige (#350, Josef 6/12: "kan vi ta resten av sverige?") blir för
+ * stort för en fil som hämtas hel vid första trycket, därför rutorna.
  *
  * Källorna (#335, Josef 2/12 2026: "fixa växjö först"):
  * - restauranger och kaféer: loggan först, sedan sajtens delningsbild
@@ -31,8 +33,45 @@ const TYP_KOD: Readonly<Record<OsmTyp, number>> = { node: 1, way: 2, relation: 3
 const KOD_TYP: readonly (OsmTyp | null)[] = [null, 'node', 'way', 'relation'];
 const OSM_ID_STEG = 2 ** 44;
 
-/** Filens sökväg på vadkul.se (webbens public/). */
-export const SKYLTBILD_DATA_PATH = '/skyltbilder.json';
+/** Rutfilernas mapp på vadkul.se (webbens public/). */
+export const SKYLTBILD_DATA_DIR = '/skyltbilder';
+
+/**
+ * Rutornas storlek i grader (#350): en kvarts grad nord-syd och en halv grad
+ * öst-väst, ungefär 28 x 28 km i Mellansverige. Tvåpotenser, så divisionen
+ * blir exakt och en punkt på en kant hamnar alltid i samma ruta.
+ */
+export const SKYLTBILD_RUTA_LAT = 0.25;
+export const SKYLTBILD_RUTA_LNG = 0.5;
+
+/**
+ * Rutan för en punkt: "rad_kolumn" räknat från ekvatorn och Greenwich, till
+ * exempel "230_23" för centrala Göteborg. null för en punkt utan läge.
+ * DELAS AV PIPELINEN (kopia i apps/scraper/src/utils/skyltbilder.ts).
+ */
+export function skyltbildRuta(lat: number, lng: number): string | null {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    return `${Math.floor(lat / SKYLTBILD_RUTA_LAT)}_${Math.floor(lng / SKYLTBILD_RUTA_LNG)}`;
+}
+
+/**
+ * Listan över rutorna som har en fil (["227_29", "230_23", ...]). Hämta den
+ * före en ruta: en saknad fil går till SSR-funktionen på Firebase Hosting och
+ * kostar ett anrop, så tomma rutor ska aldrig efterfrågas.
+ */
+export const SKYLTBILD_RUTOR_PATH = `${SKYLTBILD_DATA_DIR}/rutor.json`;
+
+/** Rutorna ur rutor.json som en mängd (tom vid ett trasigt svar). */
+export function lasSkyltbildRutor(json: unknown): Set<string> {
+    const lista = (json as { rutor?: unknown } | null)?.rutor;
+    return new Set(Array.isArray(lista) ? lista.filter((r): r is string => typeof r === 'string' && /^-?\d+_-?\d+$/.test(r)) : []);
+}
+
+/** Rutfilens sökväg på vadkul.se för en punkt, eller null. */
+export function skyltbildRutaPath(lat: number, lng: number): string | null {
+    const ruta = skyltbildRuta(lat, lng);
+    return ruta ? `${SKYLTBILD_DATA_DIR}/${ruta}.json` : null;
+}
 
 /** Högst så här många bilder per skylt utan prenumeration (Josef 2/12, #335). */
 export const SKYLTBILD_MAX_GRATIS = 2;

@@ -35,7 +35,7 @@
         ]
       },
       {
-        "source": "/skyltbilder.json",
+        "source": "/skyltbilder/**",
         "headers": [
           {
             "key": "Cache-Control",

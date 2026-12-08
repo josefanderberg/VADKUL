@@ -40,7 +40,7 @@ on:
       - '.github/**'
       - 'docs/**'
       - 'apps/web/public/badplatser.json'
-      - 'apps/web/public/skyltbilder.json'
+      - 'apps/web/public/skyltbilder/**'
       - 'apps/scraped_events.json'
       - 'apps/scraper/**'
   workflow_dispatch:

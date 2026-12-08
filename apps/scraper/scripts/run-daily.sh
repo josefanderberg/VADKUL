@@ -513,20 +513,25 @@ if [ "$JOB_NAME" = "nightly" ] && { [ "$(date +%u)" = "1" ] || [ ! -f "$BADPLATS
     fi
 fi
 
-# ─── Skyltbildfilen (#328, bara nightly: tisdagar eller när filen saknas) ────
+# ─── Skyltbildfilerna (#328, #350, bara nightly: en gång i veckan) ─────────
 # Skyltarnas bilder och länkar (OSM, ställenas egna sajter, Wikidata/Commons)
-# till apps/web/public/skyltbilder.json, som skyltkortet visar vid ett tryck.
-# Bara orterna i SKYLTBILD_ORTER (apps/scraper/src/utils/skyltbilder.ts, Växjö
-# först, #335), aldrig hela Sverige: filen hämtas hel vid första trycket.
-# Ett halvt svar skriver aldrig över filen. Fel stoppar aldrig kedjan.
-SKYLTBILD_FIL="$REPO_ROOT/apps/web/public/skyltbilder.json"
-if [ "$JOB_NAME" = "nightly" ] && { [ "$(date +%u)" = "2" ] || [ ! -f "$SKYLTBILD_FIL" ]; }; then
+# för hela Sverige, som rutfiler i apps/web/public/skyltbilder/ (#350) plus
+# rutlistan rutor.json. Skyltkortet hämtar bara rutan där man trycker. Tar
+# ungefär en timme (sajterna). Ett halvt svar skriver aldrig över rutorna,
+# och en ruta som inte ändrats skrivs inte om. Fel stoppar aldrig kedjan.
+# Körs när förra LYCKADE bygget är sex dagar gammalt (stämpeln), så ett bygge
+# som stupat på fulla Overpass-servrar görs om nästa natt och fortsätter från
+# skriptets Overpass-cache (48 h) i stället för att vänta en vecka.
+SKYLTBILD_DIR="$REPO_ROOT/apps/web/public/skyltbilder"
+SKYLTBILD_KLAR="$LOG_DIR/skyltbilder-klar"
+if [ "$JOB_NAME" = "nightly" ] && { [ ! -f "$SKYLTBILD_DIR/rutor.json" ] || [ ! -f "$SKYLTBILD_KLAR" ] || [ -n "$(find "$SKYLTBILD_KLAR" -mtime +5)" ]; }; then
     echo "" >> "$LOG_FILE"
     echo "── SKYLTBILDFILEN (OSM + ställenas sajter) ──" >> "$LOG_FILE"
     if npm run skyltbilder >> "$LOG_FILE" 2>&1; then
+        touch "$SKYLTBILD_KLAR"
         echo "Skyltbildfilen OK" >> "$LOG_FILE"
     else
-        echo "⚠️ Skyltbildfilen misslyckades - förra veckans fil ligger kvar." >> "$LOG_FILE"
+        echo "⚠️ Skyltbildfilen misslyckades - förra veckans rutor ligger kvar, nästa natt försöker igen." >> "$LOG_FILE"
     fi
 fi
 
@@ -553,9 +558,10 @@ if [ "$JOB_NAME" = "nightly" ]; then
     if [ -f "$BADPLATS_FIL" ]; then
         git -C "$REPO_ROOT" add apps/web/public/badplatser.json >> "$LOG_FILE" 2>&1
     fi
-    # Skyltbildfilen likadant: finns inte förrän första körningen lyckats (#328).
-    if [ -f "$SKYLTBILD_FIL" ]; then
-        git -C "$REPO_ROOT" add apps/web/public/skyltbilder.json >> "$LOG_FILE" 2>&1
+    # Skyltbildrutorna likadant: finns inte förrän första körningen lyckats.
+    # -A tar med rutor som försvunnit (#350). Står också i minins pre-push-vakt.
+    if [ -d "$SKYLTBILD_DIR" ]; then
+        git -C "$REPO_ROOT" add -A apps/web/public/skyltbilder >> "$LOG_FILE" 2>&1
     fi
     # Skyltundantagen (#339): skrivs av npm run skyltanmalningar -- undantag,
     # pushas härifrån när det kördes på minin.

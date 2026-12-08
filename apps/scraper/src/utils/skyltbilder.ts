@@ -1,9 +1,10 @@
 /**
- * Skyltkortets bilder och länkar (#328, #335, del av #232): en liten fil,
- * apps/web/public/skyltbilder.json, som skyltkortet slår upp vid ett tryck.
+ * Skyltkortets bilder och länkar (#328, #335, #350, del av #232): små
+ * rutfiler, apps/web/public/skyltbilder/<ruta>.json, och skyltkortet hämtar
+ * rutan där man trycker. Hela Sverige sedan 6/12 (#350, Josef: "kan vi ta
+ * resten av sverige?"); Växjö och Göteborg var provorterna.
  *
- * Källorna, Växjö först (Josef 2/12 2026: "fixa växjö först innan vi går på
- * resten av sverige"):
+ * Källorna:
  * - Restauranger och kaféer: loggan först (Josef 2/12: "det visar ju ändå lite
  *   vad det är för restaurang"), sedan sajtens delningsbild (og:image).
  *   Kedjornas logga ur Wikidata (brand:wikidata -> P154), aldrig deras
@@ -31,8 +32,15 @@
 // originalet: går den röd letar webben där pipelinen inte skrivit något.
 const TYP_KOD: Readonly<Record<string, number>> = { node: 1, way: 2, relation: 3 };
 const OSM_ID_STEG = 2 ** 44;
-export const SKYLTBILD_DATA_PATH = '/skyltbilder.json';
+export const SKYLTBILD_DATA_DIR = '/skyltbilder';
+export const SKYLTBILD_RUTOR_PATH = `${SKYLTBILD_DATA_DIR}/rutor.json`;
 export const SKYLTBILD_MAX_GRATIS = 2;
+export const SKYLTBILD_RUTA_LAT = 0.25;
+export const SKYLTBILD_RUTA_LNG = 0.5;
+export function skyltbildRuta(lat: number, lng: number): string | null {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    return `${Math.floor(lat / SKYLTBILD_RUTA_LAT)}_${Math.floor(lng / SKYLTBILD_RUTA_LNG)}`;
+}
 export function osmSkyltId(typ: string, id: number): string | null {
     const kod = TYP_KOD[typ];
     if (!kod || !Number.isSafeInteger(id) || id <= 0 || id >= OSM_ID_STEG) return null;
@@ -71,24 +79,26 @@ const SKYLT_FILTER = [
 ];
 
 /**
- * Overpass-frågan: skyltarnas platser med sajt, Wikidata eller namn, i Sverige
- * eller i en ruta, med mittpunkt. De namngivna utan sajt behövs för att para
- * ihop platser med Wikidata (matchaWikidata) och med listan över hittade
- * sajter (skyltbilder-sajter.json).
+ * Overpass-frågan: skyltarnas platser med sajt, Wikidata eller namn i en
+ * ruta, med utbredning (bb). De namngivna utan sajt behövs för att para ihop
+ * platser med Wikidata (matchaWikidata) och med listan över hittade sajter
+ * (skyltbilder-sajter.json). `inomSverige` = bara det som ligger i Sverige
+ * (Sverigekörningens rutor når in i Norge, Danmark och Finland).
+ * Utbredningen avgör vilka rutfiler en stor plats hamnar i (`rutorFor`).
  */
-export function skyltbildQuery(bbox?: readonly [number, number, number, number]): string {
-    const var_ = bbox ? `(${bbox.join(',')})` : '(area.se)';
+export function skyltbildQuery(ruta: SkyltRuta, inomSverige = false): string {
+    const var_ = inomSverige ? `(area.se)(${ruta.join(',')})` : `(${ruta.join(',')})`;
     const delar = SKYLT_FILTER.flatMap(f => [`  nwr${f}${HAR_KALLA}${var_};`, `  nwr${f}["name"]${var_};`]).join('\n');
-    const huvud = bbox
-        ? '[out:json][timeout:120];'
-        : '[out:json][timeout:300];\narea["ISO3166-1"="SE"][admin_level=2]->.se;';
-    return `${huvud}\n(\n${delar}\n);\nout tags center;`;
+    const huvud = inomSverige
+        ? '[out:json][timeout:240];\narea["ISO3166-1"="SE"][admin_level=2]->.se;'
+        : '[out:json][timeout:120];';
+    return `${huvud}\n(\n${delar}\n);\nout tags bb;`;
 }
 
 /** Syd, väst, nord, öst. */
 export type SkyltRuta = readonly [number, number, number, number];
 
-/** En ort som nattjobbet bygger skyltbilder för. */
+/** En kontrollort i Sverigekörningen (SKYLTBILD_KONTROLLORTER). */
 export interface SkyltbildOrt {
     namn: string;
     ruta: SkyltRuta;
@@ -100,20 +110,81 @@ export interface SkyltbildOrt {
 }
 
 /**
- * Orterna som nattjobbet bygger skyltbildfilen för (#335, Josef 2/12: Växjö
- * först). Hela Sverige blir för stort för en fil som skyltkortet hämtar vid
- * första trycket: med alla namngivna platser och Wikidata-paringen gav
- * centrala Göteborg ensamt 446 skyltar och 82 kB. En ort till = en rad här,
- * provkörd först med --bbox och --ut, och med filens storlek i åtanke.
- * Mätt 2/12: Växjö 107 kandidater och 71 skyltar, 15 kB.
- * Göteborg (#348, Josef 6/12: "lägg in göteborg också"): hela tätorten som
- * Växjös ruta, inte bara centrum. Mätt 6/12: 675 skyltar, 137 kB rått men
- * 22 kB över nätet (hostingen skickar brotli), mindre än en bild i kortet.
+ * Kontrollorterna i Sverigekörningen (#350): får någon av dem färre poster än
+ * sin minPoster gav Overpass eller nätet ett halvt svar, och rutfilerna skrivs
+ * inte över. Det var provorterna (#335 Växjö 2/12, #348 Göteborg 6/12).
+ * Mätt: Växjö 71 skyltar 2/12, Göteborgs tätort 675 skyltar 6/12.
  */
-export const SKYLTBILD_ORTER: readonly SkyltbildOrt[] = [
+export const SKYLTBILD_KONTROLLORTER: readonly SkyltbildOrt[] = [
     { namn: 'Växjö', ruta: [56.80, 14.65, 56.95, 14.95], minPoster: 35 },
     { namn: 'Göteborg', ruta: [57.64, 11.85, 57.77, 12.08], minPoster: 330 },
 ];
+
+/** Sverige med marginal (syd, väst, nord, öst). */
+export const SKYLTBILD_SVERIGE: SkyltRuta = [55.3, 10.9, 69.1, 24.2];
+
+/**
+ * Färre poster än så här i hela Sverige = något gick snett, och rutfilerna
+ * skrivs inte över. Ungefär hälften av den första Sverigekörningen 6/12.
+ */
+export const SKYLTBILD_MIN_POSTER = 3000;
+
+/** Rutan delad i delrutor om dLat x dLng grader (den sista kapas vid kanten). */
+export function rutnat(ruta: SkyltRuta, dLat: number, dLng: number): SkyltRuta[] {
+    const [s, w, n, e] = ruta;
+    const ut: SkyltRuta[] = [];
+    for (let i = 0; s + i * dLat < n; i++) {
+        for (let j = 0; w + j * dLng < e; j++) {
+            const ss = +(s + i * dLat).toFixed(6);
+            const ww = +(w + j * dLng).toFixed(6);
+            ut.push([ss, ww, Math.min(+(ss + dLat).toFixed(6), n), Math.min(+(ww + dLng).toFixed(6), e)]);
+        }
+    }
+    return ut;
+}
+
+/**
+ * Rutfilerna en plats ska ligga i: alla rutor som platsens utbredning, vidgad
+ * med `marginal` grader, rör vid. Kaklens punkt för en park eller ett
+ * naturreservat ligger inne i ytan men inte i Overpass mittpunkt, så en yta
+ * över en rutgräns hamnar i båda rutorna. Tom lista utan läge.
+ */
+export function rutorFor(granser: SkyltRuta | undefined, marginal: number): string[] {
+    if (!granser) return [];
+    const [s, w, n, e] = granser;
+    const fran = skyltbildRuta(s - marginal, w - marginal);
+    const till = skyltbildRuta(n + marginal, e + marginal);
+    if (!fran || !till) return [];
+    const [r0, k0] = fran.split('_').map(Number);
+    const [r1, k1] = till.split('_').map(Number);
+    const ut: string[] = [];
+    for (let r = r0; r <= r1; r++) for (let k = k0; k <= k1; k++) ut.push(`${r}_${k}`);
+    return ut;
+}
+
+/** Hur långt utanför sin utbredning en plats ändå tas med i en ruta (ca 1 km). */
+export const SKYLTBILD_RUTA_MARGINAL = 0.01;
+
+/**
+ * Posterna fördelade på rutfiler: ruta -> (nyckel -> post). En post vars
+ * kandidat saknar läge kommer inte med (den kan inte hittas från kartan).
+ */
+export function delaPaRutor<P>(
+    poster: Readonly<Record<string, P>>,
+    kandidater: readonly Pick<Kandidat, 'nyckel' | 'granser'>[],
+    marginal = SKYLTBILD_RUTA_MARGINAL,
+): Map<string, Record<string, P>> {
+    const granser = new Map(kandidater.map(k => [k.nyckel, k.granser]));
+    const ut = new Map<string, Record<string, P>>();
+    for (const [nyckel, post] of Object.entries(poster)) {
+        for (const ruta of rutorFor(granser.get(nyckel), marginal)) {
+            let fil = ut.get(ruta);
+            if (!fil) ut.set(ruta, (fil = {}));
+            fil[nyckel] = post;
+        }
+    }
+    return ut;
+}
 
 export function iRutan(ruta: SkyltRuta, lat: number | undefined, lon: number | undefined): boolean {
     if (typeof lat !== 'number' || typeof lon !== 'number') return false;
@@ -174,9 +245,11 @@ export interface Kandidat {
     kedja: string | null;
     /** Platstypen som i kaklen ('restaurant', 'park' ...). */
     kind?: string;
-    /** Mittpunkten (Overpass center), för matchningen mot Wikidata. */
+    /** Mittpunkten (utbredningens mitt), för matchningen mot Wikidata. */
     lat?: number;
     lon?: number;
+    /** Utbredningen (syd, väst, nord, öst); en punkt för en nod. Avgör rutfilerna. */
+    granser?: SkyltRuta;
 }
 
 /** Platstypen ur OSM-taggarna, samma värden som kaklens kind. */
@@ -225,13 +298,22 @@ interface OverpassElement {
     lat?: number;
     lon?: number;
     center?: { lat?: number; lon?: number };
+    bounds?: { minlat?: number; minlon?: number; maxlat?: number; maxlon?: number };
     tags?: Record<string, string>;
 }
 
-function läge(raw: OverpassElement): { lat?: number; lon?: number } {
+const tal = (...v: unknown[]) => v.every(x => typeof x === 'number' && Number.isFinite(x));
+
+/** Mittpunkt och utbredning: noder har en punkt, vägar och relationer bounds (out bb). */
+function läge(raw: OverpassElement): { lat?: number; lon?: number; granser?: SkyltRuta } {
+    const b = raw.bounds;
+    if (b && tal(b.minlat, b.minlon, b.maxlat, b.maxlon)) {
+        const granser: SkyltRuta = [b.minlat!, b.minlon!, b.maxlat!, b.maxlon!];
+        return { lat: (b.minlat! + b.maxlat!) / 2, lon: (b.minlon! + b.maxlon!) / 2, granser };
+    }
     const lat = raw.center?.lat ?? raw.lat;
     const lon = raw.center?.lon ?? raw.lon;
-    return typeof lat === 'number' && typeof lon === 'number' ? { lat, lon } : {};
+    return tal(lat, lon) ? { lat, lon, granser: [lat!, lon!, lat!, lon!] } : {};
 }
 
 /**

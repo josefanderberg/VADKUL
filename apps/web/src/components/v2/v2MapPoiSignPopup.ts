@@ -14,7 +14,7 @@ import * as maplibregl from 'maplibre-gl';
 import {
     osmFranSkyltId, POI_SIGN_HIT, POI_SIGN_LAYER_IDS, pickPoiSignHit, poiSignInfo,
     SKYLT_ANMALAN_COLLECTION, SKYLT_ANMALAN_ORSAKER, SKYLT_ANMALAN_TEXT_MAX, skyltAnmalanDoc,
-    SKYLTBILD_DATA_PATH, skyltPostFor, skyltPostMedUndantag, skyltUndantagFor,
+    lasSkyltbildRutor, SKYLTBILD_RUTOR_PATH, skyltbildRuta, skyltbildRutaPath, skyltPostFor, skyltPostMedUndantag, skyltUndantagFor,
     type PoiSignInfo, type SkyltAnmalanOrsak, type SkyltBild, type SkyltPost,
 } from '@/utils/mapPoiSigns';
 import { directionsHref } from '@/utils/directions';
@@ -37,20 +37,39 @@ interface Hit {
 // ── Bilder och länk i skyltkortet (#329, #335, del av #232) ─────────────────
 // Josef 1-2/12: bilden vid trycket är gratis för alla skyltar; restaurangens
 // logga först och en pil till fotot; länk till platsens sida för de som har
-// en. Nattkedjan bygger filen (#328, #335); den hämtas först vid första
-// trycket på en skylt, aldrig när kartan laddas. Bilderna hotlänkas och
-// krediten (fotograf och licens, eller sajten) står under varje bild.
-let skyltbilder: Promise<unknown> | null = null;
-function laddaSkyltbilder(): Promise<unknown> {
-    skyltbilder ??= fetch(SKYLTBILD_DATA_PATH)
-        .then(res => (res.ok ? res.json() : null))
-        .catch(() => null)
-        .then(fil => {
-            // Ett misslyckat försök provas igen vid nästa tryck.
-            if (!fil) skyltbilder = null;
-            return fil;
-        });
-    return skyltbilder;
+// en. Nattkedjan bygger rutfilerna för hela Sverige (#328, #335, #350); bara
+// rutan där man trycker hämtas, först vid trycket, aldrig när kartan laddas.
+// Bilderna hotlänkas och krediten (fotograf och licens, eller sajten) står
+// under varje bild.
+const hämtaJson = (väg: string): Promise<unknown> => fetch(väg)
+    .then(res => (res.ok ? res.json() : null))
+    .catch(() => null);
+// Rutlistan först: en ruta som saknas efterfrågas aldrig (en saknad fil går
+// till SSR-funktionen och kostar ett anrop).
+let rutor: Promise<Set<string> | null> | null = null;
+function laddaRutor(): Promise<Set<string> | null> {
+    rutor ??= hämtaJson(SKYLTBILD_RUTOR_PATH).then(json => {
+        if (!json) rutor = null; // provas igen vid nästa tryck
+        return json ? lasSkyltbildRutor(json) : null;
+    });
+    return rutor;
+}
+const skyltbilder = new Map<string, Promise<unknown>>();
+async function laddaSkyltbilder([lng, lat]: [number, number]): Promise<unknown> {
+    const ruta = skyltbildRuta(lat, lng);
+    const väg = skyltbildRutaPath(lat, lng);
+    if (!ruta || !väg || !(await laddaRutor())?.has(ruta)) return null;
+    let laddar = skyltbilder.get(väg);
+    if (!laddar) {
+        laddar = hämtaJson(väg)
+            .then(fil => {
+                // Ett misslyckat försök provas igen vid nästa tryck.
+                if (!fil) skyltbilder.delete(väg);
+                return fil;
+            });
+        skyltbilder.set(väg, laddar);
+    }
+    return laddar;
 }
 
 const PIL_V = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>';
@@ -382,7 +401,7 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
                 .addTo(map);
             popup = öppen;
             if (hit.featureId != null) {
-                void laddaSkyltbilder().then(fil => {
+                void laddaSkyltbilder(hit.lngLat).then(fil => {
                     const post = skyltPostMedUndantag(skyltPostFor(fil, hit.featureId), undantag);
                     // Kortet kan ha stängts eller bytts medan filen laddade.
                     if (!post || popup !== öppen) return;
