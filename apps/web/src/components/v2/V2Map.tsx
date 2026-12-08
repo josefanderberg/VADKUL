@@ -4716,8 +4716,6 @@ export default function V2Map({
                 markerData.marker.setOffset([0, -(BRICKA_CENTER_ABOVE_COORD * GL_ICON_SIZE_TOP - DOM_BODY_CENTER_ABOVE_BOTTOM * baseScale)]);
                 const opacityStyle = isDiscarded ? 'opacity: 0.25; filter: grayscale(1);' : '';
 
-                const emoji = eventEmoji(rep);
-
                 // Sifferbricka i hörnet för grupper; en liten prick för sparade enskilda.
                 const countBadge = count > 1
                     ? `<div class="badge-count">${count > 99 ? '99+' : count}</div>`
