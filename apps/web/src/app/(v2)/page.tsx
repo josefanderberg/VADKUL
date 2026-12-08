@@ -4072,13 +4072,6 @@ export default function HomePage() {
     // och solen följer timme för timme; klockan RIVEN #317) och sedan dagchipets
     // eget väder. Plattans väder sveper inte med (#344) - det hoppar direkt. (Testknappen som stegade symbolerna
     // i dev är RIVEN 3/12 när vädret kom ut i apparna - bygg inte tillbaka.)
-    const sweptWeather = useWeatherSweep(plattaWeather, dayOffset);
-    const mapWeatherSymbol = sweptWeather.symbol;
-    const mapWeatherTime = sweptWeather.timeMs;
-    // EGNA IKONER PÅ BRICKORNA (#367, standard sedan #371): de vita ikonerna
-    // gäller i produktion. Testknappen (bara npm run dev) växlar stilen för
-    // jämförelse, och kartan bakar om brickorna när proppen ändras.
-    const [symbolStyle, setSymbolStyle] = useState<BrickaSymbolStyle>('linje');
     // SNÖ PÅ BACKEN (#381, Josef 8/12: "snö på backen när det har snöat, alltså
     // tills det blir plusgrader igen"): har det snöat på plattans ort och inte
     // varit plusgrader sedan dess blir kartans mark vit (hooks/useSnowCover,
@@ -4088,6 +4081,19 @@ export default function HomePage() {
         dayOffset,
         !mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0,
     );
+    // Bara i npm run dev: ?sno=1 lägger snön oavsett väder, så täcket går att
+    // granska en dag utan snö. Läses en gång vid start (URL-synken skriver om
+    // adressfältet). Finns inte i produktion.
+    const [devSnow] = useState(() => process.env.NODE_ENV !== 'production'
+        && typeof window !== 'undefined'
+        && new URLSearchParams(window.location.search).has('sno'));
+    const sweptWeather = useWeatherSweep(plattaWeather, dayOffset);
+    const mapWeatherSymbol = sweptWeather.symbol;
+    const mapWeatherTime = sweptWeather.timeMs;
+    // EGNA IKONER PÅ BRICKORNA (#367, standard sedan #371): de vita ikonerna
+    // gäller i produktion. Testknappen (bara npm run dev) växlar stilen för
+    // jämförelse, och kartan bakar om brickorna när proppen ändras.
+    const [symbolStyle, setSymbolStyle] = useState<BrickaSymbolStyle>('linje');
 
     // ── Var kartan LANDAR ────────────────────────────────────────────────────
     // I staden du är i, inte Stockholm (Josef 9/8). Ligger här nere för att
@@ -6013,6 +6019,7 @@ export default function HomePage() {
                 onUserInteraction={handleMapUserInteraction}
                 startPlats={startPlats}
                 cloudThickness={cloudThicknessForSymbol(mapWeatherSymbol)}
+                snowCover={snowOnGround || devSnow}
                 // Molnigheten per trakt (#314): samma dag som dagchipets väder.
                 cloudCoverDay={!mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0 ? dayOffset : null}
             />
