@@ -507,13 +507,18 @@ export type CategoryPage = {
     /** Substantiv i plural för löptext/FAQ ("Vilka {noun} är det i X idag?").
      *  `label` funkar inte där ("För barn" böjs inte). */
     noun: string;
+    /** Årtalet efter stadsnamnet i titel och rubrik (#372): "Konserter &
+     *  livemusik i Göteborg 2026". Bara där folk söker med årtal - Google
+     *  Trends 8/12 2026: "loppis stockholm 2026", "hörby marknad 2026",
+     *  "konserter 2027". Se categoryYears. */
+    year?: boolean;
 };
 
 export const CATEGORY_PAGES: CategoryPage[] = [
     { slug: 'konserter', dataKey: 'music', label: 'Konserter', emoji: '🎵',
         h1: c => `Konserter & livemusik i ${c}`,
         intro: () => 'konserter, spelningar, festivaler och klubbkvällar',
-        noun: 'konserter' },
+        noun: 'konserter', year: true },
     { slug: 'barn', dataKey: 'family', label: 'För barn', emoji: '🧸',
         h1: c => `Saker att göra med barn i ${c}`,
         intro: () => 'sagostunder, familjedagar, lek och barnföreställningar',
@@ -525,7 +530,7 @@ export const CATEGORY_PAGES: CategoryPage[] = [
     { slug: 'marknader', dataKey: 'market', label: 'Marknader', emoji: '🛍️',
         h1: c => `Marknader & loppisar i ${c}`,
         intro: () => 'marknader, loppisar, mässor och försäljningar',
-        noun: 'marknader och loppisar' },
+        noun: 'marknader och loppisar', year: true },
     { slug: 'konst', dataKey: 'art', label: 'Konst', emoji: '🎨',
         h1: c => `Konst & utställningar i ${c}`,
         intro: () => 'utställningar, vernissager och gallerier',
@@ -564,20 +569,37 @@ const JULMARKNADER: Pick<CategoryPage, 'h1' | 'intro' | 'noun'> = {
     noun: 'julmarknader, marknader och loppisar',
 };
 
-type SäsongsEvent = { category: string; title: string };
+type SäsongsEvent = { category: string; title: string; time?: string };
 
 /** Julmarknader bland eventen - 0 för andra kategorier och utanför säsongen. */
 function julmarknaderPåSidan(cat: CategoryPage, events: readonly SäsongsEvent[], dagKey: string): number {
     return cat.dataKey === 'market' && ärJulmarknadSäsong(dagKey) ? antalJulmarknader(events) : 0;
 }
 
-/** Kategorin som den ska heta IDAG: marknadssidan blir "Julmarknader, …"
- *  under säsongen när listan har minst en julmarknad, annars kategorin
- *  oförändrad. `events` får vara stadens alla event eller bara kategorins.
- *  Slug, dataKey, label och emoji rörs aldrig - adressen och chippet är
- *  desamma året runt. */
+/** Årtalen i kategorins egna event, i svensk tid: "2026", "2026/2027" när
+ *  listan spänner över årsskiftet, eller tom sträng för kategorier utan
+ *  `year` och för listor utan tider. Ur datat och inte ur kalendern: titeln
+ *  ska säga det år som eventen på sidan faktiskt ligger i, också i december
+ *  när konserterna mest är nästa års. Högst två år. */
+export function categoryYears(cat: CategoryPage, events: readonly SäsongsEvent[]): string {
+    if (!cat.year) return '';
+    const år = new Set<string>();
+    for (const e of events) if (e.category === cat.dataKey && e.time) år.add(dayKey(e.time).slice(0, 4));
+    return [...år].sort().slice(0, 2).join('/');
+}
+
+/** Kategorin som den ska heta IDAG. Två saker kan ändra rubriken (h1, som
+ *  också bär titeln via categoryTitle):
+ *  - marknadssidan blir "Julmarknader, …" under säsongen när listan har
+ *    minst en julmarknad (#364),
+ *  - kategorier med `year` får årtalet efter stadsnamnet (#372).
+ *  Annars kategorin oförändrad, samma objekt. `events` får vara stadens alla
+ *  event eller bara kategorins. Slug, dataKey, label och emoji rörs aldrig -
+ *  adressen och chippet är desamma året runt. */
 export function seasonalCategory(cat: CategoryPage, events: readonly SäsongsEvent[], dagKey: string = todayKey()): CategoryPage {
-    return julmarknaderPåSidan(cat, events, dagKey) > 0 ? { ...cat, ...JULMARKNADER } : cat;
+    const säsong = julmarknaderPåSidan(cat, events, dagKey) > 0 ? { ...cat, ...JULMARKNADER } : cat;
+    const år = categoryYears(cat, events);
+    return år ? { ...säsong, h1: c => `${säsong.h1(c)} ${år}` } : säsong;
 }
 
 /** Första meningen i kategorisidans meta-beskrivning. Julvarianten leder
