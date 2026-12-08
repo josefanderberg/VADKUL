@@ -43,7 +43,7 @@ import {
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
-import { brickPhoto, brickPhotoReady, brickPhotoTag, brickPhotoUrl, onBrickPhotoLoaded, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
+import { brickPhoto, brickPhotoReady, brickPhotoTag, brickPhotoUrl, duePhotoCarousel, onBrickPhotoLoaded, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
 import { attachEventClouds, type EventClouds } from './v2MapClouds';
 import { useCloudCover } from '../../hooks/useCloudCover';
@@ -162,19 +162,29 @@ type PlainFeature = {
 // ordning. eventId = eventet bakom framen — klicket ska öppna det som VISAS.
 // count = gruppens "+N"-siffra: den bakas in i varje frame-bild (konstant
 // genom hela rotationen) så pumpens updateImage aldrig tappar badgen.
+// photo = BILDKARUSELLEN (#392): högens öppna bild-event, en ram per event med
+// bilden stort (frame.photo) och grannarna som cirklar (frame.sats, höger
+// först). Den har en egen, långsam pump - symbolpumpen hoppar över den.
 type CycleRotation = {
     icon: string;
     count: number;
-    frames: { emoji: string; color?: string; saved?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; eventId: string }[];
+    photo?: boolean;
+    frames: { emoji: string; color?: string; saved?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; eventId: string; photo?: string; sats?: { eventId: string; photo: string; color?: string }[] }[];
 };
 
-// Det event vars frame en cyklande multibricka visar JUST NU. frameIdx (pumpens
+// Den frame en cyklande multibricka visar JUST NU. frameIdx (pumpens
 // skrivcache) är per BILD-id: ett nytt bild-id saknar post → index 0 = frame 0,
-// exakt vad den nybakade bilden visar. Delas av GL-klicket och DOM-markör-
-// synken så de aldrig pekar ut olika event än det som faktiskt syns.
-function shownCycleEvent(rot: CycleRotation | undefined, frameIdx: Map<string, number>, group: LinkEvent[]): LinkEvent | undefined {
+// exakt vad den nybakade bilden visar.
+function shownCycleFrame(rot: CycleRotation | undefined, frameIdx: Map<string, number>): CycleRotation['frames'][number] | undefined {
     if (!rot || rot.frames.length === 0) return undefined;
-    const fr = rot.frames[(frameIdx.get(rot.icon) ?? 0) % rot.frames.length];
+    return rot.frames[(frameIdx.get(rot.icon) ?? 0) % rot.frames.length];
+}
+
+// Det event vars frame en cyklande multibricka visar JUST NU. Delas av
+// GL-klicket och DOM-markör-synken så de aldrig pekar ut olika event än det
+// som faktiskt syns.
+function shownCycleEvent(rot: CycleRotation | undefined, frameIdx: Map<string, number>, group: LinkEvent[]): LinkEvent | undefined {
+    const fr = shownCycleFrame(rot, frameIdx);
     return fr ? group.find(ev => ev.id === fr.eventId) : undefined;
 }
 
@@ -236,9 +246,11 @@ function deriveGroupBrick(
     );
     // MULTIBRICKANS BILD (#383, Josef 8/12 kväll: "på multievent funkar det
     // inte än"): har högen ett event som pågår eller börjar snart, med laddad
-    // bild, blir DET brickans ansikte och bläddringen stängs av (nedan) -
-    // annars visade en hög med flera kategorier aldrig bilden. Stjärna, boost
-    // och framklickad sort går före. Inte för den valda (DOM-markören).
+    // bild, blir DET brickans ansikte och symbolbläddringen stängs av (nedan;
+    // har högen fler bild-event bläddrar den i stället långsamt mellan
+    // bilderna, #392) - annars visade en hög med flera kategorier aldrig
+    // bilden. Stjärna, boost och framklickad sort går före. Inte för den
+    // valda (DOM-markören).
     const soonAll = group.length > 1 && !isSel
         ? soonPhotoEvents(group, nowMs, brickPhotoReady, e => discardedEventIds.has(e.id) || isEventPast(e, nowMs), popularOpen)
         : [];
@@ -384,19 +396,34 @@ function deriveGroupBrick(
     // BILDCIRKLARNA VID SIDAN (#383, Josef 8/12 kväll: "då blir bläddringen
     // för snabb och man ser inte alltid. kan du inte göra en av dem till en
     // cirkel med bilden i. så att den syns på någon av sidorna"): har högen
-    // fler snart-event med laddad bild står brickan STILL på det första och
-    // nästa (högst BRICKA_SAT_MAX) bakas in som runda bilder vid sidan, med en
-    // lina ner till spetsen. Ersätter bläddringen mellan bilderna (samma
-    // kväll). Eget id per uppsättning: cirklarnas omslag ingår.
-    let sats: LinkEvent[] = [];
+    // fler snart-event med laddad bild bakas grannarna (högst BRICKA_SAT_MAX)
+    // in som runda bilder vid sidan, med en lina ner till spetsen.
+    // OCH HÖGEN BLÄDDRAR LÅNGSAMT (#392, Josef samma kväll: "varför bläddrar
+    // inte multieventet automatiskt. alltså de som har bilder. så att den går
+    // sakta och byts"): en karusell med en ram per event - stort i mitten,
+    // nästa till höger, föregående till vänster (photoCarouselFrames). Egen
+    // långsam pump (PHOTO_CYCLE_STEP_MS), inte symbolpumpens halvsekund som
+    // fällde bläddringen i cc8adac5. Bild-id:t är gruppens eget (key ingår)
+    // och bär flaggorna (iconId) plus varje rams omslag, färg och symbol, så
+    // ändrade ramar alltid ger en nybakad bild.
+    let satIds: string[] = [];
     if (photoShown && rep === soonRep && soonAll.length > 1) {
-        sats = soonAll.slice(1, 1 + BRICKA_SAT_MAX);
-        const satInfo = sats.map(ev => ({ photo: brickPhotoUrl(ev, nowMs, popularOpen)!, color: brickaBodyHex(ev) ?? undefined }));
-        const satId = `${finalIcon}:sat:${satInfo.map(x => `${brickPhotoTag(x.photo)}${x.color ?? ''}`).join('|')}`;
-        if (!icons.has(satId)) icons.set(satId, { ...icons.get(finalIcon)!, sats: satInfo });
-        finalIcon = satId;
+        const frames: CycleRotation['frames'] = photoCarouselFrames(soonAll.length, BRICKA_SAT_MAX).map(({ main, sats }) => {
+            const ev = soonAll[main];
+            return {
+                emoji: eventEmoji(ev), color: brickaBodyHex(ev) ?? undefined,
+                saved: drawSav, gold: drawGold, pop: drawPop, fav: drawFav, tier: drawTier,
+                eventId: ev.id, photo: brickPhotoUrl(ev, nowMs, popularOpen)!,
+                sats: sats.map(i => ({ eventId: soonAll[i].id, photo: brickPhotoUrl(soonAll[i], nowMs, popularOpen)!, color: brickaBodyHex(soonAll[i]) ?? undefined })),
+            };
+        });
+        const cycleId = `cycle:${key}:${iconId}:ph:${frames.map(f => `${brickPhotoTag(f.photo!)}${f.color ?? ''}${f.emoji}`).join('|')}`;
+        if (!icons.has(cycleId)) icons.set(cycleId, { ...icons.get(iconId)!, photo: frames[0].photo, sats: frames[0].sats!.map(s => ({ photo: s.photo, color: s.color })) });
+        if (rotations) rotations.set(key, { icon: cycleId, count: badgeCount, photo: true, frames });
+        finalIcon = cycleId;
+        satIds = frames[0].sats!.map(s => s.eventId);
     }
-    return { rep, emoji, color, drawStar, badgeCount, finalIcon, photo: photoShown, sats: sats.map(ev => ev.id) };
+    return { rep, emoji, color, drawStar, badgeCount, finalIcon, photo: photoShown, sats: satIds };
 }
 
 // Opacity-faktor för "har varit"-grupper: 0.5 när properties.past är satt,
@@ -1417,6 +1444,8 @@ export default function V2Map({
         const rotations = new Map<string, CycleRotation>();
         // Bildcirklarna vid sidan (#383): gruppnyckel → cirklarnas event-id i
         // ordningen höger, vänster - klicket på en cirkel öppnar det eventet.
+        // Ram 0 i karusellen (#392); när högen bläddrat läser klicket ramen
+        // som visas (pickSatEventId).
         const satellites = new Map<string, string[]>();
         // Det VALDA eventet behålls i GL-lagret (utöver sin DOM-markör) så att brickan
         // man är "på" ALLTID syns. Eftersom det valda ALLTID är "special" ritas just
@@ -3362,7 +3391,8 @@ export default function V2Map({
     // byter EN bricka per tick, i tur och ordning (round-robin) — aldrig två
     // samtidigt. Är ingen tänd står allt still (noll kostnad i vila).
     // Count-badgen är inbakad i varje frame-bild (konstant siffra) — den
-    // "ligger stilla" genom bytet av sig själv.
+    // "ligger stilla" genom bytet av sig själv. Bildhögarna (#392) bläddrar i
+    // en egen, långsam pump i samma effekt (BILDKARUSELLEN nedan).
     const selectedEventValRef = useRef(selectedEvent);
     selectedEventValRef.current = selectedEvent;
     // Framklickad sort i emoji-raden — som ref, för klick/hover-handlarna som
@@ -3387,11 +3417,15 @@ export default function V2Map({
         // sjunkande alpha — nästa emoji + färg "syns bakom" medan den gamla
         // tonas bort. Varje mellanläge lastas upp via updateImage precis som
         // det momentana bytet gjorde (samma lilla textur, bara fler steg).
+        // fadeMs/uploadEveryMs: bildkarusellen (#392) tonar längre och laddar
+        // upp sina stora bilder glesare, se PHOTO_FADE_MS nedan.
         const startFade = (
             iconId: string,
             from: { data: ImageData } | undefined,
             to: { data: ImageData },
             onDone: () => void,
+            fadeMs = FADE_MS,
+            uploadEveryMs = 0,
         ) => {
             const prev = fades.get(iconId);
             if (prev != null) cancelAnimationFrame(prev);
@@ -3416,10 +3450,19 @@ export default function V2Map({
             curCtx.putImageData(from.data, 0, 0);
             nextCtx.putImageData(to.data, 0, 0);
             const t0 = performance.now();
+            let lastUpload = -Infinity;
             const tick = () => {
                 const m = mapRef.current;
                 if (!m || !m.hasImage(iconId)) { fades.delete(iconId); return; }
-                const p = Math.min(1, (performance.now() - t0) / FADE_MS);
+                const tNow = performance.now();
+                const p = Math.min(1, (tNow - t0) / fadeMs);
+                // Glesare uppladdning (bara bildkarusellen): hoppa över
+                // bildrutor tills det gått uploadEveryMs - sista steget alltid.
+                if (p < 1 && tNow - lastUpload < uploadEveryMs) {
+                    fades.set(iconId, requestAnimationFrame(tick));
+                    return;
+                }
+                lastUpload = tNow;
                 outCtx.clearRect(0, 0, w, h);
                 outCtx.globalAlpha = 1;
                 outCtx.drawImage(b.next, 0, 0);
@@ -3447,7 +3490,8 @@ export default function V2Map({
             const visible: { key: string; rot: CycleRotation }[] = [];
             for (const f of plainFeaturesRef.current) {
                 const rot = rotations.get(f.properties.key);
-                if (!rot || rot.icon !== f.properties.icon) continue;
+                // Bildkarusellerna (#392) har sin egen, långsamma pump nedan.
+                if (!rot || rot.photo || rot.icon !== f.properties.icon) continue;
                 if ((written.get(f.properties.key) ?? 0) > 0.5) visible.push({ key: f.properties.key, rot });
             }
             if (visible.length === 0) return;
@@ -3484,8 +3528,86 @@ export default function V2Map({
                 startFade(pick.rot.icon, from, to, syncLabelSource);
             }
         }, CYCLE_STEP_MS);
+
+        // ── BILDKARUSELLEN (#392, Josef 8/12 kväll: "så att den går sakta och
+        // byts") ── Bildhögarna (rot.photo, se deriveGroupBrick) bläddrar i egen
+        // takt: en bild står PHOTO_CYCLE_STEP_MS och tonas över på
+        // PHOTO_FADE_MS. Symbolpumpens halvsekund var det som fällde den första
+        // bläddringen mellan bilderna (cc8adac5: "för snabb"). Klockan startar
+        // när högen tänds, så en nytänd hög visar sin första bild en hel takt.
+        // Högst en hög byter per tick (duePhotoCarousel), aldrig två samtidigt.
+        // Klicket, cirkelklicket och titeln läser cycleFrameIndexRef som förut.
+        const PHOTO_CYCLE_STEP_MS = 4000;
+        const PHOTO_FADE_MS = 800;
+        // Bildbrickan med cirklar har ~4 gånger symbolbrickans pixlar: tonen
+        // laddas upp högst var 40:e ms (~25 steg/s), inte varje bildruta.
+        const PHOTO_FADE_UPLOAD_MS = 40;
+        const PHOTO_TICK_MS = 250;
+        // När högens nuvarande bild kom upp, per bild-id. Bara tända högar.
+        const photoShownAt = new Map<string, number>();
+        // Bakade ramar per bild-id och ram-index. Bara nuvarande och nästa
+        // sparas (bilderna är stora); resten bakas när de behövs.
+        const photoFrames = new Map<string, Map<number, { data: ImageData }>>();
+        const bakePhotoFrame = (rot: CycleRotation, idx: number) => {
+            let perIcon = photoFrames.get(rot.icon);
+            const hit = perIcon?.get(idx);
+            if (hit) return hit;
+            const fr = rot.frames[idx];
+            // Bilderna har redan laddat (urvalet kräver det). Går de ändå inte
+            // att rita hoppas bytet över den här gången.
+            const img = fr?.photo ? brickPhoto(fr.photo, () => {}) : null;
+            if (!fr || !img) return undefined;
+            const sats = (fr.sats ?? []).map(sat => ({ img: brickPhoto(sat.photo, () => {}), color: sat.color }));
+            let b: ReturnType<typeof makeBrickaImageData> = null;
+            try {
+                // Samma bakning som bakeSingleIcon gör för ram 0 (bildbrickans
+                // upplösning, cirklarna med) - samma mått, kravet för updateImage.
+                b = makeBrickaImageData(fr.emoji, fr.color, false, fr.saved, false, false, rot.count, fr.gold, fr.pop, fr.fav, BRICKA_DPR * PHOTO_BRICKA_SCALE, fr.tier, img, sats);
+            } catch { return undefined; }
+            if (!b) return undefined;
+            if (!perIcon) { perIcon = new Map(); photoFrames.set(rot.icon, perIcon); }
+            perIcon.set(idx, b);
+            return b;
+        };
+        const photoInterval = setInterval(() => {
+            const map = mapRef.current;
+            if (!map || !styleReady(map) || !layerExists(map, 'plain-events')) return;
+            const rotations = cycleRotationsRef.current;
+            const written = revealWrittenRef.current;
+            const now = performance.now();
+            // Tända bildhögar just nu (samma villkor som symbolpumpen).
+            const live = new Map<string, CycleRotation>();
+            for (const f of plainFeaturesRef.current) {
+                const rot = rotations.get(f.properties.key);
+                if (!rot?.photo || rot.icon !== f.properties.icon) continue;
+                if ((written.get(f.properties.key) ?? 0) <= 0.5) continue;
+                live.set(rot.icon, rot);
+                if (!photoShownAt.has(rot.icon)) photoShownAt.set(rot.icon, now);
+            }
+            // Släckta eller ombakade högar glöms: tänds de igen står bilden en
+            // hel takt innan nästa byte.
+            for (const icon of [...photoShownAt.keys()]) if (!live.has(icon)) photoShownAt.delete(icon);
+            for (const icon of [...photoFrames.keys()]) if (!live.has(icon)) photoFrames.delete(icon);
+            const dueIcon = duePhotoCarousel(photoShownAt, now, PHOTO_CYCLE_STEP_MS);
+            const rot = dueIcon ? live.get(dueIcon) : undefined;
+            if (!rot || !map.hasImage(rot.icon)) return;
+            photoShownAt.set(rot.icon, now);
+            const n = rot.frames.length;
+            const curIdx = (cycleFrameIndexRef.current.get(rot.icon) ?? 0) % n;
+            const nextIdx = (curIdx + 1) % n;
+            const from = bakePhotoFrame(rot, curIdx);
+            const to = bakePhotoFrame(rot, nextIdx);
+            if (!to) return;
+            const perIcon = photoFrames.get(rot.icon);
+            if (perIcon) for (const i of [...perIcon.keys()]) if (i !== curIdx && i !== nextIdx) perIcon.delete(i);
+            cycleFrameIndexRef.current.set(rot.icon, nextIdx);
+            // Titeln byter när tonen är klar, som i symbolpumpen.
+            startFade(rot.icon, from, to, syncLabelSource, PHOTO_FADE_MS, PHOTO_FADE_UPLOAD_MS);
+        }, PHOTO_TICK_MS);
+
         return () => {
             clearInterval(interval);
+            clearInterval(photoInterval);
             fades.forEach(id => cancelAnimationFrame(id));
             fades.clear();
         };
@@ -4080,7 +4202,12 @@ export default function V2Map({
             const pp = m.project([f.geometry.coordinates[0], f.geometry.coordinates[1]]);
             const photoScale = interpolateZoomStops(GL_ICON_SIZE_STOPS, m.getZoom()) * PHOTO_BRICKA_SCALE;
             const i = brickaSatAt(e.point.x - pp.x, e.point.y - pp.y, photoScale, n);
-            return i >= 0 ? brickSatsRef.current.get(key)?.[i] : undefined;
+            if (i < 0) return undefined;
+            // Bläddrar högen (#392): cirklarna i den ram som VISAS just nu.
+            // Annars (skarven vid en push) ram 0, som den nybakade bilden visar.
+            const rot = cycleRotationsRef.current.get(key);
+            const fr = rot?.photo && rot.icon === f.properties.icon ? shownCycleFrame(rot, cycleFrameIndexRef.current) : undefined;
+            return fr?.sats ? fr.sats[i]?.eventId : brickSatsRef.current.get(key)?.[i];
         };
 
         const onGlMarkerClick = (e: maplibregl.MapLayerMouseEvent) => {

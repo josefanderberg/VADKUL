@@ -72,13 +72,12 @@ export function soonPhotoEvent<T extends PhotoEvent>(
 /**
  * ALLA event i högen som pågår eller börjar snart och har en laddad bild, i
  * högens ordning. Det första är brickans ansikte; är de två eller fler visas
- * nästa (högst två) som RUNDA BILDER VID SIDAN av brickan, med en lina ner
- * till spetsen (V2Map deriveGroupBrick, BRICKA_SAT_MAX i v2MapBricka). Det
- * ersätter bläddringen mellan bilderna (Josef 8/12 kväll: "då blir
- * bläddringen för snabb och man ser inte alltid. kan du inte göra en av dem
- * till en cirkel med bilden i"). Två event med samma omslag räknas som ett -
- * samma bild två gånger säger ingenting nytt. Med `popularOpen` (en annan dag
- * än idag, #389) räknas även de populära som öppna - se isOpenBrick.
+ * grannarna som RUNDA BILDER VID SIDAN av brickan, med en lina ner till
+ * spetsen (#383, BRICKA_SAT_MAX i v2MapBricka), och högen bläddrar långsamt
+ * mellan dem som en karusell (#392, photoCarouselFrames). Två event med samma
+ * omslag räknas som ett - samma bild två gånger säger ingenting nytt. Med
+ * `popularOpen` (en annan dag än idag, #389) räknas även de populära som
+ * öppna - se isOpenBrick.
  */
 export function soonPhotoEvents<T extends PhotoEvent>(
     group: readonly T[],
@@ -95,6 +94,44 @@ export function soonPhotoEvents<T extends PhotoEvent>(
         seen.add(url);
         return true;
     });
+}
+
+/**
+ * BILDKARUSELLEN (#392, Josef 8/12 kväll: "varför bläddrar inte multieventet
+ * automatiskt. alltså de som har bilder. så att den går sakta och byts"):
+ * ramarna för en hög med `n` öppna bild-event (soonPhotoEvents-ordningen).
+ * Ram k visar event k stort, nästa (k+1) i cirkeln till HÖGER och föregående
+ * (k-1) till VÄNSTER. Vid bytet blir den högra cirkeln stor och den stora
+ * flyttar ut till vänster. Två event: bara högra cirkeln (vänster vore samma
+ * bild). Högst `maxSats` cirklar. Färre än två event = ingen karusell.
+ */
+export function photoCarouselFrames(n: number, maxSats: number): { main: number; sats: number[] }[] {
+    if (n < 2) return [];
+    const frames: { main: number; sats: number[] }[] = [];
+    for (let k = 0; k < n; k++) {
+        const right = (k + 1) % n;
+        const left = (k - 1 + n) % n;
+        const sats: number[] = [];
+        if (maxSats >= 1) sats.push(right);
+        if (maxSats >= 2 && left !== right) sats.push(left);
+        frames.push({ main: k, sats });
+    }
+    return frames;
+}
+
+/**
+ * Vilken bildhög som byter nu (#392): av högarna vars bild stått minst
+ * `stepMs` den som stått längst. Bara EN per anrop, så två högar aldrig byter
+ * i samma ögonblick - pumpen frågar några gånger i sekunden. `shownAt` = när
+ * högens nuvarande bild kom upp. undefined = ingen är mogen.
+ */
+export function duePhotoCarousel<K>(shownAt: ReadonlyMap<K, number>, now: number, stepMs: number): K | undefined {
+    let best: K | undefined;
+    let bestAt = Infinity;
+    for (const [k, at] of shownAt) {
+        if (now - at >= stepMs && at < bestAt) { best = k; bestAt = at; }
+    }
+    return best;
 }
 
 /**

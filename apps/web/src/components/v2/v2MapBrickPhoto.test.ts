@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brickPhotoTag, brickPhotoUrl, isOpenBrick, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
+import { brickPhotoTag, brickPhotoUrl, duePhotoCarousel, isOpenBrick, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 
 // Fast "nu": 8/12 2026 kl 15 (TZ låst till Europe/Stockholm i vitest-configen).
 const now = new Date(2026, 11, 8, 15, 0).getTime();
@@ -119,5 +119,55 @@ describe('populära öppna på andra dagar än idag (#389)', () => {
         expect(soonPhotoEvent([plain, pop], now, () => true, undefined, true)).toBe(pop);
         expect(soonPhotoEvents([plain, pop, pop2], now, () => true, undefined, true)).toEqual([pop, pop2]);
         expect(soonPhotoEvents([plain, pop, pop2], now, () => true)).toEqual([]);
+    });
+});
+
+describe('photoCarouselFrames (#392, bildhögen bläddrar)', () => {
+    it('visar nästa till höger och föregående till vänster', () => {
+        expect(photoCarouselFrames(3, 2)).toEqual([
+            { main: 0, sats: [1, 2] },
+            { main: 1, sats: [2, 0] },
+            { main: 2, sats: [0, 1] },
+        ]);
+    });
+
+    it('den högra cirkeln blir stor och den stora flyttar ut till vänster', () => {
+        const frames = photoCarouselFrames(5, 2);
+        for (let k = 0; k < frames.length; k++) {
+            const next = frames[(k + 1) % frames.length];
+            expect(next.main).toBe(frames[k].sats[0]);
+            expect(next.sats[1]).toBe(frames[k].main);
+        }
+    });
+
+    it('två event: bara högra cirkeln, de byter plats', () => {
+        expect(photoCarouselFrames(2, 2)).toEqual([
+            { main: 0, sats: [1] },
+            { main: 1, sats: [0] },
+        ]);
+    });
+
+    it('följer taket för antalet cirklar och kräver minst två event', () => {
+        expect(photoCarouselFrames(4, 1)).toEqual([
+            { main: 0, sats: [1] },
+            { main: 1, sats: [2] },
+            { main: 2, sats: [3] },
+            { main: 3, sats: [0] },
+        ]);
+        expect(photoCarouselFrames(1, 2)).toEqual([]);
+        expect(photoCarouselFrames(0, 2)).toEqual([]);
+    });
+});
+
+describe('duePhotoCarousel (#392, en hög byter i taget)', () => {
+    it('ger den som stått längst av dem som stått klart', () => {
+        const shown = new Map([['a', 1000], ['b', 500], ['c', 4000]]);
+        expect(duePhotoCarousel(shown, 5000, 4000)).toBe('b');
+    });
+
+    it('ger ingen när ingen bild stått klart', () => {
+        const shown = new Map([['a', 2000], ['b', 1500]]);
+        expect(duePhotoCarousel(shown, 5000, 4000)).toBeUndefined();
+        expect(duePhotoCarousel(new Map<string, number>(), 5000, 4000)).toBeUndefined();
     });
 });
