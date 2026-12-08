@@ -23,3 +23,6 @@ export type { CityWeather, WeatherShown, WeatherStep } from '@vadkul/kontrakt';
 // Snö och regn över kartan (#308) - samma tolkning som dagchipet.
 export { cloudThicknessForSymbol, precipitationForSymbol, precipParticles, sunGlowForSymbol, weatherSweepSteps } from '@vadkul/kontrakt';
 export type { Precipitation, PrecipKind, PrecipIntensity, PrecipParticle } from '@vadkul/kontrakt';
+
+// Snö på backen (#381) - snöfall lägger snön, plusgrader tar den.
+export { isSnowfallSymbol, mergeWeatherSteps, smhiAnalysisUrl, SNOW_MELT_TEMP, SNOW_SEED_MAX_GAP_MS, snowCoverAt } from '@vadkul/kontrakt';

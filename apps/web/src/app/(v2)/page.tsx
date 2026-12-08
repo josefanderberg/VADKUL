@@ -77,6 +77,7 @@ import IconTestButton from '@/components/v2/IconTestButton';
 import type { BrickaSymbolStyle } from '@/utils/brickaSymbolStyle';
 import { useWeatherSweep } from '@/hooks/useWeatherSweep';
 import { cloudThicknessForSymbol } from '@/utils/smhiWeather';
+import { useSnowCover } from '@/hooks/useSnowCover';
 import { findPlaceMismatch, formatPinDistance, parsePhotonHits, photonSearchUrl, PLACE_CHECK_DEBOUNCE_MS, placeCheckQuery, type PlaceHit, type PlaceMismatch } from '@/utils/placeCheck';
 import { SIDE_PANEL_W } from '@/utils/sidePanel';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -4071,6 +4072,15 @@ export default function HomePage() {
     // gäller i produktion. Testknappen (bara npm run dev) växlar stilen för
     // jämförelse, och kartan bakar om brickorna när proppen ändras.
     const [symbolStyle, setSymbolStyle] = useState<BrickaSymbolStyle>('linje');
+    // SNÖ PÅ BACKEN (#381, Josef 8/12: "snö på backen när det har snöat, alltså
+    // tills det blir plusgrader igen"): har det snöat på plattans ort och inte
+    // varit plusgrader sedan dess blir kartans mark vit (hooks/useSnowCover,
+    // regeln i kontraktets snowCover). Samma ort, dag och villkor som vädret.
+    const snowOnGround = useSnowCover(
+        plattaWeatherPoint,
+        dayOffset,
+        !mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0,
+    );
 
     // ── Var kartan LANDAR ────────────────────────────────────────────────────
     // I staden du är i, inte Stockholm (Josef 9/8). Ligger här nere för att
@@ -6003,6 +6013,7 @@ export default function HomePage() {
             {/* Snö/regn över kartan när dagchipets väder säger det (#308).
                 Direkt ovanför kartan (z-0), under kromet; klick går igenom. */}
             <MapPrecipitation symbol={mapWeatherSymbol} timeMs={mapWeatherTime} />
+                snowCover={snowOnGround}
             {/* Testknapp för egna ikoner på brickorna (#367) - bara npm run dev. */}
             <IconTestButton style={symbolStyle} onChange={setSymbolStyle} />
 

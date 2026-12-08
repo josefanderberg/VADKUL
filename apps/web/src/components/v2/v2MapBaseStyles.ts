@@ -7,6 +7,7 @@ import * as maplibregl from 'maplibre-gl';
 import { addZoomedOutLandcover } from '../../utils/mapLandcover';
 import { DEEP_PROTOCOL, loadDeepTile } from '../../utils/deepTiles';
 import { addPoiSigns } from '../../utils/mapPoiSigns';
+import { addSnowLayer } from '../../utils/mapSnow';
 import { swapCartoVectorSources } from '../../utils/cartoTiles';
 import { addBuilding3dLayer, type TiltStyle } from '../../utils/cameraTilt';
 
@@ -229,6 +230,9 @@ export async function fetchAndTransformThemeParkStyle(): Promise<maplibregl.Styl
     if (!egnaKakel) {
         ensureDeepTileProtocol();
         addZoomedOutLandcover(style);
+        // SNÖ PÅ BACKEN (#381): ett vitt täcke över marken, under vattnet.
+        // Osynligt tills V2Map tänder det (proppen snowCover).
+        addSnowLayer(style);
         // PLATSSKYLTAR (#216): badplatser, parker, museer m.m. från zoom 13.
         addPoiSigns(style);
         // 3D-HUSEN (#286): kaklens byggnader som fill-extrusion från zoom 14,

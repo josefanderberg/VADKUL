@@ -44,6 +44,7 @@ import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
 import { attachEventClouds, type EventClouds } from './v2MapClouds';
 import { useCloudCover } from '../../hooks/useCloudCover';
 import { attachHotGlitter, type HotGlitter } from './v2MapGlitter';
+import { SNOW_LAYER_ID, snowOpacity } from '../../utils/mapSnow';
 import { useHotToday } from '../../hooks/useHotToday';
 import { hotGlitterTargets } from '../../utils/hotToday';
 import { attachPoiSignImages } from './v2MapPoiSignImages';
@@ -783,6 +784,9 @@ export default function V2Map({
     eventsSettled = true,
     zoomToEventTrigger = 0,
     zoomOutTrigger = 0,
+    /** Snö på backen (#381): det har snöat på plattans ort och inte varit
+     *  plusgrader sedan dess (hooks/useSnowCover). Marken blir vit inzoomat. */
+    snowCover?: boolean;
     zoomRevealTarget = null,
     weekZoomInTrigger = 0,
     daySwitchNonce = 0,
@@ -830,6 +834,7 @@ export default function V2Map({
     // ambient startrörelse": ingen resa, ingen panorering — bara en knappt
     // märkbar linjär inzoomning på platsen medan rutan ligger överst.
     //  - Bara när rutan faktiskt syns överst (chromeHidden = welcomeOpen)
+    snowCover = false,
     //    och INTE under ett djuplänkat eventkort (selectedEvent).
     //  - Aldrig vid prefers-reduced-motion: MapLibre hoppar då DIREKT till
     //    easeTo-målet — en teleport i stället för stillhet.
@@ -922,6 +927,24 @@ export default function V2Map({
     useEffect(() => {
         if (!mapInstance) return;
         const glitter = attachHotGlitter(mapInstance, 'plain-events');
+    // Snö på backen (#381): snölagret ligger alltid i nöjesfältsstilen
+    // (utils/mapSnow) och tonas in och ut här. Stilbytet från bootstrap-stilen
+    // nollar lagret, så värdet sätts om vid varje 'style.load'. Reservstilen
+    // (ren Voyager) saknar lagret - då händer inget.
+    useEffect(() => {
+        const map = mapInstance;
+        if (!map) return;
+        const apply = () => {
+            try {
+                if (map.getLayer(SNOW_LAYER_ID)) map.setPaintProperty(SNOW_LAYER_ID, 'background-opacity', snowOpacity(snowCover));
+            } catch { /* stilen är på väg ut - nästa style.load sätter värdet */ }
+        };
+        apply();
+        map.on('style.load', apply);
+        return () => {
+            try { map.off('style.load', apply); } catch { /* kartan är redan riven */ }
+        };
+    }, [mapInstance, snowCover]);
         hotGlitterRef.current = glitter;
         return () => {
             glitter.destroy();

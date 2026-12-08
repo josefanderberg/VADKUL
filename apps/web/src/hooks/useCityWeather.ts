@@ -31,8 +31,12 @@ export type { CityWeather };
 /** Plattan räknar om "just nu" så här ofta under ett långt besök. */
 const TICK_MS = 10 * 60_000;
 
-/** SMHI saknar orten (404) = null; serverfel, nätfel och tidsgräns kastar och försöker snart igen. */
-const load = createSmhiLoader(fetchSmhiJson);
+/**
+ * SMHI saknar orten (404) = null; serverfel, nätfel och tidsgräns kastar och försöker snart igen.
+ * Delas med hooks/useSnowCover, så snötäcket läser samma prognos utan att hämta om.
+ */
+export const loadSmhiForecast = createSmhiLoader(fetchSmhiJson);
+const load = loadSmhiForecast;
 
 /**
  * Vädret för `point` på dag `dayOffset` (0 = idag), eller null. `point` null

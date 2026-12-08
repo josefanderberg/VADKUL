@@ -26,6 +26,8 @@
  *    weatherPrecip.ts = snö och regn över kartan efter dagchipets väder,
  *    30/11 2026, cloudCover.ts = molnigheten per trakt ur SMHI:s rutnät, som
  *    gör molnen tätare där det är mulet och tunnare där det är klart, 1/12 2026,
+ *    snowCover.ts = snö på backen: snöfall lägger snön och plusgrader tar den,
+ *    ur SMHI:s analys för senaste dygnet plus prognosen, 8/12 2026,
  *    coverThumb.ts = var omslagens 96 px-miniatyrer ligger i bucketen, 1/12 2026,
  *    placeCheck.ts = skapa-flödets varning när nålen står långt från orten i
  *    platstexten, 1/12 2026, skyltbilder.ts = bilderna i matställenas
@@ -61,6 +63,7 @@ export * from './cameraTilt';
 export * from './directions';
 export * from './weatherPrecip';
 export * from './cloudCover';
+export * from './snowCover';
 export * from './coverThumb';
 export * from './skyltbilder';
 export * from './skyltUndantag';
