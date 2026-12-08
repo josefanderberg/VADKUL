@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brickPhotoTag, brickPhotoUrl, duePhotoCarousel, isOpenBrick, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
+import { brickPhotoTag, brickPhotoUrl, dueCarousel, isOpenBrick, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 
 // Fast "nu": 8/12 2026 kl 15 (TZ låst till Europe/Stockholm i vitest-configen).
 const now = new Date(2026, 11, 8, 15, 0).getTime();
@@ -184,15 +184,36 @@ describe('photoCarouselFrames (#392, bildhögen bläddrar)', () => {
     });
 });
 
-describe('duePhotoCarousel (#392, en hög byter i taget)', () => {
+describe('dueCarousel (#392, en hög byter i taget)', () => {
     it('ger den som stått längst av dem som stått klart', () => {
         const shown = new Map([['a', 1000], ['b', 500], ['c', 4000]]);
-        expect(duePhotoCarousel(shown, 5000, 4000)).toBe('b');
+        expect(dueCarousel(shown, 5000, 4000)).toBe('b');
+    });
+
+    // #396, Josef 8/12: "om det bara är symboler på multieventmarkör. Då
+    // bläddrar den för snabbt." Pumpen frågar var halvsekund.
+    it('en ensam hög byter högst var stepMs även när pumpen frågar oftare (#396)', () => {
+        const shown = new Map([['a', 0]]);
+        const byten: number[] = [];
+        for (let t = 500; t <= 6000; t += 500) {
+            if (dueCarousel(shown, t, 2000) === 'a') { byten.push(t); shown.set('a', t); }
+        }
+        expect(byten).toEqual([2000, 4000, 6000]);
+    });
+
+    it('två högar turas om, aldrig två byten i samma tick (#396)', () => {
+        const shown = new Map([['a', 0], ['b', 0]]);
+        const byten: [number, string][] = [];
+        for (let t = 500; t <= 4500; t += 500) {
+            const k = dueCarousel(shown, t, 2000);
+            if (k) { byten.push([t, k]); shown.set(k, t); }
+        }
+        expect(byten).toEqual([[2000, 'a'], [2500, 'b'], [4000, 'a'], [4500, 'b']]);
     });
 
     it('ger ingen när ingen bild stått klart', () => {
         const shown = new Map([['a', 2000], ['b', 1500]]);
-        expect(duePhotoCarousel(shown, 5000, 4000)).toBeUndefined();
-        expect(duePhotoCarousel(new Map<string, number>(), 5000, 4000)).toBeUndefined();
+        expect(dueCarousel(shown, 5000, 4000)).toBeUndefined();
+        expect(dueCarousel(new Map<string, number>(), 5000, 4000)).toBeUndefined();
     });
 });

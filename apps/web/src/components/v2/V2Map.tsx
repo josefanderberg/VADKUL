@@ -43,7 +43,7 @@ import {
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
-import { brickPhoto, brickPhotoReady, brickPhotoTag, brickPhotoUrl, duePhotoCarousel, onBrickPhotoLoaded, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
+import { brickPhoto, brickPhotoReady, brickPhotoTag, brickPhotoUrl, dueCarousel, onBrickPhotoLoaded, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 import { DAY_PICKS_MAX, pickDayOpenIds, type OpenOnDay } from './v2MapDayPicks';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
 import { attachEventClouds, type EventClouds } from './v2MapClouds';
@@ -1651,8 +1651,6 @@ export default function V2Map({
     // 0. GL-klicket och DOM-synken slår upp här (via shownCycleEvent) för att
     // öppna/visa exakt det event vars frame syns.
     const cycleFrameIndexRef = useRef<Map<string, number>>(new Map());
-    // Round-robin-pekare för pumpen: gruppnyckeln som bytte frame förra ticken.
-    const cycleLastKeyRef = useRef<string | null>(null);
 
     // ── Z-växlingens bokföring (se konstanterna vid FRONT_SOURCE_ID) ──────────
     // klusterid → nyckeln som ligger överst i den högen just nu.
@@ -3418,8 +3416,9 @@ export default function V2Map({
     // byte av den bildens pixlar via map.updateImage — minsta möjliga data: en
     // liten texturuppload per byte, ingen setData/omtiling, ingen fade, ingen
     // feature-state. STAGGRAT: bland de TÄNDA (reveal > 0.5) cyklande brickorna
-    // byter EN bricka per tick, i tur och ordning (round-robin) — aldrig två
-    // samtidigt. Är ingen tänd står allt still (noll kostnad i vila).
+    // byter högst EN bricka per tick - den som stått längst - aldrig två
+    // samtidigt, och varje bricka står minst CYCLE_HOLD_MS på sin symbol.
+    // Är ingen tänd står allt still (noll kostnad i vila).
     // Count-badgen är inbakad i varje frame-bild (konstant siffra) — den
     // "ligger stilla" genom bytet av sig själv. Bildhögarna (#392) bläddrar i
     // en egen, långsam pump i samma effekt (BILDKARUSELLEN nedan).
@@ -3430,7 +3429,13 @@ export default function V2Map({
     const highlightEmojiRef = useRef(highlightEmoji);
     highlightEmojiRef.current = highlightEmoji;
     useEffect(() => {
-        const CYCLE_STEP_MS = 500; // "stanna i 0,5 s" per steg (Josef 26/8; 650 → 500)
+        const CYCLE_STEP_MS = 500; // högst ett byte per halvsekund i hela kartan (Josef 26/8; 650 → 500)
+        // VARJE HÖG STÅR MINST SÅ HÄR LÄNGE PÅ SIN SYMBOL (#396, Josef 8/12:
+        // "om det bara är symboler på multieventmarkör. Då bläddrar den för
+        // snabbt"). Halvsekunden var takten för HELA kartan, så en ensam hög i
+        // bild bytte var 0,5 s. Med fler högar turas de om som förut och var
+        // och en står ännu längre. Bildhögarna har sin egen takt (4 s, #392).
+        const CYCLE_HOLD_MS = 2000;
         const FADE_MS = 200;       // nuvarande frame tonas BORT så nästa syns bakom
         // Pågående cross-fade per cykel-bild: rAF-id, så ett nytt byte på samma
         // bild avbryter det gamla i stället för att två skriva om varandra.
@@ -3508,40 +3513,49 @@ export default function V2Map({
             };
             fades.set(iconId, requestAnimationFrame(tick));
         };
+        // När högens nuvarande symbol kom upp, per bild-id. Bara tända högar.
+        const cycleShownAt = new Map<string, number>();
         const interval = setInterval(() => {
             const map = mapRef.current;
             if (!map || !styleReady(map) || !layerExists(map, 'plain-events')) return;
             const rotations = cycleRotationsRef.current;
-            if (rotations.size === 0) return;
+            if (rotations.size === 0) { cycleShownAt.clear(); return; }
             const written = revealWrittenRef.current;
-            // Tända cyklande brickor just nu, i stabil ordning (feature-ordningen).
+            const now = performance.now();
+            // Tända cyklande brickor just nu, per bild-id.
             // rot.icon måste matcha featurens icon — annars är rotationen från en
             // nyare databygge än det som ligger i källan (skarven vid en push).
-            const visible: { key: string; rot: CycleRotation }[] = [];
+            const live = new Map<string, CycleRotation>();
             for (const f of plainFeaturesRef.current) {
                 const rot = rotations.get(f.properties.key);
                 // Bildkarusellerna (#392) har sin egen, långsamma pump nedan.
                 if (!rot || rot.photo || rot.icon !== f.properties.icon) continue;
-                if ((written.get(f.properties.key) ?? 0) > 0.5) visible.push({ key: f.properties.key, rot });
+                if ((written.get(f.properties.key) ?? 0) <= 0.5) continue;
+                live.set(rot.icon, rot);
+                // Klockan startar när högen tänds: en nytänd hög visar sin
+                // första symbol en hel CYCLE_HOLD_MS.
+                if (!cycleShownAt.has(rot.icon)) cycleShownAt.set(rot.icon, now);
             }
-            if (visible.length === 0) return;
-            // Round-robin: fortsätt EFTER den som bytte förra ticken. Har den
-            // släckts/försvunnit ger findIndex −1 → börja om från listans start.
-            const lastKey = cycleLastKeyRef.current;
-            const pick = visible[(visible.findIndex(v => v.key === lastKey) + 1) % visible.length];
-            cycleLastKeyRef.current = pick.key;
-            const frames = pick.rot.frames;
-            const curIdx = (cycleFrameIndexRef.current.get(pick.rot.icon) ?? 0) % frames.length;
+            // Släckta eller ombakade högar glöms.
+            for (const icon of [...cycleShownAt.keys()]) if (!live.has(icon)) cycleShownAt.delete(icon);
+            // Den som stått längst av dem som stått klart - en i taget, så
+            // turordningen blir densamma som den gamla round-robinen.
+            const dueIcon = dueCarousel(cycleShownAt, now, CYCLE_HOLD_MS);
+            const rot = dueIcon ? live.get(dueIcon) : undefined;
+            if (!rot) return;
+            cycleShownAt.set(rot.icon, now);
+            const frames = rot.frames;
+            const curIdx = (cycleFrameIndexRef.current.get(rot.icon) ?? 0) % frames.length;
             const nextIdx = (curIdx + 1) % frames.length;
-            cycleFrameIndexRef.current.set(pick.rot.icon, nextIdx);
+            cycleFrameIndexRef.current.set(rot.icon, nextIdx);
             // :cN i cache-nyckeln — frame-bilden bär gruppens inbakade "+N"-
             // siffra och får ALDRIG delas med en bild utan (eller med annan)
             // badge, annars byter pumpen bort siffran vid nästa tick.
             const bakedFrame = (fr: CycleRotation['frames'][number]) => {
-                const frameId = `${brickaBaseId(fr.emoji, fr.color)}${fr.saved ? ':sav' : ''}${fr.gold ? ':tm' : ''}${fr.fav ? ':fav' : ''}${fr.tier ? ':sil' : ''}:c${pick.rot.count}`;
+                const frameId = `${brickaBaseId(fr.emoji, fr.color)}${fr.saved ? ':sav' : ''}${fr.gold ? ':tm' : ''}${fr.fav ? ':fav' : ''}${fr.tier ? ':sil' : ''}:c${rot.count}`;
                 let baked = bakedIconsRef.current.get(frameId);
                 if (!baked) {
-                    const b = makeBrickaImageData(fr.emoji, fr.color, false, fr.saved, false, false, pick.rot.count, fr.gold, fr.pop, fr.fav, undefined, fr.tier);
+                    const b = makeBrickaImageData(fr.emoji, fr.color, false, fr.saved, false, false, rot.count, fr.gold, fr.pop, fr.fav, undefined, fr.tier);
                     if (b) { bakedIconsRef.current.set(frameId, b); baked = b; }
                 }
                 return baked;
@@ -3550,12 +3564,12 @@ export default function V2Map({
             const from = bakedFrame(frames[curIdx]);
             // Alla brickbilder bakas med samma mått (S/DPR-konstanterna i
             // makeBrickaImageData) — kravet för updateImage.
-            if (to && map.hasImage(pick.rot.icon)) {
+            if (to && map.hasImage(rot.icon)) {
                 // Etiketten byter i SAMMA takt som emojin (Josef 26/8): när
                 // fadens nya frame står klar skrivs spegelkällans text om
                 // (odebouncat — spegeln är ≤ ~100 features, två setData/sekund
                 // är billigt).
-                startFade(pick.rot.icon, from, to, syncLabelSource);
+                startFade(rot.icon, from, to, syncLabelSource);
             }
         }, CYCLE_STEP_MS);
 
@@ -3565,7 +3579,7 @@ export default function V2Map({
         // PHOTO_FADE_MS. Symbolpumpens halvsekund var det som fällde den första
         // bläddringen mellan bilderna (cc8adac5: "för snabb"). Klockan startar
         // när högen tänds, så en nytänd hög visar sin första bild en hel takt.
-        // Högst en hög byter per tick (duePhotoCarousel), aldrig två samtidigt.
+        // Högst en hög byter per tick (dueCarousel), aldrig två samtidigt.
         // Klicket, cirkelklicket och titeln läser cycleFrameIndexRef som förut.
         const PHOTO_CYCLE_STEP_MS = 4000;
         const PHOTO_FADE_MS = 800;
@@ -3618,7 +3632,7 @@ export default function V2Map({
             // hel takt innan nästa byte.
             for (const icon of [...photoShownAt.keys()]) if (!live.has(icon)) photoShownAt.delete(icon);
             for (const icon of [...photoFrames.keys()]) if (!live.has(icon)) photoFrames.delete(icon);
-            const dueIcon = duePhotoCarousel(photoShownAt, now, PHOTO_CYCLE_STEP_MS);
+            const dueIcon = dueCarousel(photoShownAt, now, PHOTO_CYCLE_STEP_MS);
             const rot = dueIcon ? live.get(dueIcon) : undefined;
             if (!rot || !map.hasImage(rot.icon)) return;
             photoShownAt.set(rot.icon, now);
@@ -3754,8 +3768,7 @@ export default function V2Map({
                 if (dirty) writeMirror(map);
                 return;
             }
-            // Round-robin: nästa hög efter den som bytte förra ticken (samma
-            // mönster som emojipumpens cycleLastKeyRef).
+            // Round-robin: nästa hög efter den som bytte förra ticken.
             const ids = clusters.map(c => c.id);
             const pickId = ids[(ids.indexOf(zLastClusterRef.current ?? '') + 1) % ids.length];
             zLastClusterRef.current = pickId;

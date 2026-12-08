@@ -126,12 +126,13 @@ export function photoCarouselFrames(n: number, maxSats: number): { main: number;
 }
 
 /**
- * Vilken bildhög som byter nu (#392): av högarna vars bild stått minst
- * `stepMs` den som stått längst. Bara EN per anrop, så två högar aldrig byter
- * i samma ögonblick - pumpen frågar några gånger i sekunden. `shownAt` = när
- * högens nuvarande bild kom upp. undefined = ingen är mogen.
+ * Vilken hög som byter nu (#392): av högarna vars bild stått minst `stepMs`
+ * den som stått längst. Bara EN per anrop, så två högar aldrig byter i samma
+ * ögonblick - pumpen frågar några gånger i sekunden. `shownAt` = när högens
+ * nuvarande bild kom upp. undefined = ingen är mogen. Bildkarusellen och
+ * symbolpumpen (#396, minst 2 s per symbol) delar den.
  */
-export function duePhotoCarousel<K>(shownAt: ReadonlyMap<K, number>, now: number, stepMs: number): K | undefined {
+export function dueCarousel<K>(shownAt: ReadonlyMap<K, number>, now: number, stepMs: number): K | undefined {
     let best: K | undefined;
     let bestAt = Infinity;
     for (const [k, at] of shownAt) {
