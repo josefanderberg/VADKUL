@@ -26,7 +26,7 @@ import { recordEventView, recordEventLike, recordEventRsvpCount } from '@/servic
 import { setRsvpStatus } from '@/services/rsvpService';
 import { RSVP_LOGIN_PROMPT_KEY, rsvpLoginPromptText, shouldPromptRsvpLogin } from '@/utils/rsvpLoginPrompt';
 import { inviteUrl, nextRsvp, parseRsvpLocal, rsvpCountDeltas, rsvpShareId, RSVP_EVENTS_KEY, hostedAttendeeAction } from '@/utils/rsvpTransition';
-import { X, ImagePlus, ChevronLeft, ChevronRight, CalendarDays, RotateCcw, MapPin, Plus, Search, LocateFixed } from 'lucide-react';
+import { X, ImagePlus, ChevronLeft, ChevronRight, CalendarDays, MapPin, Plus, Search, LocateFixed } from 'lucide-react';
 import SearchPill from '@/components/v2/SearchPill';
 import { EVENT_CATEGORIES, EventCategoryType, SPECIAL_CATEGORY_KEYS } from '@/utils/categories';
 import { classifySource, SOURCE_DEFS } from '@/utils/sources';
@@ -5795,7 +5795,7 @@ export default function HomePage() {
                        bakåtpilen har när den finns (rund 32px-cirkel sedan
                        31/8, se 2c). Öppnar månadskalendern.
                        HAR MAN BYTT DAG (dayOffset > 0) BYTER KNAPPEN ROLL (Josef
-                       31/8): en NOLLSTÄLLARE (↺) som tar en tillbaka till idag
+                       31/8): en NOLLSTÄLLARE (+N sedan #388, förut ↺) som tar en tillbaka till idag
                        (perioden behålls — veckoläget hoppar till veckan från
                        idag). Den sitter RAKT OVANFÖR BAKÅTPILEN (Josef 31/8;
                        ersätter -left-9 vid sidan av plattan, som stack ut i
@@ -5853,9 +5853,13 @@ export default function HomePage() {
                         </span>
                     </>
                 ) : dayOffset !== homeDayOffset && (
-                    // ↺ tar en till HEMMADAGEN (Josef 24/9): Imorgon när idag
-                    // är slut i kartans ruta, annars Idag. Står man redan där
-                    // finns inget att nollställa - då göms knappen.
+                    // Nollställaren tar en till HEMMADAGEN (Josef 24/9): Imorgon
+                    // när idag är slut i kartans ruta, annars Idag. Står man
+                    // redan där finns inget att nollställa - då göms knappen.
+                    // Den visar +N, antalet dagar fram från idag, i stället för
+                    // ↺ (#388, Josef 8/12: "en + och en siffra ... då är det
+                    // ännu enklare att följa"). Tresiffrigt (kalendern når
+                    // långt fram) får mindre text så det ryms i cirkeln.
                     <button
                         type="button"
                         onClick={() => {
@@ -5863,12 +5867,14 @@ export default function HomePage() {
                             const home = computeBumpHere() && dayRangeDays === 1 ? 1 : 0;
                             startTransition(() => setDayOffset(home));
                         }}
-                        aria-label="Tillbaka till idag"
+                        aria-label={`Tillbaka till idag, nu ${dayOffset} ${dayOffset === 1 ? 'dag' : 'dagar'} fram`}
                         title="Tillbaka till idag"
                         className="group pointer-events-auto absolute bottom-full left-0 flex h-[66px] w-[66px] items-center justify-center outline-none"
                     >
-                        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-900/80 text-white/85 ring-1 ring-white/10 backdrop-blur-md shadow-sm transition-colors group-hover:bg-slate-900/95 group-hover:text-white group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-white/70">
-                            <RotateCcw size={21} strokeWidth={2.5} />
+                        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-900/80 text-white/90 ring-1 ring-white/10 backdrop-blur-md shadow-sm transition-colors group-hover:bg-slate-900/95 group-hover:text-white group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-white/70">
+                            <span aria-hidden="true" className={`font-extrabold leading-none tabular-nums tracking-tight ${dayOffset >= 100 ? 'text-[15px]' : 'text-[19px]'}`}>
+                                +{dayOffset}
+                            </span>
                         </span>
                     </button>
                 )}
