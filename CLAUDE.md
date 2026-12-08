@@ -16,7 +16,7 @@ Eventkarta för Sverige — skrapade + användarskapade event på en Mapbox-kart
 ## Två maskiner, en main
 
 - **MacBook Pro (josefanderberg)** äger frontend-arbetet.
-- **Mac mini (user "ai", klon `~/Repos/VADKUL`)** äger backend/pipelinen och kör nattkedjan (`apps/scraper/scripts/run-daily.sh`). Den pushar nattens data med hård whitelist (aggregat-JSON:er + FB-watchlist) — aldrig kod. GitHub Actions `deploy.yml` ignorerar de datafilerna.
+- **Mac mini (user "ai", klon `~/Repos/VADKUL`)** äger backend/pipelinen och kör nattkedjan (`apps/scraper/scripts/run-daily.sh`). Den pushar nattens data med hård whitelist (aggregat-JSON:er + FB-watchlist) - aldrig kod. Pushen av aggregat-JSON:erna (`events-*.json`) startar morgonbygget i `deploy.yml`, som bakar om stadssidorna med dagens datum (#363); övriga datafiler ignoreras där.
 - Okommitterat arbete + minins nattliga pull/push = känd konfliktkälla. Committa färdigt arbete samma dag.
 
 ## Hårda regler

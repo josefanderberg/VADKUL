@@ -5,7 +5,7 @@ description: Deploya VADKUL till produktion (Firebase hosting, functions, Firest
 
 # Deploy VADKUL
 
-**Hosting deployas via GitHub Actions** — `deploy.yml` är lagad sedan 26/8 och triggas av varje push till main som rör webbkod (plus morgon-cron 06:00 UTC). Actionen tar BARA hosting; functions och Firestore rules deployas alltid för hand, lokalt.
+**Hosting deployas via GitHub Actions** - `deploy.yml` är lagad sedan 26/8 och triggas av varje push till main som rör webbkod. Morgonbygget av stadssidorna (dagens datum och "X idag" bakas in) är minins nattliga datapush: `events-*.json` står med flit inte i `paths-ignore` (#363, 8/12 2026). Schemat 09:37 UTC är bara reserv och bygger bara när ingen deploy lyckats sedan 04:00 samma dag (jobbet `vakt`); GitHub startar scheman flera timmar sent, så lita aldrig på det för något som ska vara klart på morgonen. Actionen tar BARA hosting; functions och Firestore rules deployas alltid för hand, lokalt.
 
 Deploya aldrig oombedd — men när Josef **ber** om en deploy ska du köra **hela kedjan själv**: commit → build → deploy → verifiera. Han ber ofta från mobilen utan tillgång till VS Code eller terminal, så be honom aldrig "köra ett kommando" eller "committa först" — allt lokalt är ditt jobb.
 

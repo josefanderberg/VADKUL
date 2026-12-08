@@ -3,11 +3,19 @@ name: Deploy till Firebase
 # Deployar vid KOD-push till main. Kan även triggas manuellt under
 # Actions-fliken (Run workflow).
 #
-# Morgon-cronen (06:00 UTC) ÅTERAKTIVERAD 26/8 — main är i kapp (allt
-# frontend-arbete går numera via main, inga manuella deployer från
-# arbetsmaskinen att skriva över). Den bakar om de statiska stadssidorna
-# (SEO) varje morgon; eventdatan i /api/events/[layer] är färsk ändå
-# (läser live ur Firestore, 1 h CDN-cache).
+# Morgonbygget (#363, 8/12 2026): de statiska stadssidorna bakar in dagens
+# datum och antal ("11 idag, 44 i helgen", "Uppdaterad måndag 7 december"),
+# så de måste byggas om varje morgon. Det gör minins nattliga datapush
+# ("data: nattligt aggregat", events-*.json, 06:40-09:40 svensk tid): den
+# startar den här workflown som en vanlig push. Eventdatan i
+# /api/events/[layer] är färsk ändå (läser live ur Firestore, 1 h CDN-cache).
+#
+# Schemat nedan är bara RESERV för dagar då nattpushen uteblev (minin sov,
+# pushen fälldes). Förr var schemat (06:00 UTC) det som bakade om sidorna,
+# men GitHub startade det allt senare: runt 10 UTC i september, 14-18 UTC i
+# november-december. Sidorna visade gårdagens "idag" till sen eftermiddag.
+# Jobbet "vakt" låter schemat bygga bara när ingen deploy lyckats sedan 04:00
+# svensk tid samma dag.
 #
 # Kräver två repo-secrets (Settings → Secrets and variables → Actions):
 #   FIREBASE_SERVICE_ACCOUNT — hela JSON-nyckeln från Firebase Console →
@@ -18,17 +26,19 @@ name: Deploy till Firebase
 #       hoppas steget över.
 on:
   schedule:
-    - cron: '0 6 * * *' # UTC → 08:00 svensk sommartid / 07:00 vintertid
+    # Reserv, se ovan. UTC: 10:37 svensk vintertid, 11:37 sommartid, alltså
+    # efter nattpushens vanliga fönster. Inte på hel timme: då är GitHubs
+    # schemakö som längst.
+    - cron: '37 9 * * *'
   push:
     branches: [main]
-    # Auto-pushar ska inte bygga om frontenden: Mac minins nattliga
-    # data-commit (whitelistade paths i run-daily.sh) och rena workflow-/
-    # docs-ändringar hoppar över deployen. En push som rör webbkod
-    # (apps/web/src m.m.) deployar som vanligt.
+    # Rena workflow-/docs-ändringar och minins övriga datafiler bygger inte
+    # om frontenden. events-*.json står med flit INTE här (#363): de rörs
+    # bara av nattens datacommit, och den pushen är morgonbygget. En push
+    # som rör webbkod (apps/web/src m.m.) deployar som vanligt.
     paths-ignore:
       - '.github/**'
       - 'docs/**'
-      - 'apps/web/public/events-*.json'
       - 'apps/web/public/badplatser.json'
       - 'apps/web/public/skyltbilder.json'
       - 'apps/scraped_events.json'
@@ -40,8 +50,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Reservschemat ska inte bygga en gång till de dagar morgonbygget redan
+  # gått (#363). Push och manuell start bygger alltid. Går frågan till
+  # GitHub snett byggs det hellre en gång för mycket än inte alls.
+  vakt:
+    name: Behövs bygget?
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      bygg: ${{ steps.koll.outputs.bygg }}
+    steps:
+      - id: koll
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HANDELSE: ${{ github.event_name }}
+        run: |
+          bygg=true
+          if [ "$HANDELSE" = "schedule" ]; then
+            grans=$(TZ=Europe/Stockholm date -d 'today 04:00' +%s)
+            senast=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml \
+              --status success --limit 10 --json createdAt \
+              --jq '[.[].createdAt | fromdateiso8601] | max // 0' || echo 0)
+            if [ "${senast:-0}" -ge "$grans" ]; then
+              bygg=false
+              echo "En deploy har redan lyckats sedan 04:00 idag - reservschemat hoppar över bygget."
+            fi
+          fi
+          echo "bygg=$bygg" >> "$GITHUB_OUTPUT"
+
   deploy:
     name: Bygg + deploya (Firebase frameworks)
+    needs: vakt
+    if: needs.vakt.outputs.bygg == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
