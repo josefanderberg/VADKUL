@@ -2,7 +2,7 @@
 
 import EventSymbol from '@/components/ui/EventSymbol';
 import { useState, type ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Clock } from 'lucide-react';
 import { LinkEvent } from '../../types';
 import { eventEmoji, isEventPast } from './v2MapBricka';
 import { EVENT_CATEGORIES, EventCategoryType } from '@/utils/categories';
@@ -287,7 +287,7 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
                             aria-expanded={pastOpen}
                             className="w-full px-4 py-2 flex items-center gap-1.5 text-[11px] font-black text-slate-400 hover:text-[#006AA7] transition-colors"
                         >
-                            <span aria-hidden>🕐</span>
+                            <Clock size={12} strokeWidth={2.6} aria-hidden />
                             {past.length} har redan varit · {pastOpen ? 'Dölj' : 'Visa'}
                         </button>
                     </li>

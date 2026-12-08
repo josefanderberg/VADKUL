@@ -1,6 +1,7 @@
 import EventSymbol from '@/components/ui/EventSymbol';
 import { usableImageUrl } from '@/lib/deepLinkEventIndex';
-import { Trash2, Clock, MapPin, Ticket, Heart, Navigation, Sparkles, Users, Check, Rocket, ArrowRight, Star, MessageCircle, List, Pencil, X, Image as ImageIcon } from 'lucide-react';
+import { Trash2, Clock, MapPin, Ticket, Heart, Navigation, Sparkles, Users, Check, Rocket, ArrowRight, Star, MessageCircle, List, Pencil, X, Image as ImageIcon, LogIn, Lightbulb, Repeat } from 'lucide-react';
+import { ToastIkon } from '@/components/ui/MolnToast';
 import { createPortal } from 'react-dom';
 import { isVadkulHostedEvent, type LinkEvent, type EventRsvpStatus } from '../../types';
 import { hostedRegisterAction } from '../../utils/rsvpTransition';
@@ -209,7 +210,7 @@ export default function LinkEventCard({ linkEvent, isAdmin = false, distance, on
     const handleRsvpToggle = async (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        if (!user) { toast('Logga in för att anmäla dig.', { icon: '🔑' }); return; }
+        if (!user) { toast('Logga in för att anmäla dig.', { icon: <ToastIkon icon={LogIn} tone="bla" /> }); return; }
         // Samma verkan som Kommer (4/11): ska svaret byta trycks Kommer-
         // knappen, som skriver anmälan på köpet; annars bara anmälan.
         if (onSetRsvp && hostedRegisterAction(isAttending, myRsvp) === 'press') {
@@ -512,7 +513,8 @@ export default function LinkEventCard({ linkEvent, isAdmin = false, distance, on
                             )}
                             {isTip && (
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-[10px] font-black uppercase tracking-wider">
-                                    💡 Tipsat av en VADKUL-användare
+                                    <Lightbulb size={12} strokeWidth={2.6} aria-hidden />
+                                    Tipsat av en VADKUL-användare
                                 </span>
                             )}
                         </div>
@@ -521,7 +523,7 @@ export default function LinkEventCard({ linkEvent, isAdmin = false, distance, on
                                 className="shrink-0 max-w-[45%] pt-0.5 text-right text-[10px] font-bold leading-tight text-slate-500 dark:text-zinc-400"
                                 title={`Återkommande event: ${seriesText}`}
                             >
-                                🔁 {seriesText}
+                                <Repeat size={11} strokeWidth={2.6} aria-hidden className="inline -mt-0.5 mr-1" />{seriesText}
                             </span>
                         )}
                     </div>
@@ -971,7 +973,7 @@ export default function LinkEventCard({ linkEvent, isAdmin = false, distance, on
                                     {/* (Veckoserie-raden som stod här flyttade 16/9 upp till
                                         härkomst-raden i headern — med slutdatum i sig.) */}
                                     {reportSent ? (
-                                        <p className="text-xs font-bold text-emerald-600 py-1.5">Tack! Vi tittar på det. 🙏</p>
+                                        <p className="text-xs font-bold text-emerald-600 py-1.5">Tack! Vi tittar på det.</p>
                                     ) : reportOpen ? (
                                         <div className="flex flex-wrap justify-center gap-2 py-1" onClick={(e) => e.stopPropagation()}>
                                             {['Fel information', 'Eventet finns inte', 'Olämpligt innehåll'].map(reason => (
@@ -997,7 +999,7 @@ export default function LinkEventCard({ linkEvent, isAdmin = false, distance, on
                                         slocknar utan att behöva gissa. */}
                                     {isEventFeatured(linkEvent) && linkEvent.featuredUntil && (
                                         <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 py-0.5">
-                                            ⭐ Boostad t.o.m. {boostedUntilLabel(linkEvent.featuredUntil)}
+                                            <Star size={11} strokeWidth={2.4} aria-hidden className="inline -mt-0.5 mr-1 fill-current" />Boostad t.o.m. {boostedUntilLabel(linkEvent.featuredUntil)}
                                         </p>
                                     )}
                                     {/* Boost är öppen för ALLA (5/8) — man får lyfta någon annans

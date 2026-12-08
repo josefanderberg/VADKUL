@@ -327,7 +327,7 @@ export default function FriendsSection({ panelOpen, allEvents, onPickEvent }: Fr
                             Bjud in en vän
                         </button>
                         <p className="mt-1.5 text-[10px] font-semibold text-slate-400 text-center">
-                            Ni får en stjärna var ⭐ när en vän skapar konto via länken (upp till 5).
+                            Ni får en stjärna var när en vän skapar konto via länken (upp till 5).
                         </p>
                     </div>
                     {rows === null ? (

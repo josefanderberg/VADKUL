@@ -1,6 +1,7 @@
 'use client';
 
 import EventSymbol from '@/components/ui/EventSymbol';
+import { Flamma } from '@/components/ui/LevandeIkoner';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, LocateFixed, MapPin, Play, Search, X } from 'lucide-react';
 import { logEvent } from 'firebase/analytics';
@@ -460,7 +461,7 @@ export default function StartCityPicker({ current, answered = true, withCategori
                                 onClick={() => setPop(v => !v)}
                                 className={`${chipBase} ${pop ? 'bg-[#ea580c] text-white [text-shadow:none]' : chipOff}`}
                             >
-                                <span aria-hidden className="mr-1">🔥</span>
+                                <Flamma ink={pop ? 'text' : 'pa-morkt'} className="mr-1" />
                                 Populära
                             </button>
                             {CATEGORY_KEYS.map(k => {

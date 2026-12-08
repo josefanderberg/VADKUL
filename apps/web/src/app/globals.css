@@ -574,6 +574,7 @@ body:has([data-start-screen]) [data-install-prompt] {
     rgba(252, 211, 77, 0.6) 0%, rgba(252, 211, 77, 0) 60%);
   opacity: 0;
   animation: chip-jul-sken 10s ease-in-out infinite;
+  animation-delay: var(--jul-fas, -7.6s);
 }
 .chip-jul::after {
   content: '✦';
@@ -587,6 +588,7 @@ body:has([data-start-screen]) [data-install-prompt] {
   pointer-events: none;
   opacity: 0;
   animation: chip-jul-tindra 10s ease-in-out infinite;
+  animation-delay: var(--jul-fas, -7.6s);
 }
 /* På den ljusa julplattan (eventkortet) drunknar ljust guld - mörkare guld. */
 .chip-jul-ljus::after {
@@ -601,6 +603,176 @@ body:has([data-start-screen]) [data-install-prompt] {
   .chip-klinga::after,
   .chip-jul::before,
   .chip-jul::after { animation: none; opacity: 0; }
+}
+
+/* === POPULÄRA OCH JUL SOM LEVANDE IKONER (#387, Josef 8/12: "action eller
+   julklappsrim, värme och en känsla av kling") - components/ui/LevandeIkoner.
+   Färgerna sätts per ink-klass som variabler; rörelserna bor här.
+
+   FLAMMAN: lågan fladdrar i otakt med sin kärna, två gnistor stiger ur
+   toppen, och var femte sekund flammar hela lågan upp med ett glödsken - på
+   samma 5 s och 1,5 s fördröjning som svärdsblinken (.chip-klinga) ovan, så
+   den flammar när strimman far förbi.
+
+   GRANEN: kulorna lyser i tur och ordning som en ljusslinga. Var tionde
+   sekund klingar den - svänger som en bjällra från foten medan stjärnan
+   tindrar och klangbågar slår ut - på samma takt som julchippets glimt
+   (.chip-jul, delar fördröjningen --jul-fas så första klangen kommer strax
+   efter att chippet syns). */
+.vk-flamma,
+.vk-gran {
+  --vk-kant: #ea580c;
+  --vk-karna: #fbbf24;
+  --vk-gnista: #f97316;
+  --vk-gran-kant: #15803d;
+  --vk-k1: #dc2626;
+  --vk-k2: #f59e0b;
+  --vk-k3: #2563eb;
+  --vk-stjarna: #fbbf24;
+  --vk-stjarna-kant: #b45309;
+  --vk-klang: #f59e0b;
+  --vk-sken: rgba(249, 115, 22, 0.85);
+}
+.vk-ink-pa-morkt,
+.dark .vk-ink-farg {
+  --vk-kant: #fb923c;
+  --vk-karna: #fde047;
+  --vk-gnista: #fdba74;
+  --vk-gran-kant: #4ade80;
+  --vk-k1: #f87171;
+  --vk-k2: #fcd34d;
+  --vk-k3: #7dd3fc;
+  --vk-stjarna: #fcd34d;
+  --vk-stjarna-kant: #f59e0b;
+  --vk-klang: #fcd34d;
+  --vk-sken: rgba(253, 186, 116, 0.95);
+}
+.vk-ink-text {
+  --vk-kant: currentColor;
+  --vk-karna: currentColor;
+  --vk-gnista: currentColor;
+  --vk-gran-kant: currentColor;
+  --vk-k1: #fbbf24;
+  --vk-k2: #fbbf24;
+  --vk-k3: #fbbf24;
+  --vk-stjarna: #fbbf24;
+  --vk-stjarna-kant: #b45309;
+  --vk-klang: currentColor;
+  --vk-sken: rgba(251, 191, 36, 0.8);
+}
+.vk-flamma-kant { stroke: var(--vk-kant); }
+.vk-flamma-karna { fill: var(--vk-karna); }
+.vk-ink-text .vk-flamma-karna { opacity: 0.5; }
+.vk-gnista { fill: var(--vk-gnista); opacity: 0; }
+.vk-gran-kant { stroke: var(--vk-gran-kant); }
+.vk-kula-1 { fill: var(--vk-k1); }
+.vk-kula-2 { fill: var(--vk-k2); }
+.vk-kula-3 { fill: var(--vk-k3); }
+.vk-gran-stjarna { fill: var(--vk-stjarna); stroke: var(--vk-stjarna-kant); }
+.vk-klang { stroke: var(--vk-klang); opacity: 0; }
+
+.vk-flamma,
+.vk-flamma-kropp,
+.vk-flamma-karna,
+.vk-gnista,
+.vk-gran-kropp,
+.vk-gran-stjarna,
+.vk-kula,
+.vk-klang {
+  transform-box: view-box;
+}
+
+/* Flamman */
+@keyframes vk-flamma-fladder {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); }
+  18%      { transform: scale(0.97, 1.05) skewX(-2.5deg); }
+  41%      { transform: scale(1.03, 0.96) skewX(1.5deg); }
+  63%      { transform: scale(0.98, 1.04) skewX(-1deg); }
+  82%      { transform: scale(1.01, 0.98) skewX(2deg); }
+}
+@keyframes vk-karna-glod {
+  0%, 100% { transform: scale(1, 1); opacity: 0.95; }
+  27%      { transform: scale(0.82, 1.16); opacity: 0.7; }
+  52%      { transform: scale(1.1, 0.86); opacity: 1; }
+  78%      { transform: scale(0.9, 1.08); opacity: 0.8; }
+}
+@keyframes vk-flamma-upp {
+  0%        { transform: scale(1); filter: drop-shadow(0 0 0 transparent); }
+  4%        { transform: scale(1.24) translateY(-0.6px); filter: drop-shadow(0 0 3px var(--vk-sken)); }
+  9%        { transform: scale(0.97); filter: drop-shadow(0 0 1.5px var(--vk-sken)); }
+  14%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 transparent); }
+}
+@keyframes vk-gnista-stig {
+  0%        { transform: translate(0, 2px) scale(0.6); opacity: 0; }
+  15%       { opacity: 1; }
+  55%       { transform: translate(var(--vk-gx, 1.5px), -7px) scale(0.25); opacity: 0; }
+  55.1%, 100% { opacity: 0; }
+}
+.vk-flamma {
+  transform-origin: 50% 90%;
+  animation: vk-flamma-upp 5s cubic-bezier(0.3, 0, 0.2, 1) infinite;
+  animation-delay: 1.5s;
+}
+.vk-flamma-kropp {
+  transform-origin: 12px 22px;
+  animation: vk-flamma-fladder 1.7s ease-in-out infinite;
+}
+.vk-flamma-karna {
+  transform-origin: 12.4px 19.4px;
+  animation: vk-karna-glod 1.1s ease-in-out infinite;
+}
+.vk-gnista-1 { transform-origin: 15.6px 6.4px; animation: vk-gnista-stig 2.2s ease-out infinite; }
+.vk-gnista-2 { --vk-gx: -1.5px; transform-origin: 9.2px 5.6px; animation: vk-gnista-stig 2.2s ease-out 1.1s infinite; }
+
+/* Granen */
+@keyframes vk-gran-kling {
+  0%, 87%   { transform: rotate(0deg); }
+  89%       { transform: rotate(11deg); }
+  91%       { transform: rotate(-9deg); }
+  93%       { transform: rotate(6deg); }
+  95%       { transform: rotate(-3.5deg); }
+  97%       { transform: rotate(1.5deg); }
+  99%, 100% { transform: rotate(0deg); }
+}
+@keyframes vk-stjarna-tindra {
+  0%, 87%   { transform: scale(1) rotate(0deg); filter: drop-shadow(0 0 0 transparent); }
+  90%       { transform: scale(1.45) rotate(20deg); filter: drop-shadow(0 0 2.5px var(--vk-stjarna)); }
+  93%       { transform: scale(0.9) rotate(34deg); }
+  96%       { transform: scale(1.2) rotate(30deg); filter: drop-shadow(0 0 2px var(--vk-stjarna)); }
+  100%      { transform: scale(1) rotate(0deg); filter: drop-shadow(0 0 0 transparent); }
+}
+@keyframes vk-klang-ut {
+  0%, 88%   { opacity: 0; transform: scale(0.6); }
+  90%       { opacity: 1; transform: scale(0.95); }
+  95%       { opacity: 0.8; transform: scale(1.15); }
+  99%, 100% { opacity: 0; transform: scale(1.35); }
+}
+@keyframes vk-kula-lys {
+  0%, 100% { opacity: 0.5; }
+  50%      { opacity: 1; }
+}
+.vk-gran-kropp {
+  transform-origin: 12px 22px;
+  animation: vk-gran-kling 10s ease-in-out infinite;
+  animation-delay: var(--jul-fas, -7.6s);
+}
+.vk-gran-stjarna {
+  transform-origin: 12px 2.9px;
+  animation: vk-stjarna-tindra 10s ease-in-out infinite;
+  animation-delay: var(--jul-fas, -7.6s);
+}
+.vk-klang {
+  transform-origin: 12px 2.9px;
+  animation: vk-klang-ut 10s ease-out infinite;
+  animation-delay: var(--jul-fas, -7.6s);
+}
+.vk-kula { animation: vk-kula-lys 2.4s ease-in-out infinite; }
+.vk-kula-2 { animation-delay: 0.8s; }
+.vk-kula-3 { animation-delay: 1.6s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vk-flamma, .vk-flamma-kropp, .vk-flamma-karna, .vk-gran-kropp, .vk-gran-stjarna, .vk-kula { animation: none; }
+  .vk-gnista, .vk-klang { animation: none; opacity: 0; }
 }
 
 /* Subtil pulserande guld-glöd för "Evenemang stad för stad"-knappen */
@@ -818,6 +990,14 @@ body:has([data-start-screen]) [data-install-prompt] {
 }
 
 
+/* Toasten som ett moln (#387, components/ui/MolnToast): poppar fram mjukt
+   ovanifrån och avdunstar med .smoke-hint-blown + .smoke-puff ovan. */
+.moln-toast-in {
+  --plopp-from: 0.86;
+  --plopp-y: -10px;
+  animation: welcome-plopp 620ms backwards;
+}
+
 /* Tipset poppar fram med samma mjuka pop som startskärmens text. */
 .smoke-hint-in {
   --plopp-from: 0.8;
@@ -828,6 +1008,7 @@ body:has([data-start-screen]) [data-install-prompt] {
 
 @media (prefers-reduced-motion: reduce) {
   .smoke-hint-in { animation: none; }
+  .moln-toast-in { animation: none; }
   .smoke-hint-blown { animation: welcome-fade-out 200ms ease-out forwards; }
   .smoke-puff { display: none; }
 }

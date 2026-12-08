@@ -2,7 +2,7 @@
 
 import EventSymbol from '@/components/ui/EventSymbol';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, UserPlus, X } from 'lucide-react';
+import { ArrowRight, Check, Hand, User, UserPlus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { EventRsvpStatus, LinkEvent } from '@/types';
 import { useAuth } from '@/context/AuthContext';
@@ -59,7 +59,7 @@ function FaceDot({ face }: { face: RsvpFace }) {
             aria-hidden={!face.name}
             className="w-6 h-6 rounded-full border-2 border-card bg-slate-300 dark:bg-zinc-600 text-slate-600 dark:text-zinc-300 flex items-center justify-center text-[10px] font-black"
         >
-            {face.name ? face.name.trim().charAt(0).toUpperCase() : '👤'}
+            {face.name ? face.name.trim().charAt(0).toUpperCase() : <User size={12} strokeWidth={2.6} aria-hidden />}
         </span>
     );
 }
@@ -406,7 +406,7 @@ export default function EventRsvpFooter({ event, myRsvp, onSetRsvp, onInvite, in
             {/* Inbjudningsbannern — ovanpå footern så svaret är ett tryck bort. */}
             {invite && (
                 <div className="pointer-events-auto mx-3 mb-1.5 flex items-center gap-2 rounded-2xl bg-[#006AA7] text-white px-4 py-2.5 shadow-lg animate-in fade-in slide-in-from-bottom-2 duration-300">
-                    <span aria-hidden>👋</span>
+                    <Hand size={18} strokeWidth={2.2} aria-hidden className="shrink-0 text-[#FECC02]" />
                     <div className="flex-1 min-w-0">
                         <p className="text-xs font-bold leading-snug">
                             {inviterName ? `${inviterName} undrar om du följer med` : 'Du är bjuden — följer du med?'}
@@ -421,7 +421,7 @@ export default function EventRsvpFooter({ event, myRsvp, onSetRsvp, onInvite, in
                                     Ni är vänner
                                 </p>
                             ) : friendState === 'outgoing' ? (
-                                <p className="mt-1 text-[10px] font-bold text-white/85">Vänförfrågan skickad ✓</p>
+                                <p className="mt-1 text-[10px] font-bold text-white/85">Vänförfrågan skickad <Check size={11} strokeWidth={3} aria-hidden className="inline -mt-0.5" /></p>
                             ) : (
                                 <button
                                     type="button"

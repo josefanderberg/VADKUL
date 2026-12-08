@@ -1,6 +1,7 @@
 'use client';
 
 import EventSymbol from '@/components/ui/EventSymbol';
+import { Flamma } from '@/components/ui/LevandeIkoner';
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, Fragment, type ReactNode } from 'react';
 import { isVadkulHostedEvent, LinkEvent, type EventRsvpStatus } from '../../types';
 import EventRsvpFooter, { EventRsvpTopBar } from './EventRsvpFooter';
@@ -36,7 +37,7 @@ import { normalizeSearchQuery, splitCityFromQuery, eventSearchTier, CITY_SEARCH_
 import type { CityPoint } from '@/utils/cityPoints';
 import type { CityHit } from './SearchResults';
 import CitySearchCard from './CitySearchCard';
-import { ArrowRight, ArrowLeft, ChevronRight, ChevronDown, CalendarDays, MapPin, Sun, LocateFixed, Clock, Ticket, Users, Heart, List, ZoomOut, SearchX } from 'lucide-react';
+import { ArrowRight, ArrowLeft, ChevronRight, ChevronDown, CalendarDays, MapPin, Sun, LocateFixed, Clock, Ticket, Users, Heart, List, ZoomOut, SearchX, Star, Crosshair } from 'lucide-react';
 
 // Listflikarnas horisont (LIST_HORIZON_DAYS, utils/popularList). Kartan laddar
 // bara tidsfönstret (14 dagar, utils/timelineWindow); resten hämtas när man
@@ -996,7 +997,7 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
                             // Fria söket rankar alla kommande träffar, inte
                             // bara månaden (21/10).
                             ['all', rankedRows ? 'Träffar' : 'Månaden', allCount],
-                            ['popular', '🔥 Populärt', popularCount],
+                            ['popular', 'Populärt', popularCount],
                         ] as const).map(([key, label, count]) => (
                             <button
                                 key={key}
@@ -1012,7 +1013,7 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
                                         : 'text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200'
                                 }`}
                             >
-                                {label} · {count}
+                                {key === 'popular' && <><Flamma ink="farg" />{' '}</>}{label} · {count}
                             </button>
                         ))}
                     </div>
@@ -1090,7 +1091,7 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
                         <section data-boosted-rows>
                             <h3 className="bg-amber-50 dark:bg-amber-950/30 px-4 md:px-6 pt-3 pb-2 border-b border-amber-200/70 dark:border-amber-900/50 flex items-center gap-2">
                                 <span aria-hidden className="shrink-0 -ml-3 h-4 w-1 rounded-full bg-[#fbbf24]" />
-                                <span className="text-sm font-black text-slate-900 dark:text-zinc-100">⭐ Boostat</span>
+                                <span className="inline-flex items-center gap-1.5 text-sm font-black text-slate-900 dark:text-zinc-100"><Star size={14} strokeWidth={2.4} aria-hidden className="text-[#f59e0b] fill-[#fbbf24]" />Boostat</span>
                             </h3>
                             <ul className="divide-y divide-border">
                                 {boostedRows.map(({ evt, distanceKm, dups }) => (
@@ -4103,7 +4104,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                 <div className={`${sideNav ? 'flex-col items-start' : 'flex-1 min-w-0 ml-2 items-center'} flex gap-2 pointer-events-none`}>
                     {pinShotHits > 0 && (
                         <div className="pointer-events-auto flex items-center gap-1.5 bg-amber-400 text-slate-900 font-black rounded-full shadow-xl border border-white/30 px-3.5 h-[38px] text-[13px] tabular-nums box-border whitespace-nowrap">
-                            🎯 {pinShotHits} träff{pinShotHits === 1 ? '' : 'ar'}
+                            <Crosshair size={12} strokeWidth={2.6} aria-hidden className="inline -mt-0.5 mr-1" />{pinShotHits} träff{pinShotHits === 1 ? '' : 'ar'}
                         </div>
                     )}
                     {selectedEvent && !gameMode && (
@@ -4755,7 +4756,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                     ) : (eventsSettled && events.length === 0 && !hideEmptyHint) && (
                         <div role="status" className="pointer-events-auto bg-white/90 backdrop-blur-md rounded-2xl shadow-xl border border-white/50 px-5 py-3 flex flex-col items-center gap-1.5 animate-in fade-in slide-in-from-bottom-2 duration-300">
                             <p className="text-sm font-bold text-slate-700">
-                                Inga event {dayRangeDays > 1 ? 'den här perioden' : 'den här dagen'} 😴
+                                Inga event {dayRangeDays > 1 ? 'den här perioden' : 'den här dagen'}
                             </p>
                             {(dayOffset !== 0 || dayRangeDays !== 1) && (
                                 <button

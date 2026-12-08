@@ -39,7 +39,7 @@ export default function FriendInviteCard({ name, photoURL, busy, onAccept, onDis
                         {vem} bjuder in dig till VADKUL
                     </h2>
                     <p className="text-sm font-semibold text-white/70 mt-1.5">
-                        Bli vänner så ser ni vad den andra ska på - och ni får en stjärna var ⭐ att sätta på ett event.
+                        Bli vänner så ser ni vad den andra ska på - och ni får en stjärna var att sätta på ett event.
                     </p>
                 </div>
                 <button

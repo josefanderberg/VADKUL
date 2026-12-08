@@ -383,7 +383,7 @@ export default function EventChatPanel({ eventId, eventTitle, userCreated, invit
             <MessageCircle size={14} className="text-[#006AA7] shrink-0" />
             <span className={LABEL}>Chatt</span>
             <span className="flex-1 min-w-0 truncate text-xs font-semibold text-slate-400">
-                Inga meddelanden än - bli först att säga hej! 👋
+                Inga meddelanden än - bli först att säga hej!
             </span>
             <ChevronDown size={14} className="text-slate-400 shrink-0" aria-hidden />
         </button>
@@ -398,7 +398,7 @@ export default function EventChatPanel({ eventId, eventTitle, userCreated, invit
             <ChatThread
                 messages={visiblePublic}
                 myUid={user.uid}
-                emptyText="Inga meddelanden än - bli först att säga hej! 👋"
+                emptyText="Inga meddelanden än - bli först att säga hej!"
                 placeholder="Skriv något…"
                 onSend={sendPublic}
                 onModerate={moderatePublic}
@@ -473,7 +473,7 @@ export default function EventChatPanel({ eventId, eventTitle, userCreated, invit
             <ChatThread
                 messages={visiblePrivate}
                 myUid={user.uid}
-                emptyText="Inga meddelanden än - säg hej till ditt sällskap! 👋"
+                emptyText="Inga meddelanden än - säg hej till ditt sällskap!"
                 placeholder="Skriv till ditt sällskap…"
                 onSend={sendPrivate}
                 onModerate={moderatePrivate}

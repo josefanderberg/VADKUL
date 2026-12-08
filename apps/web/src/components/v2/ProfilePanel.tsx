@@ -13,7 +13,7 @@ import { feedbackService } from '@/services/feedbackService';
 import EventListRow from './EventListRow';
 import FriendsSection from './FriendsSection';
 import SavedSection from './SavedSection';
-import { X, Pencil, Check, KeyRound, LogOut, Trash2, ChevronRight, ChevronDown, Settings, ShieldCheck, Camera, MessageSquare, Send, Bell, BellOff, MapPin, Baby, Info, LocateFixed, UserPlus, ScrollText } from 'lucide-react';
+import { X, Pencil, Check, KeyRound, LogOut, Trash2, ChevronRight, ChevronDown, Settings, ShieldCheck, Camera, MessageSquare, Send, Bell, BellOff, MapPin, Baby, Info, LocateFixed, UserPlus, ScrollText, Star, Ticket } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getNotisStatus, enableEventReminders, disableEventReminders, NotisStatus } from '@/utils/fcm';
 import { doc, getDoc, setDoc, deleteField, serverTimestamp, collection, getDocs, query, where, limit, Timestamp } from 'firebase/firestore';
@@ -846,7 +846,7 @@ export default function ProfilePanel({ open, onClose, myEvents, allEvents = NO_E
                                         // stum rad — det finns inget att visa då.
                                         const inner = (
                                             <>
-                                                <span aria-hidden className={b.active ? '' : 'grayscale opacity-50'}>⭐</span>
+                                                <Star size={16} strokeWidth={2.2} aria-hidden className={`shrink-0 ${b.active ? 'text-[#f59e0b] fill-[#fbbf24]' : 'text-slate-300 dark:text-slate-600'}`} />
                                                 <span className={`flex-1 min-w-0 truncate text-sm font-bold ${b.active ? 'text-slate-700 dark:text-slate-200' : 'text-slate-400'}`}>
                                                     {b.title}
                                                 </span>
@@ -880,7 +880,7 @@ export default function ProfilePanel({ open, onClose, myEvents, allEvents = NO_E
                                     gratisrad. Saldot ägs av backend (boostCredits). */}
                                 {user && creditDays > 0 && (
                                     <div className="px-4 py-2.5 flex items-center gap-2.5 border-t border-slate-100 dark:border-slate-800">
-                                        <span aria-hidden>🎟️</span>
+                                        <Ticket size={16} strokeWidth={2.2} aria-hidden className="shrink-0 text-[#006AA7]" />
                                         <span className="flex-1 min-w-0 text-sm font-bold text-slate-700 dark:text-slate-200">
                                             {creditDays} kreditdag{creditDays === 1 ? '' : 'ar'} kvar
                                         </span>
@@ -1143,7 +1143,7 @@ export default function ProfilePanel({ open, onClose, myEvents, allEvents = NO_E
                                     {feedbackSent ? (
                                         <p className="flex items-center gap-2 text-sm font-bold text-emerald-600 py-1.5">
                                             <Check size={16} className="shrink-0" />
-                                            Tack! Vi har fått din feedback. 🙏
+                                            Tack! Vi har fått din feedback.
                                         </p>
                                     ) : (
                                         <div className="flex flex-col gap-2">

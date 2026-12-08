@@ -26,7 +26,9 @@ import { recordEventView, recordEventLike, recordEventRsvpCount } from '@/servic
 import { setRsvpStatus } from '@/services/rsvpService';
 import { RSVP_LOGIN_PROMPT_KEY, rsvpLoginPromptText, shouldPromptRsvpLogin } from '@/utils/rsvpLoginPrompt';
 import { inviteUrl, nextRsvp, parseRsvpLocal, rsvpCountDeltas, rsvpShareId, RSVP_EVENTS_KEY, hostedAttendeeAction } from '@/utils/rsvpTransition';
-import { X, ImagePlus, ChevronLeft, ChevronRight, CalendarDays, MapPin, Plus, Search, LocateFixed } from 'lucide-react';
+import { X, ImagePlus, ChevronLeft, ChevronRight, CalendarDays, MapPin, Plus, Search, LocateFixed, Moon, MapPinOff, Lightbulb, PartyPopper, Rocket, Bell, Check, Star, Handshake, Hourglass, ZoomIn } from 'lucide-react';
+import { ToastIkon } from '@/components/ui/MolnToast';
+import { Flamma, Gran } from '@/components/ui/LevandeIkoner';
 import SearchPill from '@/components/v2/SearchPill';
 import { EVENT_CATEGORIES, EventCategoryType, SPECIAL_CATEGORY_KEYS } from '@/utils/categories';
 import { classifySource, SOURCE_DEFS } from '@/utils/sources';
@@ -2147,10 +2149,12 @@ export default function HomePage() {
                     console.warn('Kunde inte kvittera önskan som uppfylld:', err));
             }
             toast.success(fulfillingWish
-                ? 'Önskan uppfylld — eventet är skapat och syns på kartan! ✨🎉'
+                ? 'Önskan uppfylld - eventet är skapat och syns på kartan!'
                 : isTip
-                ? 'Tack för tipset — eventet syns nu på kartan! 💡'
-                : 'Eventet är skapat och syns på kartan! 🎉');
+                ? 'Tack för tipset - eventet syns nu på kartan!'
+                : 'Eventet är skapat och syns på kartan!', {
+                icon: <ToastIkon icon={isTip && !fulfillingWish ? Lightbulb : PartyPopper} tone="gron" />,
+            });
             // SPRIDNINGS-NUDGEN (14/9: toasten var för trång — "något mer
             // ordentligt … i mitten av skärmen"): tvåstegsmodalen
             // PostCreateNudge (dela → boost) öppnas direkt efter kvittot.
@@ -2265,7 +2269,7 @@ export default function HomePage() {
                 const res = await applyBoostCreditDays(eventId);
                 toast.dismiss(t);
                 if (res.applied) {
-                    toast.success(`Boostat med ${res.days} kreditdag${res.days === 1 ? '' : 'ar'}! Eventet lyfts fram på kartan. 🚀`);
+                    toast.success(`Boostat med ${res.days} kreditdag${res.days === 1 ? '' : 'ar'}! Eventet lyfts fram på kartan.`, { icon: <ToastIkon icon={Rocket} tone="guld" /> });
                     linkEventService.refreshUserEvents();
                 } else {
                     toast.error('Inga kreditdagar att lägga på.');
@@ -2329,7 +2333,7 @@ export default function HomePage() {
                     </button>
                 </div>
             </div>
-        ), { duration: 12000, icon: '🔔' });
+        ), { duration: 12000, icon: <ToastIkon icon={Bell} tone="bla" /> });
     }, [user]);
 
     const handleSaveEvent = (eventId: string) => {
@@ -3672,7 +3676,7 @@ export default function HomePage() {
                     </button>
                 </div>
             </div>
-        ), { duration: 12000, icon: '✅' });
+        ), { duration: 12000, icon: <ToastIkon icon={Check} tone="gron" /> });
     }, [user, authLoading, openLogin]);
 
     // KOMMER/INTRESSERAD (6/10, spår 3): optimistiskt — seten styr UI:t
@@ -4396,10 +4400,10 @@ export default function HomePage() {
                 if (res.applied) {
                     // Nivåns längd (1/7/30 dagar) ägs av backend och är okänd
                     // här efter redirecten — håll bekräftelsen generell.
-                    toast.success('Boostat! Eventet lyfts fram på kartan. 🚀');
+                    toast.success('Boostat! Eventet lyfts fram på kartan.', { icon: <ToastIkon icon={Rocket} tone="guld" /> });
                     logBoostPurchase(sessionId, res);
                 } else if (res.alreadyApplied) {
-                    toast.success('Boosten är redan aktiverad. 🚀');
+                    toast.success('Boosten är redan aktiverad.', { icon: <ToastIkon icon={Rocket} tone="guld" /> });
                 } else {
                     toast('Betalningen är inte klar än — boosten aktiveras så fort den går igenom.');
                 }
@@ -4492,7 +4496,7 @@ export default function HomePage() {
         if (!user) {
             // Visa login-modalen (en gång räcker — koden ligger kvar i refen
             // och effekten körs om när user loggat in).
-            openLogin('Logga in för att hämta din stjärna ⭐');
+            openLogin('Logga in för att hämta din stjärna');
             return;
         }
         const code = pendingStarCodeRef.current;
@@ -4506,13 +4510,13 @@ export default function HomePage() {
             if (res.success) {
                 toast.success(
                     (res.starsAvailable ?? 1) > 1
-                        ? `Du har ${res.starsAvailable} stjärnor! Öppna ett event och tryck på ⭐ bredvid hjärtat.`
-                        : 'Du har en stjärna! Öppna ett event och tryck på ⭐ bredvid hjärtat.',
-                    { duration: 8000, icon: '⭐' },
+                        ? `Du har ${res.starsAvailable} stjärnor! Öppna ett event och tryck på stjärnan bredvid hjärtat.`
+                        : 'Du har en stjärna! Öppna ett event och tryck på stjärnan bredvid hjärtat.',
+                    { duration: 8000, icon: <ToastIkon icon={Star} tone="guld" /> },
                 );
             } else {
                 // Redan inlöst kod eller ogiltig länk — visa bara beskedet.
-                toast(res.message, { icon: '⭐', duration: 6000 });
+                toast(res.message, { icon: <ToastIkon icon={Star} tone="guld" />, duration: 6000 });
             }
         })();
     }, [user, authLoading, openLogin]);
@@ -4573,7 +4577,7 @@ export default function HomePage() {
         setVanBusy(false);
         if (typeof res.starsAvailable === 'number') setStarsAvailable(Math.max(0, res.starsAvailable));
         if (res.success) {
-            toast.success(res.message, { icon: res.vanStjarna ? '⭐' : '🤝', duration: 8000 });
+            toast.success(res.message, { icon: res.vanStjarna ? <ToastIkon icon={Star} tone="guld" /> : <ToastIkon icon={Handshake} tone="bla" />, duration: 8000 });
         } else {
             toast(res.message, { duration: 6000 });
         }
@@ -4583,7 +4587,7 @@ export default function HomePage() {
         if (!vanInbjudan) return;
         if (!user) {
             vanAcceptPendingRef.current = true;
-            openLogin('Logga in eller skapa ett konto, så blir ni vänner och får en stjärna var ⭐');
+            openLogin('Logga in eller skapa ett konto, så blir ni vänner och får en stjärna var');
             return;
         }
         void runVanAccept(vanInbjudan.fran);
@@ -4600,7 +4604,7 @@ export default function HomePage() {
     // Sätt stjärnan (bekräftelsedialogen bor i LinkEventCard). Optimistisk
     // uppdatering av båda staten — eventStars-lyssnaren bekräftar strax efter.
     const handlePlaceStar = useCallback(async (eventId: string) => {
-        if (!user) { openLogin('Logga in för att sätta din stjärna ⭐'); return; }
+        if (!user) { openLogin('Logga in för att sätta din stjärna'); return; }
         const res = await starService.placeStar(eventId);
         if (typeof res.starsLeft === 'number') setStarsAvailable(res.starsLeft);
         if (res.success) {
@@ -4611,9 +4615,9 @@ export default function HomePage() {
             });
             toast.success(
                 (res.starsLeft ?? 0) > 0
-                    ? `Din stjärna sitter! ⭐ Eventet lyser nu för alla — du har ${res.starsLeft} kvar att sätta.`
-                    : 'Din stjärna sitter! ⭐ Eventet lyser nu för alla.',
-                { duration: 6000 },
+                    ? `Din stjärna sitter! Eventet lyser nu för alla - du har ${res.starsLeft} kvar att sätta.`
+                    : 'Din stjärna sitter! Eventet lyser nu för alla.',
+                { duration: 6000, icon: <ToastIkon icon={Star} tone="guld" /> },
             );
         } else {
             toast.error(res.message);
@@ -4891,7 +4895,7 @@ export default function HomePage() {
             applyDeepLinkedEvent(target);
         } else if (eventsSettled && deepLinkLookupDone === id) {
             pendingEventIdRef.current = null;
-            toast('Eventet i länken kunde inte hittas — det kan ha passerat eller tagits bort.', { icon: '🤷' });
+            toast('Eventet i länken kunde inte hittas — det kan ha passerat eller tagits bort.', { icon: <ToastIkon icon={MapPinOff} tone="bla" /> });
         }
     }, [events, eventsSettled, deepLinkLookupDone, applyDeepLinkedEvent]);
 
@@ -5182,7 +5186,7 @@ export default function HomePage() {
         if (bump && dayOffset === 0) {
             autoDayBumpedRef.current = true;
             setDayOffset(1);
-            toast('Inget kvar här ikväll - kartan visar imorgon.', { icon: '🌙', duration: 5000 });
+            toast('Inget kvar här ikväll - kartan visar imorgon.', { icon: <ToastIkon icon={Moon} tone="natt" />, duration: 5000 });
         } else if (!bump && ours) {
             autoDayBumpedRef.current = false;
             setDayOffset(0);
@@ -5531,7 +5535,7 @@ export default function HomePage() {
                 aria-label="Visar bara populära - tryck för att visa alla"
                 className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3 py-1.5 text-xs font-bold text-[#c2410c] shadow-lg border border-white/50 hover:bg-white active:scale-95 transition animate-in fade-in duration-200"
             >
-                <span aria-hidden>🔥</span>
+                <Flamma ink="pa-vitt" />
                 Populära
                 <X size={13} strokeWidth={3} className="text-slate-400" aria-hidden />
             </button>
@@ -5543,7 +5547,7 @@ export default function HomePage() {
                 aria-label="Visar bara julevent - tryck för att visa alla"
                 className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-md px-3 py-1.5 text-xs font-bold text-[#b91c1c] shadow-lg border border-white/50 hover:bg-white active:scale-95 transition animate-in fade-in duration-200"
             >
-                <span aria-hidden>🎄</span>
+                <Gran ink="pa-vitt" />
                 Jul
                 <X size={13} strokeWidth={3} className="text-slate-400" aria-hidden />
             </button>
@@ -6531,7 +6535,7 @@ export default function HomePage() {
             {nearbyIsEmpty && emptyPromptAllowedAt(mapZoom) && (
                 <div className="fixed inset-x-0 bottom-[228px] z-[1150] flex justify-center px-4 pointer-events-none">
                     <div className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full bg-white/95 backdrop-blur-md shadow-xl border border-white/50 pl-3 pr-1.5 py-1.5 text-sm animate-in fade-in duration-300">
-                        <span aria-hidden>{popularOnly ? '🔥' : julOnly ? '🎄' : mapCategories.size > 0 ? <EventSymbol emoji={EVENT_CATEGORIES[[...mapCategories][0]].emoji} category={[...mapCategories][0]} /> : canOfferWeek ? '📅' : '🤷'}</span>
+                        <span aria-hidden className="inline-flex">{popularOnly ? <Flamma ink="pa-vitt" /> : julOnly ? <Gran ink="pa-vitt" /> : mapCategories.size > 0 ? <EventSymbol emoji={EVENT_CATEGORIES[[...mapCategories][0]].emoji} category={[...mapCategories][0]} /> : canOfferWeek ? <CalendarDays size={16} strokeWidth={2.2} className="text-[#006AA7]" /> : <MapPinOff size={16} strokeWidth={2.2} className="text-slate-400" />}</span>
                         {/* 🔥-läget först: siffran är noll för att FILTRET smalnat
                             bort allt — svaret är då "släpp filtret", inte "zooma
                             ut" (samma ribba överallt är ägarbeslut 10/9). Har
@@ -6566,7 +6570,7 @@ export default function HomePage() {
                                 onClick={startTipHere}
                                 className="shrink-0 px-3 py-1.5 rounded-full bg-green-600 text-white text-xs font-bold hover:bg-green-500 transition-colors"
                             >
-                                Tipsa 💡
+                                <Lightbulb size={14} strokeWidth={2.4} aria-hidden className="inline -mt-0.5 mr-1" />Tipsa
                             </button>
                         )}
                     </div>
@@ -6589,7 +6593,7 @@ export default function HomePage() {
                         onClick={() => handleTourDayStep(1)}
                         className="pointer-events-auto flex items-center gap-2 rounded-full bg-white/95 backdrop-blur-md shadow-xl border border-white/50 pl-3 pr-4 py-2 text-sm hover:bg-white active:scale-[0.98] transition animate-in fade-in duration-300"
                     >
-                        <span aria-hidden>⏳</span>
+                        <Hourglass size={16} strokeWidth={2.2} aria-hidden className="shrink-0 text-[#006AA7]" />
                         <span className="font-bold text-slate-700">Allt {promptDayLabel} har varit</span>
                         <span className="text-slate-300" aria-hidden>·</span>
                         <span className="font-black text-[#006AA7]">
@@ -6616,7 +6620,7 @@ export default function HomePage() {
                             onClick={handleShowPopularWeek}
                             className="flex items-center gap-2 rounded-full pl-3 pr-3 py-1.5 text-sm hover:bg-orange-50 active:scale-[0.98] transition"
                         >
-                            <span aria-hidden>🔥</span>
+                            <Flamma ink="pa-vitt" size="1.25em" />
                             {/* Samma vandrande text som "Se alla N event på
                                 kartan" i stadssidornas navbar, i eldens färger
                                 (.fire-sweep, som 🔥-chippet) - Josef 30/9. */}
@@ -6651,7 +6655,7 @@ export default function HomePage() {
                             onClick={handleZoomIn}
                             className="flex items-center gap-2 rounded-full pl-3 pr-3 py-1.5 text-sm hover:bg-sky-50 active:scale-[0.98] transition"
                         >
-                            <span aria-hidden>🔍</span>
+                            <ZoomIn size={18} strokeWidth={2.2} aria-hidden className="shrink-0 text-[#006AA7]" />
                             <span className="font-black map-portal map-portal-on-light">
                                 Zooma in över {zoomCity.name}
                             </span>
@@ -6677,7 +6681,7 @@ export default function HomePage() {
                         aria-label={`${newSinceCount} nya event här sedan ditt senaste besök - tryck för att stänga`}
                         className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-white/95 backdrop-blur-md shadow-xl border border-white/50 px-4 py-3 max-w-md text-left hover:bg-white active:scale-[0.99] transition"
                     >
-                        <span className="text-2xl" aria-hidden>🎉</span>
+                        <span aria-hidden className="shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#006AA7] text-[#FECC02]"><PartyPopper size={22} strokeWidth={2.2} /></span>
                         <span className="min-w-0 block">
                             <span className="block text-sm font-bold text-slate-800">
                                 {newSinceCount} nya event här sedan ditt senaste besök.

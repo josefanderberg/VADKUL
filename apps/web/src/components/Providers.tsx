@@ -10,7 +10,9 @@ import InstallPrompt from './pwa/InstallPrompt';
 import { registerServiceWorker } from '@/utils/registerServiceWorker';
 import { refreshDeviceToken, onForegroundMessage } from '@/utils/fcm';
 import { shouldCheckOnResume } from '@/utils/fcmTokenSync';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
+import { Bell } from 'lucide-react';
+import MolnToaster, { ToastIkon } from './ui/MolnToast';
 
 function FCMHandler() {
     const { user } = useAuth();
@@ -52,7 +54,7 @@ function FCMHandler() {
             const body = payload.notification?.body || payload.data?.body || 'Du har en ny notis';
 
             toast(`${title}\n${body}`, {
-                icon: '🔔',
+                icon: <ToastIkon icon={Bell} tone="bla" />,
                 duration: 6000,
             });
         });
@@ -79,8 +81,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
                         <FCMHandler />
                         {children}
                         <InstallPrompt />
-                        {/* Renderar alla toast.error/success i appen — utan denna syns inga notiser. */}
-                        <Toaster position="top-center" toastOptions={{ duration: 4000 }} />
+                        {/* Renderar alla toast.error/success i appen - utan denna syns inga notiser.
+                            Molnet (#387): egen pill med linjeikon, avdunstar och stängs vid tryck var som helst. */}
+                        <MolnToaster />
                     </AdminProvider>
                 </AuthProvider>
             </ThemeProvider>

@@ -1,6 +1,7 @@
 'use client';
 
 import EventSymbol from '@/components/ui/EventSymbol';
+import { Flamma } from '@/components/ui/LevandeIkoner';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -224,7 +225,7 @@ export default function CategoryChips({ citySlug, cityName, cityTitle, allCount,
                         data-on={popularOnly}
                         className={`${BASE} ${popularOnly ? POP_ON : POP_IDLE}`}
                     >
-                        <span aria-hidden>🔥</span>
+                        <Flamma ink={popularOnly ? 'text' : 'farg'} />
                         {/* Vandrande eldgradient som navbarens kartlänk (22/9). */}
                         <span className={popularOnly ? '' : 'fire-sweep'}>Populära</span>
                         <span className={`font-black ${popularOnly ? 'text-white/75' : 'text-[#E8590C]/60'}`}>{popCount}</span>

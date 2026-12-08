@@ -1,6 +1,7 @@
 'use client';
 
 import EventSymbol from '@/components/ui/EventSymbol';
+import { Flamma, Gran } from '@/components/ui/LevandeIkoner';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import HScrollRow from '@/components/ui/HScrollRow';
@@ -166,7 +167,7 @@ export default function CategoryChipRow({
             onClick={popular.onToggle}
             className={`${CHIP} ${popular.on ? t.popOn : `${t.idle} ${t.klinga}`}`}
         >
-            <span aria-hidden>🔥</span>
+            <Flamma ink={popular.on ? 'text' : tone === 'dark' ? 'pa-morkt' : 'farg'} />
             Populära
             <span className={`tabular-nums ${popular.on ? t.countOn : t.countIdle}`}>{popular.count}</span>
         </button>
@@ -178,7 +179,7 @@ export default function CategoryChipRow({
             onClick={jul.onToggle}
             className={`${CHIP} ${jul.on ? t.julOn : t.julIdle}`}
         >
-            <span aria-hidden>🎄</span>
+            <Gran ink={jul.on ? 'text' : tone === 'dark' ? 'pa-morkt' : 'farg'} />
             Jul
             <span className={`tabular-nums ${jul.on ? t.countOn : 'opacity-70'}`}>{jul.count}</span>
         </button>

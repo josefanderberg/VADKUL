@@ -1,3 +1,5 @@
+import { Star } from 'lucide-react';
+
 /**
  * BOOST-STJÄRNAN ⭐ (Josef 4/11 2026, andra betalande kunden: "ha en stjärna
  * längst upp åt vänster på eventkortet och även i listan under ... så de
@@ -23,7 +25,7 @@ export default function BoostStar({ pill = false, small = false, className = '',
                 title={title}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#fbbf24] text-[#78350f] text-[10px] font-black uppercase tracking-wider shadow-sm whitespace-nowrap ${className}`}
             >
-                <span aria-hidden className="text-[11px] leading-none">⭐</span>
+                <Star size={11} strokeWidth={2.6} aria-hidden className="fill-current" />
                 Boostat
             </span>
         );
@@ -37,7 +39,7 @@ export default function BoostStar({ pill = false, small = false, className = '',
                 small ? 'w-4 h-4 text-[9px]' : 'w-5 h-5 text-[11px]'
             } ${className}`}
         >
-            ⭐
+            <Star size={small ? 9 : 11} strokeWidth={2.6} aria-hidden className="text-[#78350f] fill-[#78350f]" />
         </span>
     );
 }

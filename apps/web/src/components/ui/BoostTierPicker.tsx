@@ -60,8 +60,8 @@ export default function BoostTierPicker({ isExtension = false, onSelect, onClose
                 </div>
                 <p className="text-xs font-bold text-slate-500 dark:text-zinc-400 mb-4">
                     {BOOST_TIERS.length > 1
-                        ? 'Ditt event lyfts fram och syns direkt på kartan — välj hur länge. 🚀'
-                        : 'Ditt event lyfts fram med guldstjärna och syns direkt på kartan. 🚀'}
+                        ? 'Ditt event lyfts fram och syns direkt på kartan — välj hur länge.'
+                        : 'Ditt event lyfts fram med guldstjärna och syns direkt på kartan.'}
                 </p>
 
                 <div className="flex flex-col gap-2.5">

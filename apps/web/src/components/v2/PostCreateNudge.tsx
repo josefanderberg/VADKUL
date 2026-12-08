@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Share2, Rocket } from 'lucide-react';
+import { Share2, Rocket, Star } from 'lucide-react';
 import toast from 'react-hot-toast';
 import EventSymbol from '@/components/ui/EventSymbol';
 import { eventShareSlug } from '@/utils/eventShareSlug';
@@ -119,7 +119,7 @@ export default function PostCreateNudge({ event, onClose }: PostCreateNudgeProps
                     </>
                 ) : (
                     <>
-                        <span aria-hidden className="text-4xl leading-none">⭐</span>
+                        <Star size={40} strokeWidth={2} aria-hidden className="text-[#f59e0b] fill-[#fbbf24]" />
                         <h2 id="post-create-nudge-title" className="text-xl font-black text-white">
                             Vill du synas mest?
                         </h2>
