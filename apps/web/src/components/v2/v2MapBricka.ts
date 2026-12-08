@@ -328,8 +328,8 @@ const BADGE_SIDE_PAD = 6;
 // (se COUNT_BADGE-kommentaren ovan för varför den inte är ett eget lager).
 // gold = GULD-kropp UTAN ⭐ (Ticketmaster, ägarbeslut 1/9: "som boost-eventen")
 // — ⭐-badgen förblir boostens/stjärngåvans kvitto och följer bara starred.
-// tier = SILVER-/BRONSSTJÄRNAN (#365, Josef 8/12: silver = någon har klickat
-// på Anmäl, brons = eventet har visningar): en liten ritad stjärna vid
+// tier = SILVERSTJÄRNAN (#365, Josef 8/12: någon har klickat på Anmäl;
+// bronsen för visningar revs samma dag): en liten ritad stjärna vid
 // VÄNSTRA axeln - den högra är "+N"-pillens. Rör varken kropp eller ram, och
 // ritas inte på guld-⭐-brickor eller önskningar (anroparen skickar den inte
 // då; bakningen vaktar ändå). Argumentet står SIST, efter dpr, så äldre
@@ -337,7 +337,7 @@ const BADGE_SIDE_PAD = 6;
 /** Ramens tjocklek (logiska px) för brickor i en favoritkategori (#271). */
 export const BRICKA_FAV_BORDER_PX = 4;
 
-/** Silver-/bronsstjärnans yttre radie som andel av brickans sida (#365) -
+/** Silverstjärnans yttre radie som andel av brickans sida (#365) -
  *  ungefär ⭐-emojins storlek vid andra axeln. */
 export const BRICKA_TIER_STAR_R = 0.19;
 
@@ -479,7 +479,7 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
         ctx.fillText('⭐', cx + S * 0.42, cy - S * 0.42);
     }
 
-    // Silver-/bronsstjärnan (#365) vid VÄNSTRA axeln, spegelvänt mot ⭐/✨.
+    // Silverstjärnan (#365) vid VÄNSTRA axeln, spegelvänt mot ⭐/✨.
     // Ritad form (utils/starTier) med metallskiftning och mörk kontur:
     // konturen stryks först så fyllningen täcker dess inre halva.
     if (tier && !starred && !wish) {

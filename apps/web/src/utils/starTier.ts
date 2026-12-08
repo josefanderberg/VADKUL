@@ -1,6 +1,6 @@
 /**
- * SHIM + UTSEENDE: silver- och bronsstjärnan (#365). Regeln (silver = klick
- * på Anmäl, brons = visningar) och texterna bor i @vadkul/kontrakt
+ * SHIM + UTSEENDE: silverstjärnan (#365). Regeln (silver = någon har klickat
+ * på Anmäl; ingen brons, se kontraktet) och texterna bor i @vadkul/kontrakt
  * (starTier.ts) så webben, pipelinen och appen räknar lika; testerna för
  * regeln bor i paketet. Här bor det webben ritar med: färgerna och själva
  * stjärnformen, delade av kartbrickan (canvas), den valda markören och
@@ -8,7 +8,7 @@
  *
  * Stjärnan RITAS som form i stället för ⭐-emojin: emojin går inte att färga
  * om (canvasens filter saknas i Safari), och en ritad form blir samma silver
- * och brons på alla plattformar.
+ * på alla plattformar.
  */
 import { bestStarTier, type StarTier } from '@vadkul/kontrakt';
 
@@ -22,7 +22,6 @@ export { bestStarTier, starTierFromCode, STAR_TIER_TEXT, type StarTier } from '@
  */
 export const STAR_TIER_COLORS: Record<StarTier, { light: string; mid: string; dark: string; edge: string; plate: string; text: string }> = {
     silver: { light: '#f8fafc', mid: '#cbd5e1', dark: '#94a3b8', edge: '#475569', plate: '#f1f5f9', text: '#334155' },
-    bronze: { light: '#f6cfa3', mid: '#d08a48', dark: '#a8612a', edge: '#6b3a12', plate: '#fdebd8', text: '#6b3a12' },
 };
 
 /** Inre radien som andel av den yttre - en knubbig stjärna som läses i 14 px. */
@@ -54,8 +53,8 @@ export const STAR_VIEW_BOX = '-1.2 -1.2 2.4 2.4';
 export const STAR_STROKE_W = 0.22;
 
 /**
- * Nivån för en GRUPP event (en kartbricka kan bära flera): den högsta bland
- * de event som inte har varit. Passerade event räknas inte - samma regel som
+ * Nivån för en GRUPP event (en kartbricka kan bära flera): silver om något
+ * av de event som inte har varit har silver. Passerade event räknas inte - samma regel som
  * guldstjärnan, vars boost är förbrukad när eventet passerat.
  */
 export function groupStarTier<E extends { starTier?: StarTier }>(group: readonly E[], isLive: (e: E) => boolean): StarTier | undefined {

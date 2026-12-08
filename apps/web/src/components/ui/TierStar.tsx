@@ -1,9 +1,9 @@
 import { STAR_PATH_D, STAR_STROKE_W, STAR_TIER_COLORS, STAR_TIER_TEXT, STAR_VIEW_BOX, type StarTier } from '@/utils/starTier';
 
 /**
- * SILVER- OCH BRONSSTJÄRNAN (#365, Josef 8/12 2026: "göra så event kan få
- * silver stjärnor. om någon klickat på anmäl" och brons när de har
- * visningar, "så ser man om de har några visningar"). Sitter där
+ * SILVERSTJÄRNAN (#365, Josef 8/12 2026: "göra så event kan få silver
+ * stjärnor. om någon klickat på anmäl"; bronsen för visningar revs samma
+ * dag: "inga bronstjrnor"). Sitter där
  * guldstjärnan (BoostStar) sitter - på listraderna, i väljarlistan, i sök-/
  * sparat-raderna och på kortet - men bara när eventet INTE är boostat: guldet
  * går alltid före. Samma form och färger som stjärnan på kartbrickan
@@ -12,7 +12,7 @@ import { STAR_PATH_D, STAR_STROKE_W, STAR_TIER_COLORS, STAR_TIER_TEXT, STAR_VIEW
  * Utan `pill`/`bare` = rund ljus platta med stjärnan (rader och bilder),
  * `small` för den som hänger på emoji-cirkeln. `bare` = bara stjärnan, för
  * löpande text (kortets titel). `pill` = stjärnan med förklaringen i text
- * ("Har visningar" / "Klick på anmäl").
+ * ("Klick på anmäl").
  */
 export default function TierStar({ tier, pill = false, bare = false, small = false, className = '' }: {
     tier: StarTier;

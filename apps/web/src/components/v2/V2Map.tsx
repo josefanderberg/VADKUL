@@ -251,15 +251,15 @@ function deriveGroupBrick(
     // urvalet läser den därifrån.
     const drawFav = !!favoriteCategories && favoriteCategories.size > 0
         && group.some(e => isFavoriteEvent(e, favoriteCategories) && !isEventPast(e, nowMs));
-    // SILVER-/BRONSSTJÄRNAN (#365, ägarbeslut 8/12, Josef: "göra så event kan
-    // få silver stjärnor. om någon klickat på anmäl" och brons när de har
-    // visningar): gruppens högsta nivå bland de event som inte har varit,
-    // som en liten ritad stjärna vid brickans vänstra axel. Följer GRUPPEN
+    // SILVERSTJÄRNAN (#365, ägarbeslut 8/12, Josef: "göra så event kan få
+    // silver stjärnor. om någon klickat på anmäl"; bronsen för visningar
+    // revs samma dag): silver om något av gruppens event som inte har varit
+    // har det, som en liten ritad stjärna vid brickans vänstra axel. Följer GRUPPEN
     // (som pop/fav) så den inte blinkar när emoji-cykeln byter frame.
     // Guldstjärnan (boost/stjärngåva) går före - då ritas ingen nivå. Bara
     // ett kvitto: ingen sortKey-, staplings- eller reveal-lyftning.
     const drawTier = drawStar ? undefined : groupStarTier(group, e => !isEventPast(e, nowMs));
-    const tierTag = drawTier === 'silver' ? ':sil' : drawTier === 'bronze' ? ':brz' : '';
+    const tierTag = drawTier ? ':sil' : '';
     const baseIcon = color ? `bricka:${color}:${emoji}` : `bricka:${emoji}`;
     // count i bild-id:t: "+N"-siffran bakas IN i bilden (se v2MapBricka),
     // så två grupper med samma emoji men olika antal får OLIKA bilder —
@@ -304,8 +304,8 @@ function deriveGroupBrick(
             // mellan guld och kategori-färg när pumpen byter pixlar.
             // drawPop följer gruppen (som guldet): kanten ska inte
             // blinka av/på när cykeln byter frame.
-            // drawTier följer också gruppen: silver-/bronsstjärnan står
-            // kvar genom hela bildspelet.
+            // drawTier följer också gruppen: silverstjärnan står kvar
+            // genom hela bildspelet.
             frames.push({ emoji: em, color: col, saved: drawSav, gold: drawGold, pop: drawPop, fav: drawFav, tier: drawTier, eventId: ev.id });
             frameIds.push(`${col ? `bricka:${col}:${em}` : `bricka:${em}`}${drawSav ? ':sav' : ''}${drawGold ? ':tm' : ''}${drawPop ? ':pop' : ''}${drawFav ? ':fav' : ''}${tierTag}`);
         }
@@ -3257,7 +3257,7 @@ export default function V2Map({
             // siffra och får ALDRIG delas med en bild utan (eller med annan)
             // badge, annars byter pumpen bort siffran vid nästa tick.
             const bakedFrame = (fr: CycleRotation['frames'][number]) => {
-                const frameId = `${fr.color ? `bricka:${fr.color}:${fr.emoji}` : `bricka:${fr.emoji}`}${fr.saved ? ':sav' : ''}${fr.gold ? ':tm' : ''}${fr.fav ? ':fav' : ''}${fr.tier === 'silver' ? ':sil' : fr.tier === 'bronze' ? ':brz' : ''}:c${pick.rot.count}`;
+                const frameId = `${fr.color ? `bricka:${fr.color}:${fr.emoji}` : `bricka:${fr.emoji}`}${fr.saved ? ':sav' : ''}${fr.gold ? ':tm' : ''}${fr.fav ? ':fav' : ''}${fr.tier ? ':sil' : ''}:c${pick.rot.count}`;
                 let baked = bakedIconsRef.current.get(frameId);
                 if (!baked) {
                     const b = makeBrickaImageData(fr.emoji, fr.color, false, fr.saved, false, false, pick.rot.count, fr.gold, fr.pop, fr.fav, undefined, fr.tier);
@@ -4529,7 +4529,7 @@ export default function V2Map({
             // isEventPast som all dämpning).
             const isTicketmasterGold = !isGoldStar && group.some(e => isTicketmasterEvent(e) && !isEventPast(e, Date.now()));
 
-            // Silver-/bronsstjärnan (#365) - samma gruppregel som GL-lagrets
+            // Silverstjärnan (#365) - samma gruppregel som GL-lagrets
             // drawTier, annars tappar brickan stjärnan när den väljs och
             // byts mot DOM-markören. Guldstjärnan går före.
             const starTier = isGoldStar ? undefined : groupStarTier(group, e => !isEventPast(e, Date.now()));
@@ -4719,7 +4719,7 @@ export default function V2Map({
                     ? '<div style="position:absolute;top:-5px;left:-5px;width:18px;height:18px;border-radius:50%;background:linear-gradient(145deg,#fde68a,#f59e0b);box-shadow:0 1px 4px rgba(180,83,9,0.6);display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1;z-index:2;">⭐</div>'
                     : '';
 
-                // Silver-/bronsstjärnan (#365) i samma hörn som boost-badgen
+                // Silverstjärnan (#365) i samma hörn som boost-badgen
                 // (de förekommer aldrig ihop): bara den ritade stjärnan, som
                 // GL-brickans vid vänstra axeln. Strängen bär inga användardata.
                 const tierBadge = starTier

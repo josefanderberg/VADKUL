@@ -655,7 +655,7 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     // Boost-stjärnan uppe till vänster på raden (4/11) - på bilden, eller på
     // emoji-cirkeln i den kompakta layouten. Samma regel som kortet/kartan.
     const boosted = isFeaturedAt(evt.featuredUntil, now);
-    // Silver-/bronsstjärnan (#365) på samma plats - guldet går före.
+    // Silverstjärnan (#365) på samma plats - guldet går före.
     const tier = boosted ? undefined : evt.starTier;
 
     // EN inforad (avstånd, plats, klocka, pris, kommer) — delas av båda

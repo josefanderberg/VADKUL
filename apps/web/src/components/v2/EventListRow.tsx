@@ -53,7 +53,7 @@ export default function EventListRow({ evt, onPick, right, dimmed = false, highl
                     {/* Boost-stjärnan på emoji-cirkeln (4/11) - samma som listan under kortet. */}
                     {isFeaturedNow(evt.featuredUntil)
                         ? <BoostStar small className="absolute -top-1 -left-1.5" />
-                        // Silver-/bronsstjärnan (#365) på samma plats - guldet går före.
+                        // Silverstjärnan (#365) på samma plats - guldet går före.
                         : evt.starTier && <TierStar tier={evt.starTier} small className="absolute -top-1 -left-1.5" />}
                 </span>
                 <div className="flex-1 min-w-0">

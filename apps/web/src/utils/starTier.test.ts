@@ -39,15 +39,15 @@ describe('groupStarTier', () => {
     type E = { id: string; starTier?: StarTier; past?: boolean };
     const live = (e: E) => !e.past;
 
-    it('högsta nivån bland gruppens kommande event', () => {
-        const group: E[] = [{ id: 'a', starTier: 'bronze' }, { id: 'b' }, { id: 'c', starTier: 'silver' }];
+    it('silver om något av gruppens kommande event har silver', () => {
+        const group: E[] = [{ id: 'a' }, { id: 'b' }, { id: 'c', starTier: 'silver' }];
         expect(groupStarTier(group, live)).toBe('silver');
-        expect(groupStarTier(group.slice(0, 2), live)).toBe('bronze');
+        expect(groupStarTier(group.slice(0, 2), live)).toBeUndefined();
     });
     it('passerade event räknas inte', () => {
-        const group: E[] = [{ id: 'a', starTier: 'silver', past: true }, { id: 'b', starTier: 'bronze' }];
-        expect(groupStarTier(group, live)).toBe('bronze');
-        expect(groupStarTier([group[0]], live)).toBeUndefined();
+        const group: E[] = [{ id: 'a', starTier: 'silver', past: true }, { id: 'b' }];
+        expect(groupStarTier(group, live)).toBeUndefined();
+        expect(groupStarTier([...group, { id: 'c', starTier: 'silver' }], live)).toBe('silver');
     });
     it('ingen nivå i gruppen = ingen stjärna', () => {
         expect(groupStarTier([{ id: 'a' }], live)).toBeUndefined();
@@ -56,13 +56,11 @@ describe('groupStarTier', () => {
 });
 
 describe('starSvgHtml', () => {
-    it('bär nivåns färger och måttet', () => {
-        for (const tier of ['silver', 'bronze'] as const) {
-            const html = starSvgHtml(tier, 16);
-            expect(html).toContain(`fill="${STAR_TIER_COLORS[tier].mid}"`);
-            expect(html).toContain(`stroke="${STAR_TIER_COLORS[tier].edge}"`);
-            expect(html).toContain('width="16"');
-            expect(html).toContain(STAR_PATH_D);
-        }
+    it('bär silvrets färger och måttet', () => {
+        const html = starSvgHtml('silver', 16);
+        expect(html).toContain(`fill="${STAR_TIER_COLORS.silver.mid}"`);
+        expect(html).toContain(`stroke="${STAR_TIER_COLORS.silver.edge}"`);
+        expect(html).toContain('width="16"');
+        expect(html).toContain(STAR_PATH_D);
     });
 });

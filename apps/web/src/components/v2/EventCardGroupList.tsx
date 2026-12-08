@@ -174,7 +174,7 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
                     <ChevronRight size={16} className={`shrink-0 ${isSel ? 'text-white' : 'text-slate-400'}`} />
                     {/* Boost-stjärnan i bildfyrkantens övre vänstra hörn (4/11). */}
                     {!isPast && isFeaturedNow(ev.featuredUntil) && <BoostStar small className="absolute top-1.5 left-2.5" />}
-                    {/* Silver-/bronsstjärnan (#365) på samma plats - guldet går före. */}
+                    {/* Silverstjärnan (#365) på samma plats - guldet går före. */}
                     {!isPast && !isFeaturedNow(ev.featuredUntil) && ev.starTier && <TierStar tier={ev.starTier} small className="absolute top-1.5 left-2.5" />}
                 </button>
             </li>

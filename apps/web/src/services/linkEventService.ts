@@ -560,7 +560,7 @@ function mapDestinationsToLinkEvents(events: any[]): LinkEvent[] {
             isLocationVerified: evt.isLocationVerified || false,
             emoji: evt.emoji || undefined,
             pop: evt.pop || undefined,
-            // Silver-/bronsstjärnan (#365) - aggregatets bokstav `st`.
+            // Silverstjärnan (#365) - aggregatets bokstav `st`.
             starTier: starTierFromCode(evt.st),
             firstSeen: typeof evt.fs === 'string' ? evt.fs : undefined,
             hasSpecificTime: hasSpecificTimeOf(evt, time),

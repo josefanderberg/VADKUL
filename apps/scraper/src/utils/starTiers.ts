@@ -1,19 +1,24 @@
 /**
- * Silver- och bronsstjärnan (#365, Josef 8/12 2026) - nivån per aktivt event,
- * läst ur eventStats och bakad i destinations-lagret som fältet `st`.
+ * Silverstjärnan (#365, Josef 8/12 2026) - nivån per aktivt event, läst ur
+ * eventStats och bakad i destinations-lagret som fältet `st`.
  *
  *   silver ('s') = någon har klickat på Anmäl/Boka (eventStats.clicks >= 1)
- *   brons  ('b') = eventet har visningar          (eventStats.views  >= 1)
+ *
+ * (En bronsstjärna för visningar byggdes och revs samma dag - ägarbeslut,
+ * se kontraktets starTier.ts.)
  *
  * KOSTNADEN ÄR BEGRÄNSAD AV ANTALET AKTIVA EVENT, inte av kollektionen:
  * eventStats växer för alltid (passerade event ligger kvar), så frågan går på
- * `eventId in [30 st]` med fältmask i stället för "alla med visningar". Det
- * ger en fråga per 30 aktiva event och en read per träff (en tom fråga kostar
- * en read) - mätt 8/12: cirka 1 500 frågor och 4 000 reads per läsning.
+ * `eventId in [30 st]` + `clicks >= 1` med fältmask i stället för "alla med
+ * klick". Det ger en fråga per 30 aktiva event och en read per träff (en tom
+ * fråga kostar en read) - cirka 1 500 frågor och knappt 2 000 reads per
+ * läsning (8/12: under 1 % av eventen har klick). Frågan använder det
+ * sammansatta indexet eventId + clicks (infra/firebase/firestore.indexes.json,
+ * samma som arrangörsstatistiken).
  *
  * Audit-daemonen kör aggregatet många gånger per dygn, så svaret sparas på
  * disk och läses om högst var sjätte timme (STAR_TIER_CACHE_TTL_MS). Ett
- * nyskrapat event som saknas i sparfilen har inga visningar ännu och får sin
+ * nyskrapat event som saknas i sparfilen har inga klick ännu och får sin
  * nivå vid nästa läsning. Går Firestore inte att nå används den gamla
  * sparfilen hellre än att alla stjärnor släcks.
  */
@@ -24,16 +29,13 @@ import { mapPool } from './mapPool';
 
 // ── KOPIA av kontraktets regel (packages/kontrakt/src/starTier.ts) ──────────
 // ts-node kan inte läsa ESM-paketet; starTiers.test.ts håller kopian i synk.
-export type StarTierCode = 's' | 'b';
+export type StarTierCode = 's';
 export const STAR_TIER_MIN_CLICKS = 1;
-export const STAR_TIER_MIN_VIEWS = 1;
 
 const antal = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
-export function starTierCode(stats: { views?: unknown; clicks?: unknown }): StarTierCode | undefined {
-    if (antal(stats.clicks) >= STAR_TIER_MIN_CLICKS) return 's';
-    if (antal(stats.views) >= STAR_TIER_MIN_VIEWS) return 'b';
-    return undefined;
+export function starTierCode(stats: { clicks?: unknown }): StarTierCode | undefined {
+    return antal(stats.clicks) >= STAR_TIER_MIN_CLICKS ? 's' : undefined;
 }
 // ── slut på kopian ──────────────────────────────────────────────────────────
 
@@ -46,7 +48,7 @@ export const STAR_TIER_CACHE_TTL_MS = 6 * 60 * 60_000;
 /** Firestores tak för värden i en `in`-fråga. */
 const IN_MAX = 30;
 
-export interface StarStatsRow { eventId: unknown; views?: unknown; clicks?: unknown }
+export interface StarStatsRow { eventId: unknown; clicks?: unknown }
 
 /** eventStats-rader till `eventId -> nivå`. Rader utan id eller utan nivå utelämnas. */
 export function starTiersFromRows(rows: Iterable<StarStatsRow>): Map<string, StarTierCode> {
@@ -54,9 +56,7 @@ export function starTiersFromRows(rows: Iterable<StarStatsRow>): Map<string, Sta
     for (const r of rows) {
         if (typeof r.eventId !== 'string' || !r.eventId) continue;
         const tier = starTierCode(r);
-        if (!tier) continue;
-        // Två dokument för samma event ska inte kunna sänka nivån.
-        if (out.get(r.eventId) !== 's') out.set(r.eventId, tier);
+        if (tier) out.set(r.eventId, tier);
     }
     return out;
 }
@@ -80,7 +80,8 @@ export function parseStarTierCache(raw: string | null): { atMs: number; tiers: M
         if (!Number.isFinite(atMs) || !data?.tiers || typeof data.tiers !== 'object') return null;
         const tiers = new Map<string, StarTierCode>();
         for (const [id, t] of Object.entries(data.tiers)) {
-            if (id && (t === 's' || t === 'b')) tiers.set(id, t);
+            // Bara 's' - en sparfil från bronsens korta tid kan bära 'b'.
+            if (id && t === 's') tiers.set(id, t);
         }
         return { atMs, tiers };
     } catch {
@@ -94,8 +95,8 @@ export function starTierCacheFresh(atMs: number, nowMs: number, ttlMs = STAR_TIE
 }
 
 /**
- * Läs nivåerna för `eventIds` ur eventStats. Bara fälten eventId, views och
- * clicks hämtas. En bit som faller provas en gång till; faller den igen
+ * Läs nivåerna för `eventIds` ur eventStats: bara dokument med klick, och
+ * bara fälten eventId och clicks. En bit som faller provas en gång till; faller den igen
  * avbryts hela läsningen (kastar) så anroparen kan ta sparfilen i stället för
  * ett halvt svar.
  */
@@ -107,9 +108,10 @@ export async function readStarTiers(db: Firestore, eventIds: readonly string[], 
         queries++;
         const snap = await db.collection('eventStats')
             .where('eventId', 'in', part)
-            .select('eventId', 'views', 'clicks')
+            .where('clicks', '>=', STAR_TIER_MIN_CLICKS)
+            .select('eventId', 'clicks')
             .get();
-        return snap.docs.map(d => ({ eventId: d.get('eventId'), views: d.get('views'), clicks: d.get('clicks') }));
+        return snap.docs.map(d => ({ eventId: d.get('eventId'), clicks: d.get('clicks') }));
     };
     const perBit = await mapPool(chunks, concurrency, async (part) => {
         if (avbruten) return [];
@@ -156,7 +158,7 @@ export async function loadStarTiers(
         log(`   ⭐ Stjärnnivåerna lästa ur eventStats: ${queries} frågor, ${Math.round((Date.now() - t0) / 1000)} s`);
         return tiers;
     } catch (e) {
-        log(`   ⚠️  Kunde inte läsa stjärnnivåerna ur eventStats - ${sparad ? 'den gamla sparfilen används' : 'aggregatet byggs utan silver och brons'}. ${(e as Error).message}`);
+        log(`   ⚠️  Kunde inte läsa stjärnnivåerna ur eventStats - ${sparad ? 'den gamla sparfilen används' : 'aggregatet byggs utan silverstjärnor'}. ${(e as Error).message}`);
         return sparad?.tiers ?? new Map();
     }
 }
