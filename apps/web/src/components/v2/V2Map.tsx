@@ -41,7 +41,7 @@ import {
     wishLabels, badgeObstacleIconSizeExpr, plainTitleAnchorOffsets,
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
-import { brickPhoto, brickPhotoReady, brickPhotoTag, brickPhotoUrl, onBrickPhotoLoaded, soonPhotoEvent } from './v2MapBrickPhoto';
+import { brickPhoto, brickPhotoReady, brickPhotoTag, brickPhotoUrl, onBrickPhotoLoaded, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
 import { attachEventClouds, type EventClouds } from './v2MapClouds';
 import { useCloudCover } from '../../hooks/useCloudCover';
@@ -156,7 +156,7 @@ type PlainFeature = {
 type CycleRotation = {
     icon: string;
     count: number;
-    frames: { emoji: string; color?: string; saved?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; eventId: string }[];
+    frames: { emoji: string; color?: string; saved?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; eventId: string; photo?: string }[];
 };
 
 // Det event vars frame en cyklande multibricka visar JUST NU. frameIdx (pumpens
@@ -225,9 +225,10 @@ function deriveGroupBrick(
     // bild, blir DET brickans ansikte och bläddringen stängs av (nedan) -
     // annars visade en hög med flera kategorier aldrig bilden. Stjärna, boost
     // och framklickad sort går före. Inte för den valda (DOM-markören).
-    const soonRep = group.length > 1 && !isSel
-        ? soonPhotoEvent(group, nowMs, brickPhotoReady, e => discardedEventIds.has(e.id) || isEventPast(e, nowMs))
-        : undefined;
+    const soonAll = group.length > 1 && !isSel
+        ? soonPhotoEvents(group, nowMs, brickPhotoReady, e => discardedEventIds.has(e.id) || isEventPast(e, nowMs))
+        : [];
+    const soonRep = soonAll[0];
     const rep = pickedRep ?? starredRep ?? boostedRep ?? soonRep ?? group.find(e => !isEventPast(e, nowMs)) ?? group[0];
     if (!isValidLatLng(rep.lat, rep.lng)) return null;
     const emoji = eventEmoji(rep);
@@ -365,6 +366,23 @@ function deriveGroupBrick(
             finalIcon = photoId;
             photoShown = true;
         }
+    }
+    // HÖGEN BLÄDDRAR MELLAN BILDERNA (#383, Josef 8/12 kväll: "om det är flera
+    // event som är inom 2 timmar så ska ju de också bläddras genom
+    // automatiskt, som multieventbrickorna gör vanligtvis"): två eller fler
+    // snart-event med laddad bild → en egen rotation med EN bildruta per
+    // event, alla i bildbrickans storlek (samma mått, kravet för updateImage).
+    // Pumpen, etiketten och klicket följer rutan som för vanliga multibrickor.
+    if (photoShown && rep === soonRep && soonAll.length > 1) {
+        const frames: CycleRotation['frames'] = soonAll.map(ev => ({
+            emoji: eventEmoji(ev), color: brickaBodyHex(ev) ?? undefined,
+            saved: drawSav, gold: drawGold, pop: drawPop, fav: drawFav, tier: drawTier,
+            eventId: ev.id, photo: brickPhotoUrl(ev, nowMs)!,
+        }));
+        const cycleId = `cycle:${key}:c${badgeCount}:ph:${frames.map(f => brickPhotoTag(f.photo!)).join('|')}`;
+        if (!icons.has(cycleId)) icons.set(cycleId, { ...icons.get(iconId)!, photo: frames[0].photo });
+        if (rotations) rotations.set(key, { icon: cycleId, count: badgeCount, frames });
+        finalIcon = cycleId;
     }
     return { rep, emoji, color, drawStar, badgeCount, finalIcon, photo: photoShown };
 }
@@ -3376,10 +3394,18 @@ export default function V2Map({
             // siffra och får ALDRIG delas med en bild utan (eller med annan)
             // badge, annars byter pumpen bort siffran vid nästa tick.
             const bakedFrame = (fr: CycleRotation['frames'][number]) => {
-                const frameId = `${brickaBaseId(fr.emoji, fr.color)}${fr.saved ? ':sav' : ''}${fr.gold ? ':tm' : ''}${fr.fav ? ':fav' : ''}${fr.tier ? ':sil' : ''}:c${pick.rot.count}`;
+                const frameId = `${brickaBaseId(fr.emoji, fr.color)}${fr.saved ? ':sav' : ''}${fr.gold ? ':tm' : ''}${fr.fav ? ':fav' : ''}${fr.tier ? ':sil' : ''}:c${pick.rot.count}${fr.photo ? `:ph:${brickPhotoTag(fr.photo)}` : ''}`;
                 let baked = bakedIconsRef.current.get(frameId);
                 if (!baked) {
-                    const b = makeBrickaImageData(fr.emoji, fr.color, false, fr.saved, false, false, pick.rot.count, fr.gold, fr.pop, fr.fav, undefined, fr.tier);
+                    // Bildruta (#383): bakas i bildbrickans storlek med den
+                    // redan laddade bilden - samma mått som rotationens bild.
+                    // Går bilden inte att rita hoppas rutan över denna gång.
+                    const img = fr.photo ? brickPhoto(fr.photo, () => {}) : null;
+                    if (fr.photo && !img) return undefined;
+                    let b: ReturnType<typeof makeBrickaImageData> = null;
+                    try {
+                        b = makeBrickaImageData(fr.emoji, fr.color, false, fr.saved, false, false, pick.rot.count, fr.gold, fr.pop, fr.fav, fr.photo ? BRICKA_DPR * PHOTO_BRICKA_SCALE : undefined, fr.tier, img);
+                    } catch { return undefined; }
                     if (b) { bakedIconsRef.current.set(frameId, b); baked = b; }
                 }
                 return baked;
@@ -4024,6 +4050,10 @@ export default function V2Map({
                 const rep = picked
                     || shownCycleEvent(key ? cycleRotationsRef.current.get(key) : undefined, cycleFrameIndexRef.current, group)
                     || group.find(ev => ev.id === selectedEventValRef.current?.id)
+                    // Högen står still på ett snart-event med bild (#383):
+                    // öppna DET, inte högens första - annars blev den valda
+                    // brickan ett annat event utan bild (Josef 8/12 kväll).
+                    || soonPhotoEvent(group, Date.now(), brickPhotoReady, ev => isEventPast(ev, Date.now()))
                     || group.find(ev => !isEventPast(ev, Date.now()))
                     || group[0];
                 // rep väljs (kortet öppnas/kameran justeras som vanligt) och

@@ -51,10 +51,30 @@ export function soonPhotoEvent<T extends PhotoEvent>(
     ready: (url: string) => boolean,
     skip: (ev: T) => boolean = () => false,
 ): T | undefined {
-    return group.find(ev => {
+    return soonPhotoEvents(group, nowMs, ready, skip)[0];
+}
+
+/**
+ * ALLA event i högen som pågår eller börjar snart och har en laddad bild, i
+ * högens ordning. Är de två eller fler BLÄDDRAR brickan mellan deras bilder
+ * (Josef 8/12 kväll: "om det är flera event som är inom 2 timmar så ska ju de
+ * också bläddras genom automatiskt, som multieventbrickorna gör vanligtvis").
+ * Två event med samma omslag räknas som ett - samma bild två gånger är ingen
+ * bläddring.
+ */
+export function soonPhotoEvents<T extends PhotoEvent>(
+    group: readonly T[],
+    nowMs: number,
+    ready: (url: string) => boolean,
+    skip: (ev: T) => boolean = () => false,
+): T[] {
+    const seen = new Set<string>();
+    return group.filter(ev => {
         if (skip(ev)) return false;
         const url = brickPhotoUrl(ev, nowMs);
-        return !!url && ready(url);
+        if (!url || seen.has(url) || !ready(url)) return false;
+        seen.add(url);
+        return true;
     });
 }
 

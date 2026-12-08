@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brickPhotoTag, brickPhotoUrl, soonPhotoEvent } from './v2MapBrickPhoto';
+import { brickPhotoTag, brickPhotoUrl, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 
 // Fast "nu": 8/12 2026 kl 15 (TZ låst till Europe/Stockholm i vitest-configen).
 const now = new Date(2026, 11, 8, 15, 0).getTime();
@@ -67,5 +67,22 @@ describe('soonPhotoEvent (#383, multibrickan)', () => {
 
     it('hoppar över bortsvepta event', () => {
         expect(soonPhotoEvent([soon], now, () => true, ev => ev.id === 'b')).toBeUndefined();
+    });
+});
+
+describe('soonPhotoEvents (#383, högen bläddrar)', () => {
+    const OTHER = COVER.replace(SHA, 'a'.repeat(40));
+    const a = { id: 'a', time: at(15, 25), coverImage: COVER };
+    const b = { id: 'b', time: at(16, 10), coverImage: OTHER };
+    const sameCover = { id: 'c', time: at(16, 30), coverImage: COVER };
+    const later = { id: 'd', time: at(19, 0), coverImage: OTHER };
+
+    it('ger alla snart-event med laddad bild, i högens ordning', () => {
+        expect(soonPhotoEvents([later, a, b], now, () => true)).toEqual([a, b]);
+    });
+
+    it('räknar samma omslag en gång och hoppar över bilder som inte laddat', () => {
+        expect(soonPhotoEvents([a, sameCover, b], now, () => true)).toEqual([a, b]);
+        expect(soonPhotoEvents([a, b], now, url => url.includes(SHA))).toEqual([a]);
     });
 });
