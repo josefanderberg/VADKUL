@@ -43,7 +43,7 @@ import {
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
-import { brickPhoto, brickPhotoReady, brickPhotoTag, brickPhotoUrl, dueCarousel, onBrickPhotoLoaded, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
+import { brickPhoto, brickPhotoLoaded, brickPhotoReady, brickPhotoSrc, brickPhotoTag, brickPhotoUrl, dueCarousel, onBrickPhotoLoaded, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 import { DAY_PICKS_MAX, pickDayOpenIds, type OpenOnDay } from './v2MapDayPicks';
 import { PHOTO_CAROUSEL_MAX, applyPhotoMerge, parsePhotoMergeKey, photoMergeClusters, photoMergeKeyOf, photoMergeRank, type PhotoMergeCandidate } from './v2MapPhotoMerge';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
@@ -5264,7 +5264,9 @@ export default function V2Map({
             // rör bara DOM:en när det som visas har ändrats.
             if (inGroupSelected) {
                 const shown = selectedEvent && selectedEvent.id === inGroupSelected.id ? selectedEvent : inGroupSelected;
-                syncSelectedPinInfo(markerData.element, shown);
+                // GL-brickans redan laddade bild visas direkt (#402).
+                const previewSrc = brickPhotoSrc(shown);
+                syncSelectedPinInfo(markerData.element, shown, brickPhotoLoaded(previewSrc) ? previewSrc : null);
                 const catEl = markerData.element.querySelector('.pin-cat') as HTMLElement | null;
                 if (catEl) {
                     setPinSymbol(catEl, inGroupSelected, '#ffffff');

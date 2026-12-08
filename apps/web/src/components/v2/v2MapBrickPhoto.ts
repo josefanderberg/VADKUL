@@ -53,6 +53,11 @@ export function isOpenBrick(ev: PhotoEvent, nowMs: number, popularOpen: OpenOnDa
 /** Miniatyrens adress när brickan ska visa bilden, annars null. */
 export function brickPhotoUrl(ev: PhotoEvent, nowMs: number, popularOpen: OpenOnDay = false): string | null {
     if (!isOpenBrick(ev, nowMs, popularOpen)) return null;
+    return brickPhotoSrc(ev);
+}
+
+/** Bilden brickan laddar för eventet (miniatyren, annars originalet), öppen eller ej. */
+export function brickPhotoSrc(ev: Pick<PhotoEvent, 'coverImage'>): string | null {
     return coverThumbUrl(ev.coverImage) ?? usableImageUrl(ev.coverImage) ?? null;
 }
 
@@ -208,6 +213,15 @@ export function brickPhoto(url: string, onLoad: (img: HTMLImageElement) => void)
  */
 export function brickPhotoReady(url: string): boolean {
     return !!startLoad(url).img;
+}
+
+/**
+ * Har bilden redan laddat? Startar INGEN laddning (till skillnad från
+ * brickPhotoReady). Den valda brickan (#402) visar miniatyren direkt när
+ * GL-brickan redan har laddat den, i stället för att blinka till symbolen.
+ */
+export function brickPhotoLoaded(url: string | null | undefined): boolean {
+    return !!url && !!photos.get(url)?.img;
 }
 
 /** Anropas varje gång en bild har laddat. Returnerar avregistreringen. */

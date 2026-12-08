@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { selectedPinInfo } from './v2MapSelectedInfo';
+import { pinPhotoPlan, selectedPinInfo } from './v2MapSelectedInfo';
 
 const at = (h: number, m: number) => new Date(2026, 11, 8, h, m);
 
@@ -36,5 +36,27 @@ describe('selectedPinInfo (#377)', () => {
         const fresh = selectedPinInfo({ title: 'Quiz', time: at(18, 0), hostName: 'Puben', price: '50 kr' });
         expect(same.sig).toBe(light.sig);
         expect(fresh.sig).not.toBe(light.sig);
+    });
+});
+
+describe('pinPhotoPlan (#402, ingen blinkning till symbolen)', () => {
+    const orig = 'https://x/omslag.jpg';
+    const thumb = 'https://x/omslag-t96.jpg';
+
+    it('visar GL-brickans laddade miniatyr direkt och lägger originalet ovanpå', () => {
+        expect(pinPhotoPlan(orig, thumb, false)).toEqual({ instant: thumb, instantCors: true, upgrade: true });
+    });
+
+    it('ett original som laddat förut visas direkt, utan uppgradering', () => {
+        expect(pinPhotoPlan(orig, thumb, true)).toEqual({ instant: orig, instantCors: false, upgrade: false });
+        expect(pinPhotoPlan(orig, null, true)).toEqual({ instant: orig, instantCors: false, upgrade: false });
+    });
+
+    it('hotlinkat omslag utan miniatyr: GL-brickans bild ÄR originalet', () => {
+        expect(pinPhotoPlan(orig, orig, false)).toEqual({ instant: orig, instantCors: true, upgrade: false });
+    });
+
+    it('inget laddat: symbolen står kvar tills originalet laddat, som förut', () => {
+        expect(pinPhotoPlan(orig, null, false)).toEqual({ instant: null, instantCors: false, upgrade: false });
     });
 });
