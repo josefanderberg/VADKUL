@@ -39,6 +39,7 @@ import {
     obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, obstacleIcon, titleAnchorOffsets,
     titleAnchorOffsetsBySide, wishLabels,
 } from './v2MapLabel';
+import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
 import { attachEventClouds, type EventClouds } from './v2MapClouds';
 import { useCloudCover } from '../../hooks/useCloudCover';
@@ -2188,7 +2189,10 @@ export default function V2Map({
                         'text-halo-width': 2,
                         // past/reveal är redan bortfiltrerade ur spegelkällan —
                         // kvar är bara emoji-radens nedtoning.
-                        'text-opacity': DIM_FACTOR_EXPR,
+                        // Den valdas titel står i DOM-kortet under brickan
+                        // (#377) - lagret placeras fortfarande, så grannarnas
+                        // titlar viker undan platsen, men ritar ingenting.
+                        'text-opacity': isTop ? 0 : DIM_FACTOR_EXPR,
                     },
                 }, isTop ? undefined : 'plain-events');
             }
@@ -4765,7 +4769,7 @@ export default function V2Map({
                 // bläddring redan använder längre ner.
                 markerData.element.innerHTML = `
                     <div class="custom-marker-wrapper" style="${opacityStyle}; ${wrapperStyle}">
-                        <div class="pin-element" style="${pinAnimationStyle}">
+                        <div class="pin-element" data-scale="${shownScale}" style="${pinAnimationStyle}${isSelected ? ' transition: transform 0.22s ease;' : ''}">
                             <div class="pin-bubble${isSelected ? ' pin-bubble-selected' : ''}" style="${isSelected ? `--sel-body:${sel.body}; ` : `background:${pinBg}; `}border:${pinBorder}; box-shadow: ${pinShadow};">
                                 <div class="pin-emoji"></div>
                             </div>
@@ -4793,10 +4797,12 @@ export default function V2Map({
             // Nästa — kirurgiskt, utan att riva ner symbolen.
             if (inGroupSelected && count > 1) {
                 const emojiEl = markerData.element.querySelector('.pin-emoji');
+                            ${isSelected ? `<div class="pin-cat" aria-hidden="true" style="background:${sel.ringA};"></div>` : ''}
                 // setPinSymbol rör bara DOM:en när symbolen faktiskt byts.
                 if (emojiEl) {
                     setPinSymbol(emojiEl, inGroupSelected, isGoldStar || isTicketmasterGold
                         ? '#5b3a06'
+                        ${isSelected ? '<div class="pin-info" style="display:none"><div class="pin-info-title"></div><div class="pin-info-line"></div></div>' : ''}
                         : brickaBodyHex(inGroupSelected) ?? '#334155');
                 }
                 // Den valda brickans kropp och ram följer det bläddrade eventets
@@ -4811,6 +4817,24 @@ export default function V2Map({
                         bubble.style.borderColor = c.ringA;
                     }
                     const ring = markerData.element.querySelector('.pin-ring') as HTMLElement | null;
+            // VALD bricka: bilden i brickan, kategorimärket i hörnet och
+            // kortet under spetsen med titel + tid · arrangör · pris (#377,
+            // prov 8/12). Läser sidans FÄRSKA objekt (selectedEvent pekas om
+            // när kortlagret landat med värd och pris - gruppens eget objekt
+            // är brickklickets värdlösa), och körs vid varje synk: funktionen
+            // rör bara DOM:en när det som visas har ändrats.
+            if (inGroupSelected) {
+                const shown = selectedEvent && selectedEvent.id === inGroupSelected.id ? selectedEvent : inGroupSelected;
+                syncSelectedPinInfo(markerData.element, shown);
+                const catEl = markerData.element.querySelector('.pin-cat') as HTMLElement | null;
+                if (catEl) {
+                    setPinSymbol(catEl, inGroupSelected, '#ffffff');
+                    if (!isGoldStar && !isTicketmasterGold) {
+                        catEl.style.background = selectedMarkerColors(brickaBodyHex(inGroupSelected)).ringA;
+                    }
+                }
+            }
+
                     if (ring) {
                         ring.style.setProperty('--ring-a', c.ringA);
                         ring.style.setProperty('--ring-b', c.ringB);
@@ -5119,6 +5143,101 @@ export default function V2Map({
                     display: block;
                 }
                 .map-state-needle .v2-custom-marker.hide-during-zoom {
+                /* VALD BRICKA: BILDEN, KATEGORIMÄRKET OCH KORTET UNDER (#377,
+                   prov 8/12, Josef: "tid, arrangör, och om det kostar. alltså
+                   under eventbrickan ... en stor bild också istället för
+                   ikonen ... kategorin kan ploppa upp i ena hörnet av bilden").
+                   Bilden ligger i den vridna bubblan och vrids tillbaka; 142 %
+                   täcker rutans diagonal. Ikonen står kvar under tills bilden
+                   laddat (.has-photo sätts i onload) och för gott utan bild. */
+                .pin-photo {
+                    position: absolute;
+                    top: -21%;
+                    left: -21%;
+                    width: 142%;
+                    height: 142%;
+                    max-width: none;
+                    transform: rotate(-45deg);
+                    object-fit: cover;
+                    z-index: 2;
+                    opacity: 0;
+                    transition: opacity 0.2s ease;
+                    pointer-events: none;
+                }
+                .pin-element.has-photo .pin-photo { opacity: 1; }
+                /* Kategorimärket nere till vänster (stjärnan och antalet äger
+                   de övre hörnen). Bara med bild - utan bild står symbolen
+                   redan i brickan. */
+                .pin-cat {
+                    position: absolute;
+                    left: -3px;
+                    top: 27px;
+                    width: 17px;
+                    height: 17px;
+                    border-radius: 50%;
+                    border: 1.5px solid #fff;
+                    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+                    display: none;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 9px;
+                    line-height: 1;
+                    color: #fff;
+                    z-index: 10;
+                }
+                .pin-cat svg { width: 10px; height: 10px; }
+                .pin-element.has-photo .pin-cat {
+                    display: flex;
+                    animation: pin-cat-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+                }
+                @keyframes pin-cat-pop {
+                    from { transform: scale(0); }
+                    to { transform: scale(1); }
+                }
+                /* Kortet under spetsen. Utanför .pin-element, så det skalas
+                   inte med brickan. Släpper igenom tryck till kartan. */
+                .pin-info {
+                    position: absolute;
+                    top: calc(100% + 5px);
+                    left: 50%;
+                    transform: translateX(-50%);
+                    width: max-content;
+                    max-width: 190px;
+                    padding: 4px 9px 5px;
+                    border-radius: 11px;
+                    background: rgba(255,255,255,0.96);
+                    box-shadow: 0 2px 10px rgba(0,0,0,0.22);
+                    text-align: center;
+                    pointer-events: none;
+                }
+                .dark .pin-info { background: rgba(24,24,27,0.94); }
+                .pin-info-title {
+                    font-size: 12.5px;
+                    font-weight: 800;
+                    line-height: 1.2;
+                    color: #0f172a;
+                    display: -webkit-box;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                    overflow: hidden;
+                }
+                .dark .pin-info-title { color: #fafafa; }
+                .pin-info-line {
+                    margin-top: 1px;
+                    font-size: 11px;
+                    font-weight: 700;
+                    line-height: 1.25;
+                    color: #475569;
+                    font-variant-numeric: tabular-nums;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                .dark .pin-info-line { color: #a1a1aa; }
+                @media (prefers-reduced-motion: reduce) {
+                    .pin-element.has-photo .pin-cat { animation: none; }
+                    .pin-photo { transition: none; }
+                }
                     display: none !important;
                 }
 
