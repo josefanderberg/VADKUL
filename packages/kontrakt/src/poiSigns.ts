@@ -267,10 +267,11 @@ function perKind<T>(value: (key: PoiSignKey, index: number) => T, fallback: T): 
 }
 
 /**
- * Lägg skyltlagren i stilen (muterar den). Under ortsnamnen (de vinner en
- * krock) och därmed under allt kartan lägger till senare - eventens brickor
- * och titlar går alltid före en skylt. Hoppas över om stilen saknar
- * platskällan. Returnerar true när lagren lades till.
+ * Lägg skyltlagren i stilen (muterar den). Under ortsnamnen och därmed under
+ * allt kartan lägger till senare - eventens brickor och titlar ritas alltid
+ * ovanpå en skylt. Skyltens platta göms inte av dem (#397), utom matställenas.
+ * Hoppas över om stilen saknar platskällan. Returnerar true när lagren lades
+ * till.
  */
 export function addPoiSignLayers(style: PoiSignStyle, options: PoiSignLayerOptions = {}): boolean {
     if (!style.layers || !style.sources) return false;
@@ -297,7 +298,7 @@ export function addPoiSignLayers(style: PoiSignStyle, options: PoiSignLayerOptio
     const label = ['coalesce', ['get', 'name'], perKind(key => POI_SIGN_LABELS[key], '')];
     const signLayer = (
         id: string, keys: readonly PoiSignKey[], from: number, text: Record<string, unknown>,
-        fromFile = false,
+        fromFile = false, alwaysShown = true,
     ): PoiSignStyleLayer => ({
         id,
         type: 'symbol',
@@ -317,6 +318,19 @@ export function addPoiSignLayers(style: PoiSignStyle, options: PoiSignLayerOptio
                 : ['interpolate', ['linear'], ['zoom'], Math.min(from, 15), 0.8 * scale, 16, scale],
             // Stolpens fot står på platsen.
             'icon-anchor': 'bottom',
+            // SKYLTEN STÅR KVAR ÄVEN NÄR TEXT KOMMER NÄRA (#397, Josef 8/12:
+            // "om det är en lekplats eller någon skylt som hoppar fram och
+            // tillbaka då ska den vara framme hela tiden istället. även om den
+            // kommer nära texten"). Eventtitlarna placeras före skyltarna och
+            // byter text och läge (multibrickans bläddring, titelns åtta
+            // lägen), så en skylt som gav vika blinkade i takt med dem. Plattan
+            // ritas nu alltid; titlar och ortsnamn ligger ovanpå i ritordningen
+            // och står kvar. Den tar fortfarande plats (ignore-placement av),
+            // så gatunamn och matställen viker undan för den. Namnet under är
+            // valfritt som förut och ger vika för texten. MATSTÄLLENA undantas
+            // (alwaysShown false): de är för många (1217 i centrala Göteborg)
+            // och krocken är det som håller dem glesa.
+            'icon-allow-overlap': alwaysShown,
             'symbol-sort-key': perKind((_, i) => i, KEYS.length),
             'text-font': font,
             'text-size': 11,
@@ -343,11 +357,12 @@ export function addPoiSignLayers(style: PoiSignStyle, options: PoiSignLayerOptio
     // Kvartersnivån: texten står där direkt.
     const near = signLayer(POI_SIGN_NEAR_LAYER_ID, POI_SIGN_NEAR_KEYS, nearMinZoom, { 'text-field': label });
     // Gatunivån (#242): matställena, också med texten direkt.
-    const close = signLayer(POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_CLOSE_KEYS, closeMinZoom, { 'text-field': label });
+    const close = signLayer(POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_CLOSE_KEYS, closeMinZoom, { 'text-field': label }, false, false);
     const firstPlace = style.layers.findIndex(l => l.type === 'symbol' && l['source-layer'] === 'places');
     // Det nära lagret UNDER det vanliga, och matställena underst: symboler
-    // placeras uppifrån, så ett bad eller museum vinner en krock mot en
-    // lekplats, och lekplatsen mot en restaurang.
+    // placeras och ritas uppifrån, så ett bad eller museum ritas ovanpå en
+    // lekplats, och en restaurang ger vika för båda (sedan #397 göms bara
+    // matställena i en krock).
     // Badlagret överst: badplatsen har alltid gått först (POI_SIGNS-ordningen).
     if (bad) style.sources[BAD_SIGN_SOURCE_ID] = { type: 'geojson', data: options.badData };
     style.layers.splice(firstPlace >= 0 ? firstPlace : style.layers.length, 0, close, near, layer, ...(bad ? [bad] : []));

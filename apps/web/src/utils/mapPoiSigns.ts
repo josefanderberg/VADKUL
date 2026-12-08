@@ -94,9 +94,10 @@ export const POI_SIGN_DEEP_NEAR_MIN_ZOOM = POI_SIGN_NEAR_MIN_ZOOM - 1;
 export const POI_SIGN_DEEP_CLOSE_MIN_ZOOM = POI_SIGN_CLOSE_MIN_ZOOM - 1;
 
 /**
- * Lägg skyltlagret i stilen. Under ortsnamnen (de vinner en krock) och därmed
- * under allt V2Map lägger till senare - eventens brickor och titlar går alltid
- * före en skylt. Hoppas över om stilen saknar platskällan.
+ * Lägg skyltlagret i stilen. Under ortsnamnen och därmed under allt V2Map
+ * lägger till senare - eventens brickor och titlar ritas alltid ovanpå en
+ * skylt, men skyltens platta göms inte av dem (#397, utom matställenas).
+ * Hoppas över om stilen saknar platskällan.
  */
 export function addPoiSigns(style: maplibregl.StyleSpecification, origin = badplatsOrigin()) {
     // Den djupa källan när den finns (läggs in av addZoomedOutLandcover före oss).
