@@ -4,7 +4,8 @@ import {
     LABEL_BADGE_BOX, LABEL_BODY_BOX, LABEL_SAT_BOXES, LABEL_CAT_PLACEMENT, LABEL_TEXT_SIZE_STOPS, LABEL_TITLE_PLACEMENTS,
     boxesOverlap, labelSlotBox, labelTextBox, labelTimeLeft, labelTimeWithInfo, titleTextField, obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, SELECTED_OBSTACLE_ICON_SIZE, obstacleBoxAt, obstacleIcon, titleAnchorOffsets, titleAnchorOffsetsBySide,
     badgeObstacleIconSizeExpr, plainTitleAnchorOffsets, photoPlacement, photoTitleAnchorOffsetsBySide, chipTimeImageId, CHIP_FREE_IMAGE, CHIP_NONE_IMAGE,
-    type LabelAnchor, type LabelBox,
+    labelHitSize, labelPlacementsFor, pickLabelHit, estimateLabelWidthPx, LABEL_MAX_WIDTH_EM,
+    type LabelAnchor, type LabelBox, type LabelHitCandidate,
 } from './v2MapLabel';
 import { BRICKA_SAT_MAX, BRICKA_SAT_R, DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, PHOTO_BRICKA_SCALE, SELECTED_MARKER_SCALE, brickaSatCenter, interpolateZoomStops } from './v2MapBricka';
 
@@ -471,5 +472,51 @@ describe('bildbrickornas chips (#383)', () => {
         const expr = photoTitleAnchorOffsetsBySide() as unknown[];
         const mitten = expr[expr.length - 1] as ['literal', unknown[]];
         expect(mitten[1].length).toBe(LABEL_TITLE_PLACEMENTS.length * 2);
+    });
+});
+
+describe('tryck på texten (#401)', () => {
+    const textPx = 12.5;
+    const title = eventLabels('Julmarknad på torget', 'market', null);
+    const withTime = eventLabels('Luciakonsert', 'music', { text: 'om 45 min', soon: true });
+    const cand = (key: string, dx: number, dy: number, props = title, side = 0, big = false): LabelHitCandidate => ({
+        key, dx, dy, ...labelHitSize({ ...props, big }, textPx), placements: labelPlacementsFor(side, big),
+    });
+
+    it('träffar titeln rakt under brickan, men inte långt bredvid', () => {
+        expect(pickLabelHit([cand('a', 0, 12)], textPx)).toBe('a');
+        expect(pickLabelHit([cand('a', 40, 10)], textPx)).toBe('a');
+        expect(pickLabelHit([cand('a', 400, 10)], textPx)).toBeUndefined();
+        expect(pickLabelHit([cand('a', 0, 200)], textPx)).toBeUndefined();
+    });
+
+    it('tidsraden under titeln hör till samma bricka', () => {
+        const { lines } = labelHitSize(withTime, textPx);
+        expect(lines).toBe(2);
+        expect(pickLabelHit([cand('a', 0, 28, withTime)], textPx)).toBe('a');
+        expect(pickLabelHit([cand('a', 0, 28, title)], textPx)).toBeUndefined();
+    });
+
+    it('det tidigaste läget vinner: titeln under A slår B:s läge ovanför', () => {
+        // B står 40 px under A - B:s "ovanför"-läge täcker samma ruta som A:s "under".
+        const tryck = { x: 0, y: 14 };
+        const a = cand('a', tryck.x, tryck.y);
+        const b = cand('b', tryck.x, tryck.y - 40);
+        expect(pickLabelHit([b, a], textPx)).toBe('a');
+    });
+
+    it('bildbrickans lägen vid sidan flyttas ut med den större kroppen', () => {
+        const right = labelPlacementsFor(1, false)[0];
+        const rightBig = labelPlacementsFor(1, true)[0];
+        expect(right[0]).toBe('top-left');
+        expect(rightBig).toEqual(photoPlacement(right));
+        const side = labelPlacementsFor(0, true).find(([a]) => a === 'left')!;
+        expect(side[1][0]).toBeCloseTo(LABEL_TITLE_PLACEMENTS.find(([a]) => a === 'left')![1][0] * PHOTO_BRICKA_SCALE);
+    });
+
+    it('bredden följer texten och taket text-max-width', () => {
+        expect(labelHitSize(title, textPx).widthPx).toBeCloseTo(estimateLabelWidthPx(title.labelTitle, textPx));
+        const long = eventLabels('x'.repeat(200), 'music', null);
+        expect(labelHitSize({ ...long, labelTitle: 'x'.repeat(200) }, textPx).widthPx).toBe(LABEL_MAX_WIDTH_EM * textPx);
     });
 });

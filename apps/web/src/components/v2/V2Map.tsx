@@ -40,6 +40,7 @@ import {
     obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, obstacleIcon, titleAnchorOffsets,
     wishLabels, badgeObstacleIconSizeExpr, plainTitleAnchorOffsets,
     CHIP_FREE_IMAGE, CHIP_NONE_IMAGE, CHIP_TIME_BG, CHIP_TIME_INK, CHIP_FREE_BG, CHIP_FREE_INK, chipTimeImageId,
+    labelHitSize, labelPlacementsFor, pickLabelHit, type LabelHitCandidate,
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
@@ -2206,6 +2207,9 @@ export default function V2Map({
     // safeQuery-kommentaren kan slå till — skriv därför BARA när innehållet
     // faktiskt ändrats. Nollas när källan (åter)skapas i syncPlainLayer.
     const labelSigRef = useRef<string | null>(null);
+    // Spegelkällans senaste innehåll (texten för den ram som VISAS, sidan per
+    // bricka): tryck på texten (#401) prövas mot det som faktiskt står där.
+    const labelFeatsRef = useRef<PlainFeature[]>([]);
     const syncLabelSource = useCallback(() => {
         labelSyncTimerRef.current = null;
         const map = mapRef.current;
@@ -2233,6 +2237,7 @@ export default function V2Map({
                     : null;
                 return { ...f, properties: { ...f.properties, ...(ev ? eventLabels(ev.title, ev.category, labelTimeWithInfo(ev, nowMs, popularOpenRef.current)) : {}), [TITLE_SIDE_PROP]: side } };
             });
+            labelFeatsRef.current = feats;
             // Titlarna visas på ALLA etikett-zoomar sedan 7/10 kväll (titel
             // före kategori när den får plats) — signaturen bär alltid båda
             // fälten, och sedan #262 brickans sida. (Zoom-tiern C/T vid z13
@@ -4216,7 +4221,13 @@ export default function V2Map({
             // samma regler som hovern: bara avslöjade brickor är valbara
             // (dolda ska skrapas fram av det allmänna klicket, inte öppnas),
             // nedtonade räknas inte när en sort är framklickad.
-            if (pickHoverKey(map, e as unknown as maplibregl.MapLayerMouseEvent)) {
+            // TRYCK PÅ TEXTEN (#401, Josef 9/12: "om man klickar på den
+            // texten. alltså inte dra. då ska man ju öppna det eventet som den
+            // tillhör"): ingen bricka under trycket -> pröva de tända
+            // etiketterna (pickLabelKey). Brickan går före texten.
+            const hitKey = pickHoverKey(map, e as unknown as maplibregl.MapLayerMouseEvent)
+                ?? pickLabelKey(map, e as unknown as maplibregl.MapLayerMouseEvent);
+            if (hitKey) {
                 // En väntande etikett-toggle från ett tidigare samma-plats-
                 // klick ska inte fyra av mitt i kort-öppningen.
                 if (labelToggleTimerRef.current != null) {
@@ -4227,7 +4238,7 @@ export default function V2Map({
                 // delegerade lager-lyssnare — delegatens interna query är
                 // både oskyddad och opålitlig (se ovan).
                 poiSignPopupRef.current?.close();
-                onGlMarkerClick(e as unknown as maplibregl.MapLayerMouseEvent);
+                onGlMarkerClick(e as unknown as maplibregl.MapLayerMouseEvent, hitKey);
                 return;
             }
             // Ett moln under klicket pyser bort (#313, Josef 1/12: "om man
@@ -4297,6 +4308,30 @@ export default function V2Map({
             });
             return bestKey;
         };
+        // Vilken TEXT ligger under pekaren (#401)? De tända etiketterna i
+        // spegelkällan (labelFeatsRef: texten för den ram som visas), prövade
+        // i sina lägen i MapLibres ordning (pickLabelHit, testad). Datadrivet
+        // som pickHoverKey - aldrig queryRenderedFeatures. Inte när
+        // etiketterna är dolda (zoomgesten, etikett-toggeln), inte den valdas
+        // (kortet under brickan står där) och inte nedtonade.
+        const pickLabelKey = (m: maplibregl.Map, e: maplibregl.MapLayerMouseEvent): string | undefined => {
+            if (labelsHiddenRef.current || isZoomingRef.current) return undefined;
+            const textPx = interpolateZoomStops(LABEL_TEXT_SIZE_STOPS, m.getZoom());
+            const written = revealWrittenRef.current;
+            const cands: LabelHitCandidate[] = [];
+            for (const f of labelFeatsRef.current) {
+                const p = f.properties;
+                if ((written.get(p.key) ?? 0) <= 0.5 || p.past || p.sortKey >= 1_000_000) continue;
+                if (highlightEmojiRef.current != null && p.dim) continue;
+                const pp = m.project([f.geometry.coordinates[0], f.geometry.coordinates[1]]);
+                const dx = e.point.x - pp.x;
+                const dy = e.point.y - pp.y;
+                if (Math.abs(dx) > 320 || Math.abs(dy) > 220) continue;
+                const side = Number((p as unknown as Record<string, unknown>)[TITLE_SIDE_PROP]) || 0;
+                cands.push({ key: p.key, dx, dy, ...labelHitSize(p, textPx), placements: labelPlacementsFor(side, !!p.big) });
+            }
+            return pickLabelHit(cands, textPx);
+        };
         // Bildcirkelns event (#383) under pekaren för brickan `key`, annars
         // undefined. Samma skala och rutor som pickHoverKey.
         const pickSatEventId = (m: maplibregl.Map, e: maplibregl.MapLayerMouseEvent, key: string): string | undefined => {
@@ -4314,7 +4349,7 @@ export default function V2Map({
             return fr?.sats ? fr.sats[i]?.eventId : brickSatsRef.current.get(key)?.[i];
         };
 
-        const onGlMarkerClick = (e: maplibregl.MapLayerMouseEvent) => {
+        const onGlMarkerClick = (e: maplibregl.MapLayerMouseEvent, pickedKey?: string) => {
             // Plocka rätt bricka bland ALLA träffar under fingret — inte bara
             // features[0] (då snodde en dold/enskild granne klicket: den "döda
             // klick"-buggen). Två regler, i ordning:
@@ -4328,7 +4363,7 @@ export default function V2Map({
             // pickHoverKey ovan — hover-bubblan måste peka ut exakt samma bricka
             // som klicket öppnar. Inga kandidater = bara dolda brickor under
             // fingret → låt det allmänna klicket avslöja dem i stället.
-            const key = pickHoverKey(map, e);
+            const key = pickedKey ?? pickHoverKey(map, e);
             // ÖNSKE-bricka (nyckel "wish:<id>") → öppna det lilla önske-kortet
             // (renderas av sidan) i stället för ett eventkort. Önskningar finns
             // aldrig i groups, så de måste fångas FÖRE grupp-uppslaget.
@@ -4402,9 +4437,10 @@ export default function V2Map({
             // Handen ska bara visas över det som FAKTISKT går att öppna:
             // mouseenter tänder den för hela lagret, men med en framklickad sort
             // är de nedtonade brickorna inte längre klickbara. Utan det här
-            // lovade pekaren ett klick som inte hände.
+            // lovade pekaren ett klick som inte hände. Texten under en tänd
+            // bricka går också att öppna (#401).
             const cur = map.getCanvas();
-            if (cur) cur.style.cursor = key ? 'pointer' : '';
+            if (cur) cur.style.cursor = key || pickLabelKey(map, e) ? 'pointer' : '';
             if (!key) { setHoverPeek(null); return; }
             const group = groupsRef.current.get(key);
             if (!group || group.length < 2) { setHoverPeek(null); return; }

@@ -15,7 +15,7 @@
 // samePlainFeatures-jämförelsen, och en helper som ger olika svar för samma
 // input skulle få varje no-op-push att se "ny" ut och döda våg-streamen.
 
-import { bySideExpression, TITLE_PLACEMENTS, type TitleAnchor, type TitlePlacement } from '@vadkul/kontrakt';
+import { bySideExpression, TITLE_PLACEMENTS, TITLE_PLACEMENTS_BY_SIDE, type TitleAnchor, type TitlePlacement } from '@vadkul/kontrakt';
 import { EVENT_CATEGORIES, EventCategoryType } from '../../utils/categories';
 import { isOpenOnDay, type OpenOnDay } from './v2MapDayPicks';
 import {
@@ -181,6 +181,77 @@ export function labelTextBox(anchor: LabelAnchor, offsetEm: readonly [number, nu
     const y0 = -va * h + (offsetEm[1] + baseline) * textPx;
     const p = LABEL_TEXT_PADDING_PX;
     return { x0: x0 - p, y0: y0 - p, x1: x0 + widthPx + p, y1: y0 + h + p };
+}
+
+// ── TRYCK PÅ TEXTEN ÖPPNAR EVENTET (#401, Josef 9/12: "om man klickar på den
+// texten. alltså inte dra. då ska man ju öppna det eventet som den tillhör") ──
+// Datadrivet som brickklicket (pickHoverKey i V2Map): queryRenderedFeatures är
+// opålitlig i kartan och används aldrig för träffar. Vi vet inte vilket av de
+// åtta lägena MapLibre valde, så varje tänd etikett prövas i SIN ordning
+// (sidan, bildbrickans uppskalade lägen) och det TIDIGASTE läget som träffar
+// vinner - MapLibre provar lägena i samma ordning och tar det första som får
+// plats. Lika läge: närmast brickan.
+
+// Open Sans Bold: ungefär 0,6 em per tecken i snitt (versaler bredare, mellanslag
+// smalare). Rutan får dessutom LABEL_HIT_SLACK_PX luft runt om.
+export const LABEL_HIT_CHAR_EM = 0.6;
+export const LABEL_HIT_SLACK_PX = 4;
+// Text-max-width i lagren (em): längre rader bryts.
+export const LABEL_MAX_WIDTH_EM = 12;
+// Tidschipens luft runt texten (v2MapChipImage) i px.
+const LABEL_HIT_CHIP_PAD_PX = 10;
+
+export function estimateLabelWidthPx(text: string, textPx: number): number {
+    return Array.from(text).length * LABEL_HIT_CHAR_EM * textPx;
+}
+
+/** Etikettens ungefärliga bredd (px) och antal rader, ur spegelkällans fält. */
+export function labelHitSize(
+    p: Pick<EventLabelProps, 'labelTitle' | 'labelCat' | 'labelTime' | 'labelChip' | 'labelFree' | 'labelRest'> & { big?: boolean },
+    textPx: number,
+): { widthPx: number; lines: number } {
+    const first = Math.max(estimateLabelWidthPx(p.labelTitle || '', textPx), estimateLabelWidthPx(p.labelCat || '', textPx));
+    const small = textPx * LABEL_TIME_FONT_SCALE;
+    let second = 0;
+    if (p.labelTime) {
+        if (p.big) {
+            if (p.labelChip) second += estimateLabelWidthPx(p.labelChip, small) + LABEL_HIT_CHIP_PAD_PX;
+            if (p.labelFree) second += estimateLabelWidthPx(' Gratis', small) + LABEL_HIT_CHIP_PAD_PX;
+            if (p.labelRest) second += estimateLabelWidthPx(` ${p.labelRest}`, small);
+        } else {
+            second = estimateLabelWidthPx(p.labelTime, small);
+        }
+    }
+    const max = LABEL_MAX_WIDTH_EM * textPx;
+    const wraps = first > max ? Math.ceil(first / max) : 1;
+    return { widthPx: Math.min(Math.max(first, second), max), lines: wraps + (p.labelTime ? 1 : 0) };
+}
+
+/** En tänd etikett att pröva: dx/dy = trycket minus brickans koordinat (skärm-px, y nedåt). */
+export type LabelHitCandidate = { key: string; dx: number; dy: number; widthPx: number; lines: number; placements: readonly TitlePlacement[] };
+
+export function pickLabelHit(cands: readonly LabelHitCandidate[], textPx: number): string | undefined {
+    let best: string | undefined;
+    let bestRank = Infinity;
+    let bestD = Infinity;
+    const s = LABEL_HIT_SLACK_PX;
+    for (const c of cands) {
+        for (let i = 0; i < c.placements.length && i <= bestRank; i++) {
+            const [anchor, offset] = c.placements[i];
+            const b = labelTextBox(anchor, offset, textPx, c.widthPx, c.lines);
+            if (c.dx < b.x0 - s || c.dx > b.x1 + s || c.dy < b.y0 - s || c.dy > b.y1 + s) continue;
+            const d = Math.hypot(c.dx, c.dy);
+            if (i < bestRank || d < bestD) { best = c.key; bestRank = i; bestD = d; }
+            break;
+        }
+    }
+    return best;
+}
+
+/** Etikettens lägen i den ordning MapLibre provar dem: sidans ordning, bildbrickans uppskalade. */
+export function labelPlacementsFor(side: number, big: boolean): readonly TitlePlacement[] {
+    const order = TITLE_PLACEMENTS_BY_SIDE[side] ?? TITLE_PLACEMENTS_BY_SIDE[0];
+    return big ? order.map(photoPlacement) : order;
 }
 
 // SPÄRREN UNDER SPETSEN (#196): titellagret bär en osynlig 2x2-ikon på samma
