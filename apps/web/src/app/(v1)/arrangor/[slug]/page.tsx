@@ -2,14 +2,14 @@ import { safeJsonLd } from '@/utils/jsonLd';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { svList } from '../../evenemang/cityData';
-import { EventDayList, buildEventsJsonLd, buildBreadcrumbJsonLd } from '../../evenemang/EventList';
+import { svList, weekendKeys, dayKey } from '../../evenemang/cityData';
+import { EventDayList, FaqSection, buildEventsJsonLd, buildBreadcrumbJsonLd, buildFaqJsonLd } from '../../evenemang/EventList';
 import TopNav from '../../evenemang/TopNav';
 import CityMapHero, { cityMapHref } from '../../evenemang/CityMapHero';
 import { DayFilterProvider } from '../../evenemang/dayFilter';
 import { getOrganizer, getNationalUpcomingCountRuntime, type Organizer } from '../organizerData';
 import { ORGANIZER_PAGE_INDEX_MIN, organizerHref, withOrganizerFilter } from '@/utils/organizerPages';
-import { organizerTitle, organizerDescription } from '@/utils/organizerMeta';
+import { organizerTitle, organizerDescription, organizerFaqs } from '@/utils/organizerMeta';
 
 // Arrangörssidan (29/9): alla kommande event från en arrangör, för besökarna
 // (och Google). Statistiken för arrangören visas ALDRIG här - besökssiffror
@@ -82,12 +82,16 @@ export default async function OrganizerPage({ params }: { params: Promise<{ slug
         name: o.name,
         ...(site ? { url: site } : {}),
     };
+    // Vanliga frågor (#368): program-, helg-, adress- och biljettfrågorna
+    // besvarade med arrangörens egna event - se utils/organizerMeta.
+    const faqs = organizerFaqs(o.name, o.events, weekendKeys(), dayKey, site ? site.replace(/^https:\/\//, '') : null);
 
     return (
         <main className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-800 dark:text-zinc-200">
             <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
             <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbLd) }} />
             <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(orgLd) }} />
+            {faqs.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(buildFaqJsonLd(faqs)) }} />}
             <TopNav ctaHref={home ? cityMapHref(home) : '/'} ctaCount={nationalCount} />
             <div className="max-w-2xl mx-auto px-5 pt-6 pb-10">
                 <p className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500">Arrangör</p>
@@ -119,6 +123,9 @@ export default async function OrganizerPage({ params }: { params: Promise<{ slug
                     </Link>
                 </div>
 
+                {/* "Program" som rubrik (#368): ordet stod bara i titeln, och
+                    det är program-sökningarna som klickas. */}
+                <h2 className="mt-6 text-xs font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500">Program och kommande evenemang</h2>
                 <DayFilterProvider>
                     {/* KART-HERON (7/10, Josef: "kan vi inte bara ha en karta
                         också inne på arrangören ... så man kan se eventen
@@ -129,6 +136,8 @@ export default async function OrganizerPage({ params }: { params: Promise<{ slug
                     {home && <CityMapHero city={home} events={o.events} recommended={[]} organizerSlug={o.slug} />}
                     <EventDayList events={o.events} cityName={home?.name ?? o.name} />
                 </DayFilterProvider>
+
+                <FaqSection faqs={faqs} />
 
                 <div className="mt-10 pt-6 border-t border-slate-200 dark:border-zinc-800">
                     {o.neighbours.length > 0 && home && (

@@ -11,8 +11,12 @@ export { organizerPageSlug };
  *  noindex. 20 (Josef 29/9): Google indexerade redan bara ~hälften av sajten
  *  (317 av 593), så vi börjar med de ~260 arrangörerna med mest innehåll i
  *  stället för ~800 vid gränsen 5. Sänk när Search Console visar att de
- *  indexeras. */
-export const ORGANIZER_PAGE_INDEX_MIN = 20;
+ *  indexeras.
+ *  10 sedan 8/12 2026 (#368, Josef om Bio Roy: "så vi får in fler av dem"):
+ *  villkoret var uppfyllt - 281 arrangörsadresser hade exponeringar i Search
+ *  Console 8/11-5/12, fler än de 218 som låg över 20. Gränsen 10 ger 442
+ *  sidor. Sökningar som "<ställe> program" klickas 3-25 % på dem. */
+export const ORGANIZER_PAGE_INDEX_MIN = 10;
 
 /** Stadssidans "Arrangörer i X"-chips: arrangörer med minst så här många
  *  kommande event i just den staden. */
