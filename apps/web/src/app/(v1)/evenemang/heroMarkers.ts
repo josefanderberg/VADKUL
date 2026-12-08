@@ -20,6 +20,79 @@ export const MIN_DIST_PX = 40;
 export const MAX_LIVE = 140;
 
 /**
+ * Hur många dagar framåt heron ALLTID ska ha data för (#398): veckan (idag +
+ * 6 dagar, det längsta periodchipsen når) plus två dagars marginal. Sidan
+ * byggs varje morgon, så en besökare efter midnatt, eller en dag när
+ * morgonbygget uteblivit, har sin vecka en eller två dagar efter byggdagens.
+ */
+export const HERO_DATA_DAYS = 9;
+
+/**
+ * Tak på hur många event som serialiseras till heron (#398). Ersätter det
+ * gamla taket "de 350 första i tidsordning", som i Stockholm och Göteborg tog
+ * slut mitt i morgondagen: I helgen blev tom och Imorgon och I veckan visade
+ * samma brickor. Med bara event inom kartbilden behöver Stockholm ~720 för
+ * nio dagar (9/12 2026); taket ska sällan behöva bita inom dem.
+ */
+export const HERO_DATA_MAX = 900;
+
+/** `n` dagnycklar framåt från `todayKey` ('YYYY-MM-DD'), idag först. Räknar
+ *  på datumet självt (UTC-middag), så sommartidsbytet kan inte hoppa över
+ *  eller dubbla en dag. REN. */
+export function heroDataDays(todayKey: string, n: number = HERO_DATA_DAYS): string[] {
+    const base = Date.parse(`${todayKey}T12:00:00Z`);
+    if (!Number.isFinite(base)) return [];
+    return Array.from({ length: n }, (_, i) => new Date(base + i * 86_400_000).toISOString().slice(0, 10));
+}
+
+/**
+ * Vilka av stadens event som skickas med till heron (#398). `items` ska vara
+ * tidssorterade och redan begränsade till kartbilden; ordningen bevaras,
+ * eftersom pickHeroMarkers låter tidigast vinna.
+ *
+ *  - Ryms allt under taket: allt (småorterna, där Alla når veckor fram).
+ *  - Annars: HELA horisonten (`horizon`, dagarna periodchipsen kan nå) och
+ *    inget bortom den, där inget chip ändå når. Varje dag i veckan har alla
+ *    sina event, så brickornas siffror (multibrickan) stämmer.
+ *  - Ryms inte ens horisonten: varje horisontdag får en lika stor kvot (dagar
+ *    under kvoten behåller allt), och en dag över kvoten glesas ut jämnt över
+ *    dygnet, så kvällens event finns kvar när morgonens har varit.
+ *
+ * REN.
+ */
+export function selectHeroData<T extends { day: string }>(
+    items: readonly T[],
+    opts: { horizon: readonly string[]; max: number },
+): T[] {
+    const { max } = opts;
+    if (items.length <= max) return items.slice();
+    const horizon = new Set(opts.horizon);
+    const inHorizon = items.filter(e => horizon.has(e.day));
+    if (inHorizon.length <= max) return inHorizon;
+
+    const byDay = new Map<string, T[]>();
+    for (const e of inHorizon) {
+        const g = byDay.get(e.day);
+        if (g) g.push(e); else byDay.set(e.day, [e]);
+    }
+    // Största kvoten q där summan av min(dagens antal, q) ryms under taket.
+    const counts = [...byDay.values()].map(g => g.length);
+    const fits = (q: number) => counts.reduce((s, c) => s + Math.min(c, q), 0) <= max;
+    let lo = 0;
+    let hi = Math.max(...counts);
+    while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (fits(mid)) lo = mid; else hi = mid - 1;
+    }
+    const keep = new Set<T>();
+    for (const g of byDay.values()) {
+        if (g.length <= lo) { g.forEach(e => keep.add(e)); continue; }
+        for (let i = 0; i < lo; i++) keep.add(g[Math.floor(((i + 0.5) * g.length) / lo)]);
+    }
+    return inHorizon.filter(e => keep.has(e));
+}
+
+/**
  * Ett event heron kan visa. `dx`/`dy` = pixel-offset från heronas mitt vid
  * hero-zoomen, färdigräknat på servern (samma projektion som kaklen).
  * `hex` i stället för färdig gradient-CSS: gradienten byggs i komponenten

@@ -1,13 +1,13 @@
 import EventSymbol from '@/components/ui/EventSymbol';
 import Link from 'next/link';
-import { dayKey, hourOf, type City, type CityEvent } from './cityData';
+import { dayKey, hourOf, todayKey, type City, type CityEvent } from './cityData';
 import { EVENT_CATEGORIES, type EventCategoryType } from '@/utils/categories';
 import { sourceGradientCss, BRICKA_DARK_BG } from '@/components/v2/v2MapBricka';
 import { truncateLabel } from '@/components/v2/v2MapLabel';
 import { THEMEPARK_LAND_COLOR_NEAR } from '@/components/v2/v2MapBaseStyles';
 import CityMapHeroCanvas from './CityMapHeroCanvas';
 import CityMapHeroMarkers from './CityMapHeroMarkers';
-import type { HeroLiveEvent } from './heroMarkers';
+import { HERO_DATA_MAX, heroDataDays, selectHeroData, type HeroLiveEvent } from './heroMarkers';
 import { mapHref } from './EventList';
 import { withOrganizerFilter } from '@/utils/organizerPages';
 import { existsSync } from 'fs';
@@ -109,43 +109,55 @@ function brickBg(category: string): string {
 
 type Brick = { id: string; emoji: string; bg: string; dx: number; dy: number };
 
-/** Tak på hur många event som serialiseras till den levande kartan — håller
- *  HTML-payloaden i schack på de största städerna (tidssorterat → det som
- *  kapas ligger längst fram i tiden). */
-const MAX_LIVE_DATA = 350;
+/** Hur långt utanför kartbilden (px) en bricka fortfarande kan synas. Brickan
+ *  står OVANFÖR sin punkt (~40 px hög, roterad) och är 32 px bred, så en punkt
+ *  strax under eller bredvid kanten kan sticka in i bilden. */
+const HERO_FRAME_MARGIN = 40;
 
 /** Bygg den levande kartans eventdata (vid BUILD). Bara fälten markörerna
  *  behöver. Plats och klockslag åkte ut med hero-popupen 30/8 (mindre
  *  HTML-payload); TITELN är tillbaka sedan 20/11 (#267, Josef: "att man ser
- *  titlarna på eventen"), kapad till stora kartans etikettlängd. */
+ *  titlarna på eventen"), kapad till stora kartans etikettlängd.
+ *
+ *  URVALET (#398): bara event vars punkt hamnar inom kartbilden (40 % av
+ *  Stockholms data låg förr utanför och kunde aldrig synas), och sedan
+ *  selectHeroData: hela veckan före allt annat. Förr kapades listan vid de
+ *  350 första i tidsordning, vilket i storstäderna tog slut mitt i
+ *  morgondagen - I helgen blev tom, Imorgon och I veckan identiska och Idag
+ *  tom på kvällen (kvällens event låg bortom taket). */
 function buildLiveEvents(city: City, events: CityEvent[], organizerSlug?: string): HeroLiveEvent[] {
     const center = worldPx(city.lat, city.lng, HERO_ZOOM);
-    return events
-        .filter(e => e.lat && e.lng)
-        .slice(0, MAX_LIVE_DATA)
-        .map(e => {
-            const cat = EVENT_CATEGORIES[e.category as EventCategoryType] as { markerHex?: string } | undefined;
-            // dx/dy = px från heronas mitt i KAKELRUTNÄTETS skala, alltså
-            // exakt samma projektion som den förrenderade kartbilden ritades
-            // i. Räknas här en gång i stället för i varje besökares webbläsare.
-            const p = worldPx(e.lat, e.lng, HERO_ZOOM);
-            return {
-                id: e.id,
-                href: withOrganizerFilter(mapHref(e.id), organizerSlug),
-                dx: Math.round(p.x - center.x),
-                dy: Math.round(p.y - center.y),
-                lat: e.lat,
-                lng: e.lng,
-                emoji: e.emoji || '📍',
-                title: truncateLabel(e.title || ''),
-                hex: cat?.markerHex ?? null,
-                t: Date.parse(e.time),
-                hour: e.hasSpecificTime ? hourOf(e.time) : null,
-                day: dayKey(e.time),
-                category: e.category,
-                ...(e.pop ? { pop: true } : {}),
-            };
+    const maxDx = HERO_IMG_W / 2 + HERO_FRAME_MARGIN;
+    const maxDy = HERO_IMG_H / 2 + HERO_FRAME_MARGIN;
+    const live: HeroLiveEvent[] = [];
+    for (const e of events) {
+        if (!e.lat || !e.lng) continue;
+        // dx/dy = px från heronas mitt i KAKELRUTNÄTETS skala, alltså
+        // exakt samma projektion som den förrenderade kartbilden ritades
+        // i. Räknas här en gång i stället för i varje besökares webbläsare.
+        const p = worldPx(e.lat, e.lng, HERO_ZOOM);
+        const dx = Math.round(p.x - center.x);
+        const dy = Math.round(p.y - center.y);
+        if (Math.abs(dx) > maxDx || Math.abs(dy) > maxDy) continue;
+        const cat = EVENT_CATEGORIES[e.category as EventCategoryType] as { markerHex?: string } | undefined;
+        live.push({
+            id: e.id,
+            href: withOrganizerFilter(mapHref(e.id), organizerSlug),
+            dx,
+            dy,
+            lat: e.lat,
+            lng: e.lng,
+            emoji: e.emoji || '📍',
+            title: truncateLabel(e.title || ''),
+            hex: cat?.markerHex ?? null,
+            t: Date.parse(e.time),
+            hour: e.hasSpecificTime ? hourOf(e.time) : null,
+            day: dayKey(e.time),
+            category: e.category,
+            ...(e.pop ? { pop: true } : {}),
         });
+    }
+    return selectHeroData(live, { horizon: heroDataDays(todayKey()), max: HERO_DATA_MAX });
 }
 
 /** Välj brickor: Rekommenderat-eventen först (mest "riktiga händelser"),

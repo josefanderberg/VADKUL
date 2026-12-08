@@ -1,6 +1,7 @@
 'use client';
 
-import { PERIODS } from './periods';
+import { useEffect, useState } from 'react';
+import { heroPeriods } from './periods';
 import { useDayFilter } from './dayFilter';
 
 /**
@@ -14,14 +15,20 @@ import { useDayFilter } from './dayFilter';
  * kartbilden (CityMapHeroMarkers) och GL-reservvägen. Båda visar samma chips,
  * och de ska aldrig hinna gå isär.
  *
- * flex-wrap + right-2: fem chips ryms knappt på en 320 px-telefon — hellre en
- * rad till än klippt.
+ * flex-wrap + right-2: på en 320 px-telefon hellre en rad till än klippt.
+ *
+ * ETT DAGCHIP (#398, Josef 8/12): Idag fram till kl 20, sedan Imorgon
+ * (heroPeriods). Klockan läses först efter mount, så serverns HTML alltid
+ * säger Idag och hydreringen matchar.
  */
 export default function CityHeroPeriodChips() {
     const { sel, setSel } = useDayFilter();
+    const [now, setNow] = useState<Date | null>(null);
+    useEffect(() => { setNow(new Date()); }, []);
+    const periods = heroPeriods(now);
     return (
         <div className="absolute top-2 left-2 right-2 z-20 flex flex-wrap gap-1">
-            {PERIODS.map(p => {
+            {periods.map(p => {
                 const active = sel.kind === 'period' && sel.period === p.key;
                 return (
                     <button

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { HERO_RANGE_MAX_DAYS, heroBrickHref, lastDayOf, pickHeroMarkers, isPastEv, type HeroLiveEvent } from './heroMarkers';
+import { HERO_DATA_DAYS, HERO_RANGE_MAX_DAYS, heroBrickHref, heroDataDays, lastDayOf, pickHeroMarkers, isPastEv, selectHeroData, type HeroLiveEvent } from './heroMarkers';
 
 const NOW = Date.parse('2026-09-20T12:00:00+02:00');
 const DAY = '2026-09-20';
@@ -137,5 +137,72 @@ describe('heroBrickHref (#273)', () => {
     });
     it('lastDayOf tar gruppens senaste dag, och pickHeroMarkers bär den', () => {
         expect(lastDayOf([{ day: '2026-11-24' }, { day: '2026-11-30' }, { day: '2026-11-22' }])).toBe('2026-11-30');
+    });
+});
+
+// #398: heron fick förr de 350 första eventen i tidsordning, och i Stockholm
+// tog de slut mitt i morgondagen - helgen tom, Imorgon = I veckan.
+describe('heroDataDays (#398)', () => {
+    it('veckan plus två dagars marginal, idag först', () => {
+        const days = heroDataDays('2026-12-08');
+        expect(days).toHaveLength(HERO_DATA_DAYS);
+        expect(days[0]).toBe('2026-12-08');
+        expect(days[6]).toBe('2026-12-14');
+        expect(days[8]).toBe('2026-12-16');
+    });
+    it('sommartidsbytet hoppar inte över eller dubblar en dag', () => {
+        expect(heroDataDays('2026-10-24', 3)).toEqual(['2026-10-24', '2026-10-25', '2026-10-26']);
+        expect(heroDataDays('2026-03-28', 3)).toEqual(['2026-03-28', '2026-03-29', '2026-03-30']);
+    });
+    it('månads- och årsskifte', () => {
+        expect(heroDataDays('2026-12-30', 4)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+    });
+    it('trasig nyckel ger tom lista, inte NaN-datum', () => {
+        expect(heroDataDays('')).toEqual([]);
+    });
+});
+
+describe('selectHeroData (#398)', () => {
+    const horizon = ['2026-12-08', '2026-12-09', '2026-12-10'];
+    /** `count` event per dag i tidsordning, id = "dag/index". */
+    const days = (spec: Record<string, number>) =>
+        Object.entries(spec).flatMap(([day, count]) => Array.from({ length: count }, (_, i) => ({ id: `${day}/${i}`, day })));
+
+    it('ryms allt under taket: allt, även långt bortom veckan (småorterna)', () => {
+        const items = days({ '2026-12-08': 2, '2026-12-20': 3 });
+        expect(selectHeroData(items, { horizon, max: 10 })).toEqual(items);
+    });
+
+    it('storstaden: HELA veckan, och inget bortom den där inget chip når', () => {
+        // Förr: de 6 första = bara 8/12 och halva 9/12. Nu alla horisontdagar.
+        const items = days({ '2026-12-08': 4, '2026-12-09': 3, '2026-12-10': 2, '2026-12-11': 5 });
+        const out = selectHeroData(items, { horizon, max: 11 });
+        expect(out.map(e => e.id)).toEqual(items.slice(0, 9).map(e => e.id));
+    });
+
+    it('ryms inte ens veckan: lika kvot per dag, små dagar behåller allt', () => {
+        const items = days({ '2026-12-08': 10, '2026-12-09': 2, '2026-12-10': 10 });
+        const out = selectHeroData(items, { horizon, max: 12 });
+        expect(out).toHaveLength(12);
+        // Tidsordningen bevaras (pickHeroMarkers låter tidigast vinna).
+        expect(out.map(e => e.id)).toEqual([...out].sort((a, b) => items.indexOf(a) - items.indexOf(b)).map(e => e.id));
+        expect(out.filter(e => e.day === '2026-12-09')).toHaveLength(2);
+        expect(out.filter(e => e.day === '2026-12-08')).toHaveLength(5);
+        expect(out.filter(e => e.day === '2026-12-10')).toHaveLength(5);
+    });
+
+    it('en utglesad dag behåller kvällen, inte bara morgonen', () => {
+        const items = days({ '2026-12-08': 10, '2026-12-09': 10, '2026-12-10': 10 });
+        const today = selectHeroData(items, { horizon, max: 9 }).filter(e => e.day === '2026-12-08').map(e => e.id);
+        expect(today).toHaveLength(3);
+        expect(today[0]).not.toBe('2026-12-08/0');
+        expect(today[2]).toBe('2026-12-08/8');
+    });
+
+    it('ingen dag i horisonten försvinner helt', () => {
+        const items = days({ '2026-12-08': 50, '2026-12-09': 50, '2026-12-10': 1 });
+        const out = selectHeroData(items, { horizon, max: 21 });
+        expect(new Set(out.map(e => e.day))).toEqual(new Set(horizon));
+        expect(out.length).toBeLessThanOrEqual(21);
     });
 });
