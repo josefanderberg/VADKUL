@@ -41,7 +41,7 @@ import {
     wishLabels, badgeObstacleIconSizeExpr, plainTitleAnchorOffsets,
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
-import { brickPhoto, brickPhotoReady, brickPhotoTag, brickPhotoUrl, onBrickPhotoLoaded } from './v2MapBrickPhoto';
+import { brickPhoto, brickPhotoReady, brickPhotoTag, brickPhotoUrl, onBrickPhotoLoaded, soonPhotoEvent } from './v2MapBrickPhoto';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
 import { attachEventClouds, type EventClouds } from './v2MapClouds';
 import { useCloudCover } from '../../hooks/useCloudCover';
@@ -220,7 +220,15 @@ function deriveGroupBrick(
     const pickedRep = highlightEmoji == null ? undefined : group.find(
         e => !isEventPast(e, nowMs) && eventEmoji(e) === highlightEmoji && isValidLatLng(e.lat, e.lng),
     );
-    const rep = pickedRep ?? starredRep ?? boostedRep ?? group.find(e => !isEventPast(e, nowMs)) ?? group[0];
+    // MULTIBRICKANS BILD (#383, Josef 8/12 kväll: "på multievent funkar det
+    // inte än"): har högen ett event som pågår eller börjar snart, med laddad
+    // bild, blir DET brickans ansikte och bläddringen stängs av (nedan) -
+    // annars visade en hög med flera kategorier aldrig bilden. Stjärna, boost
+    // och framklickad sort går före. Inte för den valda (DOM-markören).
+    const soonRep = group.length > 1 && !isSel
+        ? soonPhotoEvent(group, nowMs, brickPhotoReady, e => discardedEventIds.has(e.id) || isEventPast(e, nowMs))
+        : undefined;
+    const rep = pickedRep ?? starredRep ?? boostedRep ?? soonRep ?? group.find(e => !isEventPast(e, nowMs)) ?? group[0];
     if (!isValidLatLng(rep.lat, rep.lng)) return null;
     const emoji = eventEmoji(rep);
     // Stor källa (PRO/Svenska kyrkan) → ingen färg (mörk standard);
@@ -289,7 +297,7 @@ function deriveGroupBrick(
     // växlingen stängs av så länge stjärnan lyser. Samma sak när en sort
     // är framklickad (pickedRep): brickan ska STÅ STILL på den sorten,
     // annars hade den cyklat bort från det man just bad om att få se.
-    if (group.length > 1 && !drawSel && !drawStar && !pickedRep) {
+    if (group.length > 1 && !drawSel && !drawStar && !pickedRep && rep !== soonRep) {
         // EN frame per KATEGORI (Josef 26/8): fem musikevent i högen ska
         // inte ge fem varv i bildspelet — de räknas som en. Nyckeln är
         // kategori + brickfärg (färgen skiljer opt-in-källorna, som

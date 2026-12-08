@@ -37,6 +37,28 @@ export function brickPhotoUrl(ev: PhotoEvent, nowMs: number): string | null {
 }
 
 /**
+ * MULTIBRICKANS BILD (#383, Josef 8/12 kväll: "på multievent funkar det inte
+ * än. jag ser att ett event är om 25min med bilden visas inte"): det första
+ * eventet i högen som pågår eller börjar snart och vars bild HAR laddat. Det
+ * blir brickans ansikte och brickan slutar bläddra mellan symboler så länge
+ * det gäller - annars syntes bilden aldrig i en hög med flera kategorier.
+ * `ready` är brickPhotoReady (startar laddningen), `skip` = bortsvepta och
+ * passerade. undefined = högen beter sig som förut.
+ */
+export function soonPhotoEvent<T extends PhotoEvent>(
+    group: readonly T[],
+    nowMs: number,
+    ready: (url: string) => boolean,
+    skip: (ev: T) => boolean = () => false,
+): T | undefined {
+    return group.find(ev => {
+        if (skip(ev)) return false;
+        const url = brickPhotoUrl(ev, nowMs);
+        return !!url && ready(url);
+    });
+}
+
+/**
  * Bildens del av brick-id:t: omslagets sha1 (40 hex), så två event med samma
  * omslag delar bakad bild och ett nytt omslag ger ett nytt id.
  */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brickPhotoTag, brickPhotoUrl } from './v2MapBrickPhoto';
+import { brickPhotoTag, brickPhotoUrl, soonPhotoEvent } from './v2MapBrickPhoto';
 
 // Fast "nu": 8/12 2026 kl 15 (TZ låst till Europe/Stockholm i vitest-configen).
 const now = new Date(2026, 11, 8, 15, 0).getTime();
@@ -48,5 +48,24 @@ describe('brickPhotoTag (#383)', () => {
         expect(a).toMatch(/^u[0-9a-f]+$/);
         expect(brickPhotoTag('https://example.com/bild.jpg')).toBe(a);
         expect(brickPhotoTag('https://example.com/annan.jpg')).not.toBe(a);
+    });
+});
+
+describe('soonPhotoEvent (#383, multibrickan)', () => {
+    const later = { id: 'a', time: at(19, 0), coverImage: COVER };
+    const soon = { id: 'b', time: at(15, 25), coverImage: COVER };
+    const soonNoCover = { id: 'c', time: at(15, 10) };
+
+    it('väljer eventet i högen som börjar snart och har en laddad bild', () => {
+        expect(soonPhotoEvent([later, soonNoCover, soon], now, () => true)).toBe(soon);
+    });
+
+    it('ger inget medan bilden laddar, eller när inget i högen är snart', () => {
+        expect(soonPhotoEvent([later, soon], now, () => false)).toBeUndefined();
+        expect(soonPhotoEvent([later, soonNoCover], now, () => true)).toBeUndefined();
+    });
+
+    it('hoppar över bortsvepta event', () => {
+        expect(soonPhotoEvent([soon], now, () => true, ev => ev.id === 'b')).toBeUndefined();
     });
 });
