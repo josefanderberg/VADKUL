@@ -5,6 +5,7 @@ import { LinkEvent } from '@/types';
 import EventListRow from './EventListRow';
 import { SearchX, MapPin, ArrowRight } from 'lucide-react';
 import type { CityPoint } from '@/utils/cityPoints';
+import type { CityCardEvent } from '@/utils/citySearchCard';
 import { normalizeSearchQuery } from '@/utils/eventSearch';
 
 const PAGE_SIZE = 25;
@@ -15,6 +16,9 @@ export interface CityHit {
     weekCount: number | null;
     /** "jazz göteborg": eventdelen av söktexten — siffran räknar bara den. */
     matchText?: string;
+    /** Veckans event i staden som underlag till stadsskärmens brickor (#370).
+     *  Bara satt när söket ger EN stad - det är då skärmen visas. */
+    sample?: CityCardEvent[];
 }
 
 interface SearchResultsProps {

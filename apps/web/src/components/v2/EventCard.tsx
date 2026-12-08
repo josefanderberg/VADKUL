@@ -35,6 +35,7 @@ import { SIDE_PANEL_QUERY, SIDE_PANEL_W } from '@/utils/sidePanel';
 import { normalizeSearchQuery, splitCityFromQuery, eventSearchTier, CITY_SEARCH_RADIUS_KM, parseCategoryQuery, isFilterQuery, searchEvents, sortNearestFirst } from '@/utils/eventSearch';
 import type { CityPoint } from '@/utils/cityPoints';
 import type { CityHit } from './SearchResults';
+import CitySearchCard from './CitySearchCard';
 import { ArrowRight, ArrowLeft, ChevronRight, ChevronDown, CalendarDays, MapPin, Sun, LocateFixed, Clock, Ticket, Users, Heart, List, ZoomOut, SearchX } from 'lucide-react';
 
 // Listflikarnas horisont (LIST_HORIZON_DAYS, utils/popularList). Kartan laddar
@@ -660,14 +661,24 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     // Silverstjärnan (#365) på samma plats - guldet går före.
     const tier = boosted ? undefined : evt.starTier;
 
-    // EN inforad (avstånd, plats, klocka, pris, kommer) — delas av båda
+    // EN inforad (klocka, avstånd, plats, pris, kommer) — delas av båda
     // layouterna; platsnamnet är det enda som trunkeras när det blir trångt.
     // KATEGORIN FÖRST, före avståndet, i den kompakta raden (#334, Josef 1/12:
     // "gärna vilken kategori det är åt vänster om hur långt det är till
     // eventet") - kortformen, samma ord som under markörerna på kartan
     // (categoryLabel). Den stora bildlayouten har den redan på bilden.
-    const infoRow = (withCategory: boolean) => (
+    const infoRow = (withCategory: boolean, withTime = true) => (
         <div className="flex items-center gap-x-2 text-[11px] font-bold text-slate-500 dark:text-zinc-400 overflow-hidden">
+            {/* TIDEN FÖRST av allt på raden (#370, Josef 8/12: "då måste
+                tiden visas först av allt som visas på raden"). Samma grå
+                vikt som resten av raden: svart och fet blandades den ihop
+                med titeln (Josef 8/12). */}
+            {withTime && timeHint && (
+                <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+                    <Clock size={11} className="text-primary" />
+                    {timeHint}
+                </span>
+            )}
             {withCategory && (
                 <span className="shrink-0 rounded-full bg-slate-200/80 dark:bg-zinc-800 px-1.5 py-px text-[9px] font-black uppercase tracking-wider text-slate-600 dark:text-zinc-300 whitespace-nowrap">
                     {categoryLabel(evt.category)}
@@ -678,12 +689,6 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                 {distanceKm !== null ? formatDistanceKm(distanceKm) : 'Okänt avstånd'}
             </span>
             <span className="truncate min-w-0">{evt.locationName}</span>
-            {timeHint && (
-                <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                    <Clock size={11} className="text-primary" />
-                    {timeHint}
-                </span>
-            )}
             {priceLabel && (
                 <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
                     <Ticket size={11} className="text-primary" />
@@ -725,9 +730,14 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     // (emojin till vänster på samma rad) och status-badgen i bildens höger-
     // kant — allt på en mörk gradient så texten alltid är läsbar, även på
     // ljusa bilder/platshållaren. Inforaden ligger under bilden.
+    // VARJE EVENT ÄR AVGRÄNSAT i scrollistan under kortet (#370, Josef 8/12:
+    // "så man ser tydligt att varje event är avgränsat"): raden är en vit
+    // platta och mellan två event ligger ett 8 px band i hela bredden (inte
+    // över första raden). Gäller BARA bildraderna - söklistans kompakta rader
+    // har bilderna direkt på varandra (#334).
     if (hasImage) {
         return (
-            <li ref={rowRef} className="relative">
+            <li ref={rowRef} className="relative bg-white dark:bg-zinc-900 !border-t-8 !border-slate-200 dark:!border-zinc-950 first:!border-t-0">
                 <button
                     type="button"
                     onClick={() => onSelect(evt)}
@@ -741,6 +751,17 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                             onFailed={handleImgFailed}
                         />
                         <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 px-4 md:px-6 pb-2 pt-8 bg-gradient-to-t from-black/75 via-black/35 to-transparent">
+                            {/* TIDEN LÄNGST TILL VÄNSTER på bildraden (#370,
+                                Josef 8/12: "på listan som är nedest i
+                                eventkortet, där ska tiden också vara längst åt
+                                vänster") - före symbolen och titeln, som vit
+                                bricka. Står då inte en gång till i inforaden
+                                under bilden. */}
+                            {timeHint && (
+                                <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-black tabular-nums text-slate-900 whitespace-nowrap shadow">
+                                    {timeHint}
+                                </span>
+                            )}
                             <span className="text-lg leading-none shrink-0 drop-shadow text-white" aria-hidden>
                                 <EventSymbol emoji={eventEmoji(evt)} category={evt.category} ink="text" />
                             </span>
@@ -770,7 +791,7 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                         </div>
                     </div>
                     <div className="px-4 md:px-6 py-2 flex items-center gap-2">
-                        <div className="flex-1 min-w-0">{infoRow(false)}</div>
+                        <div className="flex-1 min-w-0">{infoRow(false, false)}</div>
                         <ChevronRight size={16} className="text-slate-400 shrink-0" />
                     </div>
                 </button>
@@ -1246,6 +1267,10 @@ type ListSpot = {
  *  kartan dit (sidan äger hoppet, sökningen töms). Ljust kort-utförande i
  *  stället för panelens mörka platta. */
 function CitySearchHits({ hits, onPick }: { hits: CityHit[]; onPick: (city: CityPoint) => void }) {
+    // EN stad = stadsskärmen (#370): kartbild, brickor och namnet i mitten i
+    // stället för en rad, så det syns att sökningen är klar. key = staden, så
+    // poppen spelas om för en ny stad men inte för varje tecken.
+    if (hits.length === 1) return <CitySearchCard key={hits[0].city.name} hit={hits[0]} onPick={onPick} />;
     return (
         <div className="border-b border-border">
             <div className="px-4 md:px-6 pt-3 pb-1.5">
@@ -3059,12 +3084,17 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     // (sameSpotPagerOrder) - så numret står kvar när man väljer ur listan.
     const sameSpotGroup = useMemo(() => {
         if (!selectedEvent || !hasValidCoords(selectedEvent)) return [] as LinkEvent[];
+        const nowMs = Date.now();
+        if (chooserActive && groupChoice) return sameSpotPagerOrder(groupChoice, nowMs);
         const spotKey = (e: LinkEvent) => `${e.lat.toFixed(4)},${e.lng.toFixed(4)}`;
         const k = spotKey(selectedEvent);
         return sameSpotPagerOrder(events.filter(e => hasValidCoords(e) && spotKey(e) === k), nowMs, discardedEventIds);
     }, [events, selectedEvent, discardedEventIds, chooserActive, groupChoice]);
     const sameSpotStep = sameSpotPagerStep(sameSpotGroup, selectedEvent?.id);
     // Stega till nästa event i högen (wrap). Kameran står kvar — samma plats ändå.
+    // I väljarläget ligger listan kvar: nästa event är medlem i gruppen, så
+    // sidans medlemskaps-effekt river inte väljarläget - raden markeras och
+    // brickan på kartan byter bild (#379).
     const handleSameSpotNext = () => {
         if (!sameSpotStep.next) return;
         onNavigate?.();
@@ -3081,8 +3111,6 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
             pool,
             e => isFavoriteEvent(e, favoriteCategories),
             cands => findNearestEvent(anchor, cands, discardedEventIds, visited),
-        const nowMs = Date.now();
-        if (chooserActive && groupChoice) return sameSpotPagerOrder(groupChoice, nowMs);
         );
 
     // ── Förladda kommande event-bilder ──────────────────────────────────────
@@ -3091,9 +3119,6 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     // upp deras cover-bilder + favicon i webbläsarens cache redan medan du tittar
     // på nuvarande kort. När du sedan klickar Nästa är bilden redan nedladdad och
     // kortet visas direkt — istället för att hämta bilden on-demand.
-    // I väljarläget ligger listan kvar: nästa event är medlem i gruppen, så
-    // sidans medlemskaps-effekt river inte väljarläget - raden markeras och
-    // brickan på kartan byter bild (#379).
     // i bild-vakten läses via ref här: kartrutan byts vid varje panorering
     // (~5 ggr/s) och förvärmningen ska inte starta om för det.
     const inViewRef = useRef(inView);

@@ -59,6 +59,7 @@ import { markStartPickerDone, parseAccountStartChoice, readChosenCity, readStart
 import { circleBounds, unionBounds } from '@/utils/eventTiles';
 import { sumDayCounts } from '@/utils/dayCounts';
 import { cityPageHref, nearestCityPage } from '@/utils/cityPages';
+import { cityCardSample } from '@/utils/citySearchCard';
 import { takeEventSeed, fetchDeepLinkEvent, mergeDeepLinkEvent } from '@/utils/eventSeed';
 import { loadCreateDraft, saveCreateDraft, clearCreateDraft, draftTimeStillValid } from '@/utils/createDraft';
 import { isEventPast, latestPastAt } from '@/components/v2/v2MapBricka';
@@ -2630,13 +2631,19 @@ export default function HomePage() {
         // Kategoriord räknas av matchesFilter (sökets kategorier); fritt
         // sökord med samma träffregel som listan.
         const pool = week && matchText && !categorySearch ? filterSearchMatches(week, matchText) : week;
-        return matches.map(city => ({
-            city,
-            matchText,
-            weekCount: pool
-                ? pool.filter(evt => haversineKm(city.lat, city.lng, evt.lat, evt.lng) <= CITY_SEARCH_RADIUS_KM).length
-                : null,
-        }));
+        return matches.map(city => {
+            const inCity = pool
+                ? pool.filter(evt => haversineKm(city.lat, city.lng, evt.lat, evt.lng) <= CITY_SEARCH_RADIUS_KM)
+                : null;
+            return {
+                city,
+                matchText,
+                weekCount: inCity ? inCity.length : null,
+                // EN stad = stadsskärmen i söket (#370): veckans event blir
+                // brickorna på stadens kartbild.
+                ...(matches.length === 1 && inCity ? { sample: cityCardSample(inCity) } : {}),
+            };
+        });
     }, [searchQuery, searchCity, searchText, categorySearch, events, eventsSettled, nationwideNow, matchesFilter]);
 
     // Tidsfönstret: visas en dag bortom den laddade horisonten är datat inte
