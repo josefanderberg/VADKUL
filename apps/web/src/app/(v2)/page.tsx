@@ -6027,7 +6027,6 @@ export default function HomePage() {
             {/* Snö/regn över kartan när dagchipets väder säger det (#308).
                 Direkt ovanför kartan (z-0), under kromet; klick går igenom. */}
             <MapPrecipitation symbol={mapWeatherSymbol} timeMs={mapWeatherTime} />
-                snowCover={snowOnGround}
             {/* Testknapp för egna ikoner på brickorna (#367) - bara npm run dev. */}
             <IconTestButton style={symbolStyle} onChange={setSymbolStyle} />
 
