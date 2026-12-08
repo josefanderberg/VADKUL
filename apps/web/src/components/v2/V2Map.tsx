@@ -1110,9 +1110,11 @@ export default function V2Map({
     // platsrad.)
     // Hover-bubblan: alla emojis i brickan man håller musen över, utan att
     // öppna den. x/y = brickans geopunkt projicerad när man förde dit musen.
+    // `category` = första eventets med den emojin: EventSymbol ritar då
+    // kategorins ikon för en emoji utan egen, som brickan gör (#394).
     const [hoverPeek, setHoverPeek] = useState<{
         key: string;
-        items: { emoji: string; count: number }[];
+        items: { emoji: string; category: string | null; count: number }[];
         total: number;
         x: number;
         y: number;
@@ -4322,11 +4324,11 @@ export default function V2Map({
             const group = groupsRef.current.get(key);
             if (!group || group.length < 2) { setHoverPeek(null); return; }
             // Räkna ihop emojis i gruppens ordning (först påträffad först).
-            const tally: { emoji: string; count: number }[] = [];
+            const tally: { emoji: string; category: string | null; count: number }[] = [];
             for (const ev of group) {
                 const emoji = eventEmoji(ev);
                 const hit = tally.find(t => t.emoji === emoji);
-                if (hit) hit.count += 1; else tally.push({ emoji, count: 1 });
+                if (hit) hit.count += 1; else tally.push({ emoji, category: ev.category ?? null, count: 1 });
             }
             const anchor = group.find(ev => isValidLatLng(ev.lat, ev.lng));
             if (!anchor) { setHoverPeek(null); return; }
@@ -5277,9 +5279,9 @@ export default function V2Map({
                         i stället (rundad ruta i stället för pill när det blir
                         mer än en rad). */}
                     <div className="flex max-w-[236px] flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-2xl bg-slate-900/85 backdrop-blur-md px-3 py-1.5 shadow-2xl border border-white/15 animate-in fade-in duration-150">
-                        {hoverPeek.items.slice(0, HOVER_PEEK_MAX_EMOJI).map(({ emoji, count }) => (
+                        {hoverPeek.items.slice(0, HOVER_PEEK_MAX_EMOJI).map(({ emoji, category, count }) => (
                             <span key={emoji} className="flex shrink-0 items-center gap-0.5 whitespace-nowrap leading-none">
-                                <span className="text-base text-white"><EventSymbol emoji={emoji} ink="text" /></span>
+                                <span className="text-base text-white"><EventSymbol emoji={emoji} category={category} ink="text" /></span>
                                 {count > 1 && (
                                     <span className="text-[10px] font-black tabular-nums text-white/70">×{count}</span>
                                 )}

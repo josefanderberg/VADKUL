@@ -45,6 +45,11 @@ describe('brickaIconFor', () => {
         expect(brickaIconFor('🦄', EVENT_CATEGORIES.music.markerHex)).toBe('music');
         expect(brickaIconFor('🦄', EVENT_CATEGORIES.sport.markerHex.toUpperCase())).toBe('trophy');
     });
+    it('dansen har en egen ikon (#394) - även med hudton och oavsett kategori', () => {
+        expect(brickaIconFor('💃', EVENT_CATEGORIES.party.markerHex)).toBe('dancer');
+        expect(brickaIconFor('🕺🏽')).toBe('dancer');
+        expect(brickaIconFor('👯‍♀️')).toBe('dancer');
+    });
     it('okänd emoji utan känd färg ger null - emojin ritas som förut', () => {
         expect(brickaIconFor('🦄')).toBeNull();
         expect(brickaIconFor('🦄', '#123456')).toBeNull();
@@ -81,6 +86,8 @@ describe('symbolIconFor (listor, kort och kategorirader, #371)', () => {
     });
     it('utan känd kategori: emojins ikon utan färg, annars ingen ikon', () => {
         expect(symbolIconFor('⛪', 'svenskakyrkan')).toEqual({ icon: 'church', hex: null });
+        // Hoverbubblan över en multibricka visade 💃 som emoji (#394).
+        expect(symbolIconFor('💃')).toEqual({ icon: 'dancer', hex: null });
         expect(symbolIconFor('🦄')).toEqual({ icon: null, hex: null });
         expect(symbolIconFor('📍', null)).toEqual({ icon: null, hex: null });
     });

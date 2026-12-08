@@ -20,7 +20,7 @@
  * LINJE med rundade ändar, ingen fyllning) och peka emojin dit i EMOJI_ICON.
  * Formerna under "ur lucide" är kopierade ur lucide-react (ISC-licens) och
  * omskrivna till rena path-strängar; de under "egna" är ritade här för det
- * paketet saknar (hockey, fotboll, ljus, yoga, löpning med flera).
+ * paketet saknar (hockey, fotboll, ljus, yoga, löpning, dans med flera).
  *
  * Ren logik och data: inget DOM, ingen karta - ritningen bor i v2MapBricka.
  */
@@ -100,6 +100,10 @@ export const BRICKA_ICON_PATHS = {
     'pingpong': 'M4 9a6 7 0 1 0 12 0a6 7 0 1 0-12 0M5.3 13.3h9.4M8.5 15.7v3.8a1.5 1.5 0 0 0 3 0v-3.8M17.6 5.5a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0',
     'skate': 'M7 4h5v6h2a3 3 0 0 1 3 3v1H7zM5 19h13a2 2 0 0 0 2-2M9 14v5M15 14v5',
     'bowling': 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M9.5 8h.01M13.5 8.5h.01M11.5 11.5h.01',
+    // Dansaren (#394, Josef 8/12: "vi har ingen ikon för dans"): ena armen
+    // upp, den andra ut och kjolen som svänger åt sidan, som 💃. 💃 var den
+    // vanligaste emojin utan egen ikon (cirka 500 event 8/12).
+    'dancer': 'M9.2 3.5a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0M11 7l1 4.8M10.9 8l-3-1.2-1.2-3.4M11.2 8.4l3.4 1.2 2.9-1M12 11.8c-1.2 2.2-2.6 4.4-4.2 6.4 4 1.3 8.4.6 12.2-2.2-3-.9-5.7-2.3-8-4.2zM11.6 18.9l-.8 2.7M15.4 18.4l2.2 2.4',
 } as const;
 
 export type BrickaIconName = keyof typeof BRICKA_ICON_PATHS;
@@ -124,6 +128,7 @@ export const EMOJI_ICON: Record<string, BrickaIconName> = {
     '🏒': 'hockey', '🏑': 'hockey', '⚽': 'soccer', '🥅': 'goal', '🏀': 'basketball', '🎾': 'tennis',
     '🏓': 'pingpong', '🎳': 'bowling', '🥏': 'disc', '🏃': 'runner', '🧘': 'yoga', '🏋': 'dumbbell',
     '💪': 'dumbbell', '🏊': 'waves', '🚴': 'bike', '🚲': 'bike', '⛸': 'skate', '🏆': 'trophy',
+    '💃': 'dancer', '🕺': 'dancer', '👯': 'dancer', '👯‍♀': 'dancer', '👯‍♂': 'dancer', '🩰': 'dancer',
     '⛷': 'mountain-snow', '🎿': 'mountain-snow', '🏂': 'mountain-snow', '🛷': 'snowflake', '❄': 'snowflake',
     '🥾': 'footprints', '🚶': 'footprints', '🧗': 'mountain', '⛰': 'mountain', '🏔': 'mountain',
     '🎒': 'backpack', '🗺': 'map', '🎣': 'fish', '🐟': 'fish',
