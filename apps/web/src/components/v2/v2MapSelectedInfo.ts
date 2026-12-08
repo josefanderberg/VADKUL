@@ -34,6 +34,10 @@ type InfoEvent = Pick<LinkEvent, 'title' | 'time' | 'hasSpecificTime'> & {
 // bilden på eventmarkörerna syns mer"): en vald bricka med bild är 40 % större
 // än en vald utan (2,8x i stället för 2x av en vanlig, ungefär 120 px), så
 // fotot går att se. Växer runt spetsen som all annan skalning.
+// DEN VALDA ÄR ALLTID STÖRST (#405, Josef 9/12: "de jag väljer ska ju vara
+// stora med bild. alltså så man ser vem man valt"): sedan #404 är bildbrickorna
+// lika stora som en vald symbolbricka, så den valda står i den här storleken
+// från första bildrutan - även medan bilden laddar och för event utan bild.
 export const PHOTO_GROW = 1.4;
 
 const clean = (s: unknown): string => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : '');
@@ -56,10 +60,10 @@ export function selectedPinInfo(ev: InfoEvent): SelectedPinInfo {
  * (fräschare objekt när kortlagret landat, bläddring i en multibricka).
  * All text sätts med textContent och bildadressen som egenskap - fälten
  * kommer från skrapat innehåll och användare (samma skäl som emojin).
- * `preview` = en redan laddad bild av samma omslag (GL-brickans miniatyr,
- * #402) som visas direkt medan originalet laddar.
+ * `preview` = GL-brickans bild av samma omslag (miniatyren, #402) och om den
+ * redan har laddat: då visas den direkt, annars kapplöper den med originalet.
  */
-export function syncSelectedPinInfo(root: HTMLElement, ev: InfoEvent, preview?: string | null): void {
+export function syncSelectedPinInfo(root: HTMLElement, ev: InfoEvent, preview?: PinPreview | null): void {
     const pin = root.querySelector('.pin-element') as HTMLElement | null;
     const box = root.querySelector('.pin-info') as HTMLElement | null;
     if (!pin || !box) return;
@@ -83,6 +87,10 @@ export function syncSelectedPinInfo(root: HTMLElement, ev: InfoEvent, preview?: 
     // GL-brickan redan laddat miniatyren (`preview`), eller har originalet
     // laddat en gång förut, visas den DIREKT i full storlek, och originalet
     // läggs ovanpå när det laddat (pinPhotoPlan).
+    // STOR DIREKT, BILDEN SÅ FORT DEN FINNS (#405): brickan står i den stora
+    // storleken från början. Har GL-brickan inte laddat miniatyren laddas den
+    // parallellt med originalet (`race`); den som kommer först visas, och
+    // originalet tar över när det landat.
     const bubble = pin.querySelector('.pin-bubble');
     const old = pin.querySelector('.pin-photo') as HTMLImageElement | null;
     if (old && old.dataset.src === (info.image ?? '')) return;
@@ -92,7 +100,7 @@ export function syncSelectedPinInfo(root: HTMLElement, ev: InfoEvent, preview?: 
     const setScale = (k: number) => pin.style.setProperty('transform', `scale(${base * k})`, 'important');
     pin.querySelectorAll('.pin-photo').forEach(el => el.remove());
     pin.classList.remove('has-photo');
-    setScale(1);
+    setScale(PHOTO_GROW);
     if (!bubble || !info.image) return;
     const target = info.image;
     const plan = pinPhotoPlan(target, preview ?? null, loadedOriginals.has(target));
@@ -112,12 +120,11 @@ export function syncSelectedPinInfo(root: HTMLElement, ev: InfoEvent, preview?: 
     const lost = (img: HTMLImageElement) => {
         if (!img.isConnected) return;
         img.remove();
-        if (!pin.querySelector('.pin-photo')) { pin.classList.remove('has-photo'); setScale(1); }
+        if (!pin.querySelector('.pin-photo')) pin.classList.remove('has-photo');
     };
     if (plan.instant) {
         // Klassen FÖRE bilden: första stilen är redan opacitet 1, ingen tonade.
         pin.classList.add('has-photo');
-        setScale(PHOTO_GROW);
         const first = add(plan.instant, plan.instantCors);
         first.onerror = () => lost(first);
         bubble.appendChild(first);
@@ -137,11 +144,29 @@ export function syncSelectedPinInfo(root: HTMLElement, ev: InfoEvent, preview?: 
         pre.src = target;
         return;
     }
-    const img = add(target, false);
-    img.onload = () => { loadedOriginals.add(target); if (img.isConnected) { pin.classList.add('has-photo'); setScale(PHOTO_GROW); } };
-    img.onerror = () => lost(img);
-    bubble.appendChild(img);
+    // Originalet underst; miniatyren (om den kapplöper) läggs ovanpå och syns
+    // så fort den landat. Landar originalet först tas miniatyren bort.
+    const orig = add(target, false);
+    let thumb: HTMLImageElement | null = null;
+    orig.onload = () => {
+        loadedOriginals.add(target);
+        if (!orig.isConnected) return;
+        pin.classList.add('has-photo');
+        thumb?.remove();
+    };
+    orig.onerror = () => lost(orig);
+    bubble.appendChild(orig);
+    if (plan.race) {
+        const t = add(plan.race, true);
+        thumb = t;
+        t.onload = () => { if (t.isConnected) pin.classList.add('has-photo'); };
+        t.onerror = () => { t.remove(); };
+        bubble.appendChild(t);
+    }
 }
+
+/** GL-brickans bild av omslaget (#402) och om den redan har laddat. */
+export type PinPreview = { url: string; loaded: boolean };
 
 // Original som laddat en gång i sessionen: nästa gång samma event väljs
 // (eller markören byggs om) visas det direkt.
@@ -151,15 +176,17 @@ const loadedOriginals = new Set<string>();
  * Vad den valda brickan visar först (#402). `instant` = en bild som redan
  * finns i minnet och visas direkt: originalet om det laddat förut, annars
  * GL-brickans miniatyr (laddad med CORS, `instantCors`). `upgrade` = lägg
- * originalet ovanpå när det laddat. null = inget att visa direkt, symbolen
- * står kvar tills originalet laddat (som förut).
+ * originalet ovanpå när det laddat. `race` (#405) = inget i minnet: ladda
+ * miniatyren parallellt med originalet och visa den som kommer först.
+ * Allt null = bara originalet, symbolen står i den stora brickan tills det
+ * laddat.
  */
 export function pinPhotoPlan(
     image: string,
-    preview: string | null,
+    preview: PinPreview | null,
     originalLoaded: boolean,
-): { instant: string | null; instantCors: boolean; upgrade: boolean } {
-    if (originalLoaded) return { instant: image, instantCors: false, upgrade: false };
-    if (preview) return { instant: preview, instantCors: true, upgrade: preview !== image };
-    return { instant: null, instantCors: false, upgrade: false };
+): { instant: string | null; instantCors: boolean; upgrade: boolean; race: string | null } {
+    if (originalLoaded) return { instant: image, instantCors: false, upgrade: false, race: null };
+    if (preview?.loaded) return { instant: preview.url, instantCors: true, upgrade: preview.url !== image, race: null };
+    return { instant: null, instantCors: false, upgrade: false, race: preview && preview.url !== image ? preview.url : null };
 }

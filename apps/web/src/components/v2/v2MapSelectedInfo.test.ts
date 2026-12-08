@@ -39,24 +39,29 @@ describe('selectedPinInfo (#377)', () => {
     });
 });
 
-describe('pinPhotoPlan (#402, ingen blinkning till symbolen)', () => {
+describe('pinPhotoPlan (#402, ingen blinkning till symbolen; #405, bilden så fort den finns)', () => {
     const orig = 'https://x/omslag.jpg';
     const thumb = 'https://x/omslag-t96.jpg';
 
     it('visar GL-brickans laddade miniatyr direkt och lägger originalet ovanpå', () => {
-        expect(pinPhotoPlan(orig, thumb, false)).toEqual({ instant: thumb, instantCors: true, upgrade: true });
+        expect(pinPhotoPlan(orig, { url: thumb, loaded: true }, false)).toEqual({ instant: thumb, instantCors: true, upgrade: true, race: null });
     });
 
     it('ett original som laddat förut visas direkt, utan uppgradering', () => {
-        expect(pinPhotoPlan(orig, thumb, true)).toEqual({ instant: orig, instantCors: false, upgrade: false });
-        expect(pinPhotoPlan(orig, null, true)).toEqual({ instant: orig, instantCors: false, upgrade: false });
+        expect(pinPhotoPlan(orig, { url: thumb, loaded: true }, true)).toEqual({ instant: orig, instantCors: false, upgrade: false, race: null });
+        expect(pinPhotoPlan(orig, null, true)).toEqual({ instant: orig, instantCors: false, upgrade: false, race: null });
     });
 
     it('hotlinkat omslag utan miniatyr: GL-brickans bild ÄR originalet', () => {
-        expect(pinPhotoPlan(orig, orig, false)).toEqual({ instant: orig, instantCors: true, upgrade: false });
+        expect(pinPhotoPlan(orig, { url: orig, loaded: true }, false)).toEqual({ instant: orig, instantCors: true, upgrade: false, race: null });
+        expect(pinPhotoPlan(orig, { url: orig, loaded: false }, false)).toEqual({ instant: null, instantCors: false, upgrade: false, race: null });
     });
 
-    it('inget laddat: symbolen står kvar tills originalet laddat, som förut', () => {
-        expect(pinPhotoPlan(orig, null, false)).toEqual({ instant: null, instantCors: false, upgrade: false });
+    it('miniatyren inte laddad: den kapplöper med originalet (#405)', () => {
+        expect(pinPhotoPlan(orig, { url: thumb, loaded: false }, false)).toEqual({ instant: null, instantCors: false, upgrade: false, race: thumb });
+    });
+
+    it('ingen miniatyr alls: bara originalet', () => {
+        expect(pinPhotoPlan(orig, null, false)).toEqual({ instant: null, instantCors: false, upgrade: false, race: null });
     });
 });

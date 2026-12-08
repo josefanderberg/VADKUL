@@ -5354,9 +5354,10 @@ export default function V2Map({
             // rör bara DOM:en när det som visas har ändrats.
             if (inGroupSelected) {
                 const shown = selectedEvent && selectedEvent.id === inGroupSelected.id ? selectedEvent : inGroupSelected;
-                // GL-brickans redan laddade bild visas direkt (#402).
+                // GL-brickans redan laddade bild visas direkt (#402), annars
+                // kapplöper miniatyren med originalet (#405).
                 const previewSrc = brickPhotoSrc(shown);
-                syncSelectedPinInfo(markerData.element, shown, brickPhotoLoaded(previewSrc) ? previewSrc : null);
+                syncSelectedPinInfo(markerData.element, shown, previewSrc ? { url: previewSrc, loaded: brickPhotoLoaded(previewSrc) } : null);
                 const catEl = markerData.element.querySelector('.pin-cat') as HTMLElement | null;
                 if (catEl) {
                     setPinSymbol(catEl, inGroupSelected, '#ffffff');
