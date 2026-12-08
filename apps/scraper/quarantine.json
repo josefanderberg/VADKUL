@@ -17,11 +17,15 @@
       "lastRetry": "2026-12-04",
       "emptyRetries": 2
     },
+    "degerfors-kommun": {
+      "since": "2026-12-08",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "elin-sundbergs-vanforening": {
       "since": "2026-10-13",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-01",
-      "emptyRetries": 6
+      "lastRetry": "2026-12-08",
+      "emptyRetries": 7
     },
     "elitettan": {
       "since": "2026-11-19",
@@ -62,8 +66,8 @@
     "liseberg": {
       "since": "2026-11-20",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-11-29",
-      "emptyRetries": 1
+      "lastRetry": "2026-12-08",
+      "emptyRetries": 2
     },
     "ortraskbygdens-intresse-och-hembygdsfor": {
       "since": "2026-08-19",
@@ -126,8 +130,8 @@
     "tickster-ort-lund-4": {
       "since": "2026-11-24",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-01",
-      "emptyRetries": 1
+      "lastRetry": "2026-12-08",
+      "emptyRetries": 2
     },
     "tickster-ort-orebro-4": {
       "since": "2026-11-26",
@@ -144,8 +148,8 @@
     "tickster-ort-uppsala-4": {
       "since": "2026-11-10",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-01",
-      "emptyRetries": 2
+      "lastRetry": "2026-12-08",
+      "emptyRetries": 3
     }
   }
 }

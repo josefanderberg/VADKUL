@@ -8875,6 +8875,15 @@ export const SOURCES: Source[] = [
             urlPatterns: [/\/event\/[^/]+\/?$/i],
             defaultCity: 'Karlstad', defaultVenue: 'Nöjesfabriken',
             maxUrls: 120,
+            // 7/12 2026 (#354): sitemapen bär hela arkivet sedan 2023, och varje
+            // sida har ett bildspel med husets nästa konsert ("Stora Scen 11 dec").
+            // Det lästes som eventets datum: 66 gamla sidor stod på 11 december.
+            // Sidans eget datum står i faktarutan under "Datum", utan klockslag.
+            detailDateSelector: 'div:has(> .nojes-headline__meta:contains("Datum")) > .nojes-headline__info',
+            // Passerade sidor säger det själva. Faktarutan skriver årtalet bara
+            // för tidigare år, så en sida från i våras ("14 mars") hade annars
+            // lästs som nästa års. Sparade event med markeringen döljs av runnern.
+            detailCancelled: /Evenemanget har redan ägt rum/,
         },
         updateFrequency: 'every-3d',
         status: 'experimental',

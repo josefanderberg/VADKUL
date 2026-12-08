@@ -84,6 +84,14 @@ describe('mapSvkEvent', () => {
         expect(deriveTown('Göteborgs Vasa')).toBe('Göteborg');
     });
 
+    it('deriveTown kapar inte s ur ändelser där det hör till ortnamnet (#353)', () => {
+        expect(deriveTown('Torsås')).toBe('Torsås');       // blev "Torså", 58 mil från Torsås kyrka
+        expect(deriveTown('Aspås')).toBe('Aspås');
+        expect(deriveTown('Ramnäs')).toBe('Ramnäs');
+        expect(deriveTown('Björkfors')).toBe('Björkfors');
+        expect(deriveTown('Vinslövs')).toBe('Vinslöv');    // genitiv i okänd småort kapas som förr
+    });
+
     it('deriveTown: -bygden-församlingar ger orten före suffixet', () => {
         expect(deriveTown('Katrineholmsbygdens')).toBe('Katrineholm');
         expect(deriveTown('Hudiksvallsbygdens')).toBe('Hudiksvall');

@@ -558,6 +558,27 @@ export const VENUE_FIXES: VenueFix[] = [
         precision: 'gata',
         withinKm: 15,
     },
+    {
+        // uu.se ger bara "Villavägen 8" som adress. Utan ort blev det en
+        // Villavägen i Östersund, 45 mil från Botaniska trädgården i Uppsala.
+        // Punkten: Nominatims "Tropiska växthuset" nära Uppsala, 140 m från
+        // adressen Villavägen 8, Uppsala. Ingen withinKm: eventet ska hämtas hem.
+        names: ['Botaniska trädgården, Tropiska växthuset, Villavägen 8'],
+        city: 'Uppsala',
+        lat: 59.85053,
+        lng: 17.62780,
+        note: 'Tropiska växthuset, Botaniska trädgården, Villavägen 8, Uppsala — stod i Östersund (#353)',
+    },
+    {
+        // roslagen.se ger "Brovallsvägen 21" utan ort och eventets titel som
+        // lokal. Punkten: Brovallsvägen 21 i Rydbo (Österåker), sidans adress.
+        names: ['Squash-SM på Rydbo 360', 'Rydbo 360'],
+        city: 'Rydbo',
+        lat: 59.46389,
+        lng: 18.19156,
+        note: 'Rydbo 360, Brovallsvägen 21, Rydbo — Squash-SM stod i Halland (#353)',
+        precision: 'gata',
+    },
 ];
 
 /** Exakt (trim + case-okänslig) matchning av ett locationName mot fixarna. */
