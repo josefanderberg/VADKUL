@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    addRevealInsets, insideRevealView, pickSpreadRevealKeys, REVEAL_EDGE_INSET, REVEAL_SPREAD_CELL_PX, revealViewOffset,
+    addRevealInsets, insideRevealView, pickSpreadRevealKeys, REVEAL_EDGE_INSET, REVEAL_SPREAD_CELL_PX, revealViewOffset, revealScreenOffset,
     type SpreadCandidate,
 } from './revealSpread';
 
@@ -132,5 +132,56 @@ describe('kantramen (#262)', () => {
     it('ramar adderas sida för sida', () => {
         expect(addRevealInsets(REVEAL_EDGE_INSET, { top: 100, right: 0, bottom: 50, left: 2 }))
             .toEqual({ top: REVEAL_EDGE_INSET.top + 100, right: REVEAL_EDGE_INSET.right, bottom: REVEAL_EDGE_INSET.bottom + 50, left: REVEAL_EDGE_INSET.left + 2 });
+    });
+});
+
+describe('kantramen på den lutande kartan (#416)', () => {
+    const C = { lat: 57.7, lng: 11.97 };
+    const Z = 14;
+    const VY = { width: 400, height: 800 };
+    // En punkt `px` platta pixlar norr om mitten vid zoomen.
+    const norr = (px: number) => {
+        const world = 512 * Math.pow(2, Z);
+        const y = (0.5 - Math.log((1 + Math.sin(C.lat * Math.PI / 180)) / (1 - Math.sin(C.lat * Math.PI / 180))) / (4 * Math.PI)) * world - px;
+        const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * y / world))) * 180) / Math.PI;
+        return { lat, lng: C.lng };
+    };
+
+    it('utan lutning är svaret den platta modellen', () => {
+        const p = norr(300);
+        expect(revealScreenOffset(p, C, Z, VY.height, 0)).toEqual(revealViewOffset(p, C, Z));
+        expect(insideRevealView(p, C, Z, VY, REVEAL_EDGE_INSET, 0)).toBe(insideRevealView(p, C, Z, VY, REVEAL_EDGE_INSET));
+    });
+
+    it('med lutning hamnar en punkt norr om mitten närmare mitten på skärmen', () => {
+        const p = norr(300);
+        const platt = revealViewOffset(p, C, Z);
+        const lutad = revealScreenOffset(p, C, Z, VY.height, 50)!;
+        expect(platt.dy).toBeCloseTo(-300, 0);
+        expect(lutad.dy).toBeLessThan(0);
+        expect(Math.abs(lutad.dy)).toBeLessThan(Math.abs(platt.dy));
+    });
+
+    it('brickor högt upp som den platta ramen kastade bort tänds på den lutande kartan', () => {
+        // 450 platta px norr om mitten: utanför den platta ramen (400 - 64), innanför lutad.
+        const p = norr(450);
+        expect(insideRevealView(p, C, Z, VY, REVEAL_EDGE_INSET)).toBe(false);
+        expect(insideRevealView(p, C, Z, VY, REVEAL_EDGE_INSET, 50)).toBe(true);
+    });
+
+    it('långt norrut närmar sig horisontlinjen, som ligger ovanför bilden - tänds inte', () => {
+        const p = norr(50_000);
+        const off = revealScreenOffset(p, C, Z, VY.height, 50)!;
+        // Horisonten: kamerans avstånd x cot(lutningen) ovanför mitten.
+        const dist = 0.5 / Math.tan(0.6435011087932844 / 2) * VY.height;
+        expect(off.dy).toBeGreaterThan(-dist / Math.tan(50 * Math.PI / 180));
+        expect(off.dy).toBeLessThan(-VY.height / 2);
+        expect(insideRevealView(p, C, Z, VY, REVEAL_EDGE_INSET, 50)).toBe(false);
+    });
+
+    it('en punkt bakom kameran (långt söderut) tänds aldrig', () => {
+        const p = norr(-5000);
+        expect(revealScreenOffset(p, C, Z, VY.height, 50)).toBeNull();
+        expect(insideRevealView(p, C, Z, VY, REVEAL_EDGE_INSET, 50)).toBe(false);
     });
 });

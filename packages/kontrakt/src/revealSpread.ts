@@ -88,17 +88,50 @@ export function revealViewOffset(
     };
 }
 
-/** Står punkten (spetsen) innanför bilden minus ramen? */
+/**
+ * KANTRAMEN PÅ DEN LUTANDE KARTAN (josefanderberg/VADKUL#416, appens del av
+ * webbens #412, Josef 9/12: brickorna "minimeras ju till en prick när de kommer
+ * för högt upp"): från zoom 12 lutar kartan (cameraTilt, upp till 50°), och då
+ * visar skärmens övre del mycket mer yta än den platta modellen tror. Punkten
+ * projiceras därför genom MapLibres kamera: synfältet är 36,87° (MapLibres
+ * standard-fov) och kameran står 0,5 / tan(fov/2) x bildens höjd från mitten,
+ * lutad `pitchDeg` mot norr. Utan lutning blir svaret exakt revealViewOffset.
+ * null = punkten ligger bakom horisonten. Norr uppåt, ingen vridning (samma
+ * förenkling som förut); ingen padding.
+ */
+const CAMERA_FOV_RAD = 0.6435011087932844;
+export function revealScreenOffset(
+    point: { lat: number; lng: number },
+    center: { lat: number; lng: number },
+    zoom: number,
+    viewportHeight: number,
+    pitchDeg = 0,
+): { dx: number; dy: number } | null {
+    const flat = revealViewOffset(point, center, zoom);
+    if (!(pitchDeg > 0) || !(viewportHeight > 0)) return flat;
+    const t = (pitchDeg * Math.PI) / 180;
+    const dist = (0.5 / Math.tan(CAMERA_FOV_RAD / 2)) * viewportHeight;
+    // Framåt (norr) positivt; djupet längs kamerans blickriktning.
+    const ahead = -flat.dy;
+    const depth = dist + ahead * Math.sin(t);
+    if (depth <= 1e-6) return null;
+    const k = dist / depth;
+    return { dx: flat.dx * k, dy: -ahead * Math.cos(t) * k };
+}
+
+/** Står punkten (spetsen) innanför bilden minus ramen? `pitchDeg` = kartans lutning (#416). */
 export function insideRevealView(
     point: { lat: number; lng: number },
     center: { lat: number; lng: number },
     zoom: number,
     viewport: { width: number; height: number },
     inset: RevealInset = NO_REVEAL_INSET,
+    pitchDeg = 0,
 ): boolean {
     if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng) || !Number.isFinite(zoom)) return false;
-    const { dx, dy } = revealViewOffset(point, center, zoom);
-    return inViewOffset(dx, dy, viewport, inset);
+    const off = revealScreenOffset(point, center, zoom, viewport.height, pitchDeg);
+    if (!off) return false;
+    return inViewOffset(off.dx, off.dy, viewport, inset);
 }
 
 function inViewOffset(dx: number, dy: number, viewport: { width: number; height: number }, inset: RevealInset): boolean {
