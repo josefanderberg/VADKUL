@@ -31,7 +31,7 @@ import {
     BRICKA_CENTER_ABOVE_COORD, BRICKA_DARK_BG, GL_ICON_SIZE_STOPS, GL_ICON_SIZE_TOP, WISH_DOT_HEX,
     BRICKA_BODY_ALPHA, brickaBaseId, brickaBodyHex, eventEmoji, groupIsPast, groupKeyOf, groupStartsWithinHour, isEventPast,
     makeBrickaImageData, selectedMarkerColors, setBrickaSymbolStyle, setPinSymbol, sourceGradientCss, zoomStopsExpr, SELECTED_MARKER_SCALE,
-    BRICKA_DPR, PHOTO_BRICKA_SCALE, brickaSatAt, brickaTopAboveCoordPx, interpolateZoomStops, type BrickaPhoto,
+    BRICKA_DPR, BRICKA_IMG_S, PHOTO_BRICKA_SCALE, brickaSatAt, brickaTopAboveCoordPx, interpolateZoomStops, type BrickaPhoto,
 } from './v2MapBricka';
 import type { BrickaSymbolStyle } from '../../utils/brickaSymbolStyle';
 import {
@@ -46,7 +46,7 @@ import {
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { BRICK_HIT_RADIUS_PX, pickBrickHit, type BrickHitCandidate } from './v2MapBrickHit';
-import { isHeadingToPeek } from './v2MapHoverPeek';
+import { keepsPeek } from './v2MapHoverPeek';
 import { SELECTED_FIT_SIDE_PX, SELECTED_FIT_TOP_PX, selectedPinNudge } from './v2MapSelectedFit';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
 import { PHOTO_CAROUSEL_SATS, photosAtZoom, bestBrickPhoto, brickPhoto, brickPhotoHiVersion, brickPhotoPreview, brickPhotoReady, brickPhotoTag, brickPhotoUrl, dueCarousel, inViewForHi, onBrickPhotoHiLoaded, onBrickPhotoLoaded, photoCarouselFrames, requestBrickPhotoHi, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
@@ -84,7 +84,9 @@ import CitySignposts, { type SignpostCity } from './CitySignposts';
 const HOVER_PEEK_GAP_PX = 6;
 // Hur länge bubblan står kvar när pekaren lämnat brickan - tiden det tar att
 // föra musen upp till den och klicka på en symbol (#403).
-const HOVER_PEEK_HIDE_MS = 350;
+// 500 ms (var 350, #429 andra varvet): ett snett tag utanför korridoren på
+// vägen upp ska inte hinna stänga bubblan.
+const HOVER_PEEK_HIDE_MS = 500;
 const HOVER_PEEK_MAX_EMOJI = 8;
 
 // Etiketternas minzoom: under den är etiketter brus (Sverige-vyn). SEDAN
@@ -1175,6 +1177,9 @@ export default function V2Map({
     // pekaren var på dess bricka (triangelns spets i isHeadingToPeek).
     const peekBoxRef = useRef<HTMLDivElement>(null);
     const peekApexRef = useRef<{ key: string; x: number; y: number } | null>(null);
+    // Korridoren (#429 andra varvet): bubblans bricka på skärmen, kroppens
+    // mitt och halva bredd (inPeekCorridor).
+    const peekBodyRef = useRef<{ key: string; x: number; mid: number; halfW: number } | null>(null);
     // True medan användaren aktivt zoomar (zoomstart→zoomend). Under gesten ritas
     // multi-event-grupper som lätta GL-prickar; i vila som fulla DOM-brickor. De två
     // är ÖMSESIDIGT UTESLUTANDE — aldrig bägge synliga. Ref:en speglar staten så att
@@ -4605,17 +4610,27 @@ export default function V2Map({
             // och bubblans nederkant står bubblan kvar, vad som än ligger
             // under (isHeadingToPeek, testad). Sidledes eller nedåt hamnar
             // man utanför, och hovern följer musen mellan brickor som förut.
+            // KORRIDOREN (#429 andra varvet, Josef: "när jag hovrar så
+            // försvinner den fortfarande"): triangeln blev platt för vanliga
+            // brickor (pekaren lämnar träffytan ~6 px under bubblan), och
+            // grannarnas träffytor överlappar brickans övre halva. Bubblan
+            // står därför också kvar i rektangeln som rymmer den och brickans
+            // kropp ner till mitten (keepsPeek, testad).
             const peekBox = peekBoxRef.current;
             const apex = peekApexRef.current;
             if (peekBox && apex && key !== apex.key) {
                 const c = map.getCanvas().getBoundingClientRect();
                 const r = peekBox.getBoundingClientRect();
                 const box = { left: r.left - c.left, right: r.right - c.left, top: r.top - c.top, bottom: r.bottom - c.top };
-                if (isHeadingToPeek(e.point, apex, box)) { cancelPeekHide(); return; }
+                const body = peekBodyRef.current?.key === apex.key ? peekBodyRef.current : null;
+                if (keepsPeek(e.point, apex, box, body)) { cancelPeekHide(); return; }
             }
             if (!key) { hidePeekSoon(); return; }
             const group = groupsRef.current.get(key);
-            if (!group || group.length < 2) { cancelPeekHide(); setHoverPeek(null); return; }
+            // En bricka med ett event stänger efter samma frist, inte direkt
+            // (#429 andra varvet): ett snett tag över en granne och tillbaka
+            // ska inte släcka bubblan.
+            if (!group || group.length < 2) { hidePeekSoon(); return; }
             cancelPeekHide();
             // Triangelns spets följer pekaren så länge den är på brickan.
             peekApexRef.current = { key, x: e.point.x, y: e.point.y };
@@ -4640,11 +4655,16 @@ export default function V2Map({
             // kartan börjar röra sig (movestart nedan).
             const p = map.project(lngLat);
             const lift = brickaTopAboveCoordPx(map.getZoom(), !!f?.properties.big) + HOVER_PEEK_GAP_PX;
+            // Brickans kropp på skärmen, för korridoren (#429): mitten sitter
+            // BRICKA_CENTER_ABOVE_COORD över koordinaten och kroppen är S·√2
+            // bred, i lagrets icon-size (gånger bildbrickans skala).
+            const bodyScale = interpolateZoomStops(GL_ICON_SIZE_STOPS, map.getZoom()) * (f?.properties.big ? PHOTO_BRICKA_SCALE : 1);
+            peekBodyRef.current = { key, x: p.x, mid: p.y - BRICKA_CENTER_ABOVE_COORD * bodyScale, halfW: (BRICKA_IMG_S * Math.SQRT2 / 2) * bodyScale };
             setHoverPeek(prev => (prev && prev.key === key && prev.x === p.x && prev.y === p.y && prev.lift === lift && prev.total === group.length)
                 ? prev
                 : { key, items: tally, total: group.length, x: p.x, y: p.y, lift });
         };
-        const clearHoverPeek = () => { cancelPeekHide(); peekApexRef.current = null; setHoverPeek(null); };
+        const clearHoverPeek = () => { cancelPeekHide(); peekApexRef.current = null; peekBodyRef.current = null; setHoverPeek(null); };
         // SYMBOLEN I BUBBLAN ÖPPNAR HÖGEN MED DEN VALD (#403, Josef 9/12: "den
         // symbolen jag klickar på ska ju bara den som blir vald när man visar
         // eventet i listan"): första kommande eventet med symbolen (tidigast),
