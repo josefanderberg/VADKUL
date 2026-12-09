@@ -4421,7 +4421,7 @@ export default function V2Map({
                 if (Math.abs(dx) > 320 || Math.abs(dy) > 220) continue;
                 const side = Number((p as unknown as Record<string, unknown>)[TITLE_SIDE_PROP]) || 0;
                 const sticky = (p as unknown as Record<string, unknown>)[PHOTO_ANCHOR_PROP];
-                cands.push({ key: p.key, dx, dy, ...labelHitSize(p, textPx), placements: labelPlacementsFor(side, !!p.big, typeof sticky === 'string' ? sticky : null) });
+                cands.push({ key: p.key, dx, dy, ...labelHitSize(p, textPx), placements: labelPlacementsFor(side, !!p.big, typeof sticky === 'string' ? sticky : null, !!p.labelChip) });
             }
             return pickLabelHit(cands, textPx);
         };

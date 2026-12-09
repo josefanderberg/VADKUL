@@ -125,9 +125,21 @@ export function photoTitleAnchorOffsetsBySide(): unknown[] {
         bySide(null),
     ];
 }
-// Titellagrets lägen: bildbrickornas uppskalade, raka och klistriga, annars de vanliga.
+// TEXTER MED TID OCH INFO STÅR ALDRIG SNETT (#415, ägarbeslut 9/12, Josef:
+// "när det står med gult tid och gratis på vissa event när man är utzoomad.
+// jag vill inte att de ska stå diagonalt någon gång. de ska bara vara rakt
+// uppåt eller åt sidorna"): de öppna brickornas text (labelChip satt av
+// labelTimeWithInfo - pågår/snart, populära och de bästa i bild) får bara de
+// fyra raka lägena även när brickan inte är en bildbricka (utzoomat sedan
+// #411). Vanliga lägen, inte uppskalade. Övriga titlar har kvar alla åtta.
+const MED_INFO = ['!=', ['coalesce', ['get', 'labelChip'], ''], ''];
+export function straightTitleAnchorOffsetsBySide(): unknown[] {
+    return bySideExpression(o => anchorOffsetsLiteral(o.filter(([a]) => isStraight(a))));
+}
+// Titellagrets lägen: bildbrickornas uppskalade, raka och klistriga; texter
+// med tid och info raka; annars de vanliga åtta.
 export function plainTitleAnchorOffsets(): unknown[] {
-    return ['case', STOR, photoTitleAnchorOffsetsBySide(), titleAnchorOffsetsBySide()];
+    return ['case', STOR, photoTitleAnchorOffsetsBySide(), MED_INFO, straightTitleAnchorOffsetsBySide(), titleAnchorOffsetsBySide()];
 }
 
 // Etiketternas textstorlek per zoom (px) - samma steg som lagrens text-size.
@@ -273,10 +285,11 @@ export function pickLabelHit(cands: readonly LabelHitCandidate[], textPx: number
     return best;
 }
 
-/** Etikettens lägen i den ordning MapLibre provar dem: sidans ordning; bildbrickans raka, klistriga först (#406). */
-export function labelPlacementsFor(side: number, big: boolean, sticky?: string | null): readonly TitlePlacement[] {
+/** Etikettens lägen i den ordning MapLibre provar dem: sidans ordning; bildbrickans raka, klistriga först (#406); texter med info raka (#415). */
+export function labelPlacementsFor(side: number, big: boolean, sticky?: string | null, withInfo = false): readonly TitlePlacement[] {
     if (big) return photoLabelPlacements(side, sticky);
-    return TITLE_PLACEMENTS_BY_SIDE[side] ?? TITLE_PLACEMENTS_BY_SIDE[0];
+    const order = TITLE_PLACEMENTS_BY_SIDE[side] ?? TITLE_PLACEMENTS_BY_SIDE[0];
+    return withInfo ? order.filter(([a]) => isStraight(a)) : order;
 }
 
 /** En bildbricka att ge ett klistrigt läge: koordinaten i skärm-px och etikettens mått. */

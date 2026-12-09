@@ -5,7 +5,7 @@ import {
     boxesOverlap, labelSlotBox, labelTextBox, labelTimeLeft, labelTimeWithInfo, titleTextField, obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, SELECTED_OBSTACLE_ICON_SIZE, obstacleBoxAt, obstacleIcon, titleAnchorOffsets, titleAnchorOffsetsBySide,
     badgeObstacleIconSizeExpr, plainTitleAnchorOffsets, photoPlacement, photoTitleAnchorOffsetsBySide, chipTimeImageId, CHIP_FREE_IMAGE, CHIP_NONE_IMAGE,
     labelHitSize, labelPlacementsFor, pickLabelHit, estimateLabelWidthPx, LABEL_MAX_WIDTH_EM,
-    PHOTO_ANCHOR_PROP, photoLabelPlacements, stickyPhotoAnchors, type PhotoAnchorCandidate,
+    PHOTO_ANCHOR_PROP, photoLabelPlacements, stickyPhotoAnchors, type PhotoAnchorCandidate, straightTitleAnchorOffsetsBySide,
     type LabelAnchor, type LabelBox, type LabelHitCandidate,
 } from './v2MapLabel';
 import { BRICKA_SAT_MAX, BRICKA_SAT_R, DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, PHOTO_BRICKA_SCALE, SELECTED_MARKER_SCALE, brickaSatCenter, interpolateZoomStops } from './v2MapBricka';
@@ -321,7 +321,8 @@ describe('bildbrickan har en egen storlek (#383)', () => {
         expect(uttryck[0]).toBe('case');
         expect(uttryck[1]).toEqual(['boolean', ['get', 'big'], false]);
         expect(uttryck[2]).toEqual(photoTitleAnchorOffsetsBySide());
-        expect(uttryck[3]).toEqual(titleAnchorOffsetsBySide());
+        expect(uttryck[4]).toEqual(straightTitleAnchorOffsetsBySide());
+        expect(uttryck[5]).toEqual(titleAnchorOffsetsBySide());
         for (const zoom of ZOOMS) {
             const icon = interpolateZoomStops(GL_ICON_SIZE_STOPS, zoom) * PHOTO_BRICKA_SCALE;
             const text = interpolateZoomStops(LABEL_TEXT_SIZE_STOPS, zoom);
@@ -589,5 +590,25 @@ describe('bildtexternas klistriga lägen (#406)', () => {
         const allt = { x0: 0, x1: 2000, y0: 0, y1: 2000 };
         expect(stickyPhotoAnchors([c('a', 500, 500)], [allt], new Map([['a', 'right']]), textPx).get('a')).toBe('right');
         expect(stickyPhotoAnchors([c('a', 500, 500)], [allt], new Map(), textPx).get('a')).toBe('top');
+    });
+});
+
+describe('texter med tid och info står aldrig snett (#415)', () => {
+    it('features med labelChip får bara de fyra raka lägena, i sidans ordning', () => {
+        const uttryck = plainTitleAnchorOffsets();
+        expect(uttryck[3]).toEqual(['!=', ['coalesce', ['get', 'labelChip'], ''], '']);
+        const raka = straightTitleAnchorOffsetsBySide() as unknown[];
+        const anchorsOf = (lit: ['literal', unknown[]]) => lit[1].filter(v => typeof v === 'string');
+        for (const lit of [raka[3], raka[5], raka[6]] as ['literal', unknown[]][]) {
+            expect([...anchorsOf(lit)].sort()).toEqual(['bottom', 'left', 'right', 'top']);
+        }
+        // Vanliga lägen, inte bildbrickans uppskalade.
+        const mitten = raka[6] as ['literal', unknown[]];
+        expect(mitten[1][1]).toEqual(LABEL_TITLE_PLACEMENTS[0][1]);
+    });
+
+    it('trycket på texten prövar samma raka lägen', () => {
+        expect(labelPlacementsFor(1, false, null, true).map(([a]) => a)).toEqual(['left', 'top', 'bottom', 'right']);
+        expect(labelPlacementsFor(1, false, null, false)[0][0]).toBe('top-left');
     });
 });
