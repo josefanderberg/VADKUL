@@ -40,7 +40,7 @@ import { normalizeSearchQuery, splitCityFromQuery, eventSearchTier, CITY_SEARCH_
 import type { CityPoint } from '@/utils/cityPoints';
 import type { CityHit } from './SearchResults';
 import CitySearchCard from './CitySearchCard';
-import { ArrowRight, ArrowLeft, ChevronRight, ChevronDown, CalendarDays, MapPin, Sun, LocateFixed, Clock, Ticket, Users, Heart, List, ZoomOut, SearchX, Star, Crosshair, Navigation, Map as MapIcon } from 'lucide-react';
+import { ArrowRight, ArrowLeft, ChevronLeft, ChevronRight, ChevronDown, CalendarDays, MapPin, Sun, LocateFixed, Clock, Ticket, Users, Heart, List, ZoomOut, SearchX, Star, Crosshair, Navigation, Map as MapIcon } from 'lucide-react';
 
 // Listflikarnas horisont (LIST_HORIZON_DAYS, utils/popularList). Kartan laddar
 // bara tidsfönstret (14 dagar, utils/timelineWindow); resten hämtas när man
@@ -329,6 +329,17 @@ interface NearbyEventsListProps {
 
 /** Ett påslaget kartfilter som bricka i listans flikrad (7/10 sent). */
 export type ActiveFilter = { key: string; emoji: string; label: string };
+
+/** Dagpillen ovanför det uppdragna kortet (#440). `week` null = ingen period
+ *  vald (arrangörsläget på Alla). Etiketterna är de korta (utils/dayPill). */
+export type CardDayPicker = {
+    dayLabel: string;
+    weekLabel: string;
+    week: boolean | null;
+    canStepBack: boolean;
+    onStep: (delta: 1 | -1) => void;
+    onPickRange: (week: boolean) => void;
+};
 
 type ListTab = 'all' | 'popular';
 
@@ -1082,6 +1093,73 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
  * och SMOKE_BLOW_MS som SmokeHint). Filtret släpps när brickan är borta, med
  * reducerad rörelse direkt.
  */
+/**
+ * DAGPILLEN OVANFÖR DET UPPDRAGNA KORTET (#440, Josef 9/12: "när vi drar upp
+ * eventkortet så man inte kan se dagsväljaren där nere. kan vi göra så man
+ * kan byta dag eller ifrån dag och vecka där uppe. så att den möjligheten
+ * inte försvinner"). Dagväljaren i botten i fickformat: pilarna stegar en
+ * dag, och reglaget i mitten växlar dag och vecka. Samma mörka platta och
+ * vita markering som väljaren (31/8: valt segment = vit platta med mörk
+ * text, allt rounded-full), och 38 px hög som Nästa bredvid. Det valda
+ * segmentet säger VILKEN dag eller vecka (Idag, Lördag, 14-20 dec), det andra
+ * bara vart det leder (Dag, Vecka) - båda de långa etiketterna ryms inte
+ * bredvid Nästa på en telefon. Bakåtpilen dämpas på idag (idag är botten)
+ * i stället för att försvinna, så pillen inte hoppar i sidled.
+ */
+function CardDayPill({ picker }: { picker: CardDayPicker }) {
+    const { dayLabel, weekLabel, week, canStepBack, onStep, onPickRange } = picker;
+    const arrow = 'shrink-0 w-[30px] h-[30px] rounded-full flex items-center justify-center text-white/80 transition hover:bg-white/20 hover:text-white active:scale-95 disabled:opacity-30 disabled:pointer-events-none outline-none focus-visible:ring-2 focus-visible:ring-white/70';
+    const segment = (active: boolean) => `min-w-0 h-[30px] rounded-full px-2.5 flex items-center transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+        active ? 'bg-white text-slate-900 shadow-sm' : 'text-white/55 hover:bg-white/20 hover:text-white/90'
+    }`;
+    const text = 'truncate text-[10px] font-black uppercase tracking-wider leading-tight';
+    return (
+        <div
+            role="group"
+            aria-label="Dag och vecka"
+            className="flex min-w-0 items-center gap-0.5 h-[38px] p-1 box-border rounded-full bg-slate-900/85 backdrop-blur-md border border-white/10 shadow-xl animate-in fade-in duration-200"
+        >
+            <button
+                type="button"
+                onClick={() => onStep(-1)}
+                disabled={!canStepBack}
+                aria-label="En dag bakåt"
+                title="En dag bakåt"
+                className={arrow}
+            >
+                <ChevronLeft size={18} strokeWidth={2.5} aria-hidden />
+            </button>
+            <button
+                type="button"
+                onClick={() => onPickRange(false)}
+                aria-pressed={week === false}
+                title="Visa bara dagen"
+                className={segment(week === false)}
+            >
+                <span className={text}>{week === false ? dayLabel : 'Dag'}</span>
+            </button>
+            <button
+                type="button"
+                onClick={() => onPickRange(true)}
+                aria-pressed={week === true}
+                title="Visa hela veckan"
+                className={segment(week === true)}
+            >
+                <span className={text}>{week === true ? weekLabel : 'Vecka'}</span>
+            </button>
+            <button
+                type="button"
+                onClick={() => onStep(1)}
+                aria-label="En dag framåt"
+                title="En dag framåt"
+                className={arrow}
+            >
+                <ChevronRight size={18} strokeWidth={2.5} aria-hidden />
+            </button>
+        </div>
+    );
+}
+
 function EvaporatingFilterChip({ filter: f, onRemove }: { filter: ActiveFilter; onRemove?: (key: string) => void }) {
     const [leaving, setLeaving] = useState(false);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1744,6 +1822,11 @@ interface EventCardProps {
      *  `selectEventId` ska sidan landa på JUST det eventet (Bakåt/Nästa över
      *  ett dagbyte); utan väljer den närmast kartans mitt bland dem i bild. */
     onDayStep?: (delta: number, selectEventId?: string) => void;
+    /** DAGPILLEN UPPE (#440): dagväljarens pilar och dag/vecka-reglage för
+     *  raden ovanför kortet när det är uppdraget, då väljaren i botten
+     *  ligger bakom kortet. Sidan äger logiken (samma handlers som väljaren
+     *  i botten); kortet ritar bara pillen. Utelämnad = ingen pill. */
+    dayPicker?: CardDayPicker;
     onSunClick?: () => void;
     /** Sant när huvudmolnet/solmolnet ligger utanför skärmen — då visas en
      *  återkallnings-knapp jämte solknappen. */
@@ -1881,7 +1964,7 @@ interface EventCardProps {
     searchFilterNote?: string | null;
 }
 
-export default function EventCard({ events, dayCount, eventsLoaded = true, eventsSettled = true, selectedEvent, onSelectEvent, groupChoice = null, onPickFromGroup, onBackToGroup, backToGroupCount = 0, onSelectGroup, onSaveEvent, onDiscardEvent, discardedEventIds, savedEventIds, userPos, onUnsaveEvent, onCardExpandedChange, onNavigate, pinShotHits = 0, dayOffset, dayRangeDays = 1, onDayRangeChange, inView, nextDayOffset = null, onDayStep, onSunClick, mainCloudOffScreen, sunCloudOffScreen, onRecallMainCloud, onRecallSunCloud, recallMainBlink, onRecenter, recenterBlink, slingshotReady, slingshotEngaged, gameMode = false, onRequireLogin, currentUserUid, onDeleteOwnEvent, onEditOwnEvent, onBoostOwnEvent, onSelectOrganizer, hideEmptyHint = false, starredEventIds, canPlaceStar = false, onPlaceStar, fullOpenNonce = 0, viewEvents, myRsvp = null, onSetRsvp, rsvpGoingIds, rsvpInterestedIds, onListExpand, onListShowOnMap, onInviteFriend, cardInvite = null, onDismissInvite, organizerRow = null, cityLink, filterChips, cardFilterOn = false, selectedFilteredOut = false, searchSheet = false, onCloseSearchSheet, popularFilterOn = false, activeFilters, onRemoveFilter, onListZoomOut, onOpenSearchSheet, onSearchChange, searchQuery, cityHits, onPickCity, listOrigin = null, searchFilterNote = null, favoriteCategories }: EventCardProps) {
+export default function EventCard({ events, dayCount, eventsLoaded = true, eventsSettled = true, selectedEvent, onSelectEvent, groupChoice = null, onPickFromGroup, onBackToGroup, backToGroupCount = 0, onSelectGroup, onSaveEvent, onDiscardEvent, discardedEventIds, savedEventIds, userPos, onUnsaveEvent, onCardExpandedChange, onNavigate, pinShotHits = 0, dayOffset, dayRangeDays = 1, onDayRangeChange, inView, nextDayOffset = null, onDayStep, dayPicker, onSunClick, mainCloudOffScreen, sunCloudOffScreen, onRecallMainCloud, onRecallSunCloud, recallMainBlink, onRecenter, recenterBlink, slingshotReady, slingshotEngaged, gameMode = false, onRequireLogin, currentUserUid, onDeleteOwnEvent, onEditOwnEvent, onBoostOwnEvent, onSelectOrganizer, hideEmptyHint = false, starredEventIds, canPlaceStar = false, onPlaceStar, fullOpenNonce = 0, viewEvents, myRsvp = null, onSetRsvp, rsvpGoingIds, rsvpInterestedIds, onListExpand, onListShowOnMap, onInviteFriend, cardInvite = null, onDismissInvite, organizerRow = null, cityLink, filterChips, cardFilterOn = false, selectedFilteredOut = false, searchSheet = false, onCloseSearchSheet, popularFilterOn = false, activeFilters, onRemoveFilter, onListZoomOut, onOpenSearchSheet, onSearchChange, searchQuery, cityHits, onPickCity, listOrigin = null, searchFilterNote = null, favoriteCategories }: EventCardProps) {
     // Peek-höjd när kortet öppnas från stängt läge eller när användaren väljer
     // ett nytt ankar-event på kartan. Navigering med Nästa/Föregående bevarar
     // den höjd användaren själv dragit till.
@@ -4408,6 +4491,12 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     // sökarket sedan 14/11 #235): kant i kant, topp till botten, SIDE_PANEL_W
     // bred (utils/sidePanel, 18/10). Samma villkor som sidans chromeLeft.
     const sideNav = sideMode && (!!selectedEvent || searchOnly);
+    // DAGPILLEN UPPE (#440): uppdraget kort (samma gräns som sidans
+    // cardExpanded, > 50 vh) täcker dagväljaren i botten, så raden ovanför
+    // kortet tar över den. Verktygspillen (sol, fokus, moln) får ge plats -
+    // kartan den styr ligger ändå bakom kortet. Inte i sidopanelsläget (där
+    // står väljaren fri i kartytan) och inte i spelläget (målet ska stå kvar).
+    const dayPillOn = !!dayPicker && !sideNav && !gameMode && heightVh > 50;
     // ml-auto knuffar ut gruppen i högerkanten på raden - i kolumnen hade den
     // högerställt knapparna mot den bredaste, så den släpps där.
     const navMlAuto = sideNav ? '' : ' ml-auto';
@@ -4445,14 +4534,18 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                 style={sideNav ? { left: SIDE_PANEL_W + 16 } : undefined}
             >
 
-                {/* Vänster: verktygs-pill (dagväljaren är flyttad till toppen). */}
-                <div className="flex items-center gap-2 pointer-events-auto">
+                {/* Vänster: verktygs-pill, eller DAGPILLEN när kortet är
+                    uppdraget (#440, dayPillOn). min-w-0 låter pillen ge efter
+                    (etiketten kortas) i stället för att trycka Nästa ur bild. */}
+                <div className={`flex items-center gap-2 pointer-events-auto${dayPillOn ? ' min-w-0' : ''}`}>
                     {/* Ingen separat återställ-knapp — "Idag" ligger ett tryck
                         bort i dagväljaren och tomma dagar har en "Visa idag"-länk.
                         Verktygen (sol/fokus/moln-hämtning) bor i EN gemensam pill
                         i stället för separata flytande knappar — färre element på
                         raden, samma funktioner. */}
-                    {(onSunClick || onRecenter || (mainCloudOffScreen && onRecallMainCloud)) && (
+                    {dayPillOn && dayPicker ? (
+                        <CardDayPill picker={dayPicker} />
+                    ) : (onSunClick || onRecenter || (mainCloudOffScreen && onRecallMainCloud)) && (
                         <div className="flex items-center gap-0.5 bg-white/90 backdrop-blur-md rounded-full shadow-xl border border-white/50 p-1 h-[38px] box-border">
                             {onSunClick && (
                                 <button
@@ -4515,7 +4608,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                     är pointer-events-none — bara knapparna själva tar klick, tomrummet
                     emellan går till kartan. Bakåt/Nästa döljs i spelläget — då ska man inte
                     kunna navigera bort målet. */}
-                <div className={`${sideNav ? 'flex-col items-start' : 'flex-1 min-w-0 ml-2 items-center'} flex gap-2 pointer-events-none`}>
+                <div className={`${sideNav ? 'flex-col items-start' : `flex-1 ${dayPillOn ? 'min-w-fit' : 'min-w-0'} ml-2 items-center`} flex gap-2 pointer-events-none`}>
                     {pinShotHits > 0 && (
                         <div className="pointer-events-auto flex items-center gap-1.5 bg-amber-400 text-slate-900 font-black rounded-full shadow-xl border border-white/30 px-3.5 h-[38px] text-[13px] tabular-nums box-border whitespace-nowrap">
                             <Crosshair size={12} strokeWidth={2.6} aria-hidden className="inline -mt-0.5 mr-1" />{pinShotHits} träff{pinShotHits === 1 ? '' : 'ar'}

@@ -15,7 +15,8 @@ import { weeksAheadLabel } from '@/utils/weeksAhead';
 import CategoryChipRow, { SOURCE_EMOJI } from '@/components/v2/CategoryChipRow';
 import { categoryLabel } from '@/components/v2/v2MapLabel';
 import AuthModal from '@/components/v2/AuthModal';
-import EventCard, { type ActiveFilter } from '@/components/v2/EventCard';
+import EventCard, { type ActiveFilter, type CardDayPicker } from '@/components/v2/EventCard';
+import { dayPillLabel, weekPillLabel } from '@/utils/dayPill';
 import ProfilePanel from '@/components/v2/ProfilePanel';
 import WelcomeOverlay from '@/components/v2/WelcomeOverlay';
 import StartCityPicker from '@/components/v2/StartCityPicker';
@@ -5292,6 +5293,44 @@ export default function HomePage() {
         });
     };
 
+    // DAGPILLEN UPPE (#440, Josef 9/12: "så att den möjligheten inte
+    // försvinner"): dagväljarens funktioner till raden ovanför det uppdragna
+    // kortet, där väljaren i botten (1b1b) ligger bakom kortet. Samma
+    // handlers som väljaren: pilarna = handleTourDayStep - inte kortets
+    // handleCardDayStep, väljarens pilar blinkar aldrig plattan (4/9) -
+    // och reglaget = handleToggleTourRange, så zoomspärren för veckan följer
+    // med. Arrangörsläget släpper Alla som väljaren gör. Varje tryck
+    // kvitterar "Tryck för att växla" som väljarens onClickCapture. Har man
+    // ett kort uppe följer det med till ett event i bild på den nya dagen
+    // (dagbytes-effekten), precis som när man byter dag i botten.
+    const cardDayPicker = useMemo<CardDayPicker>(() => {
+        const week = mapOrganizer && organizerAll ? null : dayRangeDays >= WEEK_RANGE_MIN_DAYS;
+        return {
+            dayLabel: dayPillLabel(dayOffset),
+            weekLabel: weekPillLabel(dayOffset),
+            week,
+            canStepBack: dayOffset > 0,
+            onStep: (delta) => {
+                markToggleHintDone();
+                if (mapOrganizer && organizerAll) setOrganizerAll(false);
+                handleTourDayStep(delta);
+            },
+            onPickRange: (toWeek) => {
+                markToggleHintDone();
+                if (mapOrganizer) {
+                    if (week === toWeek) return;
+                    setPulseSuppressed(true);
+                    startTransition(() => {
+                        setOrganizerAll(false);
+                        setDayRangeDays(toWeek ? 7 : 1);
+                    });
+                    return;
+                }
+                if (week !== toWeek) handleToggleTourRange();
+            },
+        };
+    }, [mapOrganizer, organizerAll, dayRangeDays, dayOffset, markToggleHintDone, handleTourDayStep, handleToggleTourRange]);
+
     return (
         <main className="relative w-screen h-screen overflow-hidden bg-slate-100">
             {/* 0. SEO/crawl (server-HTML — client-komponenter SSR:as, bara kartan
@@ -6969,6 +7008,8 @@ export default function HomePage() {
                 favoriteCategories={favoriteCategories}
                 nextDayOffset={nextTourDayOffset}
                 onDayStep={handleCardDayStep}
+                // Dagpillen ovanför det uppdragna kortet (#440).
+                dayPicker={cardDayPicker}
                 onRequireLogin={() => openLogin('Logga in för att chatta')}
                 currentUserUid={user?.uid}
                 onDeleteOwnEvent={handleDeleteOwnEvent}
