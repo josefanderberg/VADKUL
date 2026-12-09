@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listRowDay, searchRowHost, searchRowTime } from './searchRow';
+import { searchRowHost, searchRowTime } from './searchRow';
 
 // Lokal tid (inte UTC) - samma tidszon som formatteringen läser.
 const NOW = new Date(2026, 11, 9, 10, 0).getTime(); // ons 9 dec 10:00
@@ -42,22 +42,5 @@ describe('searchRowHost', () => {
     it('ingen "Okänd" - null när inget finns', () => {
         expect(searchRowHost('', '')).toBeNull();
         expect(searchRowHost(undefined, undefined)).toBeNull();
-    });
-});
-
-describe('listRowDay', () => {
-    it('under en dagrubrik: ingen dag alls', () => {
-        expect(listRowDay(new Date(2026, 11, 12, 18, 0), NOW)).toBe('');
-        expect(listRowDay(new Date(2026, 11, 10, 18, 0), NOW, false)).toBe('');
-    });
-
-    it('rubriklösa listan: inget idag, "imorgon" i morgon, annars datumet', () => {
-        expect(listRowDay(new Date(2026, 11, 9, 18, 0), NOW, true)).toBe('');
-        expect(listRowDay(new Date(2026, 11, 10, 6, 0), NOW, true)).toBe('imorgon');
-        expect(listRowDay(new Date(2026, 11, 16, 19, 0), NOW, true)).toMatch(/16 dec/);
-    });
-
-    it('datumet bär aldrig klockslaget - det står i tidskolumnen', () => {
-        expect(listRowDay(new Date(2026, 11, 16, 19, 0), NOW, true)).not.toMatch(/19/);
     });
 });

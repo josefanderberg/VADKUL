@@ -51,18 +51,3 @@ export function searchRowHost(hostName: string | null | undefined, url: string |
     const label = hostLabelFor(hostName, url);
     return label === 'Okänd' ? null : label;
 }
-
-/**
- * Dagen i bildraderna under eventkortet (#423), där klockslaget står i en
- * egen kolumn längst till vänster (searchRowTime utan datum). Dagen hamnar
- * då först i inforaden, och bara där raden saknar dagrubrik (`dated`):
- * "imorgon" eller "ons 10 dec". Tom sträng för idag och under en dagrubrik.
- */
-export function listRowDay(time: Date, now: number, dated = false): string {
-    if (!dated) return '';
-    if (time.toDateString() === new Date(now).toDateString()) return '';
-    const tomorrow = new Date(now);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    if (time.toDateString() === tomorrow.toDateString()) return 'imorgon';
-    return time.toLocaleDateString('sv-SE', MONTH_DAY);
-}
