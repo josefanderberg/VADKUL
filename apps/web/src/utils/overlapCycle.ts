@@ -8,12 +8,16 @@
 
 // En tänd brickas ankarpunkt i skärmpixlar. sortKey = huvudlagrets stapel-
 // ordning (högst ritas överst) så klustret vet vem som syns naturligt.
-export type OverlapPoint = { key: string; x: number; y: number; sortKey: number };
+// `scale` = brickans storlek mot en vanlig (bildbrickan, #383/#404): ett par
+// räknas som på varandra inom radien gånger den STÖRRES skala. `fixed` =
+// brickan står still överst (bildbrickan, #408) - en hög med en sådan roteras
+// inte, så ingen granne läggs över bilden.
+export type OverlapPoint = { key: string; x: number; y: number; sortKey: number; scale?: number; fixed?: boolean };
 
 // En hög: members i stapelordning (naturliga toppen först), id byggt av de
 // alfabetiskt sorterade nycklarna - samma hög får samma id mellan tick även
 // när punktlistans ordning eller sortKeys skiftar.
-export type OverlapCluster = { id: string; members: string[]; topKey: string };
+export type OverlapCluster = { id: string; members: string[]; topKey: string; fixed?: boolean };
 
 // Kluster = sammanhängande komponenter där ankarpunkter ligger inom radiusPx
 // (kedjor räknas ihop: A nära B och B nära C ger en trio, även om A och C är
@@ -22,7 +26,6 @@ export type OverlapCluster = { id: string; members: string[]; topKey: string };
 export function overlapClusters(points: OverlapPoint[], radiusPx: number): OverlapCluster[] {
     const n = points.length;
     if (n < 2) return [];
-    const r2 = radiusPx * radiusPx;
     // Union-find över alla par. n är antalet TÄNDA brickor i bild (reveal-
     // systemet håller det till tiotal), så n² är billigt.
     const parent = Array.from({ length: n }, (_, i) => i);
@@ -36,7 +39,8 @@ export function overlapClusters(points: OverlapPoint[], radiusPx: number): Overl
         for (let j = i + 1; j < n; j++) {
             const dx = points[i].x - points[j].x;
             const dy = points[i].y - points[j].y;
-            if (dx * dx + dy * dy <= r2) parent[find(j)] = find(i);
+            const r = radiusPx * Math.max(points[i].scale ?? 1, points[j].scale ?? 1);
+            if (dx * dx + dy * dy <= r * r) parent[find(j)] = find(i);
         }
     }
     const byRoot = new Map<number, OverlapPoint[]>();
@@ -54,7 +58,9 @@ export function overlapClusters(points: OverlapPoint[], radiusPx: number): Overl
         // överst är bara ett stillastående steg i rotationen.
         group.sort((a, b) => b.sortKey - a.sortKey || (a.key < b.key ? -1 : 1));
         const members = group.map(p => p.key);
-        clusters.push({ id: [...members].sort().join('|'), members, topKey: members[0] });
+        const cluster: OverlapCluster = { id: [...members].sort().join('|'), members, topKey: members[0] };
+        if (group.some(p => p.fixed)) cluster.fixed = true;
+        clusters.push(cluster);
     }
     clusters.sort((a, b) => (a.id < b.id ? -1 : 1));
     return clusters;

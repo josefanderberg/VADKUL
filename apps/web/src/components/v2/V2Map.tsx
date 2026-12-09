@@ -44,6 +44,7 @@ import {
     obstacleBoxAt, SELECTED_OBSTACLE_ICON_SIZE, PHOTO_ANCHOR_PROP, stickyPhotoAnchors, type LabelBox, type PhotoAnchorCandidate,
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
+import { BRICK_HIT_RADIUS_PX, pickBrickHit, type BrickHitCandidate } from './v2MapBrickHit';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
 import { brickPhoto, brickPhotoLoaded, brickPhotoReady, brickPhotoSrc, brickPhotoTag, brickPhotoUrl, dueCarousel, onBrickPhotoLoaded, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 import { DAY_PICKS_MAX, pickDayOpenIds, type OpenOnDay } from './v2MapDayPicks';
@@ -1596,6 +1597,12 @@ export default function V2Map({
                         + (group.some(e => e.userCreated || (isEventFeatured(e) && !isEventPast(e, nowMs))) ? 100_000 : 0)
                         + (drawStar ? 200_000 : 0)
                         + (highlightEmoji != null && hit ? 400_000 : 0)
+                        // BILDBRICKAN RITAS ÖVER VANLIGA GRANNAR (#408): den är
+                        // mer än dubbelt så stor (#404) och täcktes annars av
+                        // en granne med fler event - trycket på bilden öppnade
+                        // grannen. Under 100 000 = inte våg 1 i streamen, och
+                        // summan når aldrig 1 000 000 (= vald överallt).
+                        + (photo ? 50_000 : 0)
                         + (isSel ? 1_000_000 : 0),
                     past: groupIsPast(group, nowMs),
                     dim: !hit,
@@ -3573,7 +3580,15 @@ export default function V2Map({
             onDone: () => void,
             fadeMs = FADE_MS,
             uploadEveryMs = 0,
+            // MITT I ÖVERTONINGEN (#408): då är den nya bilden den som syns mest,
+            // och då räknas den som visad (cycleFrameIndexRef) - trycket,
+            // cirkelklicket och den valda markören läser indexet. Förr sattes
+            // det när tonen började, så ett tryck på den gamla bilden under
+            // karusellens 0,8 s öppnade nästa event ("byts bort med en annan").
+            onHalf: () => void = () => {},
         ) => {
+            let halfDone = false;
+            const half = () => { if (!halfDone) { halfDone = true; onHalf(); } };
             const prev = fades.get(iconId);
             if (prev != null) cancelAnimationFrame(prev);
             const mapNow = mapRef.current;
@@ -3581,6 +3596,7 @@ export default function V2Map({
             if (!from || !mapNow) {
                 try { mapNow?.updateImage(iconId, to.data); } catch { /* stilbyte i skarven */ }
                 fades.delete(iconId);
+                half();
                 onDone();
                 return;
             }
@@ -3591,6 +3607,7 @@ export default function V2Map({
             if (!curCtx || !nextCtx || !outCtx) {
                 try { mapNow.updateImage(iconId, to.data); } catch { /* stilbyte i skarven */ }
                 fades.delete(iconId);
+                half();
                 onDone();
                 return;
             }
@@ -3603,6 +3620,7 @@ export default function V2Map({
                 if (!m || !m.hasImage(iconId)) { fades.delete(iconId); return; }
                 const tNow = performance.now();
                 const p = Math.min(1, (tNow - t0) / fadeMs);
+                if (p >= 0.5) half();
                 // Glesare uppladdning (bara bildkarusellen): hoppa över
                 // bildrutor tills det gått uploadEveryMs - sista steget alltid.
                 if (p < 1 && tNow - lastUpload < uploadEveryMs) {
@@ -3659,7 +3677,8 @@ export default function V2Map({
             const frames = rot.frames;
             const curIdx = (cycleFrameIndexRef.current.get(rot.icon) ?? 0) % frames.length;
             const nextIdx = (curIdx + 1) % frames.length;
-            cycleFrameIndexRef.current.set(rot.icon, nextIdx);
+            // Indexet byts mitt i övertoningen (#408), se startFade.
+            const showNext = () => cycleFrameIndexRef.current.set(rot.icon, nextIdx);
             // :cN i cache-nyckeln — frame-bilden bär gruppens inbakade "+N"-
             // siffra och får ALDRIG delas med en bild utan (eller med annan)
             // badge, annars byter pumpen bort siffran vid nästa tick.
@@ -3681,7 +3700,9 @@ export default function V2Map({
                 // fadens nya frame står klar skrivs spegelkällans text om
                 // (odebouncat — spegeln är ≤ ~100 features, två setData/sekund
                 // är billigt).
-                startFade(rot.icon, from, to, syncLabelSource);
+                startFade(rot.icon, from, to, syncLabelSource, FADE_MS, 0, showNext);
+            } else {
+                showNext();
             }
         }, CYCLE_STEP_MS);
 
@@ -3756,9 +3777,9 @@ export default function V2Map({
             if (!to) return;
             const perIcon = photoFrames.get(rot.icon);
             if (perIcon) for (const i of [...perIcon.keys()]) if (i !== curIdx && i !== nextIdx) perIcon.delete(i);
-            cycleFrameIndexRef.current.set(rot.icon, nextIdx);
-            // Titeln byter när tonen är klar, som i symbolpumpen.
-            startFade(rot.icon, from, to, syncLabelSource, PHOTO_FADE_MS, PHOTO_FADE_UPLOAD_MS);
+            // Titeln byter när tonen är klar, som i symbolpumpen. Indexet
+            // (det trycket öppnar) byts mitt i tonen (#408).
+            startFade(rot.icon, from, to, syncLabelSource, PHOTO_FADE_MS, PHOTO_FADE_UPLOAD_MS, () => cycleFrameIndexRef.current.set(rot.icon, nextIdx));
         }, PHOTO_TICK_MS);
 
         return () => {
@@ -3861,9 +3882,15 @@ export default function V2Map({
                 if (f.properties.sortKey >= 1_000_000) return;
                 const p = map.project([f.geometry.coordinates[0], f.geometry.coordinates[1]]);
                 if (p.x < -Z_VIEW_MARGIN_PX || p.y < -Z_VIEW_MARGIN_PX || p.x > w + Z_VIEW_MARGIN_PX || p.y > h + Z_VIEW_MARGIN_PX) return;
-                pts.push({ key, x: p.x, y: p.y, sortKey: f.properties.sortKey });
+                // Bildbrickan (#383/#404) räknas på varandra i sin egen storlek
+                // och står STILL överst (#408): ingen granne roteras fram över
+                // bilden, och trycket (pickHoverKey) går till den som syns.
+                const big = !!f.properties.big;
+                pts.push({ key, x: p.x, y: p.y, sortKey: f.properties.sortKey, scale: big ? PHOTO_BRICKA_SCALE : 1, fixed: big });
             });
-            const clusters = overlapClusters(pts, OVERLAP_RADIUS_PX);
+            // Högar med en bildbricka roteras inte (#408) - de räknas som
+            // försvunna här, så en gammal framkopia tonas bort som förut.
+            const clusters = overlapClusters(pts, OVERLAP_RADIUS_PX).filter(c => !c.fixed);
             const fronts = zFrontRef.current;
             const mirror = zMirrorRef.current;
             // Städa: högar som försvunnit (panorering/utsläckta brickor) släpper
@@ -4317,15 +4344,13 @@ export default function V2Map({
             // Bara avslöjade brickor är valbara; passerade grupper är prickar
             // och ska inte öppnas härifrån.
             const ANCHOR_LIFT_PX = 28;
-            // ~brickbredd: samma träffkänsla som ikonens gamla hit-box.
-            const HIT_RADIUS_PX = 34;
             const byKey = plainFeatureByKeyRef.current;
+            // Z-växlingens framroterade kopior ligger över hela brick-lagret.
+            const mirror = zMirrorRef.current;
             // Bildbrickornas faktiska skala vid den här zoomen - bildcirklarna
             // (#383) sitter långt från mitten och prövas mot sina egna rutor.
             const photoScale = interpolateZoomStops(GL_ICON_SIZE_STOPS, m.getZoom()) * PHOTO_BRICKA_SCALE;
-            let bestKey: string | undefined;
-            let bestD = Infinity;
-            let bestCount = 0;
+            const cands: BrickHitCandidate[] = [];
             revealWrittenRef.current.forEach((op, key) => {
                 if (op <= 0.5) return;
                 const f = byKey.get(key);
@@ -4345,14 +4370,13 @@ export default function V2Map({
                 const onSat = (f.properties.sat ?? 0) > 0
                     && brickaSatAt(e.point.x - pp.x, e.point.y - pp.y, photoScale, f.properties.sat ?? 0) >= 0;
                 const d = onSat ? 0 : Math.hypot(pp.x - e.point.x, pp.y - (e.point.y + ANCHOR_LIFT_PX * k)) / k;
-                if (d > HIT_RADIUS_PX) return;
-                // Närmast pekaren vinner; nära-oavgjort (≤3 px) → flest event
-                // (samma prioritet som z-staplingen).
-                if (d < bestD - 3 || (Math.abs(d - bestD) <= 3 && f.properties.count > bestCount)) {
-                    bestKey = key; bestD = d; bestCount = f.properties.count;
-                }
+                if (d > BRICK_HIT_RADIUS_PX) return;
+                const seq = mirror.get(key);
+                cands.push({ key, d, rank: seq != null ? 2_000_000 + seq : f.properties.sortKey, count: f.properties.count });
             });
-            return bestKey;
+            // Pekaren PÅ en kropp: den som är ritad överst vinner (#408, en
+            // bildbricka över en granne). Annars närmast, lika: flest event.
+            return pickBrickHit(cands);
         };
         // Vilken TEXT ligger under pekaren (#401)? De tända etiketterna i
         // spegelkällan (labelFeatsRef: texten för den ram som visas), prövade
@@ -5195,7 +5219,10 @@ export default function V2Map({
             if (markerData.lastStateKey !== stateKey) {
                 markerData.lastStateKey = stateKey;
 
-                const shouldHideDuringZoom = count > 1 || startsWithinHour;
+                // Den VALDA göms aldrig (#408): första trycket zoomar in, och
+                // under zoomen blev den valda bildbrickan en prick i nästan en
+                // sekund ("de jag väljer blir inte stora").
+                const shouldHideDuringZoom = !isSelected && (count > 1 || startsWithinHour);
                 markerData.element.className = `v2-custom-marker${shouldHideDuringZoom ? ' hide-during-zoom' : ''}`;
 
                 // Uppdatera z-index på elementet. Viktiga tillstånd ligger överst.

@@ -93,3 +93,34 @@ describe('nextFront', () => {
         expect(nextFront(pair, 'a')).toBe('b');
     });
 });
+
+describe('bildbrickorna i z-växlingen (#408)', () => {
+    it('en större bricka når längre: radien gånger den störres skala', () => {
+        const pts: OverlapPoint[] = [
+            { key: 'bild', x: 0, y: 0, sortKey: 50_001, scale: 2.2, fixed: true },
+            { key: 'granne', x: 50, y: 0, sortKey: 1 },
+        ];
+        // 50 px är utanför 30 men innanför 30 x 2,2.
+        const [c] = overlapClusters(pts, 30);
+        expect(c.members).toEqual(['bild', 'granne']);
+        expect(overlapClusters(pts.map(p => ({ ...p, scale: undefined })), 30)).toEqual([]);
+    });
+
+    it('en hög med en bildbricka står still (fixed), och bildbrickan är toppen', () => {
+        const [c] = overlapClusters([
+            { key: 'a', x: 0, y: 0, sortKey: 3 },
+            { key: 'bild', x: 10, y: 0, sortKey: 50_001, scale: 2.2, fixed: true },
+            { key: 'b', x: 20, y: 0, sortKey: 2 },
+        ], 30);
+        expect(c.fixed).toBe(true);
+        expect(c.topKey).toBe('bild');
+    });
+
+    it('vanliga högar är inte fixed', () => {
+        const [c] = overlapClusters([
+            { key: 'a', x: 0, y: 0, sortKey: 1 },
+            { key: 'b', x: 10, y: 0, sortKey: 2 },
+        ], 30);
+        expect(c.fixed).toBeUndefined();
+    });
+});
