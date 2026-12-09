@@ -1,7 +1,7 @@
 'use client';
 
 import EventSymbol from '@/components/ui/EventSymbol';
-import { searchRowHost, searchRowTime } from '@/utils/searchRow';
+import { listRowDay, searchRowHost, searchRowTime } from '@/utils/searchRow';
 import { Flamma } from '@/components/ui/LevandeIkoner';
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, Fragment, type ReactNode } from 'react';
 import { isVadkulHostedEvent, LinkEvent, type EventRsvpStatus } from '../../types';
@@ -675,9 +675,12 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     // KATEGORIN FÖRST, före avståndet, i den kompakta raden (#334, Josef 1/12:
     // "gärna vilken kategori det är åt vänster om hur långt det är till
     // eventet") - kortformen, samma ord som under markörerna på kartan
-    // (categoryLabel). Den stora bildlayouten har den redan på bilden.
-    const infoRow = (withCategory: boolean, withTime = true) => (
+    // (categoryLabel). Bildraderna har den på samma plats sedan #423.
+    // `day` (bildraderna utan dagrubrik, #423): dagen först, före allt annat -
+    // klockslaget står då i radens egen tidskolumn.
+    const infoRow = (withCategory: boolean, withTime = true, day = '') => (
         <div className="flex items-center gap-x-2 text-[11px] font-bold text-slate-500 dark:text-zinc-400 overflow-hidden">
+            {day && <span className="shrink-0 whitespace-nowrap">{day}</span>}
             {/* TIDEN FÖRST av allt på raden (#370, Josef 8/12: "då måste
                 tiden visas först av allt som visas på raden"). Samma grå
                 vikt som resten av raden: svart och fet blandades den ihop
@@ -735,50 +738,57 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
         </button>
     );
 
-    // Rad MED bild: bilden kant till kant överst. Titeln ligger OVANPÅ bilden
-    // (emojin till vänster på samma rad) och status-badgen i bildens höger-
-    // kant — allt på en mörk gradient så texten alltid är läsbar, även på
-    // ljusa bilder/platshållaren. Inforaden ligger under bilden.
+    // RAD MED BILD (listan under eventkortet, bildflödet): TID | FYRKANTIG
+    // BILD | TITEL OCH RESTEN (#423, Josef 9/12: "att först är tiden sen är
+    // en fyrkanting bild som det är nu. sen titel och allt annat till höger
+    // om bilden. För kanske är bättre med en större fyrkanting bild än den
+    // breda smala vi har nu"). Ersätter den breda bilden kant till kant
+    // (h-28) med titeln ovanpå. Samma uppställning som multieventlistan
+    // (EventCardGroupList, #376/#422): klockslaget i en kolumn med fast
+    // bredd längst till vänster så tiderna står i lod, sedan bilden i radens
+    // hela höjd utan luft uppe och nere - här större, 80 px - och titeln med
+    // symbolen framför, statusbrickan och inforaden till höger. Titeln får
+    // två rader, raden är ändå så hög som bilden. Kategorin står först i
+    // inforaden (som i den kompakta raden, #334) i stället för på bilden.
+    // Rader utan dagrubrik (`dated`) har dagen först i inforaden, så
+    // tidskolumnen bara bär klockslaget.
     // VARJE EVENT ÄR AVGRÄNSAT i scrollistan under kortet (#370, Josef 8/12:
     // "så man ser tydligt att varje event är avgränsat"): raden är en vit
     // platta och mellan två event ligger ett 8 px band i hela bredden (inte
     // över första raden). Gäller BARA bildraderna - söklistans kompakta rader
     // har bilderna direkt på varandra (#334).
     if (hasImage) {
+        const clock = searchRowTime(evt.time, now, evt.hasSpecificTime !== false);
+        const day = listRowDay(evt.time, now, dated);
         return (
             <li ref={rowRef} className="relative bg-white dark:bg-zinc-900 !border-t-8 !border-slate-200 dark:!border-zinc-950 first:!border-t-0">
                 <button
                     type="button"
                     onClick={() => onSelect(evt)}
-                    className="w-full text-left hover:bg-white dark:hover:bg-zinc-800/60 transition-colors"
+                    className={`w-full min-h-20 text-left pl-4 md:pl-6 flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors ${onToggleSave ? 'pr-11 md:pr-12' : 'pr-4 md:pr-6'}`}
                 >
-                    <div className="relative">
+                    {/* Tidskolumnen: fast bredd, tom utan klockslag. */}
+                    <span className="shrink-0 w-10 text-[13px] font-black tabular-nums leading-none text-slate-900 dark:text-white">
+                        {clock}
+                    </span>
+                    <span className="relative shrink-0 w-20 self-stretch">
                         <LazyRowImage
                             src={evt.coverImage!}
                             alt=""
-                            className="h-28"
+                            className="absolute inset-0"
                             onFailed={handleImgFailed}
                         />
-                        <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 px-4 md:px-6 pb-2 pt-8 bg-gradient-to-t from-black/75 via-black/35 to-transparent">
-                            {/* TIDEN LÄNGST TILL VÄNSTER på bildraden (#370,
-                                Josef 8/12: "på listan som är nedest i
-                                eventkortet, där ska tiden också vara längst åt
-                                vänster") - före symbolen och titeln, som vit
-                                bricka. Står då inte en gång till i inforaden
-                                under bilden. */}
-                            {timeHint && (
-                                <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-black tabular-nums text-slate-900 whitespace-nowrap shadow">
-                                    {timeHint}
-                                </span>
-                            )}
-                            <span className="text-lg leading-none shrink-0 drop-shadow text-white" aria-hidden>
-                                <EventSymbol emoji={eventEmoji(evt)} category={evt.category} ink="text" />
-                            </span>
-                            <h4 className="flex-1 min-w-0 font-black text-sm text-white truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+                        {boosted && <BoostStar className="absolute top-1 left-1" />}
+                        {tier && <TierStar tier={tier} className="absolute top-1 left-1" />}
+                    </span>
+                    <div className="flex-1 min-w-0 py-2.5">
+                        <div className="flex items-start gap-2 mb-0.5">
+                            <h4 className="flex-1 min-w-0 font-black text-sm leading-snug text-black dark:text-white line-clamp-2">
+                                <span aria-hidden className="mr-1.5"><EventSymbol emoji={eventEmoji(evt)} category={evt.category} /></span>
                                 {evt.title}
                             </h4>
                             {dups && dups.length > 0 && (
-                                <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-white/25 backdrop-blur-sm text-[10px] font-black text-white tabular-nums" title={`${dups.length + 1} tillfällen`}>
+                                <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] font-black text-slate-500 dark:text-zinc-400 tabular-nums" title={`${dups.length + 1} tillfällen`}>
                                     ×{dups.length + 1}
                                 </span>
                             )}
@@ -788,27 +798,14 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                                 </span>
                             )}
                             <StatusBadge status={status} />
-                            {/* KATEGORIN nere till höger på bilden (Josef 16/9).
-                                KORTFORMEN — samma enda ord som står under
-                                eventmarkörerna på kartan (categoryLabel), inte
-                                EVENT_CATEGORIES långa etiketter: samma sak ska
-                                heta samma sak på båda ytorna. Samma glas-pill
-                                som ×N-brickan, sist i raden = längst till höger. */}
-                            <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-white/25 backdrop-blur-sm text-[10px] font-black uppercase tracking-wider text-white whitespace-nowrap">
-                                {categoryLabel(evt.category)}
-                            </span>
                         </div>
+                        {infoRow(true, false, day)}
                     </div>
-                    <div className="px-4 md:px-6 py-2 flex items-center gap-2">
-                        <div className="flex-1 min-w-0">{infoRow(false, false)}</div>
-                        <ChevronRight size={16} className="text-slate-400 shrink-0" />
-                    </div>
+                    <ChevronRight size={16} className="text-slate-400 shrink-0" />
                 </button>
-                {heartBtn(true)}
-                {boosted && <BoostStar className="absolute top-2 left-2.5 z-[5]" />}
-                {tier && <TierStar tier={tier} className="absolute top-2 left-2.5 z-[5]" />}
+                {heartBtn(false)}
                 {dups && dups.length > 0 && (
-                    <NearbyDupList dups={dups} repTitle={evt.title} onSelect={onSelect} className="px-4 md:px-6 pb-2.5 -mt-0.5" />
+                    <NearbyDupList dups={dups} repTitle={evt.title} onSelect={onSelect} className="pl-40 md:pl-[10.5rem] pr-4 md:pr-6 pb-2.5" />
                 )}
             </li>
         );
