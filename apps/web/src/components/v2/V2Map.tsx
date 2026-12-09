@@ -31,7 +31,7 @@ import {
     BRICKA_CENTER_ABOVE_COORD, BRICKA_DARK_BG, GL_ICON_SIZE_STOPS, GL_ICON_SIZE_TOP, WISH_DOT_HEX,
     BRICKA_BODY_ALPHA, brickaBaseId, brickaBodyHex, eventEmoji, groupIsPast, groupKeyOf, groupStartsWithinHour, isEventPast,
     makeBrickaImageData, selectedMarkerColors, setBrickaSymbolStyle, setPinSymbol, sourceGradientCss, zoomStopsExpr, SELECTED_MARKER_SCALE,
-    BRICKA_DPR, PHOTO_BRICKA_SCALE, BRICKA_SAT_MAX, brickaSatAt, brickaTopAboveCoordPx, interpolateZoomStops,
+    BRICKA_DPR, PHOTO_BRICKA_SCALE, brickaSatAt, brickaTopAboveCoordPx, interpolateZoomStops,
 } from './v2MapBricka';
 import type { BrickaSymbolStyle } from '../../utils/brickaSymbolStyle';
 import {
@@ -47,7 +47,7 @@ import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { BRICK_HIT_RADIUS_PX, pickBrickHit, type BrickHitCandidate } from './v2MapBrickHit';
 import { SELECTED_FIT_SIDE_PX, SELECTED_FIT_TOP_PX, selectedPinNudge } from './v2MapSelectedFit';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
-import { brickPhoto, brickPhotoLoaded, brickPhotoReady, brickPhotoSrc, brickPhotoTag, brickPhotoUrl, dueCarousel, onBrickPhotoLoaded, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
+import { PHOTO_CAROUSEL_SATS, brickPhoto, brickPhotoLoaded, brickPhotoReady, brickPhotoSrc, brickPhotoTag, brickPhotoUrl, dueCarousel, onBrickPhotoLoaded, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 import { DAY_PICKS_MAX, pickDayOpenIds, type OpenOnDay } from './v2MapDayPicks';
 import { PHOTO_CAROUSEL_MAX, applyPhotoMerge, parsePhotoMergeKey, photoMergeClusters, photoMergeKeyOf, photoMergeRank, type PhotoMergeCandidate } from './v2MapPhotoMerge';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
@@ -412,7 +412,9 @@ function deriveGroupBrick(
     // in som runda bilder vid sidan, med en lina ner till spetsen.
     // OCH HÖGEN BLÄDDRAR LÅNGSAMT (#392, Josef samma kväll: "varför bläddrar
     // inte multieventet automatiskt. alltså de som har bilder. så att den går
-    // sakta och byts"): en karusell med en ram per event - stort i mitten,
+    // sakta och byts"): en karusell med en ram per event. CIRKLARNA ÄR BORTA
+    // sedan #410 (PHOTO_CAROUSEL_SATS = 0): en bild i taget i brickan, texten
+    // för den som visas under. Tidigare: stort i mitten,
     // nästa till vänster, föregående till höger sedan #399 (photoCarouselFrames,
     // brickaSatCenter). Sedan #399 kan högen också samla bildbrickor från
     // flera platser som ligger på varandra (mergedGroups i komponenten). Egen
@@ -422,7 +424,7 @@ function deriveGroupBrick(
     // ändrade ramar alltid ger en nybakad bild.
     let satIds: string[] = [];
     if (photoShown && rep === soonRep && soonAll.length > 1) {
-        const frames: CycleRotation['frames'] = photoCarouselFrames(soonAll.length, BRICKA_SAT_MAX).map(({ main, sats }) => {
+        const frames: CycleRotation['frames'] = photoCarouselFrames(soonAll.length, PHOTO_CAROUSEL_SATS).map(({ main, sats }) => {
             const ev = soonAll[main];
             return {
                 emoji: eventEmoji(ev), color: brickaBodyHex(ev) ?? undefined,

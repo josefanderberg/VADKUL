@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brickPhotoTag, brickPhotoUrl, dueCarousel, isOpenBrick, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
+import { brickPhotoTag, brickPhotoUrl, dueCarousel, isOpenBrick, photoCarouselFrames, PHOTO_CAROUSEL_SATS, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 
 // Fast "nu": 8/12 2026 kl 15 (TZ låst till Europe/Stockholm i vitest-configen).
 const now = new Date(2026, 11, 8, 15, 0).getTime();
@@ -216,5 +216,15 @@ describe('dueCarousel (#392, en hög byter i taget)', () => {
         const shown = new Map([['a', 2000], ['b', 1500]]);
         expect(dueCarousel(shown, 5000, 4000)).toBeUndefined();
         expect(dueCarousel(new Map<string, number>(), 5000, 4000)).toBeUndefined();
+    });
+});
+
+describe('bildcirklarna bort (#410)', () => {
+    it('karusellen växlar i brickan: en ram per event, inga cirklar', () => {
+        expect(PHOTO_CAROUSEL_SATS).toBe(0);
+        const frames = photoCarouselFrames(4, PHOTO_CAROUSEL_SATS);
+        expect(frames.map(f => f.main)).toEqual([0, 1, 2, 3]);
+        for (const f of frames) expect(f.sats).toEqual([]);
+        expect(photoCarouselFrames(1, PHOTO_CAROUSEL_SATS)).toEqual([]);
     });
 });

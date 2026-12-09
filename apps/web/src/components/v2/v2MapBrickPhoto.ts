@@ -118,6 +118,16 @@ export function soonPhotoEvents<T extends PhotoEvent>(
  * bara vänstra cirkeln (höger vore samma bild). Högst `maxSats` cirklar.
  * Färre än två event = ingen karusell.
  */
+/**
+ * BILDCIRKLARNA BORT (#410, ägarbeslut 9/12, Josef: "ta bort de bollarna. De
+ * kan växla i samma bildeventmarkör istället. så tar de inte så stor plats.
+ * bara en bild utan text är onödigt egentligen, för det är så lite att se"):
+ * karusellen har inga cirklar vid sidan - en bild i taget i brickan, med texten
+ * för den som visas under. Cirkelmåtten (BRICKA_SAT_*) och klickytan står kvar
+ * men används inte så länge det här är 0.
+ */
+export const PHOTO_CAROUSEL_SATS = 0;
+
 export function photoCarouselFrames(n: number, maxSats: number): { main: number; sats: number[] }[] {
     if (n < 2) return [];
     const frames: { main: number; sats: number[] }[] = [];
