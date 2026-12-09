@@ -235,6 +235,15 @@ export const LABEL_HIT_CHAR_EM = 0.6;
 export const LABEL_HIT_SLACK_PX = 4;
 // Text-max-width i lagren (em): längre rader bryts.
 export const LABEL_MAX_WIDTH_EM = 12;
+// INFORADEN BRYTS INTE (#419, Josef 9/12: "tog du bort arrangören i den info
+// som visas på de som är snart"): "om 45 min · Arrangör · 440 kr" (eller
+// tidschipet + Arrangör · 440 kr) är oftast längre än 12 em, så arrangören
+// eller priset hamnade på en egen rad under tiden. Texter med info (labelChip)
+// får plats för en hel rad: tid, en kapad arrangör (18 tecken) och pris.
+export const LABEL_INFO_MAX_WIDTH_EM = 24;
+export function labelMaxWidthExpr(): unknown[] {
+    return ['case', ['!=', ['coalesce', ['get', 'labelChip'], ''], ''], LABEL_INFO_MAX_WIDTH_EM, LABEL_MAX_WIDTH_EM];
+}
 // Tidschipens luft runt texten (v2MapChipImage) i px.
 const LABEL_HIT_CHIP_PAD_PX = 10;
 
@@ -259,7 +268,7 @@ export function labelHitSize(
             second = estimateLabelWidthPx(p.labelTime, small);
         }
     }
-    const max = LABEL_MAX_WIDTH_EM * textPx;
+    const max = (p.labelChip ? LABEL_INFO_MAX_WIDTH_EM : LABEL_MAX_WIDTH_EM) * textPx;
     const wraps = first > max ? Math.ceil(first / max) : 1;
     return { widthPx: Math.min(Math.max(first, second), max), lines: wraps + (p.labelTime ? 1 : 0) };
 }

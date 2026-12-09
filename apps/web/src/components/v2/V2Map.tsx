@@ -42,6 +42,7 @@ import {
     CHIP_FREE_IMAGE, CHIP_NONE_IMAGE, CHIP_TIME_BG, CHIP_TIME_INK, CHIP_FREE_BG, CHIP_FREE_INK, chipTimeImageId,
     labelHitSize, labelPlacementsFor, pickLabelHit, type LabelHitCandidate,
     obstacleBoxAt, SELECTED_OBSTACLE_ICON_SIZE, PHOTO_ANCHOR_PROP, stickyPhotoAnchors, type LabelBox, type PhotoAnchorCandidate,
+    labelMaxWidthExpr,
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { BRICK_HIT_RADIUS_PX, pickBrickHit, type BrickHitCandidate } from './v2MapBrickHit';
@@ -2529,7 +2530,8 @@ export default function V2Map({
                         'text-font': ['Open Sans Bold'],
                         'text-size': zoomStopsExpr(LABEL_TEXT_SIZE_STOPS),
                         ...placement,
-                        'text-max-width': 12,
+                        // Texter med tidsrad får en hel rad för tid · arrangör · pris (#419).
+                        'text-max-width': labelMaxWidthExpr() as maplibregl.DataDrivenPropertyValueSpecification<number>,
                         // Placeringen sker i STIGANDE sort-key-ordning (lägst
                         // placeras först och vinner kollisionen) — negationen ger
                         // boostat/stora grupper etikettprioritet, spegelvänt

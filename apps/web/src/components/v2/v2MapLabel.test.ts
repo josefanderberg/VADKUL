@@ -6,6 +6,7 @@ import {
     badgeObstacleIconSizeExpr, plainTitleAnchorOffsets, photoPlacement, photoTitleAnchorOffsetsBySide, chipTimeImageId, CHIP_FREE_IMAGE, CHIP_NONE_IMAGE,
     labelHitSize, labelPlacementsFor, pickLabelHit, estimateLabelWidthPx, LABEL_MAX_WIDTH_EM,
     PHOTO_ANCHOR_PROP, photoLabelPlacements, stickyPhotoAnchors, type PhotoAnchorCandidate, straightTitleAnchorOffsetsBySide,
+    LABEL_INFO_MAX_WIDTH_EM, labelMaxWidthExpr,
     type LabelAnchor, type LabelBox, type LabelHitCandidate,
 } from './v2MapLabel';
 import { BRICKA_SAT_MAX, BRICKA_SAT_R, DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, PHOTO_BRICKA_SCALE, SELECTED_MARKER_SCALE, brickaSatCenter, interpolateZoomStops } from './v2MapBricka';
@@ -610,5 +611,21 @@ describe('texter med tid och info står aldrig snett (#415)', () => {
     it('trycket på texten prövar samma raka lägen', () => {
         expect(labelPlacementsFor(1, false, null, true).map(([a]) => a)).toEqual(['left', 'top', 'bottom', 'right']);
         expect(labelPlacementsFor(1, false, null, false)[0][0]).toBe('top-left');
+    });
+});
+
+describe('inforaden bryts inte (#419)', () => {
+    const textPx = 12.5;
+    it('texter med info får 24 em, övriga 12', () => {
+        expect(labelMaxWidthExpr()).toEqual(['case', ['!=', ['coalesce', ['get', 'labelChip'], ''], ''], LABEL_INFO_MAX_WIDTH_EM, LABEL_MAX_WIDTH_EM]);
+        expect(LABEL_INFO_MAX_WIDTH_EM).toBe(24);
+    });
+
+    it('en typisk inforad med kapad arrangör och pris ryms på en rad', () => {
+        const info = eventLabels('Luciakonsert', 'music', { text: 'om 1 h 15 · Kulturhuset Spira Jönk… · 1 250 kr', soon: true, chip: 'om 1 h 15', rest: 'Kulturhuset Spira Jönk… · 1 250 kr' });
+        const rad = estimateLabelWidthPx(info.labelTime, textPx * 0.85);
+        expect(rad).toBeLessThan(LABEL_INFO_MAX_WIDTH_EM * textPx);
+        expect(rad).toBeGreaterThan(LABEL_MAX_WIDTH_EM * textPx);
+        expect(labelHitSize({ ...info }, textPx).lines).toBe(2);
     });
 });
