@@ -64,8 +64,9 @@ import {
     createSourceHealer, createTileRetrier, isFeatureIndexError, isRetryableTileFetch, type TileXYZ,
 } from './v2MapEngineHeal';
 import {
-    insideRevealView, pickSpreadRevealKeys, REVEAL_EDGE_INSET, REVEAL_SPREAD_CELL_PX,
+    pickSpreadRevealKeys, REVEAL_EDGE_INSET, REVEAL_SPREAD_CELL_PX,
 } from '../../utils/revealSpread';
+import { insideScreenFrame } from '../../utils/revealScreenFrame';
 import {
     CLOUD_REVEAL_MAX, CLOUD_REVEAL_RADIUS_PX, pickCloudRevealKeys,
 } from '../../utils/eventClouds';
@@ -2861,10 +2862,19 @@ export default function V2Map({
         let accept: ((c: { lng: number; lat: number }) => boolean) | undefined;
         if (map) {
             const cv = map.getCanvas();
-            const mid = map.getCenter();
             const view = { width: cv.clientWidth, height: cv.clientHeight };
             if (view.width > 0 && view.height > 0) {
-                accept = c => insideRevealView(c, mid, zoom, view, REVEAL_EDGE_INSET);
+                // KANTRAMEN PÅ DEN LUTANDE KARTAN (#412, Josef 9/12: "de kan ju
+                // säkert vara 10-20% högre upp innan de ska minimeras"): från
+                // zoom 12 lutar kartan, och den platta modellen (insideRevealView)
+                // trodde att skärmen tog slut långt under överkanten - brickor
+                // högt upp blev prickar, och brickor under nederkanten tog
+                // platser. Spetsens riktiga skärmpunkt prövas mot samma ram
+                // (insideScreenFrame, testad). Kartans synliga yta (getBounds,
+                // räknar med lutningen) sållar först, så project körs bara för
+                // brickor i bild.
+                const box = map.getBounds();
+                accept = c => box.contains([c.lng, c.lat]) && insideScreenFrame(map.project([c.lng, c.lat]), view, REVEAL_EDGE_INSET);
             }
         }
         const cand = nearestRevealCands(lng, lat, accept);
