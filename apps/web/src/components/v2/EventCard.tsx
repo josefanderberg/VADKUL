@@ -1811,6 +1811,10 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     // inget val är gjort än — kortets innehåll är väljarlistan i stället för
     // eventet (sidan nollar groupChoice vid valet/när valet lämnar gruppen).
     const chooserActive = !!(groupChoice && groupChoice.length > 1 && onPickFromGroup);
+    // Väljarlistans identitet (#431): samma hög = samma id:n, även när sidan
+    // ger färska objekt (groupChoiceFresh byts när kortlagret landat).
+    const chooserListKey = chooserActive && groupChoice ? groupChoice.map(e => e.id).join('|') : null;
+    const shownListKeyRef = useRef<string | null>(null);
     // Hjul-/touch-lyssnarna registreras en gång per öppnat kort
     // ([hasSelectedEvent]) och pekar-handlers avgör i händelseögonblicket —
     // läs läget via ref så de aldrig ser en gammal rendering. Speglas i en
@@ -2699,13 +2703,26 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         setListTodayAt(null);
         setListZoomPending(false);
         listZoomScrollRef.current = 0;
-        if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+        // STEGAR MAN INOM VÄLJARLISTAN (#431, Josef 9/12: "sen måste ju
+        // eventkortet scrollas ner så att man ser eventet i listan samtidigt"):
+        // pagern eller Nästa på kartans markör byter event i samma hög - då
+        // står listan kvar och EventCardGroupList rullar fram den markerade
+        // raden. Förut hoppade kortet till toppen vid varje steg. En ny hög
+        // eller ett nytt event utanför listan börjar från toppen som förut.
+        const stepInList = chooserListKey != null && chooserListKey === shownListKeyRef.current;
+        if (!stepInList && scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
         updateDragX(0);
         setIsAnimating(true);
         setCardRevealStep(0); // Återställ bildremsa vid nytt event
         setCardView('info'); // Nytt event öppnar alltid i infovyn (chatt/lista är per event)
         setExpandedListKey(null); // Listans utfällning (#430) gäller förra eventets lista
     }, [selectedEvent?.id]);
+
+    // Vilken väljarlista som visats (#431): uppdateras EFTER eventbytets
+    // återställning ovan, så den ser listan som stod framme före bytet.
+    useEffect(() => {
+        shownListKeyRef.current = chooserListKey;
+    }, [chooserListKey]);
 
     // Väljarlistan börjar alltid från toppen (Josef 2/9): kortet kan ha stått
     // nedscrollat i ett vanligt event när multibrickan klickades, eller när

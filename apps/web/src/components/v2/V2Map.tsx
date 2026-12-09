@@ -48,6 +48,7 @@ import {
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { BRICK_HIT_RADIUS_PX, pickBrickHit, type BrickHitCandidate } from './v2MapBrickHit';
 import { keepsPeek } from './v2MapHoverPeek';
+import { sameSpotPagerOrder, sameSpotPagerStep } from './sameSpotPager';
 import { SELECTED_FIT_SIDE_PX, SELECTED_FIT_TOP_PX, selectedPinNudge } from './v2MapSelectedFit';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
 import { PHOTO_CAROUSEL_SATS, photosAtZoom, bestBrickPhoto, brickPhoto, brickPhotoHiVersion, brickPhotoPreview, brickPhotoReady, brickPhotoTag, brickPhotoUrl, dueCarousel, inViewForHi, onBrickPhotoHiLoaded, onBrickPhotoLoaded, photoCarouselFrames, requestBrickPhotoHi, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
@@ -89,6 +90,8 @@ const HOVER_PEEK_GAP_PX = 6;
 // vägen upp ska inte hinna stänga bubblan.
 const HOVER_PEEK_HIDE_MS = 500;
 const HOVER_PEEK_MAX_EMOJI = 8;
+// Pilen i Nästa-knappen på den valda multibrickan (#431) - lucides chevron.
+const PIN_NEXT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
 
 // Etiketternas minzoom: under den är etiketter brus (Sverige-vyn). SEDAN
 // 7/10 kväll visas TITELN på alla etikett-zoomar när den får plats, med
@@ -738,6 +741,14 @@ const startZoomFor = (widthPx: number, heightPx: number) => {
 interface V2MapProps {
     events: LinkEvent[];
     selectedEvent: LinkEvent | null;
+    /** DEN VALDA STÅR KVAR VID KARTKLICK (#431): eventet vars kort stängdes
+     *  med ett klick på tom karta. Ritas som den valda markören (stor, med
+     *  bild) men kameran rör sig inte för det. Bara när selectedEvent är null. */
+    keptEvent?: LinkEvent | null;
+    /** Nästa-knappen på den valda multibrickan (#431): nästa event i högen,
+     *  i listans ordning. Sidan väljer det i kortet, eller byter bara den
+     *  kvarhållna markören när kortet är stängt. */
+    onStepGroup?: (next: LinkEvent) => void;
     onSelectEvent: (evt: LinkEvent | null) => void;
     /** KARTA I LISTANS UTFÄLLNING (#430): centrera eventet i den fria
      *  kartytan när det blivit valt - även inom dagbytets "stå still"-
@@ -926,7 +937,9 @@ interface V2MapProps {
 
 export default function V2Map({
     events,
-    selectedEvent,
+    selectedEvent: selectedEventProp,
+    keptEvent = null,
+    onStepGroup,
     onSelectEvent,
     savedEventIds = new Set(),
     discardedEventIds = new Set(),
@@ -973,6 +986,12 @@ export default function V2Map({
     cloudCoverDay = null,
     snowCover = false,
 }: V2MapProps) {
+    // DEN VALDA STÅR KVAR VID KARTKLICK (#431, Josef 9/12: "om jag klickar på
+    // kartan så kan väl fortfarande den man valt vara en stor bildeventmarkör.
+    // Ifall man bara vill se den"): markörerna ritar kortets event, eller det
+    // kvarhållna när kortet stängts med ett kartklick. Kameran följer bara
+    // kortets val (selectedEventProp), så kartan står still när kortet stängs.
+    const selectedEvent = selectedEventProp ?? keptEvent;
     // Egna ikoner (#367, #371): brickmodulen ritar i den stil proppen säger.
     // Sätts här, före memona som bakar brickorna, så de läser rätt värde; i
     // produktion är det alltid 'linje' (en ren tilldelning).
@@ -1397,6 +1416,8 @@ export default function V2Map({
     // Spara undan callbacks i refs så map-event-handlers inte ständigt behöver bindas om
     const onSelectEventRef = useRef(onSelectEvent);
     onSelectEventRef.current = onSelectEvent;
+    const onStepGroupRef = useRef(onStepGroup);
+    onStepGroupRef.current = onStepGroup;
 
     // Önskningar: ref-speglar så klick-handlern (registreras en gång) kan slå
     // upp önskan bakom en wish:-nyckel och rapportera valet uppåt.
@@ -5018,9 +5039,13 @@ export default function V2Map({
     useEffect(() => {
         // Dagbyte just nu → rör inte kameran (vyn ska stå still).
         if (performance.now() < suppressAutoRecenterUntilRef.current) return;
+        // Kortet stängt med ett kartklick (#431): den valda står kvar som
+        // markör, och kartan står still - inget kort att hålla den ovanför.
+        // Öppnas kortet igen (selectedEventProp sätts) körs recentern som vanligt.
+        if (!selectedEventProp) return;
         recenterOnSelected();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [selectedEvent, cardExpanded]);
+    }, [selectedEvent, selectedEventProp, cardExpanded]);
 
     // 2b0. KARTA I LISTANS UTFÄLLNING (#430, ägarbeslut 9/12, Josef: "men att
     //      man kan klicka på karta för att se den centrerad på kartan"): när
@@ -5553,6 +5578,7 @@ export default function V2Map({
                             </div>
                             ${isSelected ? `<div class="pin-ring" aria-hidden="true" style="--ring-a:${sel.ringA}; --ring-b:${sel.ringB};"></div>` : ''}
                             ${isSelected ? `<div class="pin-cat" aria-hidden="true" style="background:${sel.ringA};"></div>` : ''}
+                            ${isSelected && count > 1 ? `<button type="button" class="pin-next" aria-label="Nästa event på samma plats">${PIN_NEXT_SVG}</button>` : ''}
                             ${countBadge}
                             ${boostBadge}
                             ${tierBadge}
@@ -5597,6 +5623,19 @@ export default function V2Map({
             // och räkna ner siffran (kvar att bläddra till) medan man trycker
             // Nästa — kirurgiskt, utan att riva ner symbolen.
             if (inGroupSelected && count > 1) {
+                // NÄSTA PÅ MARKÖREN (#431, Josef 9/12: "en nästa knapp längst
+                // nere åt höger på bildeventmarkören, så kan man gå genom
+                // listan därifrån"): nästa event i högen i listans ordning,
+                // samma steg som kortets pager (sameSpotPager, #379). Klicket
+                // stannar på knappen - brickans eget klick öppnar listan.
+                const nextBtn = markerData.element.querySelector('.pin-next') as HTMLButtonElement | null;
+                if (nextBtn) {
+                    nextBtn.onclick = (ev) => {
+                        ev.stopPropagation();
+                        const { next } = sameSpotPagerStep(sameSpotPagerOrder(group, Date.now()), inGroupSelected.id);
+                        if (next) onStepGroupRef.current?.(next);
+                    };
+                }
                 const emojiEl = markerData.element.querySelector('.pin-emoji');
                 // setPinSymbol rör bara DOM:en när symbolen faktiskt byts.
                 if (emojiEl) {
@@ -5962,6 +6001,32 @@ export default function V2Map({
                     z-index: 10;
                 }
                 .pin-cat svg { width: 10px; height: 10px; }
+                /* NÄSTA PÅ DEN VALDA MULTIBRICKAN (#431): nere till höger,
+                   spegelbild av kategorimärket nere till vänster. Skalas med
+                   brickan (2x) som märket, så den blir ~38 px att trycka på. */
+                .pin-next {
+                    position: absolute;
+                    right: -4px;
+                    top: 26px;
+                    width: 19px;
+                    height: 19px;
+                    padding: 0;
+                    border-radius: 50%;
+                    border: 1.5px solid #fff;
+                    background: #006AA7;
+                    color: #fff;
+                    box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: pointer;
+                    z-index: 11;
+                    animation: pin-cat-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+                }
+                .pin-next svg { width: 12px; height: 12px; }
+                @media (hover: hover) and (pointer: fine) {
+                    .pin-next:hover { background: #005590; }
+                }
                 .pin-element.has-photo .pin-cat {
                     display: flex;
                     animation: pin-cat-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
@@ -6012,6 +6077,7 @@ export default function V2Map({
                 .dark .pin-info-line { color: #a1a1aa; }
                 @media (prefers-reduced-motion: reduce) {
                     .pin-element.has-photo .pin-cat { animation: none; }
+                    .pin-next { animation: none; }
                     .pin-photo { transition: none; }
                 }
                 .badge-saved {

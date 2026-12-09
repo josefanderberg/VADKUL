@@ -1,7 +1,7 @@
 'use client';
 
 import EventSymbol from '@/components/ui/EventSymbol';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight, Clock } from 'lucide-react';
 import { LinkEvent } from '../../types';
 import { eventEmoji, isEventPast } from './v2MapBricka';
@@ -13,6 +13,7 @@ import { isFeaturedNow } from '@/utils/featured';
 import BoostStar from '../ui/BoostStar';
 import TierStar from '../ui/TierStar';
 import { groupRowMeta } from '@/utils/groupRowMeta';
+import { revealScrollDelta } from './groupListReveal';
 
 // ── Gruppväljaren i EVENTKORTET ─────────────────────────────────────────────
 // Ersätter multi-event-listan som svävade över kartan (V2MapGroupList,
@@ -106,6 +107,45 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
     // de bara brus — alla rader hör ju ändå till samma dag).
     const showDays = dayBuckets.length > 1;
 
+    // DEN MARKERADE RADEN SYNS NÄR MAN STEGAR (#431, Josef 9/12: "sen måste ju
+    // eventkortet scrollas ner så att man ser eventet i listan samtidigt"):
+    // pagern i navraden eller Nästa på kartans markör byter vald rad. Kortet
+    // rullar då precis så mycket att raden syns under de klistrade rubrikerna
+    // och ovanför kortets nederkant (revealScrollDelta, testad). Ligger raden
+    // bland de som har varit fälls de ut. Inte vid första visningen: då står
+    // listan överst (EventCard nollar scrollen) och den valda är rep:en.
+    const rootRef = useRef<HTMLDivElement>(null);
+    const headRef = useRef<HTMLDivElement>(null);
+    const selId = selectedEvent?.id ?? null;
+    const revealedIdRef = useRef<string | null>(selId);
+    const selIsPast = selId != null && past.some(ev => ev.id === selId);
+    // Fäll ut en gång per vald rad (under renderingen, Reacts mönster för
+    // state som följer en prop) - fäller man själv ihop igen får det stå.
+    const [pastOpenedFor, setPastOpenedFor] = useState<string | null>(null);
+    if (selIsPast && selId !== pastOpenedFor) {
+        setPastOpenedFor(selId);
+        setPastOpen(true);
+    }
+    useEffect(() => {
+        if (selId == null || selId === revealedIdRef.current) return;
+        const root = rootRef.current;
+        const sc = root?.closest('[data-card-scroll]') as HTMLElement | null;
+        const rowEl = root?.querySelector(`[data-ev-id="${CSS.escape(selId)}"]`) as HTMLElement | null;
+        // Raden inte ritad än (Har varit fälls ut i den här committen) -
+        // effekten körs igen när pastOpen landat.
+        if (!sc || !rowEl) return;
+        revealedIdRef.current = selId;
+        const scRect = sc.getBoundingClientRect();
+        const headBottom = headRef.current?.getBoundingClientRect().bottom ?? scRect.top;
+        const dayHead = showDays ? rowEl.closest('ul')?.querySelector(':scope > li.sticky') as HTMLElement | null : null;
+        const r = rowEl.getBoundingClientRect();
+        const dy = revealScrollDelta(
+            { top: r.top, bottom: r.bottom },
+            { top: Math.max(scRect.top, headBottom) + (dayHead?.offsetHeight ?? 0), bottom: Math.min(scRect.bottom, window.innerHeight) },
+        );
+        if (dy) sc.scrollBy({ top: dy, behavior: 'smooth' });
+    }, [selId, pastOpen, showDays]);
+
     // PLATSRUBRIKEN: alla event i gruppen delar koordinat, men INTE nödvändigt-
     // vis lokal — event som bara geokodats till orten hamnar i samma hög mitt i
     // stan, och då är första eventets locationName ("Rotary Göteborg-City") en
@@ -177,7 +217,7 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
         // bred, så bilden blir en fyrkant på 64 px (var 48 px med luft runt).
         // Bildlösa rader har symbolen i samma kolumn, så raden aldrig byter form.
         return (
-            <li key={ev.id}>
+            <li key={ev.id} data-ev-id={ev.id}>
                 <button
                     type="button"
                     onClick={() => onSelect(ev)}
@@ -228,7 +268,7 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
         // Vanligt blockinnehåll i kortets scrollcontainer — kortets sheet äger
         // höjd/drag/scroll. data-group-list: EventCard känner igen väljarläget
         // i DOM:en och mäter listans höjd (measureDefaultHeight).
-        <div data-group-list>
+        <div ref={rootRef} data-group-list>
             {/* PLATSRUBRIKEN ÄR KLISTRAD (7/10 kväll, Josef: "den platsen som
                 visas längst upp på eventkortet, den ska ju vara sticky längst
                 upp tills dess att man scrollat förbi fler av samma arrangör
@@ -246,7 +286,7 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
                 z-30 över dagrubrikerna (z-20), som pinnas med överlapp IN
                 UNDER den (top-[40px]) så fontmetrik-skillnader aldrig öppnar
                 en glipa. */}
-            <div className="sticky top-0 z-30 bg-card pt-1 flex items-center gap-2 px-4 pb-2.5 border-b border-slate-200/70 dark:border-zinc-700/70">
+            <div ref={headRef} className="sticky top-0 z-30 bg-card pt-1 flex items-center gap-2 px-4 pb-2.5 border-b border-slate-200/70 dark:border-zinc-700/70">
                 <div className="min-w-0 flex-1">
                     <span className="block text-base font-black text-slate-800 dark:text-zinc-100 truncate leading-tight">{placeName}</span>
                     {/* Räknarraden + uppmaningen på SAMMA rad (Josef 2/9: "Välj

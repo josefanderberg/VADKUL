@@ -3790,16 +3790,31 @@ export default function HomePage() {
     // träffarna dyker upp när man söker. Stängs av kortet (drag ner/✕) eller
     // automatiskt när ett event väljs (kortet visar då eventet i stället).
     const [searchSheetOpen, setSearchSheetOpen] = useState(false);
+    // DEN VALDA STÅR KVAR VID KARTKLICK (#431, Josef 9/12: "om jag klickar på
+    // kartan så kan väl fortfarande den man valt vara en stor bildeventmarkör.
+    // Ifall man bara vill se den"): eventet vars kort stängdes med ett tryck
+    // på tom karta. Kartan ritar det som den valda markören (V2Maps keptEvent).
+    // Ett nytt val, sökarket, eller att eventet faller ur kartans event (dag-
+    // byte, filter) tar bort det. Bara kartklicket håller kvar - stängs kortet
+    // med ✕ eller ett svep försvinner markören som förut.
+    const [keptEvent, setKeptEvent] = useState<LinkEvent | null>(null);
     const openSearchSheet = useCallback(() => {
         startTransition(() => {
             setGroupChoice(null);
             setSelectedEvent(null);
+            setKeptEvent(null);
             setSearchSheetOpen(true);
         });
     }, []);
     useEffect(() => {
         if (selectedEvent) setSearchSheetOpen(false);
     }, [selectedEvent]);
+    useEffect(() => {
+        if (selectedEvent) setKeptEvent(null);
+    }, [selectedEvent]);
+    useEffect(() => {
+        if (keptEvent && !mapEvents.some(e => e.id === keptEvent.id)) setKeptEvent(null);
+    }, [keptEvent, mapEvents]);
     // Sidopanelens bredd när kromet ska flytta åt höger (se sidePanelMode
     // ovan): ett valt event ELLER sökarket dockar till vänster sedan 14/11
     // (#235, Josef: "när jag söker då ska det bli inte ett sådant
@@ -3847,7 +3862,28 @@ export default function HomePage() {
         // inte ner automatiskt när man klickar på kartan") - arket har inget
         // valt event, så null-valet nedan ändrade ingenting för det.
         if (!evt) setSearchSheetOpen(false);
-        selectEventSmooth(evt);
+        // DEN VALDA STÅR KVAR (#431): stänger tom karta-trycket ett öppet
+        // kort hålls eventet kvar som stor markör; nästa tryck på tom karta
+        // (inget kort öppet) tar bort den. I SAMMA transition som valet, så
+        // markören aldrig blinkar bort mellan två renderingar.
+        const open = selectedEventRef.current;
+        startTransition(() => {
+            setKeptEvent(!evt && open && hasValidCoords(open) ? open : null);
+            setSelectedEvent(evt);
+        });
+    }, []);
+
+    // Nästa-knappen på den valda multibrickan (#431): med kortet öppet väljs
+    // nästa event i kortet (listan ligger kvar - eventet är medlem i högen -
+    // och kameran står still, som kortets egen pager). Med kortet stängt byter
+    // bara den kvarhållna markören event.
+    const handleStepGroup = useCallback((next: LinkEvent) => {
+        if (selectedEventRef.current) {
+            setNavSelectNonce(n => n + 1);
+            selectEventSmooth(next);
+        } else {
+            setKeptEvent(next);
+        }
     }, [selectEventSmooth]);
 
     // Multibrick-klick från kartan: gruppen OCH rep-valet sätts i SAMMA
@@ -5957,6 +5993,8 @@ export default function HomePage() {
                 // Inzoomat även kyrkan, PRO och Korpen (#240, mapEvents ovan).
                 events={mapEvents}
                 selectedEvent={selectedEvent}
+                keptEvent={selectedEvent ? null : keptEvent}
+                onStepGroup={handleStepGroup}
                 onSelectEvent={handleSelectEventFromMap}
                 savedEventIds={savedEventIds}
                 discardedEventIds={discardedEventIds}
