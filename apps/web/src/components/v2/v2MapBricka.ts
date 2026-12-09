@@ -791,6 +791,21 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
     }
     ctx.restore();
 
+    // MÄRKENA FÖRE SYMBOLEN (#439): stjärnan och gnistan ritas före ikonen,
+    // så brickan blir exakt kroppen (med märket) plus ikonen ovanpå. Appen
+    // sätter ihop sina brickor i den ordningen (vadkul-app lib/emojiBricka,
+    // guldtestet i emojiBricka.test) - ritas märket sist skiljer de pixlar
+    // där stjärnan når in i ikonens hörn (Fest, Familj).
+    // Önskans gnista — svävar strax UTANFÖR kroppens övre högra axel (ryms i
+    // canvasens hörn-triangel: |dx|+|dy| ≈ 0,84·S > halva diagonalen ≈ 0,71·S,
+    // men klart innanför kanten W/2 ≈ 0,88·S). Ritad form, inte ✨-emojin (#439).
+    if (wish) drawWishSparkle(ctx, cx + S * 0.42, cy - S * 0.42, S * BRICKA_TIER_STAR_R);
+
+    // Stjärn-gåvans guldstjärna — samma axel-position som önskans gnista (wish
+    // och starred förekommer aldrig på samma bricka: önskningar är inte riktiga
+    // event). Ritad som silverstjärnan nedan, i guld, inte ⭐-emojin (#439).
+    if (starred) drawMetalStar(ctx, cx + S * 0.42, cy - S * 0.42, S * BRICKA_TIER_STAR_R, S, GIFT_STAR_COLORS);
+
     // Emoji centrerad i kroppen (oroterad), med ink-korrigering för WebKits
     // VS16-felplacering (se emojiInkOffsetX).
     const emojiFont = `${Math.round(S * BRICKA_EMOJI_SCALE)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif`;
@@ -881,16 +896,6 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
         ctx.stroke();
         ctx.restore();
     }
-
-    // Önskans gnista — svävar strax UTANFÖR kroppens övre högra axel (ryms i
-    // canvasens hörn-triangel: |dx|+|dy| ≈ 0,84·S > halva diagonalen ≈ 0,71·S,
-    // men klart innanför kanten W/2 ≈ 0,88·S). Ritad form, inte ✨-emojin (#439).
-    if (wish) drawWishSparkle(ctx, cx + S * 0.42, cy - S * 0.42, S * BRICKA_TIER_STAR_R);
-
-    // Stjärn-gåvans guldstjärna — samma axel-position som önskans gnista (wish
-    // och starred förekommer aldrig på samma bricka: önskningar är inte riktiga
-    // event). Ritad som silverstjärnan nedan, i guld, inte ⭐-emojin (#439).
-    if (starred) drawMetalStar(ctx, cx + S * 0.42, cy - S * 0.42, S * BRICKA_TIER_STAR_R, S, GIFT_STAR_COLORS);
 
     // Silverstjärnan (#365) vid VÄNSTRA axeln, spegelvänt mot ⭐/✨.
     // Ritad form (utils/starTier) med metallskiftning och mörk kontur:
