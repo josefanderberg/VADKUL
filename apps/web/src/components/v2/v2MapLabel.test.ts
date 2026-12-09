@@ -117,6 +117,16 @@ describe('labelTimeLeft (#270)', () => {
         expect(f[1]).toEqual(['get', 'labelTitle']);
         expect(JSON.stringify(f[3])).toContain('\\n');
     });
+
+    it('tidsradens chip och text står i linje med varandra (#414)', () => {
+        const f = titleTextField();
+        // Efter titeln och radbrytningen: tidschip, mellanrum, Gratis-chip och texten.
+        for (const i of [6, 8, 10, 12]) {
+            expect(f[i]).toMatchObject({ 'vertical-align': 'center' });
+        }
+        // Titeln står som förut (en rad, ingen linjering).
+        expect(f[2]).toEqual({});
+    });
 });
 
 describe('wishLabels', () => {

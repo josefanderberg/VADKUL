@@ -496,21 +496,28 @@ export function titleTextField(): unknown[] {
     const timeChip = ['all', STOR, ['!=', ['coalesce', ['get', 'labelChip'], ''], '']];
     const freeChip = ['all', STOR, ['boolean', ['get', 'labelFree'], false]];
     const rest = ['coalesce', ['get', 'labelRest'], ''];
+    // I LINJE MED TIDSCHIPET (#414, Josef 9/12: "om det bara står 440 Kr den
+    // texten måste upp lite för att vara aligned med tiden"): chipen är högre
+    // än den mindre texten, och MapLibre bottenlinjerar varje del mot raden -
+    // texten efter chipet hamnade för lågt. Chipen och texten på tidsraden
+    // centreras mot radens högsta del (format-uttryckets vertical-align).
+    const mitt = { 'vertical-align': 'center' };
     return [
         'format',
         ['get', 'labelTitle'], {},
         ['case', hasTime, '\n', ''], {},
         // Bildbrickan (#383): tiden och Gratis som chip-bilder; övriga brickor
         // får den genomskinliga platshållaren (en bild måste alltid anges).
-        ['image', ['case', timeChip, ['concat', CHIP_TIME_PREFIX, ['get', 'labelChip']], CHIP_NONE_IMAGE]], {},
-        ['case', freeChip, ' ', ''], {},
-        ['image', ['case', freeChip, CHIP_FREE_IMAGE, CHIP_NONE_IMAGE]], {},
+        ['image', ['case', timeChip, ['concat', CHIP_TIME_PREFIX, ['get', 'labelChip']], CHIP_NONE_IMAGE]], mitt,
+        ['case', freeChip, ' ', ''], mitt,
+        ['image', ['case', freeChip, CHIP_FREE_IMAGE, CHIP_NONE_IMAGE]], mitt,
         // Texten på samma rad: bildbrickan har arrangör · pris efter chipen,
         // övriga brickor hela tidsraden som förut.
         ['case', STOR, ['case', ['!=', rest, ''], ['concat', ' ', rest], ''], ['coalesce', ['get', 'labelTime'], '']],
         {
             'font-scale': LABEL_TIME_FONT_SCALE,
             'text-color': ['case', STOR, LABEL_TIME_COLOR, ['boolean', ['get', 'labelSoon'], false], LABEL_TIME_SOON_COLOR, LABEL_TIME_COLOR],
+            ...mitt,
         },
     ];
 }
