@@ -119,7 +119,8 @@ export function eventEmoji(ev: LinkEvent): string {
 // av testknappen i `npm run dev` (IconTestButton på sidan), som fortfarande
 // kan växla till emoji och till plattan för jämförelse.
 // Ikonerna och vilken emoji som får vilken bor i utils/brickaIcons. En emoji
-// utan ikon (och utan kategori att falla tillbaka på) ritas som emoji.
+// utan ikon och utan kategori får Övrigts ikon (#421) - emoji ritas bara i
+// dev-provets emoji-stil.
 let symbolStyle: BrickaSymbolStyle = 'linje';
 export function setBrickaSymbolStyle(style: BrickaSymbolStyle): void { symbolStyle = style; }
 export function getBrickaSymbolStyle(): BrickaSymbolStyle { return symbolStyle; }
@@ -135,9 +136,10 @@ export function brickaBaseId(emoji: string, color?: string | null): string {
     return color ? `bricka${tag}:${color}:${emoji}` : `bricka${tag}:${emoji}`;
 }
 
-// Ikonen för en bricka i den valda stilen, eller null = rita emojin.
-// VADKUL-värdade event delar grönt med Marknad, så deras färg pekar inte ut
-// någon kategori - utan egen ikon för emojin ritas emojin.
+// Ikonen för en bricka i den valda stilen, eller null = rita emojin (bara
+// dev-provets emoji-stil). VADKUL-värdade event delar grönt med Marknad, så
+// deras färg pekar inte ut någon kategori - utan egen ikon för emojin får de
+// Övrigts ikon (#421).
 function brickaIconName(emoji: string, bodyColor?: string | null): BrickaIconName | null {
     if (symbolStyle === 'emoji') return null;
     return iconsMod.brickaIconFor(emoji, bodyColor === USER_EVENT_HEX ? null : bodyColor);

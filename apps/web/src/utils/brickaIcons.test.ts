@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    brickaIconFor, brickaIconSvgHtml, BRICKA_ICON_PATHS, CATEGORY_ICON, EMOJI_ICON, normEmoji, symbolIconFor,
+    brickaIconFor, brickaIconSvgHtml, BRICKA_ICON_PATHS, CATEGORY_ICON, EMOJI_ICON, FALLBACK_ICON, normEmoji, symbolIconFor,
 } from './brickaIcons';
 import { BRICKA_SYMBOL_STYLES } from './brickaSymbolStyle';
 import { EVENT_CATEGORIES } from './categories';
@@ -50,10 +50,17 @@ describe('brickaIconFor', () => {
         expect(brickaIconFor('🕺🏽')).toBe('dancer');
         expect(brickaIconFor('👯‍♀️')).toBe('dancer');
     });
-    it('okänd emoji utan känd färg ger null - emojin ritas som förut', () => {
-        expect(brickaIconFor('🦄')).toBeNull();
-        expect(brickaIconFor('🦄', '#123456')).toBeNull();
-        expect(brickaIconFor('🦄', null)).toBeNull();
+    it('okänd emoji utan känd färg får Övrigts ikon - aldrig emojin (#421)', () => {
+        expect(FALLBACK_ICON).toBe(CATEGORY_ICON.other);
+        expect(brickaIconFor('🦄')).toBe(FALLBACK_ICON);
+        expect(brickaIconFor('🦄', '#123456')).toBe(FALLBACK_ICON);
+        expect(brickaIconFor('🦄', null)).toBe(FALLBACK_ICON);
+    });
+    it('fåglarna har en egen ikon (#421), även med variantväljare', () => {
+        for (const e of ['🐦', '🕊️', '🦅', '🦆', '🦉', '🦢', '🐦‍⬛', '🐔']) {
+            expect(brickaIconFor(e, null), e).toBe('bird');
+            expect(symbolIconFor(e, 'other').icon, e).toBe('bird');
+        }
     });
 });
 
@@ -84,12 +91,12 @@ describe('symbolIconFor (listor, kort och kategorirader, #371)', () => {
         expect(symbolIconFor(undefined, 'sport').icon).toBe('trophy');
         expect(symbolIconFor(null, 'family').icon).toBe('blocks');
     });
-    it('utan känd kategori: emojins ikon utan färg, annars ingen ikon', () => {
+    it('utan känd kategori: emojins ikon utan färg, annars Övrigts (#421)', () => {
         expect(symbolIconFor('⛪', 'svenskakyrkan')).toEqual({ icon: 'church', hex: null });
         // Hoverbubblan över en multibricka visade 💃 som emoji (#394).
         expect(symbolIconFor('💃')).toEqual({ icon: 'dancer', hex: null });
-        expect(symbolIconFor('🦄')).toEqual({ icon: null, hex: null });
-        expect(symbolIconFor('📍', null)).toEqual({ icon: null, hex: null });
+        expect(symbolIconFor('🦄')).toEqual({ icon: FALLBACK_ICON, hex: null });
+        expect(symbolIconFor('📍', null)).toEqual({ icon: FALLBACK_ICON, hex: null });
     });
     it('varje kategoris egen emoji har en ikon - kategoriraderna visar aldrig emoji', () => {
         for (const cat of Object.values(EVENT_CATEGORIES)) {

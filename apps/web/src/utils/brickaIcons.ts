@@ -9,8 +9,10 @@
  * Emojin är fortfarande det eventen bär (pipelinen väljer en per event, 279
  * olika 8/12). Här översätts den till en enfärgad, ritad ikon: de vanligaste
  * emojierna har en egen ikon (EMOJI_ICON, täcker cirka 95 % av eventen),
- * resten får kategorins ikon via brickans färg, och finns ingen alls ritas
- * emojin som förut. Utanför kartan ritar components/ui/EventSymbol ikonen
+ * resten får kategorins ikon via brickans färg, och finns ingen alls får de
+ * Övrigts ikon (FALLBACK_ICON) - ALDRIG EMOJI (#421, Josef 9/12: "då såg jag
+ * en emoji av ett fågelhuvud på en av eventmarkörerna. Vi måste göra den till
+ * vår egen symbol, och inte använda emoji"). Utanför kartan ritar components/ui/EventSymbol ikonen
  * (symbolIconFor nedan). Appen bakar sina ikoner ur SAMMA former och
  * tabeller (vadkul-app/scripts/baka-brickor.mjs) - ändras något här ska
  * appen bakas om. Testknappen i `npm run dev` (IconTestButton) kan
@@ -36,6 +38,8 @@ export const BRICKA_ICON_PATHS = {
     'backpack': 'M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8 10h8M8 18h8M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2',
     'beer': 'M17 11h1a3 3 0 0 1 0 6h-1M9 12v6M13 12v6M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5ZM5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8',
     'bike': 'M15 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M2 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M14 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M12 17.5V14l-3-3 4-3 2 3h2',
+    // Fåglarna (#421): lucides bird, näbben omskriven till absoluta koordinater.
+    'bird': 'M16 7h.01M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20M20 7l2 .5-2 .5M10 18v3M14 17.75V21M7 18a6 6 0 0 0 3.84-10.61',
     'blocks': 'M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2M15 2h6a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1z',
     'book-marked': 'M10 2v8l3-3 3 3V2M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20',
     'book-open': 'M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z',
@@ -136,7 +140,14 @@ export const EMOJI_ICON: Record<string, BrickaIconName> = {
     '🫂': 'users', '🧑‍🤝‍🧑': 'users', '👥': 'users', '🧓': 'users', '🤝': 'handshake',
     '🛍': 'shopping-bag', '🏛': 'landmark', '🕵': 'search', '🔍': 'search',
     '✨': 'sparkles', '🎫': 'ticket', '🎟': 'ticket',
+    // Fåglarna (#421): skådning, fågelmatare, fredsduvor.
+    '🐦': 'bird', '🐦‍⬛': 'bird', '🕊': 'bird', '🦅': 'bird', '🦆': 'bird', '🦉': 'bird', '🦢': 'bird',
+    '🪿': 'bird', '🦜': 'bird', '🦩': 'bird', '🦚': 'bird', '🐧': 'bird', '🐔': 'bird', '🐓': 'bird',
+    '🐤': 'bird', '🐥': 'bird', '🐣': 'bird', '🦃': 'bird',
 };
+
+/** Sista reserven (#421): Övrigts ikon när varken emojin eller kategorin ger någon - aldrig emojin. */
+export const FALLBACK_ICON: BrickaIconName = 'sparkles';
 
 /** Kategorins ikon - reserven när eventets emoji saknar egen ikon. */
 export const CATEGORY_ICON: Record<keyof typeof EVENT_CATEGORIES, BrickaIconName> = {
@@ -173,13 +184,14 @@ const CATEGORY_BY_HEX: Map<string, keyof typeof EVENT_CATEGORIES | null> = (() =
 
 /**
  * Ikonen för en bricka: emojins egen, annars kategorins (läst ur brickans
- * färg). null = ingen ikon finns, rita emojin som förut.
+ * färg), annars Övrigts (#421) - aldrig emojin. VADKUL-gröna och färglösa
+ * brickor (de stora källorna) pekar inte ut någon kategori.
  */
-export function brickaIconFor(emoji: string, bodyColor?: string | null): BrickaIconName | null {
+export function brickaIconFor(emoji: string, bodyColor?: string | null): BrickaIconName {
     const own = EMOJI_ICON[normEmoji(emoji)];
     if (own) return own;
     const cat = bodyColor ? CATEGORY_BY_HEX.get(bodyColor.toLowerCase()) : undefined;
-    return cat ? CATEGORY_ICON[cat] : null;
+    return cat ? CATEGORY_ICON[cat] : FALLBACK_ICON;
 }
 
 /** Ikonen som SVG-sträng (linje i `ink`) - för markörer som byggs med innerHTML. Bara egna data i strängen. */
@@ -190,13 +202,13 @@ export function brickaIconSvgHtml(name: BrickaIconName, sizePx: number, ink: str
 /**
  * Symbolen UTANFÖR kartan (#371): listrader, kort, kategorirader och
  * stadssidor ritar samma ikon som brickan. Här finns kategorin att gå på
- * direkt (inte brickans färg): emojins egen ikon, annars kategorins. null =
- * ingen ikon finns (okänd emoji utan känd kategori) - då skrivs emojin.
+ * direkt (inte brickans färg): emojins egen ikon, annars kategorins, annars
+ * Övrigts (#421) - aldrig emojin.
  * `hex` är kategorins färg, för ytor som ritar ikonen i den.
  */
 export function symbolIconFor(emoji?: string | null, category?: string | null): { icon: BrickaIconName | null; hex: string | null } {
     const cat = category && category in EVENT_CATEGORIES ? (category as keyof typeof EVENT_CATEGORIES) : null;
     const hex = cat ? EVENT_CATEGORIES[cat].markerHex : null;
     const own = emoji ? EMOJI_ICON[normEmoji(emoji)] : undefined;
-    return { icon: own ?? (cat ? CATEGORY_ICON[cat] : null), hex };
+    return { icon: own ?? (cat ? CATEGORY_ICON[cat] : FALLBACK_ICON), hex };
 }
