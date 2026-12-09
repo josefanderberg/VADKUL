@@ -393,6 +393,10 @@ export interface AppFeedEvent {
     category: EventCategoryType | string;
     emoji?: string;
     pop?: true;
+    /** Rangpoängen (#393, appens #443): aggregatets `ps` på populära, annars
+     *  `rs` på event med bild över golvet. Saknas = rankas inte in. Kartan
+     *  öppnar de bästa i bild med den på andra dagar än idag. */
+    rs?: number;
     /** Omslagsbild (joinad från cards-lagret). */
     img?: string;
     /** Bara när länken skrivits om (~2 % av eventen) — annars ÄR id länken. */

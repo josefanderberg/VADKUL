@@ -113,6 +113,23 @@ describe('buildAppFeeds', () => {
         expect(JSON.stringify(regions.get('stockholm')![0])).not.toContain('hostName');
     });
 
+    it('rangpoängen (#393, appens #443): ps på populära, annars rs, utelämnad utan', () => {
+        const pop = 'https://ex.se/pop';
+        const rankad = 'https://ex.se/rankad';
+        const utan = 'https://ex.se/orankad';
+        const regions = buildAppFeeds([
+            dest({ id: pop, pop: true, ps: 71 }),
+            dest({ id: rankad, rs: 23.5 }),
+            dest({ id: utan }),
+        ], [], CITIES, now);
+        const byId = new Map(regions.get('stockholm')!.map(e => [e.id, e]));
+        expect(byId.get(pop)?.rs).toBe(71);
+        expect(byId.get(rankad)?.rs).toBe(23.5);
+        expect(JSON.stringify(byId.get(utan))).not.toContain('"rs"');
+        // ps följer inte med som eget fält - appen läser bara rs.
+        expect(JSON.stringify(byId.get(pop))).not.toContain('"ps"');
+    });
+
     it('priset joinas ur cards som råtext, och utelämnas när det saknas', () => {
         const medPris = 'https://ex.se/konsert';
         const tomt = 'https://ex.se/blankt-pris';

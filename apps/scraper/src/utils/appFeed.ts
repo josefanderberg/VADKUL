@@ -50,6 +50,10 @@ export interface AppFeedEvent {
     category: string;
     emoji?: string;
     pop?: true;
+    /** Rangpoängen för de bästa i bild på andra dagar än idag (#393, appens
+     *  #443): aggregatets `ps` på populära, annars `rs`. Bara på event som
+     *  rankas in - samma tal som webbens LinkEvent.rankScore. */
+    rs?: number;
     /** Omslagsbild från cards-lagret (joinad via eventKey). */
     img?: string;
     /** Bara när cards skrivit om länken (~2 % av eventen) — annars ÄR id länken. */
@@ -145,6 +149,9 @@ export interface AppFeedDestInput {
     category: string;
     emoji?: string;
     pop?: true;
+    /** Popularitetspoängen (bara på populära) och rangpoängen (#393). */
+    ps?: number;
+    rs?: number;
 }
 
 export interface AppFeedCardInput {
@@ -207,6 +214,7 @@ export function buildAppFeeds(
             category: d.category,
             emoji: d.emoji || undefined,
             pop: d.pop || undefined,
+            rs: d.ps ?? d.rs,
             img: imgByKey.get(h),
             url: urlByKey.get(h),
             hostName: host && organizerPageSlug(host, d.id) ? host : undefined,
