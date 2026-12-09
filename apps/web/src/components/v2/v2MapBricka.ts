@@ -481,6 +481,16 @@ export function brickaSatAt(dx: number, dy: number, scale: number, count: number
 
 /** En bildcirkel att baka in: den laddade bilden (null = bara färgen) och ramens färg. */
 export type BrickaSat = { img: HTMLImageElement | null; color?: string };
+/**
+ * Bildbrickans bild: miniatyren som laddad bild, eller originalet nerskalat
+ * till en canvas (#426, v2MapBrickPhoto bestBrickPhoto).
+ */
+export type BrickaPhoto = HTMLImageElement | HTMLCanvasElement;
+function photoSize(p: BrickaPhoto): { w: number; h: number } {
+    // En canvas har ingen naturalWidth - då gäller width/height.
+    const img = p as Partial<HTMLImageElement>;
+    return { w: img.naturalWidth || p.width, h: img.naturalHeight || p.height };
+}
 
 // Ritar en bild mittbeskuren i en cirkel (banan måste redan vara satt).
 /**
@@ -550,7 +560,7 @@ export const BRICKA_DPR = 2.5;
 // bild, så map.updateImage kan byta symbol mot bild på plats.
 // sats = BILDCIRKLARNA VID SIDAN (#383, se BRICKA_SAT_MAX): högens nästa
 // snart-event, högst två, med linor ner till spetsen. Bredare canvas.
-export function makeBrickaImageData(emoji: string, bodyColor?: string, selected = false, saved = false, wish = false, starred = false, count = 0, gold = false, pop = false, fav = false, dpr = BRICKA_DPR, tier?: StarTier, photo?: HTMLImageElement | null, sats?: ReadonlyArray<BrickaSat>): { data: ImageData; pixelRatio: number } | null {
+export function makeBrickaImageData(emoji: string, bodyColor?: string, selected = false, saved = false, wish = false, starred = false, count = 0, gold = false, pop = false, fav = false, dpr = BRICKA_DPR, tier?: StarTier, photo?: BrickaPhoto | null, sats?: ReadonlyArray<BrickaSat>): { data: ImageData; pixelRatio: number } | null {
     if (typeof document === 'undefined') return null;
     const withPhoto = !!photo && !wish;
     const DPR = dpr;
@@ -667,13 +677,16 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
     // brickans färg. Banan står kvar efter restore, så ramen nedan stryks
     // ovanpå bilden.
     if (withPhoto && photo) {
-        const iw = photo.naturalWidth || photo.width;
-        const ih = photo.naturalHeight || photo.height;
+        const { w: iw, h: ih } = photoSize(photo);
         if (iw > 0 && ih > 0) {
             const c = photoTipCover(iw, ih, S);
             ctx.save();
             ctx.clip();
             ctx.rotate(-Math.PI / 4);
+            // Originalet (#426) skalas ner hit: hög kvalitet, annars blir
+            // nerskalningen kornig.
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(photo, c.sx, c.sy, c.sw, c.sh, c.dx, c.dy, c.dw, c.dh);
             ctx.restore();
         }

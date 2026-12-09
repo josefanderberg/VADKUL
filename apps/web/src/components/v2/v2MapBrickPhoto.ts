@@ -3,6 +3,7 @@ import { labelTimeLeft } from './v2MapLabel';
 import { usableImageUrl } from '@/lib/deepLinkEventIndex';
 import { isOpenOnDay, type OpenOnDay } from './v2MapDayPicks';
 import { LABEL_TITLE_MIN_ZOOM } from '../../utils/mapUtils';
+import { BRICKA_IMG_S, photoTipCover } from './v2MapBricka';
 
 /**
  * BILDBRICKOR BARA FRÅN STADSZOOM (#411, ägarbeslut 9/12, Josef: "De kanske
@@ -70,9 +71,16 @@ export function brickPhotoUrl(ev: PhotoEvent, nowMs: number, popularOpen: OpenOn
     return brickPhotoSrc(ev);
 }
 
-/** Bilden brickan laddar för eventet (miniatyren, annars originalet), öppen eller ej. */
+/**
+ * Bilden brickan laddar för eventet (miniatyren, annars originalet), öppen
+ * eller ej. Kommer också ihåg originalet bakom miniatyren (#426), så kartan
+ * kan byta upp bildbrickor som står i bild till det (requestBrickPhotoHi).
+ */
 export function brickPhotoSrc(ev: Pick<PhotoEvent, 'coverImage'>): string | null {
-    return coverThumbUrl(ev.coverImage) ?? usableImageUrl(ev.coverImage) ?? null;
+    const original = usableImageUrl(ev.coverImage) ?? null;
+    const thumb = coverThumbUrl(ev.coverImage);
+    if (thumb && original && thumb !== original) hiFor.set(thumb, original);
+    return thumb ?? original;
 }
 
 /**
@@ -184,6 +192,142 @@ export function brickPhotoTag(url: string): string {
     let h = 5381;
     for (let i = 0; i < url.length; i++) h = ((h << 5) + h + url.charCodeAt(i)) >>> 0;
     return `u${h.toString(16)}`;
+}
+
+// ── Originalet för bildbrickor i bild (#426) ────────────────────────────────
+/**
+ * SKARPA BILDBRICKOR (#426, Josef 9/12: "kvaliteten på de bildeventmarkörerna
+ * ... är dåliga. Kan du inte göra dem bättre?" och "de blir ju bra kvalitet på
+ * bildeventmarkörerna när man klickar på dem"): miniatyren är 96 px i q60, och
+ * bildbrickans bild är ~88 x 106 px på skärmen (två-tre gånger så många
+ * bildpunkter på retina) - den förstorades nästan tre gånger. Den valda
+ * brickan visar originalet (max 900 px bred), därför var den skarp.
+ *
+ * Bildbrickor SOM STÅR I BILD byter därför upp till originalet. Miniatyren
+ * laddas som förut (urvalet, ready-grinden, bild-id:t och första målningen),
+ * och kartan begär originalet för bildbrickorna i bild (requestBrickPhotoHi,
+ * från etikettsynken som ändå räknar varje tänd brickas skärmläge) och bakar
+ * om dem när det landat (onBrickPhotoHiLoaded). BARA DE I BILD: miniatyrerna
+ * laddas för alla öppna event i kartans laddade rutor (upp till ~90 samtidigt
+ * kring Stockholm en helgdag i december, mätt 9/12), och ett original är
+ * ~110 kB mot miniatyrens ~3 kB - bucketen går inte genom någon CDN, så varje
+ * hämtning är full egress.
+ *
+ * Originalet beskärs och skalas ner till en canvas när det landat: bara
+ * bildrutan brickan visar (photoTipCover, upprätt och lite smalare än en
+ * kvadrat), HI_PHOTO_W px bred. Brickan bakas med kroppen ~224 px bred, och
+ * ett avkodat original på 900 px är ~2 MB i minnet mot ~0,3 MB för canvasen
+ * (canvasarna sparas resten av sessionen). Webbläsaren har kvar originalet i
+ * sin cache, så den valda brickan (samma CORS-läge) visar det direkt
+ * (brickPhotoPreview).
+ */
+export const HI_PHOTO_W = 256;
+/** Luft runt skärmen (px): brickor strax utanför kanten byts upp i förväg. */
+export const HI_PHOTO_MARGIN_PX = 120;
+/** miniatyr -> original, för omslag som har en miniatyr (brickPhotoSrc). */
+const hiFor = new Map<string, string>();
+
+/** Originalet bakom miniatyren, eller null när brickan redan laddar originalet. */
+export function brickPhotoHiSrc(url: string): string | null {
+    return hiFor.get(url) ?? null;
+}
+
+/** Står brickans koordinat i bild (med marginal)? Skärm-px, y nedåt. */
+export function inViewForHi(x: number, y: number, w: number, h: number, margin = HI_PHOTO_MARGIN_PX): boolean {
+    return x >= -margin && x <= w + margin && y >= -margin && y <= h + margin;
+}
+
+type HiState = { canvas: HTMLCanvasElement | null; failed: boolean };
+const hiPhotos = new Map<string, HiState>();
+const hiListeners = new Set<(thumbUrl: string) => void>();
+let hiVersion = 0;
+
+/** Bildrutan ur originalet (photoTipCover) och canvasens mått för den. */
+export function hiPhotoCrop(iw: number, ih: number): { sx: number; sy: number; sw: number; sh: number; w: number; h: number } | null {
+    if (!(iw > 0 && ih > 0)) return null;
+    const c = photoTipCover(iw, ih, BRICKA_IMG_S);
+    const k = Math.min(1, HI_PHOTO_W / c.sw);
+    return { sx: c.sx, sy: c.sy, sw: c.sw, sh: c.sh, w: Math.max(1, Math.round(c.sw * k)), h: Math.max(1, Math.round(c.sh * k)) };
+}
+
+function shrinkPhoto(img: HTMLImageElement): HTMLCanvasElement | null {
+    const c = hiPhotoCrop(img.naturalWidth || img.width, img.naturalHeight || img.height);
+    if (!c) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = c.w;
+    canvas.height = c.h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, c.sx, c.sy, c.sw, c.sh, 0, 0, c.w, c.h);
+    return canvas;
+}
+
+/**
+ * Begär originalet för en bildbricka i bild. Startar laddningen första gången
+ * (en gång per adress och session); onBrickPhotoHiLoaded meddelas med
+ * MINIATYRENS adress när det landat. true = originalet finns redan.
+ * Omslag utan miniatyr (brickan laddar redan originalet) gör ingenting.
+ */
+export function requestBrickPhotoHi(url: string): boolean {
+    const hi = hiFor.get(url);
+    if (!hi) return false;
+    const known = hiPhotos.get(hi);
+    if (known) return !!known.canvas;
+    const state: HiState = { canvas: null, failed: false };
+    hiPhotos.set(hi, state);
+    if (typeof Image === 'undefined' || typeof document === 'undefined') { state.failed = true; return false; }
+    const img = new Image();
+    // Samma CORS-läge som miniatyren och den valda brickan: canvasen läses
+    // tillbaka till MapLibre, och webbläsaren återanvänder svaret.
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.onload = () => {
+        let canvas: HTMLCanvasElement | null = null;
+        try { canvas = shrinkPhoto(img); } catch { canvas = null; }
+        if (!canvas) { state.failed = true; return; }
+        state.canvas = canvas;
+        hiVersion++;
+        for (const fn of hiListeners) fn(url);
+    };
+    img.onerror = () => { state.failed = true; };
+    img.src = hi;
+    return false;
+}
+
+/**
+ * Det skarpaste som har laddat för brickans bild: originalet (nerskalat) om
+ * det landat, annars miniatyren. Startar ingen laddning.
+ */
+export function bestBrickPhoto(url: string): HTMLImageElement | HTMLCanvasElement | null {
+    const hi = hiFor.get(url);
+    const canvas = hi ? hiPhotos.get(hi)?.canvas : null;
+    return canvas ?? photos.get(url)?.img ?? null;
+}
+
+/** Räknas upp varje gång ett original landat: karusellens bakade ramar görs om. */
+export function brickPhotoHiVersion(): number {
+    return hiVersion;
+}
+
+/** Anropas med miniatyrens adress när ett original har landat. Returnerar avregistreringen. */
+export function onBrickPhotoHiLoaded(fn: (thumbUrl: string) => void): () => void {
+    hiListeners.add(fn);
+    return () => { hiListeners.delete(fn); };
+}
+
+/**
+ * Den valda brickans förhandsbild (#402): originalet när GL-brickan redan har
+ * bytt upp till det (då visas det direkt ur webbläsarens cache och inget
+ * hämtas två gånger), annars miniatyren och om den har laddat.
+ */
+export function brickPhotoPreview(ev: Pick<PhotoEvent, 'coverImage'>): { url: string; loaded: boolean } | null {
+    const src = brickPhotoSrc(ev);
+    if (!src) return null;
+    const hi = hiFor.get(src);
+    if (hi && hiPhotos.get(hi)?.canvas) return { url: hi, loaded: true };
+    return { url: src, loaded: brickPhotoLoaded(src) };
 }
 
 // ── Laddningen (webbläsaren) ────────────────────────────────────────────────

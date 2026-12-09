@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brickPhotoTag, brickPhotoUrl, dueCarousel, isOpenBrick, photoCarouselFrames, PHOTO_CAROUSEL_SATS, PHOTO_BRICK_MIN_ZOOM, photosAtZoom, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
+import { bestBrickPhoto, brickPhotoHiSrc, hiPhotoCrop, HI_PHOTO_W, brickPhotoPreview, brickPhotoSrc, brickPhotoTag, brickPhotoUrl, dueCarousel, HI_PHOTO_MARGIN_PX, inViewForHi, isOpenBrick, photoCarouselFrames, PHOTO_CAROUSEL_SATS, PHOTO_BRICK_MIN_ZOOM, photosAtZoom, requestBrickPhotoHi, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 
 // Fast "nu": 8/12 2026 kl 15 (TZ låst till Europe/Stockholm i vitest-configen).
 const now = new Date(2026, 11, 8, 15, 0).getTime();
@@ -237,5 +237,60 @@ describe('bildbrickor bara från stadszoom (#411)', () => {
         expect(photosAtZoom(16)).toBe(true);
         expect(photosAtZoom(5)).toBe(false);
         expect(photosAtZoom(NaN)).toBe(false);
+    });
+});
+
+describe('skarpa bildbrickor: originalet för dem i bild (#426)', () => {
+    it('miniatyren är fortfarande det brickan laddar först', () => {
+        expect(brickPhotoSrc({ coverImage: COVER })).toBe(THUMB);
+    });
+
+    it('kommer ihåg originalet bakom miniatyren', () => {
+        brickPhotoSrc({ coverImage: COVER });
+        expect(brickPhotoHiSrc(THUMB)).toBe(COVER);
+    });
+
+    it('omslag utan miniatyr har inget att byta upp till', () => {
+        const extern = 'https://example.com/bild.jpg';
+        expect(brickPhotoSrc({ coverImage: extern })).toBe(extern);
+        expect(brickPhotoHiSrc(extern)).toBeNull();
+        expect(requestBrickPhotoHi(extern)).toBe(false);
+    });
+
+    it('i bild = skärmen plus marginalen runt om', () => {
+        expect(inViewForHi(10, 10, 400, 800)).toBe(true);
+        expect(inViewForHi(400 + HI_PHOTO_MARGIN_PX, 800 + HI_PHOTO_MARGIN_PX, 400, 800)).toBe(true);
+        expect(inViewForHi(-HI_PHOTO_MARGIN_PX - 1, 10, 400, 800)).toBe(false);
+        expect(inViewForHi(10, 800 + HI_PHOTO_MARGIN_PX + 1, 400, 800)).toBe(false);
+        expect(inViewForHi(10, 10, 400, 800, 0)).toBe(true);
+        expect(inViewForHi(401, 10, 400, 800, 0)).toBe(false);
+    });
+
+    it('utan webbläsare laddas inget, och förhandsbilden är miniatyren', () => {
+        brickPhotoSrc({ coverImage: COVER });
+        expect(requestBrickPhotoHi(THUMB)).toBe(false);
+        expect(bestBrickPhoto(THUMB)).toBeNull();
+        expect(brickPhotoPreview({ coverImage: COVER })).toEqual({ url: THUMB, loaded: false });
+        expect(brickPhotoPreview({ coverImage: null })).toBeNull();
+    });
+
+    it('originalet beskärs till brickans bildruta, högst HI_PHOTO_W px bred', () => {
+        // 900x600 (liggande): rutan är upprätt, så sidorna skärs bort.
+        const c = hiPhotoCrop(900, 600)!;
+        expect(c.sh).toBe(600);
+        expect(c.sw).toBeLessThan(600);
+        expect(c.sx).toBeCloseTo((900 - c.sw) / 2);
+        expect(c.w).toBe(HI_PHOTO_W);
+        // Samma proportion som rutan, så bakningen inte beskär en gång till.
+        expect(c.w / c.h).toBeCloseTo(c.sw / c.sh, 2);
+        // Ett litet original förstoras aldrig.
+        const liten = hiPhotoCrop(150, 150)!;
+        expect(liten.w).toBeLessThanOrEqual(150);
+        expect(liten.h).toBe(150);
+        expect(hiPhotoCrop(0, 100)).toBeNull();
+    });
+
+    it('bild-id:t följer fortfarande miniatyrens sha1', () => {
+        expect(brickPhotoTag(THUMB)).toBe(SHA);
     });
 });

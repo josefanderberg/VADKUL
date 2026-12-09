@@ -31,7 +31,7 @@ import {
     BRICKA_CENTER_ABOVE_COORD, BRICKA_DARK_BG, GL_ICON_SIZE_STOPS, GL_ICON_SIZE_TOP, WISH_DOT_HEX,
     BRICKA_BODY_ALPHA, brickaBaseId, brickaBodyHex, eventEmoji, groupIsPast, groupKeyOf, groupStartsWithinHour, isEventPast,
     makeBrickaImageData, selectedMarkerColors, setBrickaSymbolStyle, setPinSymbol, sourceGradientCss, zoomStopsExpr, SELECTED_MARKER_SCALE,
-    BRICKA_DPR, PHOTO_BRICKA_SCALE, brickaSatAt, brickaTopAboveCoordPx, interpolateZoomStops,
+    BRICKA_DPR, PHOTO_BRICKA_SCALE, brickaSatAt, brickaTopAboveCoordPx, interpolateZoomStops, type BrickaPhoto,
 } from './v2MapBricka';
 import type { BrickaSymbolStyle } from '../../utils/brickaSymbolStyle';
 import {
@@ -48,7 +48,7 @@ import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { BRICK_HIT_RADIUS_PX, pickBrickHit, type BrickHitCandidate } from './v2MapBrickHit';
 import { SELECTED_FIT_SIDE_PX, SELECTED_FIT_TOP_PX, selectedPinNudge } from './v2MapSelectedFit';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
-import { PHOTO_CAROUSEL_SATS, photosAtZoom, brickPhoto, brickPhotoLoaded, brickPhotoReady, brickPhotoSrc, brickPhotoTag, brickPhotoUrl, dueCarousel, onBrickPhotoLoaded, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
+import { PHOTO_CAROUSEL_SATS, photosAtZoom, bestBrickPhoto, brickPhoto, brickPhotoHiVersion, brickPhotoPreview, brickPhotoReady, brickPhotoTag, brickPhotoUrl, dueCarousel, inViewForHi, onBrickPhotoHiLoaded, onBrickPhotoLoaded, photoCarouselFrames, requestBrickPhotoHi, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 import { DAY_PICKS_MAX, pickDayOpenIds, type OpenOnDay } from './v2MapDayPicks';
 import { PHOTO_CAROUSEL_MAX, applyPhotoMerge, parsePhotoMergeKey, photoMergeClusters, photoMergeKeyOf, photoMergeRank, type PhotoMergeCandidate } from './v2MapPhotoMerge';
 import { titleSide, TITLE_SIDE_PROP } from '@vadkul/kontrakt';
@@ -206,6 +206,21 @@ function shownCycleEvent(rot: CycleRotation | undefined, frameIdx: Map<string, n
 // sats = bildcirklarna vid sidan (#383): högens nästa snart-event, bildadress +
 // ramfärg, i ordningen vänster, höger (#399).
 type BrickIconInfo = { emoji: string; color?: string; selected?: boolean; saved?: boolean; starred?: boolean; wish?: boolean; gold?: boolean; pop?: boolean; fav?: boolean; tier?: StarTier; count?: number; photo?: string; sats?: { photo: string; color?: string }[] };
+
+// Baka en brickas bild ur dess info. BILDBRICKANS STORLEK (#383): bakas i
+// PHOTO_BRICKA_SCALE gånger högre upplösning men läggs in med den vanliga
+// pixeltätheten - då ritar MapLibre den så mycket större, skarp, med samma
+// icon-size som de andra. Symbolen som står tills bilden laddat bakas
+// likadant, så updateImage får samma mått. `photo` = det skarpaste som laddat
+// (miniatyren, eller originalet för en bildbricka i bild, #426).
+function bakeBrickIcon(info: BrickIconInfo, photo?: BrickaPhoto | null): { data: ImageData; pixelRatio: number } | null {
+    const photoScaled = !!info.photo;
+    // Bildcirklarna (#383) har redan laddat (urvalet kräver det); en bild
+    // som ändå saknas lämnar bara cirkelns färg - måtten är desamma.
+    const sats = info.sats?.map(sat => ({ img: brickPhoto(sat.photo, () => {}), color: sat.color }));
+    const b = makeBrickaImageData(info.emoji, info.color, info.selected, info.saved, info.wish, info.starred, info.count ?? 0, info.gold, info.pop, info.fav, photoScaled ? BRICKA_DPR * PHOTO_BRICKA_SCALE : undefined, info.tier, photo, sats);
+    return b && photoScaled ? { data: b.data, pixelRatio: BRICKA_DPR } : b;
+}
 
 // ── EN grupps brick-utseende ──────────────────────────────────────────────────
 // Härleder representant, flaggor (sav/star/guld/pop), bild-id:n och ev. cykel-
@@ -1886,19 +1901,8 @@ export default function V2Map({
         if (!id || map.hasImage(id)) return;
         const info = (icons ?? usedIconsRef.current).get(id);
         if (!info) return;
-        // BILDBRICKANS STORLEK (#383): bakas i PHOTO_BRICKA_SCALE gånger högre
-        // upplösning men läggs in med den vanliga pixeltätheten - då ritar
-        // MapLibre den så mycket större, skarp, med samma icon-size som de
-        // andra. Symbolen som står tills bilden laddat bakas likadant, så
-        // updateImage får samma mått.
-        const photoScaled = !!info.photo;
-        // Bildcirklarna (#383) har redan laddat (urvalet kräver det); en bild
-        // som ändå saknas lämnar bara cirkelns färg - måtten är desamma.
-        const sats = info.sats?.map(sat => ({ img: brickPhoto(sat.photo, () => {}), color: sat.color }));
-        const bake = (photo?: HTMLImageElement | null) => {
-            const b = makeBrickaImageData(info.emoji, info.color, info.selected, info.saved, info.wish, info.starred, info.count ?? 0, info.gold, info.pop, info.fav, photoScaled ? BRICKA_DPR * PHOTO_BRICKA_SCALE : undefined, info.tier, photo, sats);
-            return b && photoScaled ? { data: b.data, pixelRatio: BRICKA_DPR } : b;
-        };
+        // Storleken och upplösningen: se bakeBrickIcon.
+        const bake = (photo?: BrickaPhoto | null) => bakeBrickIcon(info, photo);
         let baked = bakedIconsRef.current.get(id);
         if (!baked) {
             // BILDBRICKAN (#383): laddad bild → bakas in direkt. Annars bakas
@@ -1906,11 +1910,14 @@ export default function V2Map({
             // på plats när miniatyren landat - samma mått, så updateImage
             // räcker. Laddar den inte (bucketen utan CORS, 404) står symbolen
             // kvar. Kastar bakningen ändå (smittad canvas) blir det symbolen.
-            let img: HTMLImageElement | null = null;
+            // Det skarpaste som laddat (#426): originalet om bildbrickan redan
+            // bytts upp, annars miniatyren.
+            let img: BrickaPhoto | null = null;
             if (info.photo) {
-                img = brickPhoto(info.photo, (loaded) => {
+                const photoUrl = info.photo;
+                img = bestBrickPhoto(photoUrl) ?? brickPhoto(photoUrl, (loaded) => {
                     let withPhoto: ReturnType<typeof bake> = null;
-                    try { withPhoto = bake(loaded); } catch { return; }
+                    try { withPhoto = bake(bestBrickPhoto(photoUrl) ?? loaded); } catch { return; }
                     if (!withPhoto) return;
                     bakedIconsRef.current.set(id, withPhoto);
                     if (map.hasImage(id)) {
@@ -1928,6 +1935,26 @@ export default function V2Map({
     // att få callbacken som dep.
     const bakeSingleIconRef = useRef(bakeSingleIcon);
     bakeSingleIconRef.current = bakeSingleIcon;
+    // SKARPA BILDBRICKOR (#426): när originalet till en bildbricka i bild har
+    // landat bakas dess bild om på plats (samma mått, updateImage). Karusellerna
+    // ("cycle:") visar en annan ram än ram 0 - deras pump bakar sina ramar om
+    // ur originalet vid nästa byte (brickPhotoHiVersion).
+    useEffect(() => onBrickPhotoHiLoaded((thumb) => {
+        const map = mapRef.current;
+        if (!map) return;
+        const img = bestBrickPhoto(thumb);
+        if (!img) return;
+        for (const [id, info] of usedIconsRef.current) {
+            if (info.photo !== thumb || id.startsWith('cycle:')) continue;
+            let b: ReturnType<typeof bakeBrickIcon> = null;
+            try { b = bakeBrickIcon(info, img); } catch { continue; }
+            if (!b) continue;
+            bakedIconsRef.current.set(id, b);
+            if (map.hasImage(id)) {
+                try { map.updateImage(id, b.data); } catch { /* stilbyte i skarven */ }
+            }
+        }
+    }), []);
     // Baka bilderna som en uppsättning features faktiskt pekar på
     // (properties.icon). Under den streamade påfyllnaden kallas den per
     // delmängd, så bakningen sprids ut i stället för att blockera huvudtråden i
@@ -2284,8 +2311,21 @@ export default function V2Map({
             const glIcon = interpolateZoomStops(GL_ICON_SIZE_STOPS, zoomNow);
             const obstacles: LabelBox[] = [];
             const photoCands: PhotoAnchorCandidate[] = [];
+            const canvasH = map.getCanvas().clientHeight;
             for (const { f, pt, side } of shown) {
                 const p = f.properties;
+                // SKARPA BILDBRICKOR (#426): bildbrickor i bild begär originalet
+                // (karusellerna för varje ram). Laddas en gång per bild; när det
+                // landat bakas brickan om (onBrickPhotoHiLoaded).
+                if (p.big && inViewForHi(pt.x, pt.y, canvasW, canvasH)) {
+                    const rot = cycleRotationsRef.current.get(p.key);
+                    if (rot?.photo && rot.icon === p.icon) {
+                        for (const fr of rot.frames) if (fr.photo) requestBrickPhotoHi(fr.photo);
+                    } else {
+                        const photo = usedIconsRef.current.get(p.icon)?.photo;
+                        if (photo) requestBrickPhotoHi(photo);
+                    }
+                }
                 const sel = p.sortKey >= 1_000_000;
                 const icon = p.big ? glIcon * PHOTO_BRICKA_SCALE : glIcon;
                 const put = (b: LabelBox) => obstacles.push({ x0: b.x0 + pt.x, x1: b.x1 + pt.x, y0: b.y0 + pt.y, y1: b.y1 + pt.y });
@@ -3749,15 +3789,19 @@ export default function V2Map({
         const photoShownAt = new Map<string, number>();
         // Bakade ramar per bild-id och ram-index. Bara nuvarande och nästa
         // sparas (bilderna är stora); resten bakas när de behövs.
-        const photoFrames = new Map<string, Map<number, { data: ImageData }>>();
+        // v = brickPhotoHiVersion när ramen bakades: har ett original landat
+        // sedan dess (#426) bakas ramen om, så karusellen också blir skarp.
+        const photoFrames = new Map<string, Map<number, { data: ImageData; v: number }>>();
         const bakePhotoFrame = (rot: CycleRotation, idx: number) => {
             let perIcon = photoFrames.get(rot.icon);
             const hit = perIcon?.get(idx);
-            if (hit) return hit;
+            const v = brickPhotoHiVersion();
+            if (hit && hit.v === v) return hit;
             const fr = rot.frames[idx];
             // Bilderna har redan laddat (urvalet kräver det). Går de ändå inte
-            // att rita hoppas bytet över den här gången.
-            const img = fr?.photo ? brickPhoto(fr.photo, () => {}) : null;
+            // att rita hoppas bytet över den här gången. Originalet om det
+            // landat (#426), annars miniatyren.
+            const img = fr?.photo ? (bestBrickPhoto(fr.photo) ?? brickPhoto(fr.photo, () => {})) : null;
             if (!fr || !img) return undefined;
             const sats = (fr.sats ?? []).map(sat => ({ img: brickPhoto(sat.photo, () => {}), color: sat.color }));
             let b: ReturnType<typeof makeBrickaImageData> = null;
@@ -3768,8 +3812,9 @@ export default function V2Map({
             } catch { return undefined; }
             if (!b) return undefined;
             if (!perIcon) { perIcon = new Map(); photoFrames.set(rot.icon, perIcon); }
-            perIcon.set(idx, b);
-            return b;
+            const frame = { data: b.data, v };
+            perIcon.set(idx, frame);
+            return frame;
         };
         const photoInterval = setInterval(() => {
             const map = mapRef.current;
@@ -5462,8 +5507,8 @@ export default function V2Map({
                 const shown = selectedEvent && selectedEvent.id === inGroupSelected.id ? selectedEvent : inGroupSelected;
                 // GL-brickans redan laddade bild visas direkt (#402), annars
                 // kapplöper miniatyren med originalet (#405).
-                const previewSrc = brickPhotoSrc(shown);
-                syncSelectedPinInfo(markerData.element, shown, previewSrc ? { url: previewSrc, loaded: brickPhotoLoaded(previewSrc) } : null);
+                // Har GL-brickan bytt upp till originalet (#426) visas det.
+                syncSelectedPinInfo(markerData.element, shown, brickPhotoPreview(shown));
                 const catEl = markerData.element.querySelector('.pin-cat') as HTMLElement | null;
                 if (catEl) {
                     setPinSymbol(catEl, inGroupSelected, '#ffffff');
