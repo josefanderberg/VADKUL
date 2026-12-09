@@ -5,6 +5,7 @@ import {
     boxesOverlap, labelSlotBox, labelTextBox, labelTimeLeft, labelTimeWithInfo, titleTextField, obstacleIconSizeExpr, selectedTitleAnchorOffsetsBySide, SELECTED_OBSTACLE_ICON_SIZE, obstacleBoxAt, obstacleIcon, titleAnchorOffsets, titleAnchorOffsetsBySide,
     badgeObstacleIconSizeExpr, plainTitleAnchorOffsets, photoPlacement, photoTitleAnchorOffsetsBySide, chipTimeImageId, CHIP_FREE_IMAGE, CHIP_NONE_IMAGE,
     labelHitSize, labelPlacementsFor, pickLabelHit, estimateLabelWidthPx, LABEL_MAX_WIDTH_EM,
+    PHOTO_ANCHOR_PROP, photoLabelPlacements, stickyPhotoAnchors, type PhotoAnchorCandidate,
     type LabelAnchor, type LabelBox, type LabelHitCandidate,
 } from './v2MapLabel';
 import { BRICKA_SAT_MAX, BRICKA_SAT_R, DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, PHOTO_BRICKA_SCALE, SELECTED_MARKER_SCALE, brickaSatCenter, interpolateZoomStops } from './v2MapBricka';
@@ -465,7 +466,7 @@ describe('bildbrickornas chips (#383)', () => {
         expect(f).toContain('chip:t:');
     });
 
-    it('bildbrickans titel får stå på alla åtta lägen, sidorna och över flyttade ut', () => {
+    it('bildbrickans titel: sidorna och över flyttade ut efter den större kroppen', () => {
         expect(photoPlacement(['top', [0, 0.35]])).toEqual(['top', [0, 0.35]]);
         expect(photoPlacement(['top-left', [-0.5, 0.35]])).toEqual(['top-left', [-0.5, 0.35]]);
         const [, [lx, ly]] = photoPlacement(['left', [2.4, -2.5]]);
@@ -474,10 +475,30 @@ describe('bildbrickornas chips (#383)', () => {
         const [, [bx, by]] = photoPlacement(['bottom', [0, -5.3]]);
         expect(bx).toBe(0);
         expect(by).toBeCloseTo(-5.3 * PHOTO_BRICKA_SCALE);
-        // Alla åtta lägen finns kvar i varje sidas ordning.
+    });
+
+    it('bildbrickans titel står bara rakt under, över eller vid sidan, med det klistriga läget först (#406)', () => {
         const expr = photoTitleAnchorOffsetsBySide() as unknown[];
-        const mitten = expr[expr.length - 1] as ['literal', unknown[]];
-        expect(mitten[1].length).toBe(LABEL_TITLE_PLACEMENTS.length * 2);
+        expect(expr.slice(0, 2)).toEqual(['match', ['coalesce', ['get', PHOTO_ANCHOR_PROP], '']]);
+        const anchorsOf = (lit: ['literal', unknown[]]) => lit[1].filter(v => typeof v === 'string');
+        const raka = ['top', 'left', 'right', 'bottom'];
+        // Utan klistrigt läge: sidans ordning, bara de fyra raka.
+        const utan = expr[expr.length - 1] as unknown[];
+        for (const lit of [utan[3], utan[5], utan[6]] as ['literal', unknown[]][]) {
+            expect([...anchorsOf(lit)].sort()).toEqual([...raka].sort());
+        }
+        expect(anchorsOf(utan[6] as ['literal', unknown[]])).toEqual(['top', 'left', 'right', 'bottom']);
+        // Med klistrigt läge står det först på alla sidor.
+        for (const a of raka) {
+            const i = expr.indexOf(a);
+            const perSida = expr[i + 1] as unknown[];
+            for (const lit of [perSida[3], perSida[5], perSida[6]] as ['literal', unknown[]][]) {
+                expect(anchorsOf(lit)[0]).toBe(a);
+                expect(anchorsOf(lit)).toHaveLength(4);
+            }
+        }
+        expect(photoLabelPlacements(0, 'bottom').map(([a]) => a)).toEqual(['bottom', 'top', 'left', 'right']);
+        expect(photoLabelPlacements(1).map(([a]) => a)).toEqual(['left', 'top', 'bottom', 'right']);
     });
 });
 
@@ -515,7 +536,9 @@ describe('tryck på texten (#401)', () => {
         const right = labelPlacementsFor(1, false)[0];
         const rightBig = labelPlacementsFor(1, true)[0];
         expect(right[0]).toBe('top-left');
-        expect(rightBig).toEqual(photoPlacement(right));
+        // Bildbrickan står aldrig snett (#406): första raka läget på sidan.
+        expect(rightBig).toEqual(photoPlacement(LABEL_TITLE_PLACEMENTS.find(([a]) => a === 'left')!));
+        expect(labelPlacementsFor(1, true, 'bottom')[0][0]).toBe('bottom');
         const side = labelPlacementsFor(0, true).find(([a]) => a === 'left')!;
         expect(side[1][0]).toBeCloseTo(LABEL_TITLE_PLACEMENTS.find(([a]) => a === 'left')![1][0] * PHOTO_BRICKA_SCALE);
     });
@@ -524,5 +547,37 @@ describe('tryck på texten (#401)', () => {
         expect(labelHitSize(title, textPx).widthPx).toBeCloseTo(estimateLabelWidthPx(title.labelTitle, textPx));
         const long = eventLabels('x'.repeat(200), 'music', null);
         expect(labelHitSize({ ...long, labelTitle: 'x'.repeat(200) }, textPx).widthPx).toBe(LABEL_MAX_WIDTH_EM * textPx);
+    });
+});
+
+describe('bildtexternas klistriga lägen (#406)', () => {
+    const textPx = 12.5;
+    const c = (key: string, x: number, y: number, prio = 1, side = 0): PhotoAnchorCandidate => ({ key, x, y, widthPx: 100, lines: 2, side, prio });
+
+    it('fritt: första raka läget, under brickan', () => {
+        expect(stickyPhotoAnchors([c('a', 500, 500)], [], new Map(), textPx).get('a')).toBe('top');
+    });
+
+    it('står kvar på sitt förra läge så länge det är fritt', () => {
+        expect(stickyPhotoAnchors([c('a', 500, 500)], [], new Map([['a', 'left']]), textPx).get('a')).toBe('left');
+    });
+
+    it('byter bara när det förra läget blivit blockerat, och aldrig till ett snett', () => {
+        const under = { x0: 380, x1: 620, y0: 500, y1: 560 };
+        const val = stickyPhotoAnchors([c('a', 500, 500)], [under], new Map([['a', 'top']]), textPx).get('a');
+        expect(val).not.toBe('top');
+        expect(['left', 'right', 'bottom']).toContain(val);
+    });
+
+    it('den högre prioriteten väljer först, nästa viker undan dess text', () => {
+        const res = stickyPhotoAnchors([c('b', 500, 470, 1), c('a', 500, 400, 5)], [], new Map(), textPx);
+        expect(res.get('a')).toBe('top');
+        expect(res.get('b')).not.toBe('bottom');
+    });
+
+    it('ryms inget behålls det förra läget', () => {
+        const allt = { x0: 0, x1: 2000, y0: 0, y1: 2000 };
+        expect(stickyPhotoAnchors([c('a', 500, 500)], [allt], new Map([['a', 'right']]), textPx).get('a')).toBe('right');
+        expect(stickyPhotoAnchors([c('a', 500, 500)], [allt], new Map(), textPx).get('a')).toBe('top');
     });
 });

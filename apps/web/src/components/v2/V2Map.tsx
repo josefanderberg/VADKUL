@@ -41,6 +41,7 @@ import {
     wishLabels, badgeObstacleIconSizeExpr, plainTitleAnchorOffsets,
     CHIP_FREE_IMAGE, CHIP_NONE_IMAGE, CHIP_TIME_BG, CHIP_TIME_INK, CHIP_FREE_BG, CHIP_FREE_INK, chipTimeImageId,
     labelHitSize, labelPlacementsFor, pickLabelHit, type LabelHitCandidate,
+    obstacleBoxAt, SELECTED_OBSTACLE_ICON_SIZE, PHOTO_ANCHOR_PROP, stickyPhotoAnchors, type LabelBox, type PhotoAnchorCandidate,
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
@@ -2221,6 +2222,9 @@ export default function V2Map({
     // Spegelkällans senaste innehåll (texten för den ram som VISAS, sidan per
     // bricka): tryck på texten (#401) prövas mot det som faktiskt står där.
     const labelFeatsRef = useRef<PlainFeature[]>([]);
+    // Bildtexternas klistriga lägen per nyckel (#406): det förra läget prövas
+    // först vid nästa synk, så texten står kvar där den hamnat.
+    const photoAnchorRef = useRef<Map<string, string>>(new Map());
     const syncLabelSource = useCallback(() => {
         labelSyncTimerRef.current = null;
         const map = mapRef.current;
@@ -2239,14 +2243,41 @@ export default function V2Map({
             // en, så sidan följer med när kartan panorerats.
             const canvasW = map.getCanvas().clientWidth;
             const nowMs = Date.now();
-            const feats = labelFeaturesFrom(plainFeaturesRef.current, revealWrittenRef.current).map(f => {
+            const shown = labelFeaturesFrom(plainFeaturesRef.current, revealWrittenRef.current).map(f => {
                 const [lng, lat] = f.geometry.coordinates;
-                const side = titleSide(map.project([lng, lat]).x - canvasW / 2, canvasW);
+                const pt = map.project([lng, lat]);
+                const side = titleSide(pt.x - canvasW / 2, canvasW);
                 const rot = cycleRotationsRef.current.get(f.properties.key);
                 const ev = rot && rot.icon === f.properties.icon
                     ? shownCycleEvent(rot, cycleFrameIndexRef.current, groupsRef.current.get(f.properties.key) ?? [])
                     : null;
-                return { ...f, properties: { ...f.properties, ...(ev ? eventLabels(ev.title, ev.category, labelTimeWithInfo(ev, nowMs, popularOpenRef.current)) : {}), [TITLE_SIDE_PROP]: side } };
+                return { f: { ...f, properties: { ...f.properties, ...(ev ? eventLabels(ev.title, ev.category, labelTimeWithInfo(ev, nowMs, popularOpenRef.current)) : {}), [TITLE_SIDE_PROP]: side } }, pt, side };
+            });
+            // BILDTEXTERNA STÅR RAKT OCH STÅR KVAR (#406): varje bildbrickas
+            // text får ett klistrigt läge (stickyPhotoAnchors, testad) - det
+            // förra om det fortfarande är fritt från brickorna (samma krockrutor
+            // som krocklagren) och från bildtexter med högre prioritet, annars
+            // första fria raka läget. Lagret provar det först (PHOTO_ANCHOR_PROP).
+            const zoomNow = map.getZoom();
+            const textPx = interpolateZoomStops(LABEL_TEXT_SIZE_STOPS, zoomNow);
+            const glIcon = interpolateZoomStops(GL_ICON_SIZE_STOPS, zoomNow);
+            const obstacles: LabelBox[] = [];
+            const photoCands: PhotoAnchorCandidate[] = [];
+            for (const { f, pt, side } of shown) {
+                const p = f.properties;
+                const sel = p.sortKey >= 1_000_000;
+                const icon = p.big ? glIcon * PHOTO_BRICKA_SCALE : glIcon;
+                const put = (b: LabelBox) => obstacles.push({ x0: b.x0 + pt.x, x1: b.x1 + pt.x, y0: b.y0 + pt.y, y1: b.y1 + pt.y });
+                put(obstacleBoxAt(LABEL_BODY_BOX, sel ? SELECTED_OBSTACLE_ICON_SIZE : icon));
+                if (p.count > 1) put(obstacleBoxAt(LABEL_BADGE_BOX, icon));
+                for (let i = 0; i < Math.min(p.sat ?? 0, LABEL_SAT_BOXES.length); i++) put(obstacleBoxAt(LABEL_SAT_BOXES[i], icon));
+                if (p.big && !sel) photoCands.push({ key: p.key, x: pt.x, y: pt.y, ...labelHitSize(p, textPx), side, prio: p.sortKey });
+            }
+            const sticky = stickyPhotoAnchors(photoCands, obstacles, photoAnchorRef.current, textPx);
+            for (const [k, a] of sticky) photoAnchorRef.current.set(k, a);
+            const feats = shown.map(({ f }) => {
+                const a = sticky.get(f.properties.key);
+                return a ? { ...f, properties: { ...f.properties, [PHOTO_ANCHOR_PROP]: a } } : f;
             });
             labelFeatsRef.current = feats;
             // Titlarna visas på ALLA etikett-zoomar sedan 7/10 kväll (titel
@@ -2263,7 +2294,7 @@ export default function V2Map({
             for (const f of feats) {
                 if (f.properties.big && f.properties.labelChip) ensureChipImage(map, chipTimeImageId(f.properties.labelChip), f.properties.labelChip, CHIP_TIME_BG, CHIP_TIME_INK);
             }
-            const sig = feats.map(f => `${f.properties.key}${f.properties.labelCat}${f.properties.labelTitle}${f.properties.labelTime}${f.properties.labelSoon ? 1 : 0}${f.properties[TITLE_SIDE_PROP]}${f.properties.sat ?? 0}`).join('');
+            const sig = feats.map(f => `${f.properties.key}${f.properties.labelCat}${f.properties.labelTitle}${f.properties.labelTime}${f.properties.labelSoon ? 1 : 0}${f.properties[TITLE_SIDE_PROP]}${f.properties.sat ?? 0}${(f.properties as Record<string, unknown>)[PHOTO_ANCHOR_PROP] ?? ''}`).join('');
             if (sig === labelSigRef.current) return;
             labelSigRef.current = sig;
             src.setData({ type: 'FeatureCollection', features: feats as unknown as GeoJSON.Feature[] });
@@ -2483,7 +2514,11 @@ export default function V2Map({
                         // placeras först och vinner kollisionen) — negationen ger
                         // boostat/stora grupper etikettprioritet, spegelvänt
                         // mot brick-lagrets högst-överst-ritordning.
-                        'symbol-sort-key': ['*', -1, ['coalesce', ['get', 'sortKey'], ['get', 'count']]],
+                        // Bildbrickornas text placeras före de vanliga (#406):
+                        // deras klistriga läge räknas bara mot brickorna och
+                        // andra bildtexter, så de ska inte förlora platsen till
+                        // en vanlig titel som råkade placeras först.
+                        'symbol-sort-key': ['*', -1, ['+', ['coalesce', ['get', 'sortKey'], ['get', 'count']], ['case', ['boolean', ['get', 'big'], false], 500_000, 0]]],
                         'visibility': (isZoomingRef.current || labelsHiddenRef.current) ? 'none' : 'visible',
                     },
                     paint: {
@@ -4339,7 +4374,8 @@ export default function V2Map({
                 const dy = e.point.y - pp.y;
                 if (Math.abs(dx) > 320 || Math.abs(dy) > 220) continue;
                 const side = Number((p as unknown as Record<string, unknown>)[TITLE_SIDE_PROP]) || 0;
-                cands.push({ key: p.key, dx, dy, ...labelHitSize(p, textPx), placements: labelPlacementsFor(side, !!p.big) });
+                const sticky = (p as unknown as Record<string, unknown>)[PHOTO_ANCHOR_PROP];
+                cands.push({ key: p.key, dx, dy, ...labelHitSize(p, textPx), placements: labelPlacementsFor(side, !!p.big, typeof sticky === 'string' ? sticky : null) });
             }
             return pickLabelHit(cands, textPx);
         };

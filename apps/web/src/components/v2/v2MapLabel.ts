@@ -97,10 +97,35 @@ export function photoPlacement([anchor, [x, y]]: TitlePlacement): TitlePlacement
     if (anchor.startsWith('bottom')) return [anchor, [x, y * PHOTO_BRICKA_SCALE]];
     return [anchor, [x * PHOTO_BRICKA_SCALE, y * PHOTO_BRICKA_SCALE]];
 }
-export function photoTitleAnchorOffsetsBySide(): unknown[] {
-    return bySideExpression(o => anchorOffsetsLiteral(o.map(photoPlacement)));
+// BILDBRICKANS TEXT STÅR RAKT, ALDRIG SNETT, OCH STÅR KVAR (#406, ägarbeslut
+// 9/12, Josef: "kan du göra så de texterna bara står under, över eller
+// sidorna,(aldrig diagonalt) Samt att de inte ändrar position så fort de valt
+// en plats"): bildbrickorna har bara de fyra raka lägena - under, höger om,
+// vänster om och över - i sidans ordning (#262, inåt först). Varje bildbricka
+// får dessutom ett KLISTRIGT läge (`PHOTO_ANCHOR_PROP`, valt av
+// stickyPhotoAnchors) som prövas först, så texten inte hoppar när högen
+// bläddrar, när kartan panoreras eller när en granne tänds.
+export const PHOTO_ANCHOR_PROP = 'pa';
+const STRAIGHT_ANCHORS: readonly LabelAnchor[] = ['top', 'left', 'right', 'bottom'];
+const isStraight = (a: LabelAnchor) => (STRAIGHT_ANCHORS as readonly string[]).includes(a);
+/** Bildbrickans lägen i MapLibres prövoordning: det klistriga först, sedan sidans raka. */
+export function photoLabelPlacements(side: number, sticky?: string | null): readonly TitlePlacement[] {
+    return stickyFirst(TITLE_PLACEMENTS_BY_SIDE[side] ?? TITLE_PLACEMENTS_BY_SIDE[0], sticky ?? null);
 }
-// Titellagrets lägen: bildbrickornas uppskalade, annars de vanliga.
+function stickyFirst(o: readonly TitlePlacement[], sticky: string | null): readonly TitlePlacement[] {
+    const base = o.filter(([a]) => isStraight(a)).map(photoPlacement);
+    const first = sticky ? base.find(([a]) => a === sticky) : undefined;
+    return first ? [first, ...base.filter(p => p !== first)] : base;
+}
+export function photoTitleAnchorOffsetsBySide(): unknown[] {
+    const bySide = (sticky: LabelAnchor | null) => bySideExpression(o => anchorOffsetsLiteral(stickyFirst(o, sticky)));
+    return [
+        'match', ['coalesce', ['get', PHOTO_ANCHOR_PROP], ''],
+        ...STRAIGHT_ANCHORS.flatMap(a => [a, bySide(a)]),
+        bySide(null),
+    ];
+}
+// Titellagrets lägen: bildbrickornas uppskalade, raka och klistriga, annars de vanliga.
 export function plainTitleAnchorOffsets(): unknown[] {
     return ['case', STOR, photoTitleAnchorOffsetsBySide(), titleAnchorOffsetsBySide()];
 }
@@ -248,10 +273,51 @@ export function pickLabelHit(cands: readonly LabelHitCandidate[], textPx: number
     return best;
 }
 
-/** Etikettens lägen i den ordning MapLibre provar dem: sidans ordning, bildbrickans uppskalade. */
-export function labelPlacementsFor(side: number, big: boolean): readonly TitlePlacement[] {
-    const order = TITLE_PLACEMENTS_BY_SIDE[side] ?? TITLE_PLACEMENTS_BY_SIDE[0];
-    return big ? order.map(photoPlacement) : order;
+/** Etikettens lägen i den ordning MapLibre provar dem: sidans ordning; bildbrickans raka, klistriga först (#406). */
+export function labelPlacementsFor(side: number, big: boolean, sticky?: string | null): readonly TitlePlacement[] {
+    if (big) return photoLabelPlacements(side, sticky);
+    return TITLE_PLACEMENTS_BY_SIDE[side] ?? TITLE_PLACEMENTS_BY_SIDE[0];
+}
+
+/** En bildbricka att ge ett klistrigt läge: koordinaten i skärm-px och etikettens mått. */
+export type PhotoAnchorCandidate = { key: string; x: number; y: number; widthPx: number; lines: number; side: number; prio: number };
+
+/**
+ * DE KLISTRIGA LÄGENA (#406): girigt i prioritetsordning (samma som
+ * etikettlagrets symbol-sort-key, högst först) får varje bildbrickas text
+ * sitt förra läge om det fortfarande är fritt, annars det första raka läget
+ * som går fritt från brickorna (`obstacles`, skärm-px: kroppar, +N-piller,
+ * bildcirklar) och från de bildtexter som redan fått plats. Ryms inget behålls
+ * det förra (eller det första) - MapLibre provar då de andra i tur och ordning.
+ * Bara ett läge som blivit BLOCKERAT byts, så texten står still.
+ */
+export function stickyPhotoAnchors(
+    cands: readonly PhotoAnchorCandidate[],
+    obstacles: readonly LabelBox[],
+    prev: ReadonlyMap<string, string>,
+    textPx: number,
+): Map<string, LabelAnchor> {
+    const out = new Map<string, LabelAnchor>();
+    const placed: LabelBox[] = [];
+    const order = [...cands].sort((a, b) => b.prio - a.prio || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    const at = (c: PhotoAnchorCandidate, [anchor, offset]: TitlePlacement): LabelBox => {
+        const b = labelTextBox(anchor, offset, textPx, c.widthPx, c.lines);
+        return { x0: b.x0 + c.x, x1: b.x1 + c.x, y0: b.y0 + c.y, y1: b.y1 + c.y };
+    };
+    for (const c of order) {
+        const tries = photoLabelPlacements(c.side, prev.get(c.key));
+        let chosen: TitlePlacement | undefined;
+        for (const p of tries) {
+            const box = at(c, p);
+            if (obstacles.some(o => boxesOverlap(o, box)) || placed.some(o => boxesOverlap(o, box))) continue;
+            chosen = p;
+            break;
+        }
+        const final = chosen ?? tries[0];
+        out.set(c.key, final[0]);
+        placed.push(at(c, final));
+    }
+    return out;
 }
 
 // SPÄRREN UNDER SPETSEN (#196): titellagret bär en osynlig 2x2-ikon på samma
