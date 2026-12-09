@@ -207,7 +207,7 @@ export function digestPushText(
     count: number,
     picks: DigestEvent[],
 ): { title: string; body: string } {
-    const title = `🎉 I helgen i ${city.name}: ${count} event`;
+    const title = `I helgen i ${city.name}: ${count} event`;
     const parts = picks.map(p => `${dayShort(p.time)}: ${truncate(p.title, 30)}`);
     const rest = count - picks.length;
     const body = rest > 0 ? `${parts.join(' · ')} — och ${rest} till.` : parts.join(' · ');

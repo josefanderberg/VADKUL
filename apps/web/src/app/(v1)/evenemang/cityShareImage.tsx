@@ -6,6 +6,7 @@ import { todayKey, weekKeys, countByDayKeys, pickRecommended } from './cityData'
 import { formatCount, pickShareLines } from './cityShare';
 import { sourceGradientCss, BRICKA_DARK_BG } from '@/components/v2/v2MapBricka';
 import { EVENT_CATEGORIES, type EventCategoryType } from '@/utils/categories';
+import { OgStar, OgSymbol } from '@/components/ui/OgSymbol';
 
 // Delningsbild för stads- och kategorisidorna (/evenemang/<stad>[/<kategori>]).
 //
@@ -108,7 +109,7 @@ const defaultTileFetcher: TileFetcher = (url) => {
 };
 
 type Tile = { src: string; left: number; top: number };
-type Brick = { emoji: string; left: number; top: number; bg: string; star: boolean };
+type Brick = { emoji: string; category: string; left: number; top: number; bg: string; star: boolean };
 
 async function cityTiles(city: { lat: number; lng: number }, fetchTile: TileFetcher): Promise<Tile[] | null> {
     const c = worldPx(city.lat, city.lng, MAP_ZOOM);
@@ -158,7 +159,7 @@ export function cityBricks(city: { lat: number; lng: number }, events: CityEvent
         const left = p.x - tlx, top = p.y - tly;
         if (left < BRICK_AREA.x0 || left > BRICK_AREA.x1 || top < BRICK_AREA.y0 || top > BRICK_AREA.y1) continue;
         if (out.some(b => Math.hypot(b.left - left, b.top - top) < MIN_BRICK_DIST)) continue;
-        out.push({ emoji: e.emoji || '🎉', left: Math.round(left), top: Math.round(top), bg: brickBg(e.category), star: out.length === 0 });
+        out.push({ emoji: e.emoji || '🎉', category: e.category, left: Math.round(left), top: Math.round(top), bg: brickBg(e.category), star: out.length === 0 });
     }
     return out;
 }
@@ -238,15 +239,16 @@ export async function renderCityShareImage(opts: {
                 {/* Stadens event som brickor på riktiga positioner (bara på riktig
                     kartbotten): samma nål-droppe som kartans GL-brickor — rundad
                     kvadrat med tre runda hörn, roterad 45° så spetsen (det fjärde)
-                    pekar nedåt mot koordinaten — i kategori-gradienten, med ⭐ vid
-                    axeln på den bästa rekommenderade (som stjärnmärkta på kartan). */}
+                    pekar nedåt mot koordinaten — i kategori-gradienten, med guldstjärnan
+                    vid axeln på den bästa rekommenderade (som stjärnmärkta på kartan).
+                    Symbolerna är egna ikoner, aldrig emoji (#439). */}
                 {bricks.map((b, i) => (
                     <div key={`b${i}`} style={{ position: 'absolute', left: b.left - 22, top: b.top - 53, width: 44, height: 44, borderRadius: '999px 999px 0 999px', background: b.bg, border: '2px solid rgba(255,255,255,0.4)', transform: 'rotate(45deg)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 12px rgba(2, 30, 55, 0.45)' }}>
-                        <div style={{ display: 'flex', transform: 'rotate(-45deg)', fontSize: 24, lineHeight: 1 }}>{b.emoji}</div>
+                        <div style={{ display: 'flex', transform: 'rotate(-45deg)' }}><OgSymbol emoji={b.emoji} category={b.category} size={24} color="#ffffff" /></div>
                     </div>
                 ))}
                 {bricks.filter(b => b.star).map((b, i) => (
-                    <div key={`s${i}`} style={{ position: 'absolute', left: b.left + 8, top: b.top - 63, display: 'flex', fontSize: 20, textShadow: '0 2px 6px rgba(2, 30, 55, 0.6)' }}>⭐</div>
+                    <div key={`s${i}`} style={{ position: 'absolute', left: b.left + 8, top: b.top - 63, display: 'flex' }}><OgStar size={22} /></div>
                 ))}
                 {tiles && (
                     <div style={{ position: 'absolute', right: 10, bottom: 6, fontSize: 14, color: 'rgba(5,40,70,0.75)', background: 'rgba(255,255,255,0.7)', padding: '2px 8px', borderRadius: 6, display: 'flex' }}>© OpenStreetMap contributors</div>
@@ -294,7 +296,7 @@ export async function renderCityShareImage(opts: {
                         <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 7 }}>
                             {lines.map((l, i) => (
                                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'rgba(255,255,255,0.92)', borderRadius: 999, padding: '4px 20px 4px 6px', boxShadow: '0 6px 18px rgba(2, 30, 55, 0.35)' }}>
-                                    <div style={{ width: 40, height: 40, borderRadius: 999, background: '#e6f3fb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>{l.emoji}</div>
+                                    <div style={{ width: 40, height: 40, borderRadius: 999, background: '#e6f3fb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><OgSymbol emoji={l.emoji} category={l.category} size={22} /></div>
                                     <div style={{ display: 'flex', fontSize: 23, fontWeight: 600, color: '#052846' }}>{l.title}</div>
                                     <div style={{ display: 'flex', fontSize: 19, color: '#0369a1', marginLeft: 2 }}>{l.when}</div>
                                 </div>

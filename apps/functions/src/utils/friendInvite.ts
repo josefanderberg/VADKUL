@@ -88,10 +88,10 @@ export function inviteMessage(plan: InvitePlan, inviterName: string | null): str
     if (!plan.ok) return 'Inbjudan går inte att använda.';
     const vänner = plan.befriend ? `Du och ${vem} är vänner nu!` : `Du och ${vem} är redan vänner.`;
     if (plan.rewardFriend && plan.rewardInviter) {
-        return `${vänner} Ni fick en stjärna var ⭐ Öppna ett event och tryck på ⭐ bredvid hjärtat.`;
+        return `${vänner} Ni fick en stjärna var. Öppna ett event och tryck på stjärnan bredvid hjärtat.`;
     }
     if (plan.rewardFriend) {
-        return `${vänner} Du fick en stjärna ⭐ Öppna ett event och tryck på ⭐ bredvid hjärtat.`;
+        return `${vänner} Du fick en stjärna. Öppna ett event och tryck på stjärnan bredvid hjärtat.`;
     }
     if (plan.noReward === 'already-recruited') {
         return `${vänner} Stjärnan från en vän-inbjudan får man bara en gång.`;

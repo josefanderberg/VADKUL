@@ -13,7 +13,7 @@ import { shouldShowOnMap, showOnMapOffset, type ShowOnMapRequest } from '../../u
 import { parsePlatsParam, readStartCity } from '../../utils/startCity';
 import { isTicketmasterEvent } from '../../utils/ticketmasterEvent';
 import { compareRevealRank, isFavoriteEvent } from '../../utils/favoriteCategories';
-import { groupStarTier, starSvgHtml, STAR_TIER_TEXT, type StarTier } from '../../utils/starTier';
+import { GOLD_BADGE_STAR_SVG, groupStarTier, starSvgHtml, STAR_TIER_TEXT, type StarTier } from '../../utils/starTier';
 import { nextFront, overlapClusters, type OverlapPoint } from '../../utils/overlapCycle';
 import { zoomOutStepsToReveal } from '../../utils/viewportTour';
 import { isEventFeatured } from '../../services/linkEventService';
@@ -5531,10 +5531,11 @@ export default function V2Map({
 
                 // Boostat/stjärnmärkt event: liten stjärn-badge i övre vänstra
                 // hörnet (undviker sparad-pricken uppe till höger). Markerar
-                // betald framlyftning/stjärn-gåvan — samma ⭐ som GL bakar för
-                // drawStar. TM-guld får INGEN ⭐ (stjärnan är boostens kvitto).
+                // betald framlyftning/stjärn-gåvan — samma stjärna som GL bakar för
+                // starred, ritad vit i guldcirkeln i stället för ⭐-emojin (#439).
+                // TM-guld får INGEN stjärna (stjärnan är boostens kvitto).
                 const boostBadge = isGoldStar
-                    ? '<div style="position:absolute;top:-5px;left:-5px;width:18px;height:18px;border-radius:50%;background:linear-gradient(145deg,#fde68a,#f59e0b);box-shadow:0 1px 4px rgba(180,83,9,0.6);display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1;z-index:2;">⭐</div>'
+                    ? '<div style="position:absolute;top:-5px;left:-5px;width:18px;height:18px;border-radius:50%;background:linear-gradient(145deg,#fde68a,#f59e0b);box-shadow:0 1px 4px rgba(180,83,9,0.6);display:flex;align-items:center;justify-content:center;line-height:1;z-index:2;">' + GOLD_BADGE_STAR_SVG + '</div>'
                     : '';
 
                 // Silverstjärnan (#365) i samma hörn som boost-badgen

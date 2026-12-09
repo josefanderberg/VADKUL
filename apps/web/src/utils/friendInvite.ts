@@ -27,7 +27,7 @@ export function friendInviteUrl(origin: string, uid: string): string {
 }
 
 /** Delningstexten (navigator.share / urklipp). */
-export const FRIEND_INVITE_TEXT = 'Häng med på VADKUL - kartan över allt som händer runt oss! Skapa konto via länken så blir vi vänner och får en stjärna var ⭐';
+export const FRIEND_INVITE_TEXT = 'Häng med på VADKUL - kartan över allt som händer runt oss! Skapa konto via länken så blir vi vänner och får en stjärna var.';
 
 export interface ParkedInvite {
     fran: string;

@@ -145,6 +145,74 @@ function brickaIconName(emoji: string, bodyColor?: string | null): BrickaIconNam
     return iconsMod.brickaIconFor(emoji, bodyColor === USER_EVENT_HEX ? null : bodyColor);
 }
 
+/** Stjärn-gåvans och boostens guldstjärna (#439) - samma metallskiftning som silvret. */
+const GIFT_STAR_COLORS = { light: '#fef3c7', mid: '#fbbf24', dark: '#d97706', edge: '#92400e' };
+
+/**
+ * En ritad femuddig stjärna med metallskiftning och mörk kontur, centrerad i
+ * (x, y): konturen stryks först så fyllningen täcker dess inre halva. Delas
+ * av silverstjärnan (#365) och guldstjärnan som ersatte ⭐-emojin (#439).
+ */
+function drawMetalStar(ctx: CanvasRenderingContext2D, x: number, y: number, R: number, S: number, c: { light: string; mid: string; dark: string; edge: string }): void {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    starPoints(R).forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+    ctx.closePath();
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(0,0,0,0.35)';
+    ctx.shadowBlur = 2;
+    ctx.shadowOffsetY = 1;
+    ctx.lineWidth = S * 0.07;
+    ctx.strokeStyle = c.edge;
+    ctx.stroke();
+    ctx.shadowColor = 'transparent';
+    const metal = ctx.createLinearGradient(-R, -R, R, R);
+    metal.addColorStop(0, c.light);
+    metal.addColorStop(0.5, c.mid);
+    metal.addColorStop(1, c.dark);
+    ctx.fillStyle = metal;
+    ctx.fill();
+    ctx.restore();
+}
+
+/** Fyruddig gnista kring origo (yttre radie r, midjan k·r) - önskans märke. */
+function sparklePath(ctx: CanvasRenderingContext2D, ox: number, oy: number, r: number, k = 0.26): void {
+    const m = r * k;
+    ctx.moveTo(ox, oy - r);
+    ctx.quadraticCurveTo(ox + m, oy - m, ox + r, oy);
+    ctx.quadraticCurveTo(ox + m, oy + m, ox, oy + r);
+    ctx.quadraticCurveTo(ox - m, oy + m, ox - r, oy);
+    ctx.quadraticCurveTo(ox - m, oy - m, ox, oy - r);
+    ctx.closePath();
+}
+
+/**
+ * Önskans märke (#439): en stor och en liten gnista i ljust guld med varm
+ * kontur, i stället för ✨-emojin. Centrerad kring den stora gnistan.
+ */
+function drawWishSparkle(ctx: CanvasRenderingContext2D, x: number, y: number, R: number): void {
+    ctx.save();
+    ctx.beginPath();
+    sparklePath(ctx, x - R * 0.15, y + R * 0.1, R * 1.05);
+    sparklePath(ctx, x + R * 0.8, y - R * 0.75, R * 0.48);
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(88,28,135,0.4)';
+    ctx.shadowBlur = 2;
+    ctx.shadowOffsetY = 1;
+    ctx.lineWidth = R * 0.32;
+    ctx.strokeStyle = '#a16207';
+    ctx.stroke();
+    ctx.shadowColor = 'transparent';
+    const glow = ctx.createLinearGradient(x - R, y - R, x + R, y + R);
+    glow.addColorStop(0, '#fef9c3');
+    glow.addColorStop(0.5, '#fde047');
+    glow.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = glow;
+    ctx.fill();
+    ctx.restore();
+}
+
 const iconPathCache = new Map<BrickaIconName, Path2D>();
 function drawBrickaIcon(ctx: CanvasRenderingContext2D, name: BrickaIconName, cx: number, cy: number, box: number, ink: string, shadow: boolean): void {
     let path = iconPathCache.get(name);
@@ -524,8 +592,9 @@ function drawCoverInPath(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x
 // färg (utelämnad → mörk standard); selected → DOM-markörens valda look (blek
 // opak kropp + ram i brickans färg, se selBase nedan); saved → vit kropp
 // + ljusblå ram (matchar DOM-markörens sparad-look); wish → "drömsk" önske-look:
-// halvtransparent lila kropp, streckad vit kant + liten ✨ vid axeln; starred →
-// stjärn-gåvans GULD-kropp + varm ljus kant + liten ⭐ vid axeln (guld vinner
+// halvtransparent lila kropp, streckad vit kant + liten ritad gnista vid axeln;
+// starred → stjärn-gåvans GULD-kropp + varm ljus kant + liten ritad guld-
+// stjärna vid axeln (#439: inga emojis kvar på brickorna) (guld vinner
 // över sparad-vitt — stjärnan är den starkare statusen). Alla brickor bakas med
 // SAMMA mått (S/pad/DPR) — det är kravet för map.updateImage i emoji-cykel-
 // pumpen, och därför är wish/starred grenar HÄR i stället för egna bakfunktioner
@@ -732,7 +801,9 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
     // null i emoji-stilen och när ikon saknas). 'linje' = vit ikon direkt
     // på kroppen - mörk nyans på de ljusa kropparna (vald, sparad) och på
     // guld. 'platta' = vit rund platta med ikonen i brickans färg.
-    const iconName = wish ? null : brickaIconName(emoji, bodyColor);
+    // Önskningarna ritar också ikonen (#439, Josef 9/12: "jag vill inte ha
+    // några emoji ikoner kvar någonstans") - deras emoji är kategorins.
+    const iconName = brickaIconName(emoji, bodyColor);
     if (withPhoto) {
         // KATEGORIMÄRKET (#383): runt, i brickans färg med vit kant, på
         // kroppens kant nere till vänster - stjärnorna och "+N" äger de övre
@@ -811,47 +882,21 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
         ctx.restore();
     }
 
-    // Önskans ✨ — svävar strax UTANFÖR kroppens övre högra axel (ryms i
+    // Önskans gnista — svävar strax UTANFÖR kroppens övre högra axel (ryms i
     // canvasens hörn-triangel: |dx|+|dy| ≈ 0,84·S > halva diagonalen ≈ 0,71·S,
-    // men klart innanför kanten W/2 ≈ 0,88·S).
-    if (wish) {
-        ctx.font = `${Math.round(S * 0.34)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif`;
-        ctx.fillText('✨', cx + S * 0.42, cy - S * 0.42);
-    }
+    // men klart innanför kanten W/2 ≈ 0,88·S). Ritad form, inte ✨-emojin (#439).
+    if (wish) drawWishSparkle(ctx, cx + S * 0.42, cy - S * 0.42, S * BRICKA_TIER_STAR_R);
 
-    // Stjärn-gåvans ⭐ — samma axel-position som önskans ✨ (wish och starred
-    // förekommer aldrig på samma bricka: önskningar är inte riktiga event).
-    if (starred) {
-        ctx.font = `${Math.round(S * 0.34)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif`;
-        ctx.fillText('⭐', cx + S * 0.42, cy - S * 0.42);
-    }
+    // Stjärn-gåvans guldstjärna — samma axel-position som önskans gnista (wish
+    // och starred förekommer aldrig på samma bricka: önskningar är inte riktiga
+    // event). Ritad som silverstjärnan nedan, i guld, inte ⭐-emojin (#439).
+    if (starred) drawMetalStar(ctx, cx + S * 0.42, cy - S * 0.42, S * BRICKA_TIER_STAR_R, S, GIFT_STAR_COLORS);
 
     // Silverstjärnan (#365) vid VÄNSTRA axeln, spegelvänt mot ⭐/✨.
     // Ritad form (utils/starTier) med metallskiftning och mörk kontur:
     // konturen stryks först så fyllningen täcker dess inre halva.
     if (tier && !starred && !wish) {
-        const c = STAR_TIER_COLORS[tier];
-        const R = S * BRICKA_TIER_STAR_R;
-        ctx.save();
-        ctx.translate(cx - S * 0.42, cy - S * 0.42);
-        ctx.beginPath();
-        starPoints(R).forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-        ctx.closePath();
-        ctx.lineJoin = 'round';
-        ctx.shadowColor = 'rgba(0,0,0,0.35)';
-        ctx.shadowBlur = 2;
-        ctx.shadowOffsetY = 1;
-        ctx.lineWidth = S * 0.07;
-        ctx.strokeStyle = c.edge;
-        ctx.stroke();
-        ctx.shadowColor = 'transparent';
-        const metal = ctx.createLinearGradient(-R, -R, R, R);
-        metal.addColorStop(0, c.light);
-        metal.addColorStop(0.5, c.mid);
-        metal.addColorStop(1, c.dark);
-        ctx.fillStyle = metal;
-        ctx.fill();
-        ctx.restore();
+        drawMetalStar(ctx, cx - S * 0.42, cy - S * 0.42, S * BRICKA_TIER_STAR_R, S, STAR_TIER_COLORS[tier]);
     }
 
     // "+N"-pillen — vit med mörk siffra i övre högra hörnet. Ritas SIST så den

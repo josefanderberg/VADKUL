@@ -7,7 +7,8 @@ import { pickRecommended, shortDayLabel, clockLabel } from './cityData';
 import { belongsToTown } from '@/utils/townBoundary';
 import { CITY_POINTS } from '@/utils/cityPoints';
 
-export type ShareLine = { emoji: string; title: string; when: string };
+/** emoji + category väljer radens ikon i bilden (#439) - emojin ritas aldrig. */
+export type ShareLine = { emoji: string; category?: string; title: string; when: string };
 
 /** KOMMUNFILTRET på delningsbilden (Josef 7/9): bilden lovar "i <Staden>" och
  *  delas i kommunens egna FB-grupper — grannkommunens event i raderna var
@@ -51,6 +52,7 @@ export function pickShareLines(events: CityEvent[], n = 5, now = Date.now(), hor
         .sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime())
         .map(e => ({
         emoji: e.emoji || '🎉',
+        category: e.category,
         title: truncateTitle(e.title, 44),
         when: e.hasSpecificTime ? `${shortDayLabel(e.time)} · ${clockLabel(e.time)}` : shortDayLabel(e.time),
     }));

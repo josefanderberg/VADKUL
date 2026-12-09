@@ -6,7 +6,7 @@ import { writeEventSeed } from '@/utils/eventSeed';
 import dynamic from 'next/dynamic';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { mergeListedDays, filterDaysBySource } from '@/utils/cityOptIn';
-import { Heart, ChevronDown, Loader2 } from 'lucide-react';
+import { Heart, ChevronDown, Clock, Loader2, Search } from 'lucide-react';
 import { SOURCE_DEFS } from '@/utils/sources';
 import { PERIODS, periodKeys, relativeDayLabel, todayKey } from './periods';
 import { NO_TIME_PAST_HOUR } from '@/components/v2/v2MapBricka';
@@ -879,7 +879,8 @@ export default function DayFilteredList({ days: serverDays, restCount, restByCat
                     aria-label={`Visar bara träffar på "${searchQ}" — tryck för att visa allt`}
                     className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#006AA7] text-white px-3.5 py-1.5 text-xs font-black shadow-sm hover:bg-[#005590] active:scale-95 transition"
                 >
-                    🔎 Sök: {searchQ}
+                    <Search aria-hidden size={13} strokeWidth={2.6} />
+                    Sök: {searchQ}
                     <span aria-hidden className="font-black">✕</span>
                 </button>
             )}
@@ -973,7 +974,7 @@ export default function DayFilteredList({ days: serverDays, restCount, restByCat
                                     aria-expanded={pastOpen}
                                     className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-black text-slate-400 dark:text-zinc-500 hover:text-[#006AA7] dark:hover:text-sky-400 transition-colors"
                                 >
-                                    <span aria-hidden>🕐</span>
+                                    <Clock aria-hidden size={12} strokeWidth={2.6} />
                                     {countEvents(day.past)} har redan varit · {pastOpen ? 'Dölj' : 'Visa'}
                                 </button>
                             )}

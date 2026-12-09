@@ -45,17 +45,17 @@ export const sendPushNotification = region.firestore
 
             switch (notification.type) {
                 case 'join':
-                    title = '🎉 Ny deltagare!';
+                    title = 'Ny deltagare!';
                     body = notification.message;
                     url = `/event/${notification.eventId}`;
                     break;
                 case 'chat':
-                    title = '💬 Nytt meddelande';
+                    title = 'Nytt meddelande';
                     body = notification.message;
                     url = '/chat';
                     break;
                 case 'comment':
-                    title = '💬 Ny kommentar';
+                    title = 'Ny kommentar';
                     body = notification.message;
                     url = `/event/${notification.eventId}`;
                     break;

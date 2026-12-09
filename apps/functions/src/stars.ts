@@ -173,7 +173,7 @@ export const redeemStarGift = region.https.onCall(async (data: any, context: fun
             status: 'unused' | 'placed';
             message: string;
             starsAvailable: number;
-        } = { success: true, status: 'unused', message: 'Du har en stjärna! ⭐', starsAvailable: 1 };
+        } = { success: true, status: 'unused', message: 'Du har en stjärna!', starsAvailable: 1 };
 
         await db.runTransaction(async (transaction) => {
             const userDoc = await transaction.get(userRef);
@@ -188,12 +188,12 @@ export const redeemStarGift = region.https.onCall(async (data: any, context: fun
                     ? {
                         success: false, status: 'unused', starsAvailable: available,
                         message: available > 1
-                            ? `Du har redan hämtat stjärnan från den här länken — och har ${available} stjärnor kvar att sätta. ⭐`
-                            : 'Du har redan hämtat stjärnan från den här länken — öppna ett event och tryck på ⭐.',
+                            ? `Du har redan hämtat stjärnan från den här länken — och har ${available} stjärnor kvar att sätta.`
+                            : 'Du har redan hämtat stjärnan från den här länken — öppna ett event och tryck på stjärnan.',
                     }
                     : {
                         success: false, status: 'placed', starsAvailable: 0,
-                        message: 'Stjärnan från den här länken är redan använd — den sitter på ett event. ⭐',
+                        message: 'Stjärnan från den här länken är redan använd — den sitter på ett event.',
                     };
                 return;
             }
@@ -204,8 +204,8 @@ export const redeemStarGift = region.https.onCall(async (data: any, context: fun
                 status: 'unused',
                 starsAvailable: next,
                 message: next > 1
-                    ? `Du har ${next} stjärnor att sätta! ⭐`
-                    : 'Du har en stjärna! ⭐',
+                    ? `Du har ${next} stjärnor att sätta!`
+                    : 'Du har en stjärna!',
             };
             // users-dokumentet ska finnas (skapas vid registrering), men gamla
             // konton utan doc får inte fastna → set med merge täcker båda.
@@ -259,7 +259,7 @@ export const placeStar = region.https.onCall(async (data: any, context: function
 
     try {
         let result: { success: boolean; message: string; starsLeft: number } = {
-            success: true, message: 'Din stjärna sitter! ⭐', starsLeft: 0
+            success: true, message: 'Din stjärna sitter!', starsLeft: 0
         };
 
         await db.runTransaction(async (transaction) => {
@@ -281,7 +281,7 @@ export const placeStar = region.https.onCall(async (data: any, context: function
             if (existingStar.exists) {
                 result = {
                     success: false, starsLeft: available,
-                    message: 'Du har redan en stjärna på det här eventet — välj ett annat. ⭐',
+                    message: 'Du har redan en stjärna på det här eventet — välj ett annat.',
                 };
                 return;
             }
@@ -301,8 +301,8 @@ export const placeStar = region.https.onCall(async (data: any, context: function
                 success: true,
                 starsLeft: left,
                 message: left > 0
-                    ? `Din stjärna sitter! ⭐ Du har ${left} kvar att sätta.`
-                    : 'Din stjärna sitter! ⭐',
+                    ? `Din stjärna sitter! Du har ${left} kvar att sätta.`
+                    : 'Din stjärna sitter!',
             };
         });
 

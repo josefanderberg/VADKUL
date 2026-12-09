@@ -4,7 +4,7 @@ import EventSymbol from '@/components/ui/EventSymbol';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { Heart } from 'lucide-react';
+import { Heart, Rocket, Star } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, Timestamp } from 'firebase/firestore';
@@ -303,7 +303,7 @@ function Row({ e, cityName, expanded, onToggle, isSaved, likeCount = 0, onToggle
                             />
                             {badge && <span className="absolute top-2 left-2 z-10 flex">{badge}</span>}
                             <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 px-4 pb-2 pt-8 bg-gradient-to-t from-black/75 via-black/35 to-transparent">
-                                <span className="text-lg leading-none shrink-0 drop-shadow text-white" aria-hidden>{gold ? '⭐' : <EventSymbol emoji={spotEmoji(e)} category={e.category} ink="text" />}</span>
+                                <span className="text-lg leading-none shrink-0 drop-shadow text-white" aria-hidden>{gold ? <Star size={18} strokeWidth={2.4} className="text-[#fbbf24] fill-[#fbbf24]" /> : <EventSymbol emoji={spotEmoji(e)} category={e.category} ink="text" />}</span>
                                 <h4 className="flex-1 min-w-0 font-black text-sm text-white truncate [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">{e.title}</h4>
                                 {spanChip}
                                 {catChip}
@@ -322,7 +322,7 @@ function Row({ e, cityName, expanded, onToggle, isSaved, likeCount = 0, onToggle
                         <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2">
                                 <span className="text-sm font-bold text-slate-900 dark:text-zinc-100 leading-snug truncate">
-                                    {gold && <span aria-hidden className="mr-1">⭐</span>}{e.title}
+                                    {gold && <Star size={13} strokeWidth={2.6} aria-hidden className="inline-block mr-1 -mt-0.5 text-[#f59e0b] fill-[#fbbf24]" />}{e.title}
                                 </span>
                                 {spanChip}
                                 {catChip}
@@ -458,7 +458,7 @@ export default function CityVadkulSpotlight(props: Props) {
     if (boosted.length === 0 && vadkul.length === 0) {
         return (
             <div className="mt-4 flex items-center gap-3 rounded-2xl border border-dashed border-[#006AA7]/40 dark:border-sky-400/40 bg-sky-50/60 dark:bg-sky-950/20 px-4 py-3">
-                <span aria-hidden className="text-xl">🚀</span>
+                <Rocket aria-hidden size={22} strokeWidth={2.2} className="shrink-0 text-[#006AA7] dark:text-sky-400" />
                 <p className="flex-1 text-xs leading-snug font-medium text-slate-600 dark:text-zinc-400">
                     {/* Eventidé-vinkeln (Josef 7/9): exemplen ska låta som något
                         man kan bygga vidare på — inte privata hemmakvällar
@@ -502,7 +502,7 @@ export default function CityVadkulSpotlight(props: Props) {
             </div>
             <p className="mt-1.5 text-[11px] font-medium text-slate-400 dark:text-zinc-500">
                 {capped ? `${rowCount} event skapade på VADKUL — scrolla i listan. ` : 'Event skapade på VADKUL visas överst här — '}
-                ⭐ boostade syns allra mest, även på kartan.
+                <Star size={11} strokeWidth={2.6} aria-hidden className="inline-block -mt-0.5 text-[#f59e0b] fill-[#fbbf24]" /> boostade syns allra mest, även på kartan.
             </p>
             {authOpen && (
                 <AuthModal

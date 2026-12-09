@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
 import { readFile } from 'fs/promises';
 import path from 'path';
+import { OgSymbol } from '@/components/ui/OgSymbol';
 
 /**
  * Annonsbild 1080×1080 (FB/IG-flöde) riktad mot aktiva seniorer, med fokus på
@@ -59,8 +60,8 @@ export async function GET() {
                 <div style={{ position: 'absolute', bottom: -370, right: -430, width: 1300, height: 580, borderRadius: '50%', background: '#93c46c', display: 'flex' }} />
 
                 {/* Event-brickor på kullarna, som markörerna på kartan */}
-                <div style={{ position: 'absolute', bottom: 150, left: 96, width: 96, height: 96, borderRadius: 999, background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 50, boxShadow: '0 8px 20px rgba(60, 90, 40, 0.35)' }}>🥾</div>
-                <div style={{ position: 'absolute', bottom: 120, right: 84, width: 96, height: 96, borderRadius: 999, background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 50, boxShadow: '0 8px 20px rgba(60, 90, 40, 0.35)' }}>🎣</div>
+                <div style={{ position: 'absolute', bottom: 150, left: 96, width: 96, height: 96, borderRadius: 999, background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 20px rgba(60, 90, 40, 0.35)' }}><OgSymbol emoji="🥾" category="sport" size={52} /></div>
+                <div style={{ position: 'absolute', bottom: 120, right: 84, width: 96, height: 96, borderRadius: 999, background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 20px rgba(60, 90, 40, 0.35)' }}><OgSymbol emoji="🎣" category="social" size={52} /></div>
 
                 {/* Logga + ordmärke */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
@@ -104,7 +105,7 @@ export async function GET() {
                     }}
                 >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 24, textAlign: 'left' }}>
-                        <div style={{ width: 92, height: 92, borderRadius: 999, background: '#f0f9ff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 50, flexShrink: 0 }}>☕</div>
+                        <div style={{ width: 92, height: 92, borderRadius: 999, background: '#f0f9ff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><OgSymbol emoji="☕" category="food" size={50} /></div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                             <div style={{ fontSize: 38, fontWeight: 600, color: '#0f172a', display: 'flex' }}>Onsdagsvandring med fika</div>
                             <div style={{ fontSize: 28, color: '#64748b', display: 'flex' }}>Skapat av Gunnel · 14 kommer</div>

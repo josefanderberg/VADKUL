@@ -1,5 +1,6 @@
 import EventSymbol from '@/components/ui/EventSymbol';
 import Link from 'next/link';
+import { Cloud } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getShareEvent, shareTimeLabel, type ShareEvent } from './shareData';
 import MapRedirect from './MapRedirect';
@@ -69,7 +70,7 @@ export default async function EventSharePage({ params }: { params: Promise<{ slu
         return (
             <main className="min-h-screen bg-slate-50 text-slate-800 flex items-center justify-center px-5">
                 <div className="text-center max-w-sm">
-                    <div className="text-5xl" aria-hidden>☁️</div>
+                    <Cloud aria-hidden size={56} strokeWidth={1.8} className="mx-auto text-[#006AA7]/70" />
                     <h1 className="mt-4 text-xl font-black text-[#006AA7]">Eventet har flugit vidare</h1>
                     <p className="mt-2 text-sm text-slate-600 font-medium">
                         Länken pekar på ett event som inte längre finns kvar — men kartan är full av annat kul.

@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { getShareEvent, shareTimeLabel } from './shareData';
+import { OgSymbol } from '@/components/ui/OgSymbol';
 
 // Per-event-delningsbild: det mottagaren ser i Messenger/FB/iMessage när
 // någon delar /e/<slug>. Renderas på begäran (dynamisk slug) — skrapare
@@ -54,7 +55,7 @@ export default async function EventShareImage({ params }: { params: Promise<{ sl
                 <div style={{ position: 'absolute', top: 130, left: 60, width: 120, height: 42, borderRadius: 999, background: 'rgba(255,255,255,0.35)', display: 'flex' }} />
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 40 }}>
-                    {/* Emoji-bricka */}
+                    {/* Symbolbricka: eventets egen ikon, aldrig emojin (#439) */}
                     <div
                         style={{
                             width: 170,
@@ -69,7 +70,7 @@ export default async function EventShareImage({ params }: { params: Promise<{ sl
                             flexShrink: 0,
                         }}
                     >
-                        {event?.emoji ?? '☁️'}
+                        <OgSymbol emoji={event?.emoji} category={event?.category} size={100} />
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                         <div

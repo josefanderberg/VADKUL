@@ -7,8 +7,10 @@ import path from 'path';
 // så fs-läsning och font-hämtning sker på byggmaskinen, inte per request.
 //
 // Bakgrunden (og-karta.jpg) är en riktig fångst av nöjesfältskartan över
-// Stockholm med eventbrickorna INBAKADE (guld-⭐, gröna "skapat på VADKUL"-
-// brickan m.fl. — bakade med kartans egen brick-ritkod, 30/8). Görs om:
+// Stockholm med eventbrickorna INBAKADE (guldstjärnan, gröna "skapat på
+// VADKUL"-brickan m.fl. — bakade med kartans egen brick-ritkod, 30/8).
+// Brickorna målades om 9/12 (#439) med egna ikoner i stället för emoji: nya
+// brickor ritade som SVG ovanpå de gamla på samma platser (sharp). Görs om:
 // se scratch-receptet i commit-meddelandet för og-karta.jpg. Siffrorna i
 // pillsen är golv tagna ur aggregaten 30/8 (1 538 idag / 12 466 veckan) —
 // välkomstrutan visar de exakta, här står trygga "1 000+"/"10 000+".

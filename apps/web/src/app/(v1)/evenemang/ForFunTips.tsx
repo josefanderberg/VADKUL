@@ -1,5 +1,6 @@
 'use client';
 
+import EventSymbol from '@/components/ui/EventSymbol';
 import { forFunHref } from '@/utils/partnerLinks';
 import { analytics } from '@/lib/firebase';
 import { logEvent } from 'firebase/analytics';
@@ -22,7 +23,7 @@ export default function ForFunTips({ cityName, citySlug }: { cityName: string; c
     return (
         <div className="mt-6 p-4 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
             <p className="text-sm font-black text-slate-900 dark:text-zinc-100">
-                <span aria-hidden>🧸</span> Fler tips för barnfamiljer i Sörmland
+                <span aria-hidden><EventSymbol emoji="🧸" category="family" /></span> Fler tips för barnfamiljer i Sörmland
             </p>
             <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-zinc-400 font-medium">
                 <a

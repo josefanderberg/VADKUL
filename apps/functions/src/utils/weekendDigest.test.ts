@@ -150,7 +150,7 @@ describe('digestPushText', () => {
         picks[1].title = 'Höstloppis på Vaksala torg';
         picks[2].title = 'Söndagsvernissage';
         const { title, body } = digestPushText(UPPSALA, 17, picks);
-        expect(title).toBe('🎉 I helgen i Uppsala: 17 event');
+        expect(title).toBe('I helgen i Uppsala: 17 event');
         expect(body).toBe('Fre: Konsert i Botan · Lör: Höstloppis på Vaksala torg · Sön: Söndagsvernissage — och 14 till.');
     });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import EventSymbol from '@/components/ui/EventSymbol';
+import WeatherIcon from '@/components/ui/WeatherIcon';
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from 'react';
 import { EventWish, LinkEvent, isVadkulHostedEvent, type EventRsvpStatus } from '@/types';
 import { linkEventService, isBoostShownEveryDay } from '@/services/linkEventService';
@@ -5490,7 +5491,7 @@ export default function HomePage() {
                             aria-hidden={plattaWeather.state === 'fresh' ? undefined : true}
                             className={`ml-1.5 shrink-0 flex items-center gap-1 whitespace-nowrap text-xs font-black text-white leading-none transition-opacity duration-300 ${plattaWeather.state === 'pending' ? 'opacity-0' : plattaWeather.state === 'stale' ? 'opacity-50' : ''}`}
                         >
-                            <span aria-hidden>{plattaWeather.emoji}</span>
+                            <WeatherIcon emoji={plattaWeather.emoji} size={14} />
                             <span className="tabular-nums">{plattaWeather.temp}</span>
                         </span>
                     )}

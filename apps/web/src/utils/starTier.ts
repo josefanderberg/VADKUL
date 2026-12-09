@@ -66,3 +66,10 @@ export function starSvgHtml(tier: StarTier, sizePx: number): string {
     const c = STAR_TIER_COLORS[tier];
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${STAR_VIEW_BOX}" width="${sizePx}" height="${sizePx}" aria-hidden="true" style="display:block;overflow:visible;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,0.35));"><path d="${STAR_PATH_D}" fill="${c.mid}" stroke="${c.edge}" stroke-width="${STAR_STROKE_W}" stroke-linejoin="round" paint-order="stroke"/></svg>`;
 }
+
+/**
+ * Boostens vita stjärna i den gula cirkeln på valda/speciella markörer (#439,
+ * ersätter ⭐-emojin: "jag vill inte ha några emoji ikoner kvar någonstans").
+ * Fast sträng utan användardata - säker i innerHTML.
+ */
+export const GOLD_BADGE_STAR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${STAR_VIEW_BOX}" width="11" height="11" aria-hidden="true" style="display:block;overflow:visible;"><path d="${STAR_PATH_D}" fill="#ffffff" stroke="#b45309" stroke-width="0.16" stroke-linejoin="round" paint-order="stroke"/></svg>`;

@@ -1,6 +1,8 @@
 import { ImageResponse } from 'next/og';
 import { readFile } from 'fs/promises';
 import path from 'path';
+import { OG_EXTRA_PATHS, OgSymbol } from '@/components/ui/OgSymbol';
+import { BRICKA_ICON_PATHS } from '@/utils/brickaIcons';
 
 /**
  * Annonsbild 1080×1080 (FB/IG): hela Sverige uppritat av eventprickarna —
@@ -79,20 +81,22 @@ export async function GET() {
 
     // Några stor-brickor som visar att prickarna är event (som kartans markörer)
     const brickor = [
-        { lat: 59.33, lng: 18.06, emoji: '🎶' }, // Stockholm
-        { lat: 57.71, lng: 11.97, emoji: '⚽' }, // Göteborg
-        { lat: 55.61, lng: 13.0, emoji: '☕' },  // Malmö
-        { lat: 63.83, lng: 20.26, emoji: '🎨' }, // Umeå
+        { lat: 59.33, lng: 18.06, emoji: '🎶', category: 'music' }, // Stockholm
+        { lat: 57.71, lng: 11.97, emoji: '⚽', category: 'sport' }, // Göteborg
+        { lat: 55.61, lng: 13.0, emoji: '☕', category: 'food' },  // Malmö
+        { lat: 63.83, lng: 20.26, emoji: '🎨', category: 'art' }, // Umeå
     ].map((b) => ({
         emoji: b.emoji,
+        category: b.category,
         x: ((b.lng - LNG_MIN) / (LNG_MAX - LNG_MIN)) * MAP_W,
         y: ((Y_TOP - mercY(b.lat)) / (Y_TOP - Y_BOT)) * MAP_H,
     }));
 
+    // Egna linjeikoner, inga emojis (#439).
     const rows = [
-        { emoji: '🗺️', text: 'Allt samlat på en karta' },
-        { emoji: '➕', text: 'Skapa dina egna event' },
-        { emoji: '📣', text: 'Dela med ett klick' },
+        { path: BRICKA_ICON_PATHS.map, text: 'Allt samlat på en karta' },
+        { path: OG_EXTRA_PATHS.plus, text: 'Skapa dina egna event' },
+        { path: OG_EXTRA_PATHS.share, text: 'Dela med ett klick' },
     ];
 
     return new ImageResponse(
@@ -143,7 +147,7 @@ export async function GET() {
                             boxShadow: '0 0 24px rgba(253, 224, 71, 0.55)',
                         }}
                     >
-                        {b.emoji}
+                        <OgSymbol emoji={b.emoji} category={b.category} size={36} />
                     </div>
                 ))}
 
@@ -186,7 +190,7 @@ export async function GET() {
                     <div style={{ marginTop: 44, display: 'flex', flexDirection: 'column', gap: 22 }}>
                         {rows.map((r, i) => (
                             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
-                                <div style={{ width: 62, height: 62, borderRadius: 999, background: 'rgba(255,255,255,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30 }}>{r.emoji}</div>
+                                <div style={{ width: 62, height: 62, borderRadius: 999, background: 'rgba(255,255,255,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><OgSymbol path={r.path} size={32} color="#ffffff" /></div>
                                 <div style={{ fontSize: 36, color: '#ffffff', display: 'flex' }}>{r.text}</div>
                             </div>
                         ))}

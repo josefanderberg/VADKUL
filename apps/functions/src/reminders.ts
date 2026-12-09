@@ -117,7 +117,7 @@ export const eventReminders = region.pubsub
 
                 const startsAt = (event.time as admin.firestore.Timestamp).toDate()
                     .toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
-                const title = `⏰ Om 1 timme: ${event.title}`;
+                const title = `Om 1 timme: ${event.title}`;
                 const body = `Börjar kl ${startsAt}${event.locationName ? ` · ${event.locationName}` : ''}`;
                 const url = `/e/${slug}`;
 
@@ -287,10 +287,10 @@ async function processReminderPrefs(now: admin.firestore.Timestamp): Promise<voi
             }
 
             const name = info.title || 'eventet du bevakar';
-            const title = window === 'start' ? `🎉 Nu börjar: ${name}`
-                : window === '1h' ? `⏰ Om 1 timme: ${name}`
-                    : window === '3h' ? `⏰ Om 3 timmar: ${name}`
-                        : `⏰ Om 8 timmar: ${name}`;
+            const title = window === 'start' ? `Nu börjar: ${name}`
+                : window === '1h' ? `Om 1 timme: ${name}`
+                    : window === '3h' ? `Om 3 timmar: ${name}`
+                        : `Om 8 timmar: ${name}`;
             const startsAt = eventStart.toDate()
                 .toLocaleTimeString('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
             const loc = info.locationName ? ` · ${info.locationName}` : '';
