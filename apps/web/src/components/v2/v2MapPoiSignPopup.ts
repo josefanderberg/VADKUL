@@ -18,6 +18,7 @@ import {
     type PoiSignInfo, type SkyltAnmalanOrsak, type SkyltBild, type SkyltPost,
 } from '@/utils/mapPoiSigns';
 import { directionsHref } from '@/utils/directions';
+import { skyltKopHref, skyltKopSynlig } from '@/utils/skyltKop';
 import { skyltUndantagNu } from './v2MapPoiSignUndantag';
 
 export interface PoiSignPopup {
@@ -300,6 +301,30 @@ function felPåSkylten(hit: Hit): HTMLElement {
     return block;
 }
 
+// ── Ditt ställe? (#330, del av #232) ────────────────────────────────────────
+// Restauranger och kaféer kan teckna skylten med sin logga, 99 kr/månad, på
+// köpsidan /skylt. Bara på webben (apparna kräver Apples och Googles egna
+// köp) och bakom spärren SKYLT_KOP_OPPET (utils/skyltKop) tills köpet är
+// öppet; i dev-läget syns knappen ändå.
+function dittStälle(hit: Hit): HTMLElement | null {
+    if (!skyltKopSynlig()) return null;
+    const href = skyltKopHref({
+        featureId: hit.featureId, typ: hit.info.key, namn: hit.info.name,
+        lat: hit.lngLat[1], lng: hit.lngLat[0],
+    });
+    if (!href) return null;
+    const rad = document.createElement('div');
+    rad.className = 'mt-1.5';
+    const link = document.createElement('a');
+    link.href = href;
+    link.title = 'Teckna skylten med din logga';
+    // Pitch-rutans mörka guld (#434): det betalda har samma färg överallt.
+    link.className = 'inline-flex items-center gap-1 rounded-full bg-[#071629] px-2.5 py-1 text-[11px] font-black text-[#f5c542] ring-1 ring-inset ring-[#f0b429]/50 hover:bg-[#0d2340]';
+    link.textContent = 'Ditt ställe? Syns med din logga';
+    rad.appendChild(link);
+    return rad;
+}
+
 function findSign(map: maplibregl.Map, point: { x: number; y: number }): Hit | null {
     const layers = POI_SIGN_LAYER_IDS.filter(id => map.getLayer(id));
     if (layers.length === 0) return null;
@@ -385,6 +410,8 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
             if (undantag?.dold) return false;
             const hit: Hit = undantag?.namn ? { ...träff, info: { ...träff.info, name: undantag.namn } } : träff;
             const { el, knappar } = content(hit.info, hit.lngLat);
+            const ditt = dittStälle(hit);
+            if (ditt) el.appendChild(ditt);
             // Fel på skylten? bara när id:t pekar ut OSM-objektet.
             if (osmFranSkyltId(hit.featureId)) el.appendChild(felPåSkylten(hit));
             const öppen = new maplibregl.Popup({

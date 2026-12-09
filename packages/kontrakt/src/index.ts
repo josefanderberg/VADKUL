@@ -34,7 +34,9 @@
  *    skyltkort och kaklens OSM-nyckel, 1/12 2026, skyltUndantag.ts =
  *    anmälan av en skylt som är fel och undantagen kartan läser: dölj, byt
  *    namn, utan bilder eller länk, 3/12 2026, starTier.ts =
- *    silverstjärnan: event där någon har klickat på Anmäl, 8/12 2026)
+ *    silverstjärnan: event där någon har klickat på Anmäl, 8/12 2026,
+ *    skyltPrenumeration.ts = prenumerationen på matskylten: vad en teckning
+ *    får innehålla, Stripe-metadatan och när skylten är aktiv, 9/12 2026)
  *
  * REGLER: paketet får aldrig bero på firebase, react eller node-API:er —
  * det ska gå att importera oförändrat i Next, Cloud Functions och React
@@ -69,3 +71,4 @@ export * from './skyltbilder';
 export * from './skyltUndantag';
 export * from './placeCheck';
 export * from './starTier';
+export * from './skyltPrenumeration';

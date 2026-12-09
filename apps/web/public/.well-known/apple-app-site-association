@@ -7,6 +7,8 @@
           { "/": "/__/*", "exclude": true, "comment": "Firebase reserverade sökvägar: /__/auth/action (e-postlänkar) och /__/auth/handler (inloggning) ska stanna i webbläsaren" },
           { "/": "/_/*", "exclude": true, "comment": "Firebase Hostings reserverade sökvägar" },
           { "/": "/*", "?": { "boost_session": "*" }, "exclude": true, "comment": "Stripes retur efter boostköp: confirmBoost körs bara i webbläsaren (#254)" },
+          { "/": "/skylt", "exclude": true, "comment": "Köpsidan för matskylten och Stripes retur dit: köpet finns bara på webben (#330)" },
+          { "/": "/skylt/*", "exclude": true, "comment": "Samma som raden ovan, undersidor" },
           { "/": "/*" }
         ]
       }

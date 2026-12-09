@@ -1,0 +1,25 @@
+/**
+ * Köpet av matskylten (#330, del av #232): spärren och kontraktets regler.
+ *
+ * SPÄRREN: SKYLT_KOP_OPPET styr knapparna som leder till köpsidan (skyltkortet
+ * på kartan och pitch-rutan på stadssidorna). Den står STÄNGD tills köpet
+ * fungerar i produktion, annars möts stället av "Skylten går inte att teckna
+ * ännu". Slå på den när allt i docs/stripe-skylt.md under "Lansera" är gjort:
+ * priset i Stripe, STRIPE_SKYLT_PRICE_ID, kundportalen, functions och rules
+ * deployade. I dev-läget (npm run dev) syns knapparna ändå, för att kunna
+ * prova flödet mot functions-emulatorn eller testläget.
+ *
+ * Köpsidan (/skylt) finns oavsett spärren men är noindex och olänkad tills
+ * dess.
+ */
+export {
+    lasSkyltTeckning, SKYLT_ADRESS_MAX, SKYLT_NAMN_MAX, SKYLT_PRIS_KR_MANAD, SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM,
+    SKYLT_SIDA, SKYLT_TYPER, skyltKopHref, skyltNyckel, type SkyltTeckning, type SkyltTyp,
+} from '@vadkul/kontrakt';
+
+export const SKYLT_KOP_OPPET = false;
+
+/** Ska köpknapparna synas? Öppen spärr, eller dev-läget. */
+export function skyltKopSynlig(oppet: boolean = SKYLT_KOP_OPPET, miljo: string | undefined = process.env.NODE_ENV): boolean {
+    return oppet || miljo === 'development';
+}

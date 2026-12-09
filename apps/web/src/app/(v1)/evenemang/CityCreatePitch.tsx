@@ -4,6 +4,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown, ChevronUp, Mail } from 'lucide-react';
 import { PitchBricka, PitchLoggskylt } from './PitchSymbols';
+import { SKYLT_SIDA, skyltKopSynlig } from '@/utils/skyltKop';
 
 // "Så syns du"-rutan: alla sätt för arrangörer och ställen att synas på
 // VADKUL. Används TVÅ gånger på stadssidan (Josef 4/9: "i Stockholm tar det
@@ -23,7 +24,8 @@ import { PitchBricka, PitchLoggskylt } from './PitchSymbols';
 // erbjudanden (guldbricka med stjärna) och restaurangskylten (#232). Ingen
 // emoji här. Ingen Patreon här (ägarbeslut).
 //
-// Restaurangskylten är märkt Snart tills köpet finns (#330): knappen är en
+// Restaurangskylten är märkt Snart tills köpet är öppet (#330, spärren
+// SKYLT_KOP_OPPET i utils/skyltKop): knappen är då en
 // intresseanmälan till hej@vadkul.se. När #330 är ute byts den mot köpsidan.
 //
 // SNABBÖNSKAN under den översta rutan (22/9) är BORTTAGEN 20/11 (#266, Josef:
@@ -85,6 +87,7 @@ interface Props {
 
 export default function CityCreatePitch({ cityName, createHref, collapsible }: Props) {
     const [open, setOpen] = useState(!collapsible);
+    const kopOppet = skyltKopSynlig();
 
     if (collapsible && !open) {
         return (
@@ -100,7 +103,7 @@ export default function CityCreatePitch({ cityName, createHref, collapsible }: P
                         Så syns du i <span className={GOLD_TEXT}>{cityName}</span>
                     </span>
                     <span className="block text-xs font-medium text-sky-100/70 truncate">
-                        Event gratis, boost {BOOST_PRICE} och snart din restaurang på kartan.
+                        Event gratis, boost {BOOST_PRICE} och {kopOppet ? '' : 'snart '}din restaurang på kartan.
                     </span>
                 </span>
                 <span aria-hidden className="shrink-0 w-7 h-7 rounded-full bg-white/10 ring-1 ring-inset ring-[#f0b429]/30 flex items-center justify-center text-[#f5c542]">
@@ -168,15 +171,18 @@ export default function CityCreatePitch({ cityName, createHref, collapsible }: P
                 </div>
             </div>
 
-            {/* Restaurangskylten (#232): bred rad under eventen. Snart tills
-                köpet finns (#330), med intresseanmälan i stället för köp. */}
+            {/* Restaurangskylten (#232): bred rad under eventen. Snart, med
+                intresseanmälan, tills köpet är öppet (#330); sedan en länk
+                till köpsidan, där man väljer sitt ställe på kartan. */}
             <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-3.5 rounded-2xl bg-white/[0.04] ring-1 ring-inset ring-[#f0b429]/30 p-4">
                 <div className="flex gap-3.5 min-w-0 flex-1">
                     <PitchLoggskylt size={46} className="shrink-0 mt-1" />
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                            <Tag tone="gold">Snart</Tag>
-                            <Tag tone="dim">{SKYLT_PRICE}</Tag>
+                            {kopOppet ? <Tag tone="gold">{SKYLT_PRICE}</Tag> : <>
+                                <Tag tone="gold">Snart</Tag>
+                                <Tag tone="dim">{SKYLT_PRICE}</Tag>
+                            </>}
                         </div>
                         <h3 className="mt-1.5 text-base font-black text-white">Din restaurang eller ditt kafé på kartan</h3>
                         <p className="mt-1 text-[13px] font-medium leading-snug text-sky-100/70">
@@ -186,11 +192,12 @@ export default function CityCreatePitch({ cityName, createHref, collapsible }: P
                     </div>
                 </div>
                 <a
-                    href={skyltInterestMailto(cityName)}
+                    href={kopOppet ? SKYLT_SIDA : skyltInterestMailto(cityName)}
                     className="shrink-0 self-start sm:self-center inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-black text-[#f5c542] ring-1 ring-inset ring-[#f0b429]/45 hover:bg-white/15 transition-colors"
                 >
-                    <Mail size={14} strokeWidth={2.5} aria-hidden />
-                    Anmäl intresse
+                    {kopOppet
+                        ? <>Teckna skylten <ArrowRight size={14} strokeWidth={3} aria-hidden /></>
+                        : <><Mail size={14} strokeWidth={2.5} aria-hidden /> Anmäl intresse</>}
                 </a>
             </div>
 

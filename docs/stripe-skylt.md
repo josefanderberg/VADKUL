@@ -1,0 +1,114 @@
+# Matskylten med Stripe (#330)
+
+Prenumerationen på matskylten: en restaurang eller ett kafé betalar 99 kr i
+månaden och får en större skylt med sin logga på kartan (#232, kartlagret i
+#332, granskningen av loggan i #331). Byggd 9/12 2026 på samma sätt som
+boosten (`docs/stripe-event-boost.md`): vi skapar Stripe Checkout själva med
+`managed_payments` avstängt, och vi frågar Stripe direkt i stället för att
+vänta på en webhook.
+
+## Hur det hänger ihop
+
+```
+Skyltkortet på kartan: "Ditt ställe? Syns med din logga"   (v2MapPoiSignPopup)
+        │  länk via kontraktets skyltKopHref
+        ▼
+/skylt?id=<feature-id>&typ=restaurang&namn=…&lat=…&lng=…    (app/(v1)/skylt)
+   status: callable skylt { handling: 'status' }  → ledig / din / upptagen
+   formuläret: namn, adress, hemsida → "Teckna för 99 kr/månad"
+        │  callable skylt { handling: 'teckna' }
+        ▼
+Stripe Checkout (mode subscription, STRIPE_SKYLT_PRICE_ID)
+        │  success_url = samma sida + ?skylt_session=cs_…
+        ▼
+callable skylt { handling: 'bekrafta' }
+   hämtar sessionen hos Stripe, kräver status complete och att
+   metadata.firebaseUID är anroparen, skriver skyltPrenumerationer/{skyltId}
+        │
+        ▼
+Nattjobbet synkaSkyltar 04:15 följer prenumerationerna hos Stripe
+(förnyelse, misslyckad dragning, uppsägning). "Hantera prenumerationen" på
+köpsidan öppnar Stripes kundportal (handling 'portal'), och returen därifrån
+synkar posten direkt (handling 'status').
+```
+
+Posten `skyltPrenumerationer/{skyltId}`: en per skylt, doc-id = kaklens
+feature-id (samma nyckel som skyltbilderna och undantagen). Fälten: `skyltId`,
+`osm` {typ, id}, `typ`, `namn`, `lat`, `lng`, `adress`, `sajt`, `uid`,
+`stripeKund`, `prenumeration`, `status`, `periodSlut`, `avslutas`,
+`sessionId`, `skapad`, `uppdaterad`. Stängd för klienter i firestore.rules;
+bara functions skriver. Kartan läser de aktiva skyltarna ur en fil (#332),
+aldrig posterna.
+
+När skylten syns avgör kontraktets `skyltAktiv`
+(`packages/kontrakt/src/skyltPrenumeration.ts`, testad): status active,
+trialing eller past_due, och periodens slut plus tre dagars frist. En
+uppsagd prenumeration syns perioden ut och slocknar sedan exakt.
+
+Två som tecknar samma ställe: köpet nekas om stället redan har en aktiv
+skylt. Hinner två betala samtidigt behåller den första skylten, den andra får
+"Någon hann före" och functions-loggen säger `[skylt] KONFLIKT`. Återbetala
+den andra för hand i Stripe.
+
+## Lansera (det Josef gör)
+
+1. **Priset i Stripe.** Products → ny produkt "Skylt med logga på VADKUL",
+   ett **återkommande** pris, 99 kr per månad i SEK. Avgör moms här: VADKUL
+   är säljaren och redovisar momsen (samma som boosten). Kopiera Price-ID:t
+   (`price_…`).
+2. **Price-ID:t till functions**: lägg till i `apps/functions/.env.vadkul-f2cb2`:
+   ```
+   STRIPE_SKYLT_PRICE_ID=price_XXXXXXXXXXXX
+   ```
+   Utan den svarar köpet "Skylten går inte att teckna ännu".
+3. **Kundportalen i Stripe**: Settings → Billing → Customer portal, slå på
+   uppsägning och byte av kort och **spara** (i både test- och liveläget).
+   Utan sparade inställningar går "Hantera prenumerationen" inte att öppna.
+4. **Deploya functions LOKALT**, inte via Actions-workflown:
+   ```bash
+   firebase deploy --only functions:skylt,functions:synkaSkyltar --project=vadkul-f2cb2
+   ```
+   Nya callables behöver anropsrättigheten `allUsers` (koden sätter
+   `invoker: 'public'`). Deploy-kontot i `deploy-functions.yml` får inte
+   sätta den, och då svarar funktionen 403 (samma sak som hände
+   kreditdagarna 4/11). Fastnar den ändå: Cloud Console → funktionen `skylt`
+   → Permissions → `allUsers` + **Cloud Functions Invoker**.
+5. **Rules för hand**: `firebase deploy --only firestore:rules` (posterna är
+   stängda för klienter, vilket de är även utan regeln, men regeln
+   dokumenterar det).
+6. **Slå på köpet**: `SKYLT_KOP_OPPET = true` i
+   `apps/web/src/utils/skyltKop.ts` och ta bort `robots: noindex` i
+   `apps/web/src/app/(v1)/skylt/page.tsx`. Då syns "Ditt ställe?" i
+   skyltkortet och pitch-rutan på stadssidorna länkar till köpsidan i stället
+   för intresseanmälan. Pushen till main deployar webben.
+
+Förrän steg 6 finns köpsidan, men den är olänkad och noindex. I dev-läget
+(`npm run dev`) syns knapparna ändå.
+
+## Testa (testläge)
+
+Produktionens `STRIPE_API_KEY` är en live-nyckel, så testköp görs mot
+functions-emulatorn med en testnyckel:
+
+1. Skapa samma pris i Stripes **testläge** och spara kundportalen där.
+2. `apps/functions/.secret.local` med `STRIPE_API_KEY=sk_test_…` och
+   `STRIPE_SKYLT_PRICE_ID=price_…` (test) i `.env.local`. Båda filerna är
+   gitignorerade.
+3. Starta emulatorerna från roten
+   (`firebase emulators:start --only functions,firestore,auth,storage`) och
+   sätt `NEXT_PUBLIC_USE_EMULATOR=true` i `apps/web/.env.local`: då ansluter
+   webben till alla fyra (`lib/firebase.ts`). Öppna en matskylt på kartan i
+   dev-läget, tryck "Ditt ställe?" och betala med `4242 4242 4242 4242`.
+4. Klart när: köpet ger en post med status `active`, och en uppsägning i
+   kundportalen ger `avslutas` (och `canceled` efter perioden).
+
+Loggarna: `firebase functions:log --only skylt,synkaSkyltar`.
+
+## Bara på webben
+
+I apparna kräver Apple och Google sina egna köp, med avgift, för sådant som
+säljs i appen. Appen visar loggskylten (#333) men säljer den inte. iOS-appens
+universella länkar undantar `/skylt` (`public/.well-known/apple-app-site-association`),
+annars hade Stripes retur öppnat appen och bekräftelsen aldrig körts (samma
+läxa som boosten i #254). Android-appen fångar bara `/e/`, `/evenemang/` och
+`/arrangor/`.

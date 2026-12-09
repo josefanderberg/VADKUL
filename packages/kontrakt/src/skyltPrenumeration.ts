@@ -1,0 +1,199 @@
+/**
+ * Prenumerationen på matskylten (#330, del av #232): en restaurang eller ett
+ * kafé betalar 99 kr i månaden och får en större skylt med sin logga på kartan
+ * (#332). Josef 1/12 2026: "vi behöver att folk betalar lite ... så kanske man
+ * kan prenumerera på den skylten."
+ *
+ * Här bor reglerna som alla ytor delar: vad en teckning får innehålla, hur den
+ * åker med i Stripes metadata och när en prenumeration räknas som aktiv.
+ * Köpet görs bara på webben (/skylt): i apparna kräver Apple och Google sina
+ * egna köp. Functions skapar Checkout-sessionen och skriver posten
+ * (skyltPrenumerationer/{skyltId}, stängd för klienter), kartan läser
+ * de aktiva ur en fil (#332). Ren modul.
+ */
+import { osmFranSkyltId, osmSkyltId } from './skyltbilder';
+// Samma namngräns som undantagens nya namn: en skylt har plats för lika mycket.
+import { SKYLT_NAMN_MAX } from './skyltUndantag';
+
+/** Posterna, en per skylt. Doc-id = skyltens nyckel (skyltNyckel). */
+export const SKYLT_PRENUMERATION_COLLECTION = 'skyltPrenumerationer';
+
+/** Priset som visas (Josef 1/12 2026). Det riktiga beloppet bor i Stripe. */
+export const SKYLT_PRIS_KR_MANAD = 99;
+
+/** Köpsidan på vadkul.se. */
+export const SKYLT_SIDA = '/skylt';
+
+/**
+ * Parametern Stripe skickar tillbaka sessionen i efter köpet. iOS-appens
+ * universella länkar undantar hela /skylt (public/.well-known), så returen
+ * stannar i webbläsaren där bekräftelsen körs (samma läxa som #254).
+ */
+export const SKYLT_SESSION_PARAM = 'skylt_session';
+
+/** Platstyperna som kan teckna skylten (#232: restauranger och kaféer). */
+export const SKYLT_TYPER = ['restaurang', 'kafe'] as const;
+export type SkyltTyp = typeof SKYLT_TYPER[number];
+
+export const SKYLT_ADRESS_MAX = 120;
+export const SKYLT_SAJT_MAX = 200;
+
+/**
+ * Ungefär Sveriges ruta. En skylt utanför är ett fel i anropet, inte ett
+ * ställe vi visar.
+ */
+const SVERIGE = { latMin: 55, latMax: 69.1, lngMin: 10.9, lngMax: 24.2 } as const;
+
+/**
+ * Skyltens nyckel: kaklens feature-id som sträng (samma nyckel som
+ * skyltbilderna och undantagen), eller null när id:t inte pekar ut ett
+ * OSM-objekt.
+ */
+export function skyltNyckel(featureId: unknown): string | null {
+    const osm = osmFranSkyltId(featureId);
+    return osm ? osmSkyltId(osm.typ, osm.id) : null;
+}
+
+export interface SkyltTeckning {
+    /** skyltNyckel: kaklens feature-id. */
+    skyltId: string;
+    typ: SkyltTyp;
+    /** Namnet på skylten. Stället anger det själv (#332: vi håller skylten rätt). */
+    namn: string;
+    lat: number;
+    lng: number;
+    /** Gatuadressen, när stället anger den. */
+    adress?: string;
+    /** Ställets egen sida, alltid http(s). */
+    sajt?: string;
+}
+
+export type SkyltTeckningSvar = { ok: true; teckning: SkyltTeckning } | { ok: false; fel: string };
+
+/** Trimmad text utan styrtecken och med enkla mellanslag. */
+function rensaText(v: unknown, max: number): string | null {
+    if (typeof v !== 'string') return null;
+    // eslint-disable-next-line no-control-regex
+    const ren = v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+    return ren && ren.length <= max ? ren : null;
+}
+
+function rensaSajt(v: unknown): string | null {
+    const text = rensaText(v, SKYLT_SAJT_MAX);
+    if (!text) return null;
+    const medSchema = /^https?:\/\//i.test(text) ? text : `https://${text}`;
+    try {
+        const url = new URL(medSchema);
+        if ((url.protocol !== 'https:' && url.protocol !== 'http:') || !url.hostname.includes('.')) return null;
+        const ut = url.toString();
+        return ut.length <= SKYLT_SAJT_MAX ? ut : null;
+    } catch {
+        return null;
+    }
+}
+
+const tal = (v: unknown): number => (typeof v === 'string' && v.trim() !== '' ? Number(v) : typeof v === 'number' ? v : NaN);
+
+/**
+ * Läs en teckning ur ett anrop (eller ur Stripes metadata, där allt är
+ * strängar). Felen är läsbara och visas för stället.
+ */
+export function lasSkyltTeckning(raw: unknown): SkyltTeckningSvar {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const skyltId = skyltNyckel(r.skyltId);
+    if (!skyltId) return { ok: false, fel: 'Skylten kunde inte hittas. Tryck på ställets skylt på kartan och försök igen.' };
+    const typ = SKYLT_TYPER.find(t => t === r.typ);
+    if (!typ) return { ok: false, fel: 'Skylten går bara att teckna för restauranger och kaféer.' };
+    const namn = rensaText(r.namn, SKYLT_NAMN_MAX);
+    if (!namn) return { ok: false, fel: `Skriv ställets namn (högst ${SKYLT_NAMN_MAX} tecken).` };
+    const lat = tal(r.lat);
+    const lng = tal(r.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)
+        || lat < SVERIGE.latMin || lat > SVERIGE.latMax || lng < SVERIGE.lngMin || lng > SVERIGE.lngMax) {
+        return { ok: false, fel: 'Skylten saknar en plats i Sverige. Tryck på ställets skylt på kartan och försök igen.' };
+    }
+    const teckning: SkyltTeckning = { skyltId, typ, namn, lat, lng };
+    if (r.adress != null && r.adress !== '') {
+        const adress = rensaText(r.adress, SKYLT_ADRESS_MAX);
+        if (!adress) return { ok: false, fel: `Adressen får vara högst ${SKYLT_ADRESS_MAX} tecken.` };
+        teckning.adress = adress;
+    }
+    if (r.sajt != null && r.sajt !== '') {
+        const sajt = rensaSajt(r.sajt);
+        if (!sajt) return { ok: false, fel: 'Hemsidan ser inte ut som en webbadress.' };
+        teckning.sajt = sajt;
+    }
+    return { ok: true, teckning };
+}
+
+/**
+ * Teckningen som Stripe-metadata (bara strängar, högst 500 tecken per värde).
+ * Följer med på Checkout-sessionen och prenumerationen, så att posten kan
+ * skrivas när stället kommer tillbaka och den dagliga synken vet vilket
+ * ställe en prenumeration gäller.
+ */
+export function skyltMetadata(t: SkyltTeckning, uid: string): Record<string, string> {
+    const md: Record<string, string> = {
+        skyltId: t.skyltId,
+        skyltTyp: t.typ,
+        skyltNamn: t.namn,
+        skyltLat: String(t.lat),
+        skyltLng: String(t.lng),
+        firebaseUID: uid,
+    };
+    if (t.adress) md.skyltAdress = t.adress;
+    if (t.sajt) md.skyltSajt = t.sajt;
+    return md;
+}
+
+/** Tillbaka från metadatan till teckningen (samma kontroller som anropet). */
+export function skyltTeckningFranMetadata(md: Record<string, string> | null | undefined): SkyltTeckningSvar {
+    const m = md ?? {};
+    return lasSkyltTeckning({
+        skyltId: m.skyltId, typ: m.skyltTyp, namn: m.skyltNamn,
+        lat: m.skyltLat, lng: m.skyltLng, adress: m.skyltAdress, sajt: m.skyltSajt,
+    });
+}
+
+/**
+ * Stripes statusar där skylten syns. past_due = betalningen misslyckades och
+ * Stripe försöker igen; stället har inte sagt upp, så skylten står kvar under
+ * fristen.
+ */
+export const SKYLT_LEVANDE_STATUSAR: readonly string[] = ['active', 'trialing', 'past_due'];
+
+/**
+ * Fristen efter periodens slut. Täcker att den dagliga synken ännu inte sett
+ * förnyelsen, och Stripes nya försök med en misslyckad dragning.
+ */
+export const SKYLT_FRIST_MS = 3 * 24 * 60 * 60 * 1000;
+
+export interface SkyltPrenumerationLage {
+    /** Stripes status för prenumerationen. */
+    status: string;
+    /** När den betalda perioden slutar (ms), null om okänt. */
+    periodSlutMs: number | null;
+    /** När stället har sagt upp: när prenumerationen upphör (ms). */
+    avslutasMs?: number | null;
+}
+
+/**
+ * Syns skylten just nu? En uppsagd prenumeration gäller perioden ut (stället
+ * har betalat för den) och slocknar sedan exakt, utan frist.
+ */
+export function skyltAktiv(p: SkyltPrenumerationLage, nuMs: number): boolean {
+    if (!SKYLT_LEVANDE_STATUSAR.includes(p.status)) return false;
+    if (p.avslutasMs != null) return nuMs < p.avslutasMs;
+    if (p.periodSlutMs == null) return p.status !== 'past_due';
+    return nuMs < p.periodSlutMs + SKYLT_FRIST_MS;
+}
+
+/** Köpsidans adress för en tryckt skylt (skyltkortets knapp). */
+export function skyltKopHref(p: { featureId: unknown; typ: string; namn: string | null; lat: number; lng: number }): string | null {
+    const skyltId = skyltNyckel(p.featureId);
+    if (!skyltId || !SKYLT_TYPER.includes(p.typ as SkyltTyp)) return null;
+    if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
+    const q = new URLSearchParams({ id: skyltId, typ: p.typ, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) });
+    if (p.namn) q.set('namn', p.namn);
+    return `${SKYLT_SIDA}?${q.toString()}`;
+}

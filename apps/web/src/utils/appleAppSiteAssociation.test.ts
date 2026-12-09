@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SKYLT_SESSION_PARAM, SKYLT_SIDA } from './skyltKop';
 
 type Komponent = { '/'?: string; '?'?: Record<string, string>; exclude?: boolean };
 
@@ -62,6 +63,18 @@ describe('apple-app-site-association', () => {
         expect(namn).toBe('boost_session');
         const undantag = detaljer[0].components.filter(k => k.exclude && k['?']);
         expect(undantag.some(k => namn! in k['?']!)).toBe(true);
+    });
+
+    it('köpsidan för matskylten och Stripes retur dit stannar i webbläsaren (#330)', () => {
+        expect(öppnarAppen('https://vadkul.se/skylt')).toBe(false);
+        expect(öppnarAppen('https://vadkul.se/skylt?id=17592526118008&typ=restaurang&lat=56.87&lng=14.8')).toBe(false);
+        expect(öppnarAppen('https://vadkul.se/skylt?id=1&skylt_session=cs_live_a1b2c3')).toBe(false);
+        // Bara /skylt: andra sidor som börjar likadant öppnar appen som förut.
+        expect(öppnarAppen('https://vadkul.se/skyltar')).toBe(true);
+    });
+
+    it('undantaget gäller kontraktets köpsida och returparameter', () => {
+        expect(öppnarAppen(`https://vadkul.se${SKYLT_SIDA}?${SKYLT_SESSION_PARAM}=cs_test_x`)).toBe(false);
     });
 
     it("Firebase Auths länkar och Hostings reserverade sökvägar öppnar inte appen", () => {

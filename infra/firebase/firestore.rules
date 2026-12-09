@@ -913,6 +913,13 @@ service cloud.firestore {
     // Stripe-betalning — kunde klienten skriva vore boosten gratis.
     match /eventBoosts/{boostId} { allow read: if true; allow write: if false; }
 
+    // Prenumerationen på matskylten (#330): en post per skylt, doc-id = kaklens
+    // feature-id. Skrivs ENBART av functions (skylt.ts: bekräftelsen efter
+    // Stripe och nattens synk) - kunde klienten skriva vore skylten gratis.
+    // Ingen läsning heller: köpsidan frågar callablen `skylt` (handling
+    // 'status'), och kartan läser de aktiva skyltarna ur en fil (#332).
+    match /skyltPrenumerationer/{skyltId} { allow read, write: if false; }
+
     // EVENT-PÅMINNELSE-PREFS (klock-knappen på eventkortet): vilka fönster
     // (8h/3h/1h/start) användaren vill påminnas i, per event. Doc-id =
     // "{slug}_{uid}" där slug = eventShareSlug(event-id), 16 hex-tecken —
