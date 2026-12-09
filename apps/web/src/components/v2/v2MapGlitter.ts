@@ -104,12 +104,21 @@ export function attachHotGlitter(map: maplibregl.Map, brickSourceId: string): Ho
         height = box.clientHeight;
     };
 
-    const revealOf = (key: string): number => {
+    // KÄLLAN KAN SAKNAS (#413): vid laddning och stilbyte finns plain-events
+    // inte än. MapLibre KASTAR inte då - getFeatureState skickar en
+    // error-händelse som kartans felhanterare loggar ("The source ... does not
+    // exist in the map's style"), så try/catch räckte inte. Fråga om källan
+    // först (getSource är tyst); saknas den står glittret i prickläget.
+    const sourceReady = (): boolean => {
+        try { return !!map.getSource(brickSourceId); } catch { return false; }
+    };
+    const revealOf = (key: string, ready: boolean): number => {
+        if (!ready) return 0;
         try {
             const v = map.getFeatureState({ source: brickSourceId, id: key })?.reveal;
             return typeof v === 'number' ? Math.max(0, Math.min(1, v)) : 0;
         } catch {
-            return 0; // källan finns inte (stilbyte pågår)
+            return 0; // kartan riven mitt i anropet
         }
     };
 
@@ -122,6 +131,7 @@ export function attachHotGlitter(map: maplibregl.Map, brickSourceId: string): Ho
         if (destroyed) return;
         if (targets.length === 0) return;
         const iconSize = interpolateZoomStops(GL_ICON_SIZE_STOPS, map.getZoom());
+        const ready = sourceReady();
         let shown = 0;
         for (const t of targets) {
             if (shown >= HOT_GLITTER_MAX_IN_VIEW) { hide(t.key); continue; }
@@ -131,7 +141,7 @@ export function attachHotGlitter(map: maplibregl.Map, brickSourceId: string): Ho
                 continue;
             }
             shown++;
-            const r = revealOf(t.key);
+            const r = revealOf(t.key, ready);
             const above = BRICKA_CENTER_ABOVE_COORD * iconSize * r;
             const scale = iconSize * (DOT_SCALE + (1 - DOT_SCALE) * r);
             const transform = `translate(${p.x.toFixed(1)}px, ${(p.y - above).toFixed(1)}px) scale(${scale.toFixed(3)})`;
