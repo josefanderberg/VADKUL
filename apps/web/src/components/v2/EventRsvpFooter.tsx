@@ -182,21 +182,53 @@ function RsvpButtons({ myRsvp, goingCount, interestedCount, onSetRsvp, onInvite 
     );
 }
 
-/** Intresserad · Kommer i en UTFÄLLD RAD I LISTAN under kortet (#430):
- *  samma knappar, räknare och cache (countsMemo) som kortets svarsrad, så
- *  ett svar i listan och i kortet är samma svar. Utan Bjud med - den bor i
- *  kortet. Textknapparna krymper i stället för att raden bryts (aldrig två
- *  rader, 25/10). */
-export function ListRsvpButtons({ event, myRsvp, onSetRsvp }: {
+type RsvpCta = { href: string; label: string; gold: boolean; affiliate?: boolean };
+
+/** Svarsraden i en UTFÄLLD RAD I LISTAN under kortet (#430, hela raden
+ *  sedan #438): Intresserad · Kommer · Bjud med · ANMÄL/BOKA, samma knappar,
+ *  räknare och cache (countsMemo) som kortets svarsrad, så ett svar i listan
+ *  och i kortet är samma svar. Josef 9/12 (#438): utfällningen är den nya
+ *  eventstilen och "måste den innehålla allt info och knappar" - därför Bjud
+ *  med och ANMÄL här också. ANMÄL sätter Kommer som i kortet (7/11).
+ *  Textknapparna krymper i stället för att raden bryts (aldrig två rader,
+ *  25/10). Provisionslänken märks Annons under raden. */
+export function ListRsvpRow({ event, myRsvp, onSetRsvp, onInvite, cta = null, onVisitCta }: {
     event: LinkEvent;
     myRsvp: EventRsvpStatus | null;
     onSetRsvp: (status: EventRsvpStatus) => void;
+    onInvite?: () => void;
+    cta?: RsvpCta | null;
+    onVisitCta?: () => void;
 }) {
     const { goingCount, interestedCount } = useRsvpCounts(event, myRsvp);
-    return <AnswerButtons myRsvp={myRsvp} goingCount={goingCount} interestedCount={interestedCount} onSetRsvp={onSetRsvp} />;
+    const visitCta = () => {
+        onVisitCta?.();
+        const press = outlinkRsvpPress(myRsvp);
+        if (press) onSetRsvp(press);
+    };
+    return (
+        <div>
+            <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2">
+                {onInvite ? (
+                    <RsvpButtons myRsvp={myRsvp} goingCount={goingCount} interestedCount={interestedCount} onSetRsvp={onSetRsvp} onInvite={onInvite} />
+                ) : (
+                    <AnswerButtons myRsvp={myRsvp} goingCount={goingCount} interestedCount={interestedCount} onSetRsvp={onSetRsvp} />
+                )}
+                {cta && (
+                    <>
+                        <span className="flex-1" />
+                        <CtaPill cta={cta} onVisitCta={visitCta} />
+                    </>
+                )}
+            </div>
+            {cta?.affiliate && (
+                <p className="mt-1.5 text-[9px] font-semibold leading-none text-slate-400 dark:text-zinc-500">
+                    {AFFILIATE_DISCLOSURE}
+                </p>
+            )}
+        </div>
+    );
 }
-
-type RsvpCta = { href: string; label: string; gold: boolean; affiliate?: boolean };
 
 /** ANMÄL/BOKA-pillret (guld = Ticketmaster). */
 function CtaPill({ cta, onVisitCta }: { cta: RsvpCta; onVisitCta?: () => void }) {

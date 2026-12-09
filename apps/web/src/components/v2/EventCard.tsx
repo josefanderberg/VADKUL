@@ -2,20 +2,19 @@
 
 import EventSymbol from '@/components/ui/EventSymbol';
 import { searchRowHost, searchRowTime } from '@/utils/searchRow';
-import { expandScrollBy, listExpandKey, nextExpandedKey, rsvpStatusOf } from '@/utils/listExpand';
+import { descriptionNeedsMore, eventCta, eventHost, expandScrollBy, listExpandKey, nextExpandedKey, rsvpStatusOf } from '@/utils/listExpand';
+import LinkedText from '@/components/ui/LinkedText';
+import { withRecoveredLineBreaks } from '@/utils/eventExpand';
 import { Flamma } from '@/components/ui/LevandeIkoner';
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, Fragment, type ReactNode } from 'react';
 import { isVadkulHostedEvent, LinkEvent, type EventRsvpStatus } from '../../types';
-import EventRsvpFooter, { EventRsvpTopBar, ListRsvpButtons } from './EventRsvpFooter';
+import EventRsvpFooter, { EventRsvpTopBar, ListRsvpRow } from './EventRsvpFooter';
 import DirectionsLink from '@/components/ui/DirectionsLink';
 import { hasExactPosition } from '@/utils/directions';
 import { plateOverCover } from '@/utils/rsvpOverCover';
 import { SMOKE_BLOW_MS } from '@/utils/smokePuff';
 import CardMoreRows, { type OrganizerRowData } from './CardMoreRows';
 import { Search, ListFilter as FilterIcon, X as XIcon } from 'lucide-react';
-import { eventOutlink } from '@/utils/eventExpand';
-import { isAffiliateUrl } from '@/utils/affiliateLink';
-import { isTicketmasterEvent } from '@/utils/ticketmasterEvent';
 import { recordEventClick } from '@/services/eventStatsService';
 import { normalizePriceLabel } from '../../utils/priceLabel';
 import { dupKey, groupListDuplicates } from '../../utils/groupDups';
@@ -320,8 +319,12 @@ interface NearbyEventsListProps {
     /** Eget svar per event (sidans set) och svarstrycket. */
     rsvpOf?: (eventId: string) => EventRsvpStatus | null;
     onSetRsvp?: (evt: LinkEvent, status: EventRsvpStatus) => void;
-    /** Utfällningens Karta-knapp. */
+    /** Utfällningens Öppna eventet (hette Karta till #438). */
     onShowOnMap?: (evt: LinkEvent) => void;
+    /** Utfällningens Bjud med (#438): sätter Kommer och delar, som kortets. */
+    onInviteRow?: (evt: LinkEvent) => void;
+    /** Arrangören i utfällningen (#438): filtrera kartan till deras event. */
+    onSelectOrganizer?: (slug: string, name: string) => void;
 }
 
 /** Ett påslaget kartfilter som bricka i listans flikrad (7/10 sent). */
@@ -662,7 +665,7 @@ function NearbyDupList({ dups, repTitle, onSelect, className }: {
     );
 }
 
-function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWithoutImage = false, dups, saved = false, onToggleSave, dated = false, searchRow = false, expanded = false, onToggleExpand, myRsvp = null, onSetRsvp, onShowOnMap }: {
+function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWithoutImage = false, dups, saved = false, onToggleSave, dated = false, searchRow = false, expanded = false, onToggleExpand, myRsvp = null, onSetRsvp, onShowOnMap, onInvite, onSelectOrganizer }: {
     evt: LinkEvent;
     /** Datum i tidsangivelsen - rader utan dagrubrik (fria sökets lista). */
     dated?: boolean;
@@ -695,8 +698,12 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     /** Utfällningens Intresserad/Kommer - sidans svar för eventet. */
     myRsvp?: EventRsvpStatus | null;
     onSetRsvp?: (status: EventRsvpStatus) => void;
-    /** Utfällningens Karta: välj eventet och visa det på kartan. */
+    /** Utfällningens Öppna eventet: välj eventet och visa det på kartan. */
     onShowOnMap?: () => void;
+    /** Utfällningens Bjud med (#438). */
+    onInvite?: () => void;
+    /** Arrangörsraden i utfällningen (#438): filtrera kartan till deras event. */
+    onSelectOrganizer?: (slug: string, name: string) => void;
 }) {
     const status = getEventStatus(evt.time, now, evt.hasSpecificTime !== false);
     const timeHint = formatTimeHint(evt.time, now, evt.hasSpecificTime !== false, dated);
@@ -845,8 +852,14 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     // Hitta hit som pillren i stadssidans utfällning (#306: Hitta hit bara
     // med exakt position), början av beskrivningen när den finns, och
     // Intresserad · Kommer - samma knappar, svar och räknare som kortets
-    // svarsrad (ListRsvpButtons), på en rad. Nytt tryck fäller ihop. En i
-    // taget (EventCard äger nyckeln).
+    // svarsrad, på en rad. Nytt tryck fäller ihop. En i taget (EventCard
+    // äger nyckeln).
+    // DEN NYA EVENTSTILEN (#438, Josef 9/12: "detta är nya eventlist stilen
+    // ... men då måste den innehålla allt info och knappar"): utfällningen
+    // har allt kortet har - arrangören, hela beskrivningen bakom Läs mer,
+    // Öppna eventet (hette Karta), Hitta hit och hela svarsraden med Bjud med
+    // och ANMÄL/BOKA (ListRsvpRow). Stadssidorna och arrangörssidorna ska få
+    // samma stil.
     if (hasImage) {
         const time = searchRowTime(evt.time, now, evt.hasSpecificTime !== false, dated);
         const hasDups = !!dups && dups.length > 0;
@@ -887,7 +900,7 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                 )}
             </>
         );
-        // Karta och Hitta hit: samma pillerform som i stadssidans utfällning.
+        // Öppna eventet och Hitta hit: samma pillerform som i stadssidans utfällning.
         const navPill = 'h-8 pl-2.5 pr-3 rounded-full border flex items-center gap-1.5 shrink-0 text-[11px] font-black uppercase tracking-wider transition-all active:scale-[0.97] bg-white border-slate-200 text-slate-600 hover:text-[#006AA7] hover:border-sky-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-sky-400 dark:hover:border-sky-900/50';
         return (
             <li ref={rowRef} className="relative bg-white dark:bg-zinc-900 !border-t-8 !border-slate-200 dark:!border-zinc-950 first:!border-t-0">
@@ -933,32 +946,15 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                     {heartBtn(expanded, !expanded)}
                 </div>
                 {expanded && (
-                    <div className="px-4 md:px-6 pt-2.5 pb-3 animate-in fade-in slide-in-from-top-1 duration-200">
-                        {(onShowOnMap || hasExactPosition(evt)) && (
-                            <div className="flex items-center gap-2">
-                                {onShowOnMap && (
-                                    <button type="button" onClick={onShowOnMap} title="Visa eventet på kartan" className={navPill}>
-                                        <MapIcon size={14} aria-hidden />
-                                        Karta
-                                    </button>
-                                )}
-                                <DirectionsLink target={evt} name={evt.locationName || evt.title} className={navPill}>
-                                    <Navigation size={14} aria-hidden />
-                                    Hitta hit
-                                </DirectionsLink>
-                            </div>
-                        )}
-                        {evt.description && (
-                            <p className="mt-2.5 text-[13px] leading-snug text-slate-600 dark:text-zinc-300 line-clamp-3 whitespace-pre-line">
-                                {evt.description}
-                            </p>
-                        )}
-                        {onSetRsvp && (
-                            <div className="mt-3 flex flex-nowrap items-center gap-1.5 sm:gap-2">
-                                <ListRsvpButtons event={evt} myRsvp={myRsvp} onSetRsvp={onSetRsvp} />
-                            </div>
-                        )}
-                    </div>
+                    <ListRowExpansion
+                        evt={evt}
+                        navPill={navPill}
+                        onShowOnMap={onShowOnMap}
+                        onSelectOrganizer={onSelectOrganizer}
+                        myRsvp={myRsvp}
+                        onSetRsvp={onSetRsvp}
+                        onInvite={onInvite}
+                    />
                 )}
                 {hasDups && (
                     <NearbyDupList dups={dups!} repTitle={evt.title} onSelect={onSelect} className={expanded ? 'px-4 md:px-6 pb-2.5' : 'pl-[108px] pr-4 md:pr-6 pb-2.5'} />
@@ -1115,7 +1111,143 @@ function EvaporatingFilterChip({ filter: f, onRemove }: { filter: ActiveFilter; 
     );
 }
 
-function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastItems, now, onSelect, onLoadMore, coachMarkerRef, imagesOnly = false, tab = 'all', onTabChange, allCount = 0, popularCount = 0, days = [], rankedRows, boostedRows, segmentCounts, fromToday, listZoom, daysHasMore = false, onLoadMoreDays, onLoadLaterDays, savedIds, onToggleSave, activeFilters = [], onRemoveFilter, filterChips, searchRows = false, expandedKey = null, onToggleExpand, rsvpOf, onSetRsvp, onShowOnMap }: NearbyEventsListProps) {
+/**
+ * UTFÄLLNINGENS INNEHÅLL (#430, hela eventet sedan #438): arrangören,
+ * beskrivningen med Läs mer, Öppna eventet och Hitta hit, och hela
+ * svarsraden. Egen komponent som monteras när raden fälls ut, så Läs mer
+ * börjar ihopfällt varje gång och beskrivningen begärs vid utfällningen.
+ *
+ * BESKRIVNINGEN hämtas lat, en hink i taget, som kortet gör (LinkEventCard
+ * requestDescriptionFor) - utan den här begäran stod utfällningen oftast utan
+ * text. Mergen i page.tsx ger raden texten via props; "Hämtar beskrivning"
+ * står tills svaret landat (lite nåd för mergen, och ett tak om nätet hänger).
+ */
+function ListRowExpansion({ evt, navPill, onShowOnMap, onSelectOrganizer, myRsvp = null, onSetRsvp, onInvite }: {
+    evt: LinkEvent;
+    navPill: string;
+    onShowOnMap?: () => void;
+    onSelectOrganizer?: (slug: string, name: string) => void;
+    myRsvp?: EventRsvpStatus | null;
+    onSetRsvp?: (status: EventRsvpStatus) => void;
+    onInvite?: () => void;
+}) {
+    const hasDescription = !!evt.description?.trim();
+    const [descSettledAtOpen] = useState(() => linkEventService.descriptionSettledFor(evt.id));
+    const descSkip = hasDescription || !!evt.userCreated || descSettledAtOpen;
+    const [descReleased, setDescReleased] = useState(false);
+    useEffect(() => {
+        if (descSkip) return;
+        let alive = true;
+        const release = () => { if (alive) setDescReleased(true); };
+        void linkEventService.requestDescriptionFor(evt.id).then(() => setTimeout(release, 1200));
+        const guard = setTimeout(release, 12000);
+        return () => { alive = false; clearTimeout(guard); };
+    }, [descSkip, evt.id]);
+    const descPending = !descSkip && !descReleased;
+    const [descOpen, setDescOpen] = useState(false);
+    // Arrangören och ANMÄL/BOKA: samma regler som kortet (utils/listExpand).
+    const host = eventHost(evt);
+    const cta = eventCta(evt);
+    return (
+            <div className="px-4 md:px-6 pt-2 pb-3.5 animate-in fade-in slide-in-from-top-1 duration-200">
+                {/* ARRANGÖREN (#438, Josef 9/12: "vi saknar info om
+                    arrangören"): favicon (grön initial för event
+                    skapade på VADKUL) och namnet, samma regler som
+                    kortets Värd-rad (utils/listExpand eventHost). Med
+                    arrangörssida filtrerar ett tryck kartan till deras
+                    event, som i kortet. */}
+                {host && (
+                    <div className="flex items-center gap-2 min-w-0">
+                        <span className={`w-6 h-6 rounded-full flex items-center justify-center border overflow-hidden shrink-0 ${host.vadkul
+                            ? 'bg-emerald-500 border-emerald-400 text-white'
+                            : 'bg-white border-slate-200 dark:border-zinc-700 text-slate-700'}`}>
+                            {host.favicon ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={host.favicon} alt="" className="w-4 h-4 object-contain" />
+                            ) : (
+                                <span className="font-black text-[9px]">{host.label.charAt(0).toUpperCase()}</span>
+                            )}
+                        </span>
+                        {host.slug && onSelectOrganizer ? (
+                            <button
+                                type="button"
+                                onClick={() => onSelectOrganizer(host.slug!, host.label)}
+                                title={`Visa alla event från ${host.label} på kartan`}
+                                className="group/arr min-w-0 inline-flex items-center gap-0.5 text-xs font-black text-slate-800 dark:text-zinc-100 hover:text-primary"
+                            >
+                                <span className="truncate underline decoration-slate-300 dark:decoration-zinc-600 underline-offset-2 group-hover/arr:decoration-current">{host.label}</span>
+                                <ChevronRight size={14} aria-hidden className="shrink-0 text-slate-400 group-hover/arr:text-primary" />
+                            </button>
+                        ) : (
+                            <span className="truncate text-xs font-black text-slate-800 dark:text-zinc-100">{host.label}</span>
+                        )}
+                    </div>
+                )}
+                {(hasDescription || descPending) && (
+                    <div className={host ? 'mt-2' : ''}>
+                        {hasDescription ? (
+                            <>
+                                <p className={`text-[13px] leading-snug text-slate-600 dark:text-zinc-300 whitespace-pre-wrap break-words ${descOpen ? '' : 'line-clamp-3'}`}>
+                                    <LinkedText text={withRecoveredLineBreaks(evt.description!)} />
+                                </p>
+                                {descriptionNeedsMore(evt.description) && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setDescOpen(o => !o)}
+                                        aria-expanded={descOpen}
+                                        className="mt-1 text-xs font-black text-primary hover:underline underline-offset-2"
+                                    >
+                                        {descOpen ? 'Visa mindre' : 'Läs mer'}
+                                    </button>
+                                )}
+                            </>
+                        ) : (
+                            <p className="text-[13px] text-slate-400 dark:text-zinc-500 animate-pulse">Hämtar beskrivning…</p>
+                        )}
+                    </div>
+                )}
+                {/* ÖPPNA EVENTET OCH HITTA HIT (#438, Josef 9/12: "man
+                    kan ju inte gå till eventet. eller det är om man
+                    klickar på karta, men då kan det vara karta i den
+                    knappen med stå något annat"): knappen hette Karta
+                    (#430) men är vägen till eventet - den öppnar
+                    eventets kort och visar eventet på kartan.
+                    Kartikonen står kvar. Hitta hit bara med exakt
+                    position (#306). */}
+                {(onShowOnMap || hasExactPosition(evt)) && (
+                    <div className="mt-3 flex items-center gap-2">
+                        {onShowOnMap && (
+                            <button type="button" onClick={onShowOnMap} title="Öppna eventet och visa det på kartan" className={navPill}>
+                                <MapIcon size={14} aria-hidden />
+                                Öppna eventet
+                            </button>
+                        )}
+                        <DirectionsLink target={evt} name={evt.locationName || evt.title} className={navPill}>
+                            <Navigation size={14} aria-hidden />
+                            Hitta hit
+                        </DirectionsLink>
+                    </div>
+                )}
+                {/* SVARSRADEN som i kortet (#438): Intresserad · Kommer
+                    · Bjud med · ANMÄL/BOKA på en rad, samma svar och
+                    klickstatistik. */}
+                {onSetRsvp && (
+                    <div className="mt-3">
+                        <ListRsvpRow
+                            event={evt}
+                            myRsvp={myRsvp}
+                            onSetRsvp={onSetRsvp}
+                            onInvite={onInvite}
+                            cta={cta}
+                            onVisitCta={() => recordEventClick({ id: evt.id, url: evt.url, title: evt.title, hostName: evt.hostName })}
+                        />
+                    </div>
+                )}
+            </div>
+    );
+}
+
+function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastItems, now, onSelect, onLoadMore, coachMarkerRef, imagesOnly = false, tab = 'all', onTabChange, allCount = 0, popularCount = 0, days = [], rankedRows, boostedRows, segmentCounts, fromToday, listZoom, daysHasMore = false, onLoadMoreDays, onLoadLaterDays, savedIds, onToggleSave, activeFilters = [], onRemoveFilter, filterChips, searchRows = false, expandedKey = null, onToggleExpand, rsvpOf, onSetRsvp, onShowOnMap, onInviteRow, onSelectOrganizer }: NearbyEventsListProps) {
     const [showPast, setShowPast] = useState(false);
     // Kategoriraden utfälld under flikraden (filtersymbolen, 7/10 sent).
     const [chipsOpen, setChipsOpen] = useState(false);
@@ -1153,6 +1285,8 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
             myRsvp: rsvpOf?.(evt.id) ?? null,
             onSetRsvp: onSetRsvp ? (status: EventRsvpStatus) => onSetRsvp(evt, status) : undefined,
             onShowOnMap: onShowOnMap ? () => onShowOnMap(evt) : undefined,
+            onInvite: onInviteRow ? () => onInviteRow(evt) : undefined,
+            onSelectOrganizer,
         };
     };
     return (
@@ -2150,15 +2284,10 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     // schema-vakt (eventOutlink) och klickstatistik som knappradens knapp
     // hade. Guld för Ticketmaster (1/9-beslutet). null = inget utlänks-CTA
     // (VADKUL-värdade event anmäls i kortet).
-    const footerCta = useMemo(() => {
-        if (!selectedEvent?.url) return null;
-        const href = eventOutlink(selectedEvent.id, selectedEvent.url);
-        if (!href) return null;
-        const gold = isTicketmasterEvent(selectedEvent);
-        // Annons-märkningen (affiliate) bor i footern sedan den breda CTA:n
-        // i kortet revs (7/10 kväll).
-        return { href, gold, label: gold ? 'BOKA' : 'ANMÄL', affiliate: isAffiliateUrl(selectedEvent.url) };
-    }, [selectedEvent]);
+    // Regeln bor i utils/listExpand (eventCta) sedan #438 - listans
+    // utfällning har samma knapp. Annons-märkningen (affiliate) bor i footern
+    // sedan den breda CTA:n i kortet revs (7/10 kväll).
+    const footerCta = useMemo(() => (selectedEvent ? eventCta(selectedEvent) : null), [selectedEvent]);
     // Klickstatistiken för ANMÄL/BOKA - samma för raden i kortet och toppraden.
     const recordCtaClick = () => {
         if (!selectedEvent) return;
@@ -4967,13 +5096,16 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                             filterChips={searchOnly ? undefined : filterChips}
                             // Sökets rader (#400): sökarket och kortets sök.
                             searchRows={searchOnly || !!cardQNorm}
-                            // Utfällningen (#430): tryck fäller ut raden, med
-                            // sidans svar, Hitta hit och Karta.
+                            // Utfällningen (#430, #438): tryck fäller ut raden,
+                            // med arrangören, sidans svar, Hitta hit och Öppna eventet.
                             expandedKey={expandedListKey}
                             onToggleExpand={handleListToggleExpand}
                             rsvpOf={listRsvpOf}
                             onSetRsvp={onSetRsvp}
                             onShowOnMap={handleListShowOnMap}
+                            // Utfällningens Bjud med och arrangör (#438).
+                            onInviteRow={onInviteFriend}
+                            onSelectOrganizer={onSelectOrganizer}
                         />
                     )}
                     {/* INGET MATCHAR (11/10): med sökterm och noll träffar

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+    LIST_DESCRIPTION_PREVIEW_CHARS,
     SHOW_ON_MAP_TTL_MS,
+    descriptionNeedsMore,
+    eventCta,
+    eventHost,
     expandScrollBy,
     listExpandKey,
     nextExpandedKey,
@@ -97,5 +101,54 @@ describe('expandScrollBy', () => {
 
     it('raden redan uppe vid huvudet: ingen scroll', () => {
         expect(expandScrollBy(60, 1400, 0, 800, 88, 12)).toBe(0);
+    });
+});
+
+describe('eventCta (#438)', () => {
+    it('ANMÄL med utlänken för ett vanligt event', () => {
+        expect(eventCta({ id: 'https://exempel.se/e/1', url: 'https://exempel.se/e/1' }))
+            .toEqual({ href: 'https://exempel.se/e/1', label: 'ANMÄL', gold: false, affiliate: false });
+    });
+
+    it('BOKA i guld för Ticketmaster, Annons för provisionslänken', () => {
+        const cta = eventCta({ id: 'https://www.ticketmaster.se/event/123', url: 'https://ticketmaster.evyy.net/c/1/2/3?u=x' });
+        expect(cta).toMatchObject({ label: 'BOKA', gold: true, affiliate: true });
+    });
+
+    it('ingen knapp utan länk (VADKUL-värdade event anmäls på sidan)', () => {
+        expect(eventCta({ id: 'abc123', url: '' })).toBeNull();
+        expect(eventCta({ id: 'abc123', url: 'inte en länk' })).toBeNull();
+    });
+});
+
+describe('eventHost (#438)', () => {
+    it('skrapat event: arrangörens namn, sida och favicon', () => {
+        const host = eventHost({ id: 'https://kulturhuset.se/e/1', url: 'https://kulturhuset.se/e/1', hostName: 'Kulturhuset' });
+        expect(host).toMatchObject({ label: 'Kulturhuset', slug: 'kulturhuset', vadkul: false });
+        expect(host?.favicon).toContain('kulturhuset.se');
+    });
+
+    it('utan arrangörsnamn: källans domän, ingen arrangörssida', () => {
+        const host = eventHost({ id: 'https://www.exempel.se/e/1', url: 'https://www.exempel.se/e/1', hostName: '' });
+        expect(host).toMatchObject({ label: 'exempel.se', slug: null });
+    });
+
+    it('skapat på VADKUL: grön avatar, ingen favicon och ingen arrangörssida', () => {
+        expect(eventHost({ id: 'abc', url: '', hostName: 'Anna', userCreated: true }))
+            .toEqual({ label: 'Anna', slug: null, vadkul: true, favicon: null });
+    });
+
+    it('varken namn eller länk: ingen rad', () => {
+        expect(eventHost({ id: 'abc', url: '', hostName: '', userCreated: true })).toBeNull();
+    });
+});
+
+describe('descriptionNeedsMore (#438)', () => {
+    it('kort text ryms, lång text och många rader får Läs mer', () => {
+        expect(descriptionNeedsMore('Quiz på puben.')).toBe(false);
+        expect(descriptionNeedsMore('x'.repeat(LIST_DESCRIPTION_PREVIEW_CHARS + 1))).toBe(true);
+        expect(descriptionNeedsMore('a\nb\nc\nd')).toBe(true);
+        expect(descriptionNeedsMore('')).toBe(false);
+        expect(descriptionNeedsMore(undefined)).toBe(false);
     });
 });
