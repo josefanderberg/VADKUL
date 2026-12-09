@@ -164,31 +164,52 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
         // Markerad rad = blå med vit kant (ring-inset, ingen layout-shift) —
         // samma "vald = vit-kantad" som markören på kartan, så man ser vilken
         // frame brickan stod på. Passerad rad dämpas (samma 50 % som kartans
-        // nål-prickar).
-        const selClasses = isSel ? 'ring-2 ring-inset ring-white z-10' : '';
+        // nål-prickar). Kanten ritas av ett eget lager SIST i knappen: en
+        // ring-inset på knappen själv hamnar under bilden, som nu går kant i
+        // kant uppe och nere (#422).
+        //
+        // BILDEN I RADENS HELA HÖJD (#422, Josef 9/12: "Kan inte bilderna
+        // vara så stora. så de inte har margin eller padding uppe och nere.
+        // så ser man dem ännu tydligare"): bildkolumnen (w-16) sträcker sig
+        // från radens över- till underkant utan rundning, som söklistans
+        // bildkolumn (#334). Raden har ingen egen luft uppe och nere längre -
+        // texten har den i stället - och är minst lika hög som kolumnen är
+        // bred, så bilden blir en fyrkant på 64 px (var 48 px med luft runt).
+        // Bildlösa rader har symbolen i samma kolumn, så raden aldrig byter form.
         return (
             <li key={ev.id}>
                 <button
                     type="button"
                     onClick={() => onSelect(ev)}
-                    className={`relative w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors ${isSel ? `bg-[#006AA7] ${selClasses}` : 'hover:bg-slate-50 dark:hover:bg-zinc-800 active:bg-slate-100 dark:active:bg-zinc-700'}${isPast && !isSel ? ' opacity-50' : ''}`}
+                    className={`relative w-full min-h-16 text-left px-4 flex items-center gap-3 transition-colors ${isSel ? 'bg-[#006AA7] z-10' : 'hover:bg-slate-50 dark:hover:bg-zinc-800 active:bg-slate-100 dark:active:bg-zinc-700'}${isPast && !isSel ? ' opacity-50' : ''}`}
                 >
                     {/* Tidskolumnen (#376): fast bredd, tom utan klockslag. */}
                     <span className={`shrink-0 w-10 text-[13px] font-black tabular-nums leading-none ${isSel ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
                         {timeLabel(ev)}
                     </span>
-                    {img ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                            src={img}
-                            alt=""
-                            loading="lazy"
-                            className="shrink-0 w-12 h-12 rounded-lg object-cover bg-slate-200 dark:bg-zinc-700"
-                        />
-                    ) : (
-                        <span className={`shrink-0 w-12 h-12 rounded-lg flex items-center justify-center text-xl leading-none ${isSel ? 'bg-white/20' : 'bg-slate-100 dark:bg-zinc-800 border border-border'}`} aria-hidden><EventSymbol emoji={eventEmoji(ev)} category={ev.category} ink={isSel ? 'text' : 'kategori'} /></span>
-                    )}
-                    <span className="flex-1 min-w-0">
+                    <span
+                        className={`relative shrink-0 w-16 self-stretch overflow-hidden flex items-center justify-center text-xl leading-none ${
+                            img ? 'bg-slate-200 dark:bg-zinc-700' : isSel ? 'bg-white/20' : 'bg-slate-100 dark:bg-zinc-800'
+                        }`}
+                        aria-hidden
+                    >
+                        {img ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                                src={img}
+                                alt=""
+                                loading="lazy"
+                                className="absolute inset-0 w-full h-full object-cover"
+                            />
+                        ) : (
+                            <EventSymbol emoji={eventEmoji(ev)} category={ev.category} ink={isSel ? 'text' : 'kategori'} />
+                        )}
+                        {/* Boost-stjärnan i bildens övre vänstra hörn (4/11),
+                            silverstjärnan (#365) på samma plats - guldet går före. */}
+                        {!isPast && isFeaturedNow(ev.featuredUntil) && <BoostStar small className="absolute top-1 left-1" />}
+                        {!isPast && !isFeaturedNow(ev.featuredUntil) && ev.starTier && <TierStar tier={ev.starTier} small className="absolute top-1 left-1" />}
+                    </span>
+                    <span className="flex-1 min-w-0 py-2.5">
                         <span className={`block font-bold text-sm truncate ${isSel ? 'text-white' : 'text-slate-800 dark:text-zinc-100'}`}>
                             {/* Symbolen framför titeln på rader med bild (#376). */}
                             {img && <span aria-hidden className="mr-1.5"><EventSymbol emoji={eventEmoji(ev)} category={ev.category} ink={isSel ? 'text' : 'kategori'} /></span>}
@@ -197,12 +218,7 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
                         {infoRow(ev, isPast, isSel)}
                     </span>
                     <ChevronRight size={16} className={`shrink-0 ${isSel ? 'text-white' : 'text-slate-400'}`} />
-                    {/* Boost-stjärnan i bildfyrkantens övre vänstra hörn (4/11).
-                        left = radens px-4 + tidskolumnen w-10 + gap-3, minus
-                        de 6 px stjärnan hänger ut över hörnet (#376). */}
-                    {!isPast && isFeaturedNow(ev.featuredUntil) && <BoostStar small className="absolute top-1.5 left-[62px]" />}
-                    {/* Silverstjärnan (#365) på samma plats - guldet går före. */}
-                    {!isPast && !isFeaturedNow(ev.featuredUntil) && ev.starTier && <TierStar tier={ev.starTier} small className="absolute top-1.5 left-[62px]" />}
+                    {isSel && <span aria-hidden className="pointer-events-none absolute inset-0 ring-2 ring-inset ring-white" />}
                 </button>
             </li>
         );
