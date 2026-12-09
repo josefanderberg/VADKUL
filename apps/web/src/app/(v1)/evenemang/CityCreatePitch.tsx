@@ -1,45 +1,85 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ChevronDown, ChevronUp } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, Mail } from 'lucide-react';
+import { PitchBricka, PitchLoggskylt } from './PitchSymbols';
 
-// Det blå "arrangera själv"-blocket: vardagsexempel + exponeringstrappan
-// (Syns bra/mer/mest) + Skapa-CTA + nu-fokus-raden. Används TVÅ gånger på
-// stadssidan (Josef 4/9: "i Stockholm tar det aslång tid att scrolla ner —
-// man borde kunna fälla ut den där uppe med"):
-//   • Överst, HOPFÄLLD till en smal rad som fälls ut på klick — nyttan ska
-//     synas även i storstäder utan att trycka undan eventlistan.
-//   • Längst ner, alltid utfälld — slutet av listan är en inbjudan, inte en
+// "Så syns du"-rutan: alla sätt för arrangörer och ställen att synas på
+// VADKUL. Används TVÅ gånger på stadssidan (Josef 4/9: "i Stockholm tar det
+// aslång tid att scrolla ner - man borde kunna fälla ut den där uppe med"):
+//   - Överst, HOPFÄLLD till en smal rad som fälls ut på klick, så att nyttan
+//     syns även i storstäder utan att trycka undan eventlistan.
+//   - Längst ner, alltid utfälld: slutet av listan är en inbjudan, inte en
 //     återvändsgränd.
-// Trappan ska SE ut som en stegring (dämpad → blå → guld) — plattare
-// varianter dömdes ut ("ser knappt skillnad"). Ingen Patreon här (ägarbeslut).
 //
-// 22/9 (Josef: rutan "ser lite tråkig ut", "billig"): djup i stället för en
-// platt blå list, alltså en ljus kant upptill, en mjuk blå skugga under och
-// en liten trappa (dämpad, blå, guld) i stället för stjärnemojin.
+// #434 (Josef 9/12 2026: "Den ser för dålig ut. Jag tänker vi kan presentera
+// alla business möjligheter. Att man kan promota sin restaurang. Om man har
+// event eller erbjudande. ... Kanske mer guld eller mörkare stil. Så den inte
+// ser så dålig ut med emojis. ha egna symboler isf."): den blå rutan med
+// trappan Syns bra/mer/mest och 📌/⭐ är ersatt av en mörk ruta med guld och
+// tre erbjudanden, vart och ett med en egen symbol som är en kopia av det man
+// får på kartan (PitchSymbols): skapa gratis (blå bricka), boosta event och
+// erbjudanden (guldbricka med stjärna) och restaurangskylten (#232). Ingen
+// emoji här. Ingen Patreon här (ägarbeslut).
+//
+// Restaurangskylten är märkt Snart tills köpet finns (#330): knappen är en
+// intresseanmälan till hej@vadkul.se. När #330 är ute byts den mot köpsidan.
+//
 // SNABBÖNSKAN under den översta rutan (22/9) är BORTTAGEN 20/11 (#266, Josef:
 // "ta bort den önska event på stadssidorna"). Lägg inte tillbaka den.
 
-/** Rutans djup: skugga under + ljus kant upptill (delas av båda lägena). */
-const DEPTH = 'ring-1 ring-inset ring-white/15 shadow-[0_14px_32px_-14px_rgba(0,106,167,0.75),inset_0_1px_0_rgba(255,255,255,0.2)]';
+/** Rutans djup: mörk skugga under, guldkant och en ljus linje upptill. */
+const DEPTH = 'ring-1 ring-inset ring-[#f0b429]/25 shadow-[0_18px_40px_-18px_rgba(2,8,23,0.85),inset_0_1px_0_rgba(255,233,163,0.14)]';
+/** Mörk marinblå botten med ett svagt guldsken uppe till höger (inline: två
+ *  bildlager i en Tailwind-klass är bräckligt). */
+const SURFACE: CSSProperties = {
+    backgroundImage: 'radial-gradient(120% 80% at 100% 0%, rgba(240,180,41,0.16), transparent 55%), linear-gradient(160deg, #0d2340 0%, #071629 55%, #040d1a 100%)',
+};
+/** Guldet: samma gradient som guldbrickan på kartan. */
+const GOLD_TEXT = 'bg-gradient-to-r from-[#ffe9a3] via-[#f5c542] to-[#e0a21c] bg-clip-text text-transparent';
 
-/** Trappan i miniatyr: nivå 1-3 som tre stigande staplar. */
-function StairMark() {
+/** Priser: boosten speglar BOOST_TIERS i services/boostService, skylten #232. */
+const BOOST_PRICE = '99 kr/vecka';
+const SKYLT_PRICE = '99 kr/månad';
+
+function skyltInterestMailto(cityName: string): string {
+    const subject = `Restaurangskylt på VADKUL i ${cityName}`;
+    const body = 'Hej!\n\nVi vill gärna veta mer om skylten med vår logga på kartan.\n\nStällets namn:\nAdress:\n';
+    return `mailto:hej@vadkul.se?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/** Tre symboler i rad för den hopfällda raden. */
+function SymbolCluster() {
     return (
-        <span aria-hidden className="shrink-0 w-10 h-10 rounded-xl bg-white/10 ring-1 ring-inset ring-white/15 flex items-end justify-center gap-[3px] pb-2.5">
-            <span className="w-1.5 h-2 rounded-sm bg-white/35" />
-            <span className="w-1.5 h-3.5 rounded-sm bg-sky-200" />
-            <span className="w-1.5 h-5 rounded-sm bg-[#FECC02] shadow-[0_0_8px_rgba(254,204,2,0.7)]" />
+        <span aria-hidden className="shrink-0 flex items-end -space-x-2.5">
+            <PitchBricka variant="bla" icon="party-popper" size={30} />
+            <PitchBricka variant="guld" icon="martini" size={34} className="relative z-10" />
+            <PitchLoggskylt size={30} />
+        </span>
+    );
+}
+
+/** Liten etikett ovanför ett erbjudandes rubrik. */
+function Tag({ children, tone }: { children: ReactNode; tone: 'dim' | 'gold' }) {
+    return (
+        <span
+            className={
+                tone === 'gold'
+                    ? 'inline-flex items-center rounded-full bg-gradient-to-r from-[#ffe9a3] to-[#f0b429] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#3d2604]'
+                    : 'inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-sky-100/90'
+            }
+        >
+            {children}
         </span>
     );
 }
 
 interface Props {
     cityName: string;
-    /** Kartlänk med &skapa=1 — platsval-först-flödet. */
+    /** Kartlänk med &skapa=1: platsval-först-flödet. */
     createHref: string;
-    /** Utan rubrik-varianten "Slut på listan?" — kollapsad rad överst. */
+    /** Kollapsad rad överst (utan den: "Slut på listan?"-varianten längst ner). */
     collapsible?: boolean;
 }
 
@@ -48,100 +88,130 @@ export default function CityCreatePitch({ cityName, createHref, collapsible }: P
 
     if (collapsible && !open) {
         return (
-                <button
-                    type="button"
-                    onClick={() => setOpen(true)}
-                    className={`mt-3 w-full flex items-center gap-3.5 rounded-2xl bg-gradient-to-br from-[#0a7cc2]/95 via-[#006AA7]/95 to-[#004B78]/95 backdrop-blur px-4 py-3.5 text-left ${DEPTH} hover:-translate-y-0.5 hover:brightness-110 transition-all`}
-                >
-                    <StairMark />
-                    <span className="flex-1 min-w-0">
-                        <span className="block text-sm font-black text-white">Så syns ditt event i {cityName}</span>
-                        <span className="block text-xs font-medium text-sky-200 truncate">Skapa gratis och hamna överst. Boosta och syns mest.</span>
+            <button
+                type="button"
+                onClick={() => setOpen(true)}
+                style={SURFACE}
+                className={`mt-3 w-full flex items-center gap-3.5 rounded-2xl px-4 py-3 text-left ${DEPTH} hover:-translate-y-0.5 hover:brightness-110 transition-all`}
+            >
+                <SymbolCluster />
+                <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-black text-white">
+                        Så syns du i <span className={GOLD_TEXT}>{cityName}</span>
                     </span>
-                    <span aria-hidden className="shrink-0 w-7 h-7 rounded-full bg-white/15 flex items-center justify-center text-white">
-                        <ChevronDown size={15} />
+                    <span className="block text-xs font-medium text-sky-100/70 truncate">
+                        Event gratis, boost {BOOST_PRICE} och snart din restaurang på kartan.
                     </span>
-                </button>
+                </span>
+                <span aria-hidden className="shrink-0 w-7 h-7 rounded-full bg-white/10 ring-1 ring-inset ring-[#f0b429]/30 flex items-center justify-center text-[#f5c542]">
+                    <ChevronDown size={15} />
+                </span>
+            </button>
         );
     }
 
     return (
-        <section className={`${collapsible ? 'mt-3' : 'mt-10'} rounded-3xl bg-gradient-to-br from-[#0a7cc2] via-[#006AA7] to-[#004B78] px-5 py-6 text-white ${DEPTH}`}>
+        <section style={SURFACE} className={`${collapsible ? 'mt-3' : 'mt-10'} rounded-3xl px-5 py-6 sm:px-6 text-white ${DEPTH}`}>
             <div className="flex items-start justify-between gap-3">
-                <h2 className="text-xl font-black tracking-tight">
-                    {collapsible ? `Så syns ditt event i ${cityName}` : 'Slut på listan? Skapa det som saknas.'}
-                </h2>
+                <div className="min-w-0">
+                    <p className={`text-[11px] font-black uppercase tracking-[0.14em] ${GOLD_TEXT}`}>
+                        För arrangörer, föreningar och ställen
+                    </p>
+                    <h2 className="mt-1 text-xl sm:text-2xl font-black tracking-tight">
+                        {collapsible ? <>Så syns du i <span className={GOLD_TEXT}>{cityName}</span></> : 'Slut på listan? Skapa det som saknas.'}
+                    </h2>
+                </div>
                 {collapsible && (
                     <button
                         type="button"
                         onClick={() => setOpen(false)}
                         aria-label="Fäll ihop"
-                        className="shrink-0 w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors"
+                        className="shrink-0 w-7 h-7 rounded-full bg-white/10 ring-1 ring-inset ring-[#f0b429]/30 hover:bg-white/20 flex items-center justify-center text-[#f5c542] transition-colors"
                     >
                         <ChevronUp size={15} aria-hidden />
                     </button>
                 )}
             </div>
-            <p className="mt-2 text-sm leading-relaxed text-sky-100 font-medium">
-                {/* Exemplen ska vara riktiga event man ORDNAR för andra (Josef
-                    22/9: ingen lägger upp "plugga ihop" eller en promenad).
-                    Samma vinkel som spotlightens tomläge (7/9). */}
-                Ett event på VADKUL behöver inte vara en stor konsert. Det kan vara en quizkväll
-                på puben, en loppis, en prova-på-kurs, en spelturnering eller en klubbkväll. Det
-                du skapar visas överst på den här sidan och lyfts på kartan.
+            <p className="mt-2 text-sm leading-relaxed text-sky-100/75 font-medium">
+                Har du ett event, ett erbjudande eller en restaurang i {cityName}? Så här syns du på
+                kartan och på den här sidan.
             </p>
-            {/* Trappan: nivåerna ska SE ut som en stegring — dämpad → blå med
-                bricka → guld med glow, stigande höjd på desktop. Argumenten är
-                kartans riktiga beteenden: VADKUL-event ligger alltid uppe som
-                bricka, boost ger guldbricka med ⭐ hela veckan före eventet. */}
-            {/* Stegringen får inte bero på hur texterna råkar radbrytas
-                (nivå 2:s långa text gjorde rutan lika hög som 3:an — Josef
-                4/9 + 6/9). Därför en RIKTIG trappa i varje riktning:
-                  • desktop (tre kolumner, bottenjusterade): min-höjder
-                    136/176/216 px — mer än texten någonsin tar i kolumnen —
-                    så stegen syns oavsett radbrytning;
-                  • mobil (staplade): stigande BREDD 82 % → 91 % → 100 %,
-                    högerställda, så rutorna bildar en trappa uppåt;
-                  • alla bredder: text, padding och rubrik växer per nivå. */}
-            <div className="mt-4 grid gap-2 sm:grid-cols-3 sm:items-end">
-                <div className="w-[82%] ml-auto sm:w-auto sm:ml-0 rounded-2xl bg-white/5 border border-white/10 px-3 py-2.5 sm:min-h-[136px]">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-sky-300/80">Nivå 1</p>
-                    <p className="mt-0.5 text-sm font-black text-sky-100/90">Syns bra</p>
-                    <p className="mt-1 text-[11px] font-medium leading-snug text-sky-200/70">Externa event — vi hittar dem åt dig inför varje morgon och visar dem som prickar på kartan.</p>
+
+            {/* De två event-erbjudandena sida vid sida från sm, staplade på
+                mobil. Boosten är den framlyfta (guldram och guldsken), skapa
+                gratis är den dämpade, så att stegringen från gratis till
+                betalt syns utan att texten behöver säga det. */}
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="flex gap-3.5 rounded-2xl bg-white/[0.04] ring-1 ring-inset ring-white/10 p-4">
+                    <PitchBricka variant="bla" icon="party-popper" size={46} className="shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                        <Tag tone="dim">Gratis</Tag>
+                        <h3 className="mt-1.5 text-base font-black text-white">Skapa ett event</h3>
+                        {/* Exemplen ska vara riktiga event man ORDNAR för andra
+                            (Josef 22/9: ingen lägger upp "plugga ihop"). */}
+                        <p className="mt-1 text-[13px] font-medium leading-snug text-sky-100/70">
+                            Quizkväll, loppis, prova-på-kurs eller klubbkväll. Det får en egen bricka som
+                            ligger uppe på kartan hela tiden och hamnar överst här.
+                        </p>
+                    </div>
                 </div>
-                <div className="w-[91%] ml-auto sm:w-auto sm:ml-0 rounded-2xl bg-white/15 border border-sky-300/40 px-3.5 py-4 sm:min-h-[176px] shadow-lg">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-sky-200">Nivå 2 · Skapa gratis</p>
-                    <p className="mt-0.5 text-base font-black text-white">📌 Syns mer</p>
-                    <p className="mt-1 text-xs font-medium leading-snug text-sky-100">Skapat på VADKUL — egen eventbricka som ligger UPPE på kartan hela tiden, och överst på den här sidan.</p>
-                </div>
-                {/* Nivå 3: VIT ruta med mörkblå text (Josef 22/9, efter gult
-                    och sedan vit ram): den ska skilja sig tydligt från de två
-                    blå nivåerna. Bara stjärnan är kvar i guld. */}
-                <div className="w-full rounded-2xl bg-white px-4 py-5 sm:min-h-[216px] shadow-[0_14px_34px_-12px_rgba(255,255,255,0.45)]">
-                    {/* Priset MED i trappan (tidigare stod nivån utan pris —
-                        den som inte vet vad det kostar klickar inte). Beloppet
-                        speglar BOOST_TIERS i services/boostService: ändras
-                        priset i Stripe måste siffran här följa med. */}
-                    <p className="text-[11px] font-black uppercase tracking-wider text-[#006AA7]">Nivå 3 · Boost · 99 kr/vecka</p>
-                    <p className="mt-1 text-xl font-black text-[#052846]">⭐ Syns mest</p>
-                    <p className="mt-2 text-sm font-medium leading-snug text-[#052846]/80">Guldbricka med stjärna som lyser på kartan varje dag fram till eventet, oavsett vilken dag man tittar på, och första plats här. 99 kr per vecka, direkt på eventet.</p>
+                <div className="relative flex gap-3.5 rounded-2xl bg-gradient-to-br from-[#f0b429]/[0.16] via-[#f0b429]/[0.06] to-transparent ring-1 ring-inset ring-[#f0b429]/55 p-4 shadow-[0_12px_32px_-14px_rgba(240,180,41,0.55)]">
+                    <PitchBricka variant="guld" icon="martini" size={46} className="shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                        <Tag tone="gold">Boost · {BOOST_PRICE}</Tag>
+                        <h3 className={`mt-1.5 text-base font-black ${GOLD_TEXT}`}>Lyft event och erbjudanden</h3>
+                        <p className="mt-1 text-[13px] font-medium leading-snug text-amber-50/80">
+                            Afterwork, lunchdeal eller konsert: en guldbricka med stjärna som lyser på kartan
+                            varje dag fram till eventet, och första plats här. Köps direkt på eventet.
+                        </p>
+                    </div>
                 </div>
             </div>
-            {/* Huvudknappen (Josef 22/9, vald bland fyra varianter): mörkblå
-                med vit text och gul pil. INTE gul: guldet hör till boost-
-                nivån ("Syns mest") precis ovanför. Pilen glider fram vid
-                hovring. Vänsterställd och bara så bred som texten, även på
-                mobil (full bredd prövades och backades 22/9). */}
+
+            {/* Restaurangskylten (#232): bred rad under eventen. Snart tills
+                köpet finns (#330), med intresseanmälan i stället för köp. */}
+            <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-3.5 rounded-2xl bg-white/[0.04] ring-1 ring-inset ring-[#f0b429]/30 p-4">
+                <div className="flex gap-3.5 min-w-0 flex-1">
+                    <PitchLoggskylt size={46} className="shrink-0 mt-1" />
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <Tag tone="gold">Snart</Tag>
+                            <Tag tone="dim">{SKYLT_PRICE}</Tag>
+                        </div>
+                        <h3 className="mt-1.5 text-base font-black text-white">Din restaurang eller ditt kafé på kartan</h3>
+                        <p className="mt-1 text-[13px] font-medium leading-snug text-sky-100/70">
+                            En större skylt med din logga som syns redan på avstånd, din egen bild när man
+                            trycker och rätt adress även när kartdatan är gammal.
+                        </p>
+                    </div>
+                </div>
+                <a
+                    href={skyltInterestMailto(cityName)}
+                    className="shrink-0 self-start sm:self-center inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-black text-[#f5c542] ring-1 ring-inset ring-[#f0b429]/45 hover:bg-white/15 transition-colors"
+                >
+                    <Mail size={14} strokeWidth={2.5} aria-hidden />
+                    Anmäl intresse
+                </a>
+            </div>
+
+            {/* Huvudknappen: guld med mörk text (#434, "mer guld"). Ersätter den
+                mörkblå knappen från 22/9, som gjorde sig osynlig mot den mörka
+                botten. Vänsterställd och bara så bred som texten, även på mobil
+                (full bredd prövades och backades 22/9). */}
             <Link
                 href={createHref}
-                className="group mt-5 inline-flex items-center gap-2 rounded-full bg-[#052846] px-6 py-3 text-sm font-black text-white ring-1 ring-inset ring-white/15 shadow-lg shadow-black/30 hover:bg-[#083558] transition-colors"
+                className="group mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-[#ffe9a3] via-[#f5c542] to-[#d99a12] px-6 py-3 text-sm font-black text-[#2b1a02] ring-1 ring-inset ring-[#fff3c4]/60 shadow-[0_10px_24px_-10px_rgba(240,180,41,0.8)] hover:brightness-105 transition"
             >
                 Skapa ett event i {cityName}
-                <ArrowRight size={17} strokeWidth={3} aria-hidden className="text-[#FECC02] transition-transform group-hover:translate-x-0.5" />
+                <ArrowRight size={17} strokeWidth={3} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
             </Link>
-            <p className="mt-3 text-[11px] font-medium text-sky-200/90">
-                VADKUL fokuserar på det som händer nu — idag först, sedan veckan. Event längre
-                fram fylls på när de närmar sig.
+            <p className="mt-4 text-[11px] font-medium leading-relaxed text-sky-100/55">
+                Kommun, förening eller många event? Skriv till{' '}
+                <a href="mailto:hej@vadkul.se" className="font-bold text-sky-100/80 underline decoration-[#f0b429]/50 underline-offset-2 hover:text-white">
+                    hej@vadkul.se
+                </a>
+                . VADKUL fokuserar på det som händer nu: idag först, sedan veckan. Event längre fram
+                fylls på när de närmar sig.
             </p>
         </section>
     );
