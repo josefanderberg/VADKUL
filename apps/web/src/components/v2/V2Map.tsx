@@ -46,6 +46,7 @@ import {
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { BRICK_HIT_RADIUS_PX, pickBrickHit, type BrickHitCandidate } from './v2MapBrickHit';
+import { isHeadingToPeek } from './v2MapHoverPeek';
 import { SELECTED_FIT_SIDE_PX, SELECTED_FIT_TOP_PX, selectedPinNudge } from './v2MapSelectedFit';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
 import { PHOTO_CAROUSEL_SATS, photosAtZoom, bestBrickPhoto, brickPhoto, brickPhotoHiVersion, brickPhotoPreview, brickPhotoReady, brickPhotoTag, brickPhotoUrl, dueCarousel, inViewForHi, onBrickPhotoHiLoaded, onBrickPhotoLoaded, photoCarouselFrames, requestBrickPhotoHi, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
@@ -1170,6 +1171,10 @@ export default function V2Map({
     // event valt. Sätts i init-effekten (behöver kartans klickväg).
     const openPeekSymbolRef = useRef<((key: string, emoji: string) => void) | null>(null);
     const peekHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // Bron till bubblan (#429): bubblans platta och senaste punkten där
+    // pekaren var på dess bricka (triangelns spets i isHeadingToPeek).
+    const peekBoxRef = useRef<HTMLDivElement>(null);
+    const peekApexRef = useRef<{ key: string; x: number; y: number } | null>(null);
     // True medan användaren aktivt zoomar (zoomstart→zoomend). Under gesten ritas
     // multi-event-grupper som lätta GL-prickar; i vila som fulla DOM-brickor. De två
     // är ÖMSESIDIGT UTESLUTANDE — aldrig bägge synliga. Ref:en speglar staten så att
@@ -4592,10 +4597,28 @@ export default function V2Map({
             // bricka går också att öppna (#401).
             const cur = map.getCanvas();
             if (cur) cur.style.cursor = key || pickLabelKey(map, e) ? 'pointer' : '';
+            // PÅ VÄG TILL BUBBLAN (#429, Josef 9/12: "den försvinner samtidigt
+            // som jag flyttar musen dit, så jag hinner aldrig kunna klicka"):
+            // på vägen upp passerar pekaren ofta en grannbricka, och hovern
+            // bytte då direkt till den (en bricka med ett event stängde
+            // bubblan). I triangeln mellan där pekaren senast var på brickan
+            // och bubblans nederkant står bubblan kvar, vad som än ligger
+            // under (isHeadingToPeek, testad). Sidledes eller nedåt hamnar
+            // man utanför, och hovern följer musen mellan brickor som förut.
+            const peekBox = peekBoxRef.current;
+            const apex = peekApexRef.current;
+            if (peekBox && apex && key !== apex.key) {
+                const c = map.getCanvas().getBoundingClientRect();
+                const r = peekBox.getBoundingClientRect();
+                const box = { left: r.left - c.left, right: r.right - c.left, top: r.top - c.top, bottom: r.bottom - c.top };
+                if (isHeadingToPeek(e.point, apex, box)) { cancelPeekHide(); return; }
+            }
             if (!key) { hidePeekSoon(); return; }
             const group = groupsRef.current.get(key);
             if (!group || group.length < 2) { cancelPeekHide(); setHoverPeek(null); return; }
             cancelPeekHide();
+            // Triangelns spets följer pekaren så länge den är på brickan.
+            peekApexRef.current = { key, x: e.point.x, y: e.point.y };
             // Räkna ihop emojis i gruppens ordning (först påträffad först).
             const tally: { emoji: string; category: string | null; count: number }[] = [];
             for (const ev of group) {
@@ -4621,7 +4644,7 @@ export default function V2Map({
                 ? prev
                 : { key, items: tally, total: group.length, x: p.x, y: p.y, lift });
         };
-        const clearHoverPeek = () => { cancelPeekHide(); setHoverPeek(null); };
+        const clearHoverPeek = () => { cancelPeekHide(); peekApexRef.current = null; setHoverPeek(null); };
         // SYMBOLEN I BUBBLAN ÖPPNAR HÖGEN MED DEN VALD (#403, Josef 9/12: "den
         // symbolen jag klickar på ska ju bara den som blir vald när man visar
         // eventet i listan"): första kommande eventet med symbolen (tidigast),
@@ -5613,8 +5636,15 @@ export default function V2Map({
                         och musen på plattan håller bubblan kvar. */}
                     <div
                         className="pointer-events-auto flex max-w-[236px] flex-wrap items-center justify-center gap-x-0.5 gap-y-0.5 rounded-2xl bg-slate-900/85 backdrop-blur-md px-1.5 py-1 shadow-2xl border border-white/15 animate-in fade-in duration-150"
+                        ref={peekBoxRef}
                         onMouseEnter={() => { if (peekHideTimerRef.current != null) { clearTimeout(peekHideTimerRef.current); peekHideTimerRef.current = null; } }}
-                        onMouseLeave={() => setHoverPeek(null)}
+                        // Ut ur plattan: samma korta frist som från brickan
+                        // (#429), så ett tag förbi kanten inte stänger den.
+                        // Pekaren tillbaka på kartan avgör sedan (hoverPeek).
+                        onMouseLeave={() => {
+                            if (peekHideTimerRef.current != null) return;
+                            peekHideTimerRef.current = setTimeout(() => { peekHideTimerRef.current = null; setHoverPeek(null); }, HOVER_PEEK_HIDE_MS);
+                        }}
                     >
                         {hoverPeek.items.slice(0, HOVER_PEEK_MAX_EMOJI).map(({ emoji, category, count }) => (
                             <button
