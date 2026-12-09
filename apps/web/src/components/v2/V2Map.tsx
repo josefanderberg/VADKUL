@@ -45,6 +45,7 @@ import {
 } from './v2MapLabel';
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { BRICK_HIT_RADIUS_PX, pickBrickHit, type BrickHitCandidate } from './v2MapBrickHit';
+import { SELECTED_FIT_SIDE_PX, SELECTED_FIT_TOP_PX, selectedPinNudge } from './v2MapSelectedFit';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
 import { brickPhoto, brickPhotoLoaded, brickPhotoReady, brickPhotoSrc, brickPhotoTag, brickPhotoUrl, dueCarousel, onBrickPhotoLoaded, photoCarouselFrames, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 import { DAY_PICKS_MAX, pickDayOpenIds, type OpenOnDay } from './v2MapDayPicks';
@@ -4832,7 +4833,23 @@ export default function V2Map({
         // (det användaren märkte). topMargin=0 ⇒ inga down-hopp för synliga brickor.
         const visibleAboveCard =
             p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= (h - cardBottom);
-        if (visibleAboveCard) return;
+        if (visibleAboveCard) {
+            // HELA DEN STORA VALDA BRICKAN SKA SYNAS (#409, ägarbeslut 9/12,
+            // Josef: "Ja, flytta kartan"): spetsen syns, men den valda brickan
+            // (2 x 1,4) och kortet under spetsen kan stå utanför överkanten,
+            // sidan eller bakom eventkortet. Kartan flyttas då BARA så mycket
+            // som behövs, på samma zoom (selectedPinNudge, testad). Ersätter
+            // "inga down-hopp för synliga brickor" ovan. Står allt i ytan rör
+            // sig kartan inte.
+            const { dx, dy } = selectedPinNudge(p, {
+                left: SELECTED_FIT_SIDE_PX,
+                top: SELECTED_FIT_TOP_PX,
+                right: w - SELECTED_FIT_SIDE_PX,
+                bottom: h - cardBottom,
+            });
+            if (dx || dy) map.panBy([-dx, -dy], { duration: 450 });
+            return;
+        }
 
         // Dold → panorera så brickan hamnar i den synliga ytan ovanför kortet
         // (behåll nuvarande zoom, ingen inzoomning).
