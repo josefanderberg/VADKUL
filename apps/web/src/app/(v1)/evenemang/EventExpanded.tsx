@@ -550,7 +550,13 @@ export default function EventExpanded({ e, isDup, dayLabel, onClose, onMapClick,
             {/* FLER FRÅN SAMMA ARRANGÖR (7/10, Josef: "precis som i event-
                 korten på kartan"): sidledsrullande brickor med bild-fyrkant
                 till vänster (emoji som reserv). Klick hoppar till det eventet
-                i listan. Länken till arrangörssidan bor i värdnamnet överst. */}
+                i listan. Länken till arrangörssidan bor i värdnamnet överst.
+                BILDEN KANT I KANT (#432, samma form som eventkortets rad,
+                #428): brickan har ingen egen luft, bildkolumnen (w-16) går
+                från brickans över- till underkant och ut i vänsterkanten,
+                klippt av brickans rundning. Texten har luften i stället.
+                isolate: WebKit släpper annars rundningens klippning medan
+                active:scale animerar. */}
             {organizerRow && organizerRow.items.length > 0 && (
                 <div className="mt-4">
                     <p className="mb-2 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-zinc-400 truncate">
@@ -564,17 +570,22 @@ export default function EventExpanded({ e, isDup, dayLabel, onClose, onMapClick,
                                     key={item.id}
                                     type="button"
                                     onClick={() => onPickOrganizerEvent?.(item)}
-                                    className="shrink-0 w-56 text-left rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-2 flex items-center gap-2.5 hover:border-[#006AA7]/40 active:scale-[0.98] transition"
+                                    className="relative isolate shrink-0 w-56 min-h-16 text-left rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden flex items-stretch gap-2.5 hover:border-[#006AA7]/40 active:scale-[0.98] transition"
                                 >
-                                    {img ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img src={img} alt="" loading="lazy" className="shrink-0 w-12 h-12 rounded-lg object-cover bg-slate-200 dark:bg-zinc-700" />
-                                    ) : (
-                                        <span aria-hidden className="shrink-0 w-12 h-12 rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 flex items-center justify-center text-xl leading-none">
+                                    <span
+                                        aria-hidden
+                                        className={`relative shrink-0 w-16 overflow-hidden flex items-center justify-center text-xl leading-none ${
+                                            img ? 'bg-slate-200 dark:bg-zinc-700' : 'bg-slate-100 dark:bg-zinc-800'
+                                        }`}
+                                    >
+                                        {img ? (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img src={img} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+                                        ) : (
                                             <EventSymbol emoji={item.emoji} />
-                                        </span>
-                                    )}
-                                    <span className="flex-1 min-w-0">
+                                        )}
+                                    </span>
+                                    <span className="flex-1 min-w-0 self-center py-2 pr-2.5">
                                         <span className="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate first-letter:uppercase">
                                             {item.dayLabel}{item.clock ? ` kl ${item.clock}` : ''}
                                         </span>
