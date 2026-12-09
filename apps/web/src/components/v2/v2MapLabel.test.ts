@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createExpression, latest, type StylePropertySpecification } from '@maplibre/maplibre-gl-style-spec';
 import {
     categoryLabel, eventLabels, labelFeaturesFrom, truncateLabel, wishLabels, LABEL_MAX_CHARS,
     LABEL_BADGE_BOX, LABEL_BODY_BOX, LABEL_SAT_BOXES, LABEL_CAT_PLACEMENT, LABEL_TEXT_SIZE_STOPS, LABEL_TITLE_PLACEMENTS,
@@ -6,7 +7,7 @@ import {
     badgeObstacleIconSizeExpr, plainTitleAnchorOffsets, photoPlacement, photoTitleAnchorOffsetsBySide, chipTimeImageId, CHIP_FREE_IMAGE, CHIP_NONE_IMAGE,
     labelHitSize, labelPlacementsFor, pickLabelHit, estimateLabelWidthPx, LABEL_MAX_WIDTH_EM,
     PHOTO_ANCHOR_PROP, photoLabelPlacements, stickyPhotoAnchors, type PhotoAnchorCandidate, straightTitleAnchorOffsetsBySide,
-    LABEL_INFO_MAX_WIDTH_EM, labelMaxWidthExpr,
+    LABEL_INFO_MAX_WIDTH_EM, labelMaxWidthExpr, labelInfoRow,
     type LabelAnchor, type LabelBox, type LabelHitCandidate,
 } from './v2MapLabel';
 import { BRICKA_SAT_MAX, BRICKA_SAT_R, DOM_BRICKA_BODY_PX, GL_ICON_SIZE_STOPS, PHOTO_BRICKA_SCALE, SELECTED_MARKER_SCALE, brickaSatCenter, interpolateZoomStops } from './v2MapBricka';
@@ -52,7 +53,7 @@ describe('categoryLabel', () => {
 describe('eventLabels', () => {
     it('kategori + kapad titel för eventet brickan visar', () => {
         expect(eventLabels('Yoga i det fria vid stranden', 'sport'))
-            .toEqual({ labelCat: 'Sport', labelTitle: 'Yoga i det fria vi…', labelTime: '', labelSoon: false, labelChip: '', labelFree: false, labelRest: '' });
+            .toEqual({ labelCat: 'Sport', labelTitle: 'Yoga i det fria vi…', labelTime: '', labelSoon: false, labelChip: '', labelFree: false, labelRest: '', labelPrice: '' });
     });
 
     it('okänd kategori faller tillbaka på Övrigt', () => {
@@ -109,7 +110,7 @@ describe('labelTimeLeft (#270)', () => {
 
     it('eventLabels bär tidsraden', () => {
         expect(eventLabels('Kvällskonsert', 'music', om(47)))
-            .toEqual({ labelCat: 'Musik', labelTitle: 'Kvällskonsert', labelTime: 'om 45 min', labelSoon: true, labelChip: '', labelFree: false, labelRest: '' });
+            .toEqual({ labelCat: 'Musik', labelTitle: 'Kvällskonsert', labelTime: 'om 45 min', labelSoon: true, labelChip: '', labelFree: false, labelRest: '', labelPrice: '' });
     });
 
     it('titellagrens text-field: titeln och en egen rad bara när tiden finns', () => {
@@ -132,7 +133,7 @@ describe('labelTimeLeft (#270)', () => {
 
 describe('wishLabels', () => {
     it('markerar önskan på båda zoomnivåerna', () => {
-        expect(wishLabels('Foodtruck-festival')).toEqual({ labelCat: 'Önskan', labelTitle: 'Önskas: Foodtruck-…', labelTime: '', labelSoon: false, labelChip: '', labelFree: false, labelRest: '' });
+        expect(wishLabels('Foodtruck-festival')).toEqual({ labelCat: 'Önskan', labelTitle: 'Önskas: Foodtruck-…', labelTime: '', labelSoon: false, labelChip: '', labelFree: false, labelRest: '', labelPrice: '' });
     });
 });
 
@@ -398,14 +399,14 @@ describe('labelTimeWithInfo (#377)', () => {
     const om = (min: number, extra: object = {}) => labelTimeWithInfo({ time: new Date(now + min * 60_000), ...extra }, now);
 
     it('lägger arrangör och pris efter tiden när eventet börjar inom två timmar', () => {
-        expect(om(45, { hostName: 'Palladium', price: '420' })).toEqual({ text: 'om 45 min · Palladium · 420 kr', soon: true, chip: 'om 45 min', free: false, rest: 'Palladium · 420 kr' });
+        expect(om(45, { hostName: 'Palladium', price: '420' })).toEqual({ text: 'om 45 min · Palladium · 420 kr', soon: true, chip: 'om 45 min', free: false, rest: 'Palladium · 420 kr', price: '420 kr' });
         // Gratis blir ett eget chip och står därför inte i resten.
-        expect(om(-10, { hostName: 'PRO', price: 'Fri entré' })).toEqual({ text: 'pågår · PRO · Gratis', soon: true, chip: 'pågår', free: true, rest: 'PRO' });
+        expect(om(-10, { hostName: 'PRO', price: 'Fri entré' })).toEqual({ text: 'pågår · PRO · Gratis', soon: true, chip: 'pågår', free: true, rest: 'PRO', price: '' });
     });
 
     it('låter delar som saknas falla bort', () => {
-        expect(om(45)).toEqual({ text: 'om 45 min', soon: true, chip: 'om 45 min', free: false, rest: '' });
-        expect(om(45, { hostName: '  ', price: 0 })).toEqual({ text: 'om 45 min · Gratis', soon: true, chip: 'om 45 min', free: true, rest: '' });
+        expect(om(45)).toEqual({ text: 'om 45 min', soon: true, chip: 'om 45 min', free: false, rest: '', price: '' });
+        expect(om(45, { hostName: '  ', price: 0 })).toEqual({ text: 'om 45 min · Gratis', soon: true, chip: 'om 45 min', free: true, rest: '', price: '' });
     });
 
     it('rör inte raden längre bort än två timmar, och ger ingen rad utan klockslag', () => {
@@ -426,14 +427,14 @@ describe('labelTimeWithInfo för populära på andra dagar (#389)', () => {
 
     it('ger klockslaget som chip och arrangör · pris, inte varm', () => {
         expect(labelTimeWithInfo({ time: tomorrow, pop: true, hostName: 'Palladium', price: '420' }, now, true))
-            .toEqual({ text: '19:00 · Palladium · 420 kr', soon: false, chip: '19:00', free: false, rest: 'Palladium · 420 kr' });
+            .toEqual({ text: '19:00 · Palladium · 420 kr', soon: false, chip: '19:00', free: false, rest: 'Palladium · 420 kr', price: '420 kr' });
         expect(labelTimeWithInfo({ time: tomorrow, pop: true, hostName: 'PRO', price: 'Gratis' }, now, true))
-            .toEqual({ text: '19:00 · PRO · Gratis', soon: false, chip: '19:00', free: true, rest: 'PRO' });
+            .toEqual({ text: '19:00 · PRO · Gratis', soon: false, chip: '19:00', free: true, rest: 'PRO', price: '' });
     });
 
     it('utan klockslag står bara arrangör · pris, och utan något ingen rad', () => {
         expect(labelTimeWithInfo({ time: tomorrow, hasSpecificTime: false, pop: true, hostName: 'PRO' }, now, true))
-            .toEqual({ text: 'PRO', soon: false, chip: '', free: false, rest: 'PRO' });
+            .toEqual({ text: 'PRO', soon: false, chip: '', free: false, rest: 'PRO', price: '' });
         expect(labelTimeWithInfo({ time: tomorrow, hasSpecificTime: false, pop: true }, now, true)).toBeNull();
     });
 
@@ -451,7 +452,7 @@ describe('labelTimeWithInfo för de bästa i bild på andra dagar (#393)', () =>
 
     it('ett valt event får samma rad som de populära', () => {
         expect(labelTimeWithInfo({ id: 'julbord', time: tomorrow, hostName: "Knock 'em Down" }, now, new Set(['julbord'])))
-            .toEqual({ text: "15:30 · Knock 'em Down", soon: false, chip: '15:30', free: false, rest: "Knock 'em Down" });
+            .toEqual({ text: "15:30 · Knock 'em Down", soon: false, chip: '15:30', free: false, rest: "Knock 'em Down", price: '' });
     });
 
     it('utanför mängden ingen rad, de populära alltid', () => {
@@ -468,7 +469,7 @@ describe('bildbrickornas chips (#383)', () => {
         expect(eventLabels('Loppis', 'market', t)).toMatchObject({ labelChip: 'om 15 min', labelFree: true, labelRest: 'PRO' });
     });
 
-    it('chipen är bilder i titellagrets text, bara för bildbrickor', () => {
+    it('chipen är bilder i titellagrets text', () => {
         const f = JSON.stringify(titleTextField());
         expect(f).toContain('"image"');
         expect(f).toContain(CHIP_FREE_IMAGE);
@@ -627,5 +628,92 @@ describe('inforaden bryts inte (#419)', () => {
         expect(rad).toBeLessThan(LABEL_INFO_MAX_WIDTH_EM * textPx);
         expect(rad).toBeGreaterThan(LABEL_MAX_WIDTH_EM * textPx);
         expect(labelHitSize({ ...info }, textPx).lines).toBe(2);
+    });
+});
+
+describe('chipen på alla brickor, inte bara bildbrickorna (#425)', () => {
+    const now = new Date(2026, 11, 9, 12, 0).getTime();
+    const om = (min: number, extra: object = {}) => eventLabels('Loppis', 'market',
+        labelTimeWithInfo({ time: new Date(now + min * 60_000), ...extra }, now));
+
+    // Titellagrets text-field som MapLibre tolkar den: delarna i ordning,
+    // med text eller bildnamn. Platshållaren (chip:none) räknas inte.
+    const text = createExpression(titleTextField(), 'text-field',
+        latest.layout_symbol['text-field'] as unknown as StylePropertySpecification);
+    type Section = { text: string; image: { name: string } | null };
+    const delar = (props: object): string[] => {
+        if (text.result !== 'success') throw new Error('text-field tolkas inte');
+        const f = text.value.evaluate({ zoom: 14 }, { type: 1, properties: props } as never) as { sections: Section[] };
+        return f.sections
+            .map(s => s.image ? `[${s.image.name}]` : s.text)
+            .filter(d => d !== '' && d !== `[${CHIP_NONE_IMAGE}]`);
+    };
+
+    it('text-fältet tolkas av MapLibre', () => {
+        expect(text.result).toBe('success');
+    });
+
+    it('brickor utan bild: tiden som chip, Gratis som chip och ingen arrangör', () => {
+        const p = om(-10, { hostName: 'PRO', price: 'Gratis' });
+        expect(delar(p)).toEqual(['Loppis', '\n', '[chip:t:pågår]', ' ', `[${CHIP_FREE_IMAGE}]`]);
+        expect(labelInfoRow(p)).toEqual({ chip: 'pågår', free: true, text: '' });
+    });
+
+    it('brickor utan bild: ett pris som inte är gratis står kvar efter chipet', () => {
+        const p = om(45, { hostName: 'Palladium', price: '420' });
+        expect(delar(p)).toEqual(['Loppis', '\n', '[chip:t:om 45 min]', ' 420 kr']);
+        expect(labelInfoRow(p)).toEqual({ chip: 'om 45 min', free: false, text: '420 kr' });
+    });
+
+    it('bildbrickor har kvar arrangör · pris efter chipen', () => {
+        const p = { ...om(45, { hostName: 'Palladium', price: '420' }), big: true };
+        expect(delar(p)).toEqual(['Loppis', '\n', '[chip:t:om 45 min]', ' Palladium · 420 kr']);
+        const g = { ...om(-10, { hostName: 'PRO', price: 'Gratis' }), big: true };
+        expect(delar(g)).toEqual(['Loppis', '\n', '[chip:t:pågår]', ' ', `[${CHIP_FREE_IMAGE}]`, ' PRO']);
+    });
+
+    it('populära på andra dagar: klockslaget som chip även utan bild', () => {
+        const p = eventLabels('Julbord', 'food', labelTimeWithInfo(
+            { time: new Date(2026, 11, 10, 19, 0), pop: true, hostName: 'PRO', price: '420' }, now, true));
+        expect(delar(p)).toEqual(['Julbord', '\n', '[chip:t:19:00]', ' 420 kr']);
+    });
+
+    it('en bricka utan bild med bara arrangören får ingen rad, bildbrickan visar den', () => {
+        const p = eventLabels('Julbord', 'food', labelTimeWithInfo(
+            { time: null, pop: true, hostName: 'PRO' }, now, true));
+        expect(p.labelTime).toBe('PRO');
+        expect(delar(p)).toEqual(['Julbord']);
+        expect(labelInfoRow(p)).toBeNull();
+        expect(delar({ ...p, big: true })).toEqual(['Julbord', '\n', ' PRO']);
+    });
+
+    it('längre bort än två timmar står tiden som text som förut', () => {
+        const p = eventLabels('Loppis', 'market', labelTimeLeft({ time: new Date(now + 3 * 3_600_000 + 60_000) }, now));
+        expect(delar(p)).toEqual(['Loppis', '\n', 'om 3 h']);
+        expect(labelInfoRow(p)).toEqual({ chip: '', free: false, text: 'om 3 h' });
+    });
+
+    it('utan tidsrad bara titeln', () => {
+        expect(delar(eventLabels('Loppis', 'market'))).toEqual(['Loppis']);
+    });
+
+    it('chipraden är ljusgrå, ingen gul text längre', () => {
+        if (text.result !== 'success') throw new Error('text-field tolkas inte');
+        const f = text.value.evaluate({ zoom: 14 }, { type: 1, properties: om(45, { price: '420' }) } as never) as { sections: Array<{ text: string; textColor: { toString(): string } | null }> };
+        const pris = f.sections.find(s => s.text === ' 420 kr');
+        // LABEL_TIME_COLOR (#e2e8f0), inte den varma gula (#fde047), fast raden är snart.
+        expect(om(45).labelSoon).toBe(true);
+        expect(pris?.textColor?.toString()).toBe('rgba(226,232,240,1)');
+    });
+
+    it('träffytan räknar chipen och hoppar över raden som inte ritas', () => {
+        const textPx = 12.5;
+        const utanRad = eventLabels('Julbord', 'food', labelTimeWithInfo({ time: null, pop: true, hostName: 'PRO' }, now, true));
+        expect(labelHitSize(utanRad, textPx).lines).toBe(1);
+        expect(labelHitSize({ ...utanRad, big: true }, textPx).lines).toBe(2);
+        const lång = om(45, { hostName: 'Kulturhuset Spira Jönköping', price: '420' });
+        // Arrangören räknas bara på bildbrickan.
+        expect(labelHitSize({ ...lång, labelTitle: 'x' }, textPx).widthPx)
+            .toBeLessThan(labelHitSize({ ...lång, labelTitle: 'x', big: true }, textPx).widthPx);
     });
 });

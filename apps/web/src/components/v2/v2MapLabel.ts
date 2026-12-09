@@ -253,24 +253,22 @@ export function estimateLabelWidthPx(text: string, textPx: number): number {
 
 /** Etikettens ungefärliga bredd (px) och antal rader, ur spegelkällans fält. */
 export function labelHitSize(
-    p: Pick<EventLabelProps, 'labelTitle' | 'labelCat' | 'labelTime' | 'labelChip' | 'labelFree' | 'labelRest'> & { big?: boolean },
+    p: Pick<EventLabelProps, 'labelTitle' | 'labelCat' | 'labelTime' | 'labelChip' | 'labelFree' | 'labelRest'> & Partial<Pick<EventLabelProps, 'labelPrice'>> & { big?: boolean },
     textPx: number,
 ): { widthPx: number; lines: number } {
     const first = Math.max(estimateLabelWidthPx(p.labelTitle || '', textPx), estimateLabelWidthPx(p.labelCat || '', textPx));
     const small = textPx * LABEL_TIME_FONT_SCALE;
+    // Tidsraden som titellagret ritar den (#425): chip-bilder och text.
+    const row = labelInfoRow({ ...p, labelPrice: p.labelPrice ?? '' });
     let second = 0;
-    if (p.labelTime) {
-        if (p.big) {
-            if (p.labelChip) second += estimateLabelWidthPx(p.labelChip, small) + LABEL_HIT_CHIP_PAD_PX;
-            if (p.labelFree) second += estimateLabelWidthPx(' Gratis', small) + LABEL_HIT_CHIP_PAD_PX;
-            if (p.labelRest) second += estimateLabelWidthPx(` ${p.labelRest}`, small);
-        } else {
-            second = estimateLabelWidthPx(p.labelTime, small);
-        }
+    if (row) {
+        if (row.chip) second += estimateLabelWidthPx(row.chip, small) + LABEL_HIT_CHIP_PAD_PX;
+        if (row.free) second += estimateLabelWidthPx(' Gratis', small) + LABEL_HIT_CHIP_PAD_PX;
+        if (row.text) second += estimateLabelWidthPx(row.chip || row.free ? ` ${row.text}` : row.text, small);
     }
     const max = (p.labelChip ? LABEL_INFO_MAX_WIDTH_EM : LABEL_MAX_WIDTH_EM) * textPx;
     const wraps = first > max ? Math.ceil(first / max) : 1;
-    return { widthPx: Math.min(Math.max(first, second), max), lines: wraps + (p.labelTime ? 1 : 0) };
+    return { widthPx: Math.min(Math.max(first, second), max), lines: wraps + (row ? 1 : 0) };
 }
 
 /** En tänd etikett att pröva: dx/dy = trycket minus brickans koordinat (skärm-px, y nedåt). */
@@ -410,10 +408,11 @@ export function truncateLabel(text: string, max = LABEL_MAX_CHARS): string {
 export const LABEL_TIME_HORIZON_MS = 5 * 60 * 60_000;
 export const LABEL_TIME_SOON_MS = 2 * 60 * 60_000;
 const LABEL_TIME_ONGOING_MS = 60 * 60_000;
-// chip/free/rest = samma innehåll uppdelat för BILDBRICKORNAS chips (se
-// PHOTO_CHIP_* nedan): tiden för sig, om eventet är gratis, och resten
-// (arrangör · pris som inte är gratis). Sätts bara av labelTimeWithInfo.
-export interface LabelTime { text: string; soon: boolean; chip?: string; free?: boolean; rest?: string }
+// chip/free/rest = samma innehåll uppdelat för chipen (se CHIP_* nedan):
+// tiden för sig, om eventet är gratis, och resten (arrangör · pris som inte är
+// gratis). price = bara priset som inte är gratis - brickor utan bild visar
+// det i stället för resten (#425). Sätts bara av labelTimeWithInfo.
+export interface LabelTime { text: string; soon: boolean; chip?: string; free?: boolean; rest?: string; price?: string }
 export function labelTimeLeft(
     ev: { time?: Date | null; hasSpecificTime?: boolean },
     nowMs: number,
@@ -467,6 +466,7 @@ export function labelTimeWithInfo(
     return {
         text, soon: !popular,
         chip, free, rest: [who, free ? '' : price].filter(Boolean).join(' · '),
+        price: free ? '' : price,
     };
 }
 
@@ -478,10 +478,11 @@ function clockLabel(ev: { time?: Date | null; hasSpecificTime?: boolean }): stri
 
 // Etiketternas fält på en feature. labelTime är '' när ingen tidsrad ska stå
 // (fälten finns alltid, så signaturen och samePlainFeatures har något att jämföra).
-// labelChip/labelFree/labelRest är bildbrickornas uppdelning av tidsraden
-// (#383): chip = tiden, free = Gratis-chipet, rest = arrangör · pris. De följer
-// alltid labelTime, så signaturerna behöver bara jämföra labelTime.
-export interface EventLabelProps { labelCat: string; labelTitle: string; labelTime: string; labelSoon: boolean; labelChip: string; labelFree: boolean; labelRest: string }
+// labelChip/labelFree/labelRest/labelPrice är tidsradens uppdelning för chipen
+// (#383, #425): chip = tiden, free = Gratis-chipet, rest = arrangör · pris
+// (bildbrickorna), price = pris som inte är gratis (brickor utan bild). De
+// följer alltid labelTime, så signaturerna behöver bara jämföra labelTime.
+export interface EventLabelProps { labelCat: string; labelTitle: string; labelTime: string; labelSoon: boolean; labelChip: string; labelFree: boolean; labelRest: string; labelPrice: string }
 
 // ── Bildbrickornas etikett (#383) ───────────────────────────────────────────
 // Josef 8/12 kväll, tre varv: (1) "gör tydligare så man ser om 15 min alltså
@@ -513,11 +514,41 @@ export function chipTimeImageId(text: string): string { return CHIP_TIME_PREFIX 
 export const LABEL_TIME_FONT_SCALE = 0.85;
 export const LABEL_TIME_SOON_COLOR = '#fde047';
 export const LABEL_TIME_COLOR = '#e2e8f0';
+// CHIPEN PÅ ALLA BRICKOR, INTE BARA BILDBRICKORNA (#425, Josef 9/12: "så är
+// det någon utan bild så ska det inte vara bara i gul text. utan den med gul
+// bakgrund. och de som nu är i text ska ju inte heller ha arrangörens namn.
+// och gratis ska också vara i en chip"): har tidsraden info (pågår/snart,
+// populära och de bästa i bild - labelTimeWithInfo) står tiden som gul chip och
+// Gratis som grön chip även på brickor utan bild. Efter chipen står arrangör ·
+// pris på bildbrickorna, men bara ett pris som inte är gratis på brickor utan
+// bild. Har en bricka utan bild bara arrangören står ingen rad alls. Tider
+// längre bort än två timmar ("om 3 h") har ingen info och står som ljusgrå
+// text som förut. labelInfoRow är samma regel i TS (träffytan, testerna).
+export function labelInfoRow(
+    p: Pick<EventLabelProps, 'labelTime' | 'labelChip' | 'labelFree' | 'labelRest' | 'labelPrice'> & { big?: boolean },
+): { chip: string; free: boolean; text: string } | null {
+    if (!p.labelTime) return null;
+    const info = !!(p.labelChip || p.labelFree || p.labelRest);
+    if (!info) return { chip: '', free: false, text: p.labelTime };
+    const text = (p.big ? p.labelRest : p.labelPrice) || '';
+    if (!p.labelChip && !p.labelFree && !text) return null;
+    return { chip: p.labelChip || '', free: !!p.labelFree, text };
+}
+
 export function titleTextField(): unknown[] {
-    const hasTime = ['!=', ['coalesce', ['get', 'labelTime'], ''], ''];
-    const timeChip = ['all', STOR, ['!=', ['coalesce', ['get', 'labelChip'], ''], '']];
-    const freeChip = ['all', STOR, ['boolean', ['get', 'labelFree'], false]];
+    const chip = ['coalesce', ['get', 'labelChip'], ''];
+    const free = ['boolean', ['get', 'labelFree'], false];
     const rest = ['coalesce', ['get', 'labelRest'], ''];
+    const price = ['coalesce', ['get', 'labelPrice'], ''];
+    const hasChip = ['!=', chip, ''];
+    // Raden har info (labelTimeWithInfo satte den), se labelInfoRow.
+    const info = ['any', hasChip, free, ['!=', rest, '']];
+    // Texten efter chipen: arrangör · pris på bildbrickan, bara priset annars.
+    const after = ['case', STOR, rest, price];
+    const hasRow = ['case',
+        ['==', ['coalesce', ['get', 'labelTime'], ''], ''], false,
+        info, ['any', hasChip, free, ['!=', after, '']],
+        true];
     // I LINJE MED TIDSCHIPET (#414, Josef 9/12: "om det bara står 440 Kr den
     // texten måste upp lite för att vara aligned med tiden"): chipen är högre
     // än den mindre texten, och MapLibre bottenlinjerar varje del mot raden -
@@ -527,18 +558,21 @@ export function titleTextField(): unknown[] {
     return [
         'format',
         ['get', 'labelTitle'], {},
-        ['case', hasTime, '\n', ''], {},
-        // Bildbrickan (#383): tiden och Gratis som chip-bilder; övriga brickor
-        // får den genomskinliga platshållaren (en bild måste alltid anges).
-        ['image', ['case', timeChip, ['concat', CHIP_TIME_PREFIX, ['get', 'labelChip']], CHIP_NONE_IMAGE]], mitt,
-        ['case', freeChip, ' ', ''], mitt,
-        ['image', ['case', freeChip, CHIP_FREE_IMAGE, CHIP_NONE_IMAGE]], mitt,
-        // Texten på samma rad: bildbrickan har arrangör · pris efter chipen,
-        // övriga brickor hela tidsraden som förut.
-        ['case', STOR, ['case', ['!=', rest, ''], ['concat', ' ', rest], ''], ['coalesce', ['get', 'labelTime'], '']],
+        ['case', hasRow, '\n', ''], {},
+        // Tiden och Gratis som chip-bilder; rader utan chip får den
+        // genomskinliga platshållaren (en bild måste alltid anges).
+        ['image', ['case', ['all', hasRow, hasChip], ['concat', CHIP_TIME_PREFIX, chip], CHIP_NONE_IMAGE]], mitt,
+        ['case', ['all', hasRow, free], ' ', ''], mitt,
+        ['image', ['case', ['all', hasRow, free], CHIP_FREE_IMAGE, CHIP_NONE_IMAGE]], mitt,
+        // Texten på samma rad: med info texten efter chipen, utan info hela
+        // tidsraden som förut ("om 3 h").
+        ['case',
+            ['!', hasRow], '',
+            info, ['case', ['!=', after, ''], ['concat', ' ', after], ''],
+            ['coalesce', ['get', 'labelTime'], '']],
         {
             'font-scale': LABEL_TIME_FONT_SCALE,
-            'text-color': ['case', STOR, LABEL_TIME_COLOR, ['boolean', ['get', 'labelSoon'], false], LABEL_TIME_SOON_COLOR, LABEL_TIME_COLOR],
+            'text-color': ['case', info, LABEL_TIME_COLOR, ['boolean', ['get', 'labelSoon'], false], LABEL_TIME_SOON_COLOR, LABEL_TIME_COLOR],
             ...mitt,
         },
     ];
@@ -556,13 +590,14 @@ export function eventLabels(title: string, category: string | undefined, time: L
         labelCat: categoryLabel(category), labelTitle: truncateLabel(title),
         labelTime: time?.text ?? '', labelSoon: time?.soon ?? false,
         labelChip: time?.chip ?? '', labelFree: time?.free ?? false, labelRest: time?.rest ?? '',
+        labelPrice: time?.price ?? '',
     };
 }
 
 // Önske-brickornas etiketter ("wish:"-nycklar): kategorinivån säger bara att
 // det är en önskan, titelnivån visar vad som önskas. Önskningar har ingen tid.
 export function wishLabels(title: string): EventLabelProps {
-    return { labelCat: 'Önskan', labelTitle: truncateLabel(`Önskas: ${title}`), labelTime: '', labelSoon: false, labelChip: '', labelFree: false, labelRest: '' };
+    return { labelCat: 'Önskan', labelTitle: truncateLabel(`Önskas: ${title}`), labelTime: '', labelSoon: false, labelChip: '', labelFree: false, labelRest: '', labelPrice: '' };
 }
 
 // Spegelkällans innehåll: de features vars reveal-opacity passerat 0.5 och som

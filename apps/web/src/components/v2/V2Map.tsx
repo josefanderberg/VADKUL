@@ -168,7 +168,7 @@ type PlainFeature = {
     // sat = antal bildcirklar vid sidan av bildbrickan (#383, högst
     // BRICKA_SAT_MAX): krockrutorna och klickytan läser den. Följer också icon
     // (`:sat:` i id:t).
-    properties: { icon: string; key: string; count: number; color: string; sortKey: number; past: boolean; dim: boolean; labelCat: string; labelTitle: string; labelTime: string; labelSoon: boolean; labelChip: string; labelFree: boolean; labelRest: string; big?: boolean; sat?: number };
+    properties: { icon: string; key: string; count: number; color: string; sortKey: number; past: boolean; dim: boolean; labelCat: string; labelTitle: string; labelTime: string; labelSoon: boolean; labelChip: string; labelFree: boolean; labelRest: string; labelPrice: string; big?: boolean; sat?: number };
 };
 
 // En cyklande multibrickas rotation: den EGNA cykel-bildens id + frames i tur-
@@ -2313,7 +2313,8 @@ export default function V2Map({
             }
             ensureChipImage(map, CHIP_FREE_IMAGE, 'Gratis', CHIP_FREE_BG, CHIP_FREE_INK);
             for (const f of feats) {
-                if (f.properties.big && f.properties.labelChip) ensureChipImage(map, chipTimeImageId(f.properties.labelChip), f.properties.labelChip, CHIP_TIME_BG, CHIP_TIME_INK);
+                // Alla brickor med tidschip, inte bara bildbrickorna (#425).
+                if (f.properties.labelChip) ensureChipImage(map, chipTimeImageId(f.properties.labelChip), f.properties.labelChip, CHIP_TIME_BG, CHIP_TIME_INK);
             }
             const sig = feats.map(f => `${f.properties.key}${f.properties.labelCat}${f.properties.labelTitle}${f.properties.labelTime}${f.properties.labelSoon ? 1 : 0}${f.properties[TITLE_SIDE_PROP]}${f.properties.sat ?? 0}${(f.properties as Record<string, unknown>)[PHOTO_ANCHOR_PROP] ?? ''}`).join('');
             if (sig === labelSigRef.current) return;
