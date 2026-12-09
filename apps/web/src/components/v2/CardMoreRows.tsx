@@ -89,29 +89,47 @@ export default function CardMoreRows({ organizerRow, onSelect, cityLink, searchQ
                         {organizerRow.rows.map(evt => {
                             // Bild i brickan (Josef 6/10: "det ska ju vara
                             // bilder i dem också om det finns, fast i en
-                            // fyrkant åt vänster") — emoji-fyrkant som reserv.
+                            // fyrkant åt vänster") - symbol-fyrkant som reserv.
+                            //
+                            // BILDEN KANT I KANT (#428, Josef 9/12: bilderna
+                            // ska inte ha margin och padding runt sig): brickan
+                            // har ingen egen luft längre - texten har den i
+                            // stället - och bildkolumnen (w-16) går från
+                            // brickans över- till underkant och ut i vänster-
+                            // kanten, klippt av brickans rundning. Samma form
+                            // som multieventlistan (#422). Brickan är minst
+                            // lika hög som kolumnen är bred, så bilden blir en
+                            // fyrkant på 64 px (var 48 px med luft runt).
+                            // Bildlösa brickor har symbolen i samma kolumn.
+                            // isolate: WebKit släpper annars rundningens
+                            // klippning medan active:scale animerar.
                             const img = usableImageUrl(evt.coverImage);
                             return (
                                 <button
                                     key={evt.id}
                                     type="button"
                                     onClick={() => onSelect(evt)}
-                                    className="shrink-0 w-56 text-left rounded-xl border border-border bg-slate-50 dark:bg-zinc-800/60 p-2 flex items-center gap-2.5 hover:bg-slate-100 dark:hover:bg-zinc-800 active:scale-[0.98] transition"
+                                    className="relative isolate shrink-0 w-56 min-h-16 text-left rounded-xl border border-border bg-slate-50 dark:bg-zinc-800/60 overflow-hidden flex items-stretch gap-2.5 hover:bg-slate-100 dark:hover:bg-zinc-800 active:scale-[0.98] transition"
                                 >
-                                    {img ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img
-                                            src={img}
-                                            alt=""
-                                            loading="lazy"
-                                            className="shrink-0 w-12 h-12 rounded-lg object-cover bg-slate-200 dark:bg-zinc-700"
-                                        />
-                                    ) : (
-                                        <span aria-hidden className="shrink-0 w-12 h-12 rounded-lg bg-slate-100 dark:bg-zinc-800 border border-border flex items-center justify-center text-xl leading-none">
+                                    <span
+                                        aria-hidden
+                                        className={`relative shrink-0 w-16 overflow-hidden flex items-center justify-center text-xl leading-none ${
+                                            img ? 'bg-slate-200 dark:bg-zinc-700' : 'bg-slate-100 dark:bg-zinc-800'
+                                        }`}
+                                    >
+                                        {img ? (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img
+                                                src={img}
+                                                alt=""
+                                                loading="lazy"
+                                                className="absolute inset-0 w-full h-full object-cover"
+                                            />
+                                        ) : (
                                             <EventSymbol emoji={eventEmoji(evt)} category={evt.category} />
-                                        </span>
-                                    )}
-                                    <span className="flex-1 min-w-0">
+                                        )}
+                                    </span>
+                                    <span className="flex-1 min-w-0 self-center py-2 pr-2.5">
                                         <span className="block text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">
                                             {dayAndTime(evt)}
                                         </span>
