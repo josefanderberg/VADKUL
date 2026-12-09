@@ -1,12 +1,11 @@
 'use client';
 
-import EventSymbol from '@/components/ui/EventSymbol';
 import Link from 'next/link';
 import { writeEventSeed } from '@/utils/eventSeed';
 import dynamic from 'next/dynamic';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { mergeListedDays, filterDaysBySource } from '@/utils/cityOptIn';
-import { Heart, ChevronDown, Clock, Loader2, Search } from 'lucide-react';
+import { ChevronDown, Clock, Loader2, Search } from 'lucide-react';
 import { SOURCE_DEFS } from '@/utils/sources';
 import { PERIODS, periodKeys, relativeDayLabel, todayKey } from './periods';
 import { NO_TIME_PAST_HOUR } from '@/components/v2/v2MapBricka';
@@ -17,11 +16,8 @@ import { anchorScrollDelta, EXPAND_ANCHOR_HEADER_PX, isPlainClick, stickyChipsPx
 import { recordEventClick, recordEventLike } from '@/services/eventStatsService';
 import { userService } from '@/services/userService';
 import { displayedLikeCount } from '@/utils/likeCount';
-// Kartans ettords-kategorietiketter (Musik, Sport, Familj …) — kategori-
-// chipet nere till höger på raden (Josef 2/9), vänster om statusbadgen.
-import { categoryLabel } from '@/components/v2/v2MapLabel';
 import EventExpanded, { type ExpandedOrganizerItem, type ExpandedOrganizerRow } from './EventExpanded';
-import EventInfoRow from './EventInfoRow';
+import EventRowCard, { DupCountChip } from './EventRowCard';
 
 // Inloggningsmodalen (samma som kartans) — laddas först när någon utloggad
 // trycker på ett hjärta. Stadssidorna är SEO-ytor och ska inte bära
@@ -213,48 +209,6 @@ function StatusBadge({ status }: { status: RowStatus }) {
     );
 }
 
-/** Omslagsbild som laddas när raden närmar sig (IntersectionObserver). Fast
- *  höjd via className så inget hoppar; trasig länk rapporteras via onFailed
- *  (→ bildlös layout).
- *
- *  FÖRHÄMTNING ~8 RADER FRAM (Josef 24/9: "de flesta scrollar och får vänta
- *  hela tiden"): IO:n tänder bilden 1200 px under skärmkanten (en bildrad är
- *  ~180 px, en bildlös ~70) - förut 150 px, så bilden började hämtas först när
- *  raden redan var på väg in. Inget `loading="lazy"` på <img>: IO:n ÄR
- *  latheten, och Safaris egen lazy väntade tills bilden nästan syntes och åt
- *  upp hela förhämtningen. Marginalen gäller bara nedåt - uppåt är redan läst. */
-const ROW_IMAGE_PREFETCH_MARGIN = '0px 0px 1200px 0px';
-function LazyRowImage({ src, className, onFailed }: {
-    src: string; className?: string; onFailed?: () => void;
-}) {
-    const holderRef = useRef<HTMLDivElement>(null);
-    const [inView, setInView] = useState(false);
-    useEffect(() => {
-        const el = holderRef.current;
-        if (!el || typeof IntersectionObserver === 'undefined') return;
-        const io = new IntersectionObserver(entries => {
-            if (entries.some(en => en.isIntersecting)) { setInView(true); io.disconnect(); }
-        }, { rootMargin: ROW_IMAGE_PREFETCH_MARGIN });
-        io.observe(el);
-        return () => io.disconnect();
-    }, []);
-    return (
-        <div ref={holderRef} className={`overflow-hidden bg-slate-200 dark:bg-zinc-800 ${className ?? ''}`}>
-            {inView && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                    src={src}
-                    alt=""
-                    decoding="async"
-                    referrerPolicy="no-referrer"
-                    onError={onFailed}
-                    className="w-full h-full object-cover animate-in fade-in duration-300"
-                />
-            )}
-        </div>
-    );
-}
-
 // Utfällningen på en GRUPPRAD (dups): övriga tillfällen — bara det som
 // skiljer sig: tid & plats, ev. pris, och TITELN när den avviker från radens
 // (bildgrupperna — "Förtidsröstning Tenhult" under "Förtidsröstning i stan").
@@ -327,9 +281,7 @@ function EventRow({ e, dimmed, isSaved, likeCount = 0, onToggleSave, nowTs, expa
     organizerRowFor?: (e: Omit<ListedEvent, 'dups'>) => ExpandedOrganizerRow | null;
     onPickOrganizerEvent?: (item: ExpandedOrganizerItem) => void;
 }) {
-    const [imgFailed, setImgFailed] = useState(false);
     const liRef = useRef<HTMLLIElement>(null);
-    const hasImage = !!e.coverImage && !imgFailed;
     const dups = e.dups ?? [];
     // Statusbadgen är klockberoende → bara efter mount (deterministisk SSR).
     const status = nowTs === 0 ? null : statusOf(e, nowTs);
@@ -365,19 +317,11 @@ function EventRow({ e, dimmed, isSaved, likeCount = 0, onToggleSave, nowTs, expa
     // AFFILIATE-RADEN (Josef 10/9): guldkant + BOKA i guld vänster om hjärtat
     // — klicket ger provision. Inte på passerade rader (går inte att boka).
     const book = dimmed ? undefined : e.bookUrl;
-    const bookLink = (className: string) => book && (
-        <a
-            href={book}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            onClick={() => recordEventClick({ id: e.id, url: book, title: e.title, hostName: e.hostName ?? undefined })}
-            className={`${className} z-10 inline-flex items-center justify-center h-8 px-3.5 rounded-full bg-gradient-to-r from-[#fbbf24] to-[#d97706] hover:from-[#fcd34d] hover:to-[#f59e0b] text-amber-950 text-[11px] font-black uppercase tracking-widest shadow-md shadow-amber-900/30 ring-1 ring-inset ring-white/40 active:scale-[0.97] transition-all`}
-        >
-            Boka
-        </a>
-    );
     // Utfälld rad markeras med blå kant (samma blå som chipsen/dagpillen).
-    const liBase = `rounded-xl bg-white dark:bg-zinc-900 border transition-all [content-visibility:auto] ${
+    // content-visibility:auto: rader utanför viewporten kostar ingen
+    // layout/paint (stora listor = stor INP/LCP-vinst på mobil);
+    // contain-intrinsic-size håller scrollhöjden någorlunda stabil.
+    const frame = `overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border transition-all [content-visibility:auto] [contain-intrinsic-size:auto_6.5rem] ${
         expanded
             ? 'border-[#006AA7]/60 dark:border-sky-400/60 shadow-md'
             : book
@@ -385,119 +329,47 @@ function EventRow({ e, dimmed, isSaved, likeCount = 0, onToggleSave, nowTs, expa
                 : 'border-slate-200 dark:border-zinc-800 hover:border-[#006AA7]/40 dark:hover:border-sky-400/40 hover:shadow-sm'
     } ${dimmed ? 'opacity-55' : ''}`;
 
-    // Inforad (plats · tid · pris · antal) — delad med spotlight-raderna.
-    const infoRow = <EventInfoRow place={e.place} when={e.clock ? `kl ${e.clock}` : null} price={e.price} attendees={e.attendees} />;
-
-    // MED bild: omslagsbild kant till kant, titel + emoji + statusbadge överlagd
-    // på en mörk gradient, inforaden under — spara-hjärtat överlagrat uppe till
-    // höger (utanför Link:en så det inte navigerar). Utfälld växer bilden
-    // (h-28 → h-52, utan animation) så man ser mer av den, och panelen ligger
-    // under inforaden.
-    // content-visibility:auto på raderna: rader utanför viewporten kostar
-    // ingen layout/paint (stora listor = stor INP/LCP-vinst på mobil);
-    // contain-intrinsic-size håller scrollhöjden någorlunda stabil.
-    if (hasImage) {
-        return (
-            <li ref={liRef} data-row-id={e.id} className={`relative overflow-hidden [contain-intrinsic-size:auto_10rem] ${liBase}`}>
-                <Link href={e.href} className="block" onClick={ev => pick(ev, e)} aria-expanded={expanded}>
-                    <div className="relative">
-                        {/* Ingen höjdanimation: EventExpanded mäter panelens läge
-                            synkront vid mount och behöver den slutliga höjden. */}
-                        <LazyRowImage
-                            src={e.coverImage!}
-                            className={expanded ? 'h-52' : 'h-28'}
-                            onFailed={() => setImgFailed(true)}
-                        />
-                        <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 px-4 pb-2 pt-8 bg-gradient-to-t from-black/75 via-black/35 to-transparent">
-                            <span className="text-lg leading-none shrink-0 drop-shadow text-white" aria-hidden><EventSymbol emoji={e.emoji} category={e.category} ink="text" /></span>
-                            <h4 className="flex-1 min-w-0 font-black text-sm text-white truncate [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">{e.title}</h4>
-                            {dups.length > 0 && (
-                                <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-white/25 backdrop-blur-sm text-[10px] font-black text-white tabular-nums" title={`${dups.length + 1} tillfällen`}>
-                                    ×{dups.length + 1}
-                                </span>
-                            )}
-                            {/* Kategorin nere till höger på bilden, vänster om
-                                statusbadgen (Josef 2/9). */}
-                            <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-white/25 backdrop-blur-sm text-[10px] font-black text-white">
-                                {categoryLabel(e.category)}
-                            </span>
-                            {status && <StatusBadge status={status} />}
-                        </div>
-                    </div>
-                    {/* Inforaden under bilden döljs när eventet är öppet —
-                        panelen visar samma uppgifter (Josef 2/9: "står 2 gånger"). */}
-                    {!expanded && <div className="px-4 py-2">{infoRow}</div>}
-                </Link>
-                {dups.length > 0 && <div className="px-4 pb-2.5 -mt-0.5"><DupList dups={dups} repTitle={e.title} onPick={pick} activeId={expandedId} /></div>}
-                {panel}
-                {bookLink('absolute top-2 right-12')}
-                <button
-                    type="button"
-                    onClick={() => onToggleSave(e.id)}
-                    aria-pressed={isSaved}
-                    aria-label={isSaved ? 'Ta bort från sparade' : 'Spara eventet'}
-                    title={likeCount ? `${likeCount} har gillat det här eventet` : (isSaved ? 'Sparat — finns under Sparade i din profil' : 'Spara eventet')}
-                    className={`absolute top-2 right-2 z-10 flex items-center justify-center h-8 rounded-full bg-white/90 dark:bg-zinc-900/90 backdrop-blur shadow transition-colors ${
-                        likeCount ? 'px-2.5 gap-1' : 'w-8'
-                    } ${
-                        isSaved ? 'text-rose-500' : 'text-slate-400 dark:text-zinc-500 hover:text-rose-400'
-                    }`}
-                >
-                    <Heart size={16} fill={isSaved ? 'currentColor' : 'none'} />
-                    {likeCount ? (
-                        <span className="text-[11px] font-black tabular-nums leading-none">{likeCount}</span>
-                    ) : null}
-                </button>
-            </li>
-        );
-    }
-
-    // UTAN bild: kompakt rad — emoji-bricka, titel + statusbadge, inforad under.
-    // En grupprad får dessutom ×N-brickan vid titeln och utfällningen under —
-    // utfällningen ligger utanför Link:en (klick ska fälla ut, inte navigera),
-    // så li:t är en kolumn med radinnehållet i en egen flex-div. Panelen
-    // (EventExpanded) ligger sist i kolumnen.
+    // RADEN I LISTANS NYA STIL (#442, Josef 9/12: "detta är nya eventlist
+    // stilen. Så att vi kan uppdatera stadssidorna och arrangörssidorna till
+    // samma stil på event"): EventRowCard, samma rad som listan under
+    // eventkortet på kartan. Bilden kant i kant till vänster (symbolen i
+    // rutan när bild saknas), titeln med symbolen, tiden först, brickorna
+    // längst ner och hjärtat mitt i höjdled. Utfälld: bilden i 16:9 överst
+    // och utfällningen under. Kategoritaggen är borta: symbolen säger det.
+    const statusChip = status && status !== 'later' ? <StatusBadge status={status} /> : null;
+    const chips = statusChip || dups.length > 0
+        ? <>{statusChip}{dups.length > 0 && <DupCountChip count={dups.length + 1} />}</>
+        : null;
     return (
-        <li ref={liRef} data-row-id={e.id} className={`[contain-intrinsic-size:auto_4.5rem] ${liBase}`}>
-            <div className="flex items-stretch">
-                <Link href={e.href} className="flex-1 min-w-0 flex items-start gap-3 pl-4 py-3" onClick={ev => pick(ev, e)} aria-expanded={expanded}>
-                    <span className="shrink-0 w-9 h-9 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-lg leading-none mt-0.5" aria-hidden><EventSymbol emoji={e.emoji} category={e.category} /></span>
-                    <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-slate-900 dark:text-zinc-100 leading-snug truncate">{e.title}</span>
-                            {dups.length > 0 && (
-                                <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] font-black text-slate-500 dark:text-zinc-400 tabular-nums" title={`${dups.length + 1} tillfällen`}>
-                                    ×{dups.length + 1}
-                                </span>
-                            )}
-                            {/* Kategorin — samma plats som på bildraderna (vänster
-                                om statusbadgen), i den kompakta radens färger. */}
-                            <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] font-black text-slate-500 dark:text-zinc-400">
-                                {categoryLabel(e.category)}
-                            </span>
-                            {status && <StatusBadge status={status} />}
-                        </span>
-                        {!expanded && <span className="block mt-1">{infoRow}</span>}
-                    </span>
-                </Link>
-                {bookLink('shrink-0 self-center ml-2')}
-                <button
-                    type="button"
-                    onClick={() => onToggleSave(e.id)}
-                    aria-pressed={isSaved}
-                    aria-label={isSaved ? 'Ta bort från sparade' : 'Spara eventet'}
-                    title={likeCount ? `${likeCount} har gillat det här eventet` : (isSaved ? 'Sparat — finns under Sparade i din profil' : 'Spara eventet')}
-                    className={`shrink-0 flex items-center gap-1 px-3.5 rounded-r-xl transition-colors ${
-                        isSaved ? 'text-rose-500' : 'text-slate-300 dark:text-zinc-600 hover:text-rose-400'
-                    }`}
-                >
-                    <Heart size={17} fill={isSaved ? 'currentColor' : 'none'} />
-                    {likeCount ? (
-                        <span className="text-[11px] font-black tabular-nums leading-none">{likeCount}</span>
-                    ) : null}
-                </button>
-            </div>
-            {dups.length > 0 && <div className="pl-16 pr-4 pb-3 -mt-1"><DupList dups={dups} repTitle={e.title} onPick={pick} activeId={expandedId} /></div>}
+        <li ref={liRef} data-row-id={e.id} className={frame}>
+            <EventRowCard
+                href={e.href}
+                onLinkClick={ev => pick(ev, e)}
+                expanded={expanded}
+                coverImage={e.coverImage}
+                emoji={e.emoji}
+                category={e.category}
+                title={e.title}
+                time={e.clock}
+                place={e.place}
+                price={e.price}
+                attendees={e.attendees}
+                chips={chips}
+                saved={isSaved}
+                likeCount={likeCount}
+                onToggleSave={() => onToggleSave(e.id)}
+                book={book ? {
+                    href: book,
+                    onClick: () => recordEventClick({ id: e.id, url: book, title: e.title, hostName: e.hostName ?? undefined }),
+                } : null}
+            />
+            {/* Övriga tillfällen under raden, i textens linje ihopfällt
+                (bildrutan 96 px + luften). */}
+            {dups.length > 0 && (
+                <div className={expanded ? 'px-4 pb-2.5' : 'pl-[108px] pr-4 pb-2.5 -mt-1'}>
+                    <DupList dups={dups} repTitle={e.title} onPick={pick} activeId={expandedId} />
+                </div>
+            )}
             {panel}
         </li>
     );

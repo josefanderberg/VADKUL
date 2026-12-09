@@ -4,7 +4,7 @@ import EventSymbol from '@/components/ui/EventSymbol';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, CalendarDays, Check, Lock, MapPin, Map as MapIcon, MessageCircle, Navigation, Share2, Ticket, UserPlus, Users, X } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ChevronRight, Lock, Map as MapIcon, MessageCircle, Navigation, Share2, UserPlus, Users, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { LinkEvent, EventRsvpStatus } from '@/types';
 import { fetchDeepLinkEvent } from '@/utils/eventSeed';
@@ -24,6 +24,7 @@ import LinkedText from '@/components/ui/LinkedText';
 import { usableImageUrl } from '@/lib/deepLinkEventIndex';
 import type { ListedEvent } from './DayFilteredList';
 import { organizerHref } from '@/utils/organizerPages';
+import { descriptionNeedsMore } from '@/utils/listExpand';
 
 /** En bricka i "Fler från samma arrangör"-raden (7/10) — plockad ur stadens
  *  redan laddade lista av DayFilteredList (organizerRowFor). repId/dayKey
@@ -87,6 +88,9 @@ export default function EventExpanded({ e, isDup, dayLabel, onClose, onMapClick,
     const rootRef = useRef<HTMLDivElement>(null);
     // undefined = svaret väntas, null = miss/fel (kapade texten får duga).
     const [api, setApi] = useState<LinkEvent | null | undefined>(undefined);
+    // Läs mer i beskrivningen (#442): panelen monteras om per event, så den
+    // börjar alltid ihopfälld.
+    const [descOpen, setDescOpen] = useState(false);
 
     // RSVP (bara hosted) + chatt (alla event) — samma tjänster som kartkortet
     // (Josef 6/9: "på stadssidorna ska man kunna anmäla sig och chatta").
@@ -275,99 +279,111 @@ export default function EventExpanded({ e, isDup, dayLabel, onClose, onMapClick,
         ? 'bg-gradient-to-r from-[#fbbf24] to-[#d97706] text-amber-950 shadow-amber-900/30 ring-white/40 hover:from-[#fcd34d] hover:to-[#f59e0b]'
         : 'bg-gradient-to-r from-[#0077BC] to-[#005590] text-white shadow-sky-900/30 ring-white/25 hover:from-[#0083CE] hover:to-[#00619F]';
 
+    const pill = 'h-8 pl-2.5 pr-3 rounded-full border flex items-center gap-1.5 shrink-0 text-[11px] font-black uppercase tracking-wider transition-all active:scale-[0.97] bg-white border-slate-200 text-slate-600 hover:text-[#006AA7] hover:border-sky-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-sky-400 dark:hover:border-sky-900/50';
+    const clampDescription = !descOpen && descriptionNeedsMore(description);
+
+    // UTFÄLLNINGEN I LISTANS NYA STIL (#442, Josef 9/12: "detta är nya
+    // eventlist stilen ... men då måste den innehålla allt info och
+    // knappar"): samma ordning som utfällningen i listan under eventkortet
+    // (#438) - arrangören, beskrivningen med Läs mer, Öppna eventet · Hitta
+    // hit och svarsraden. Radens huvud ovanför (EventRowCard) visar redan
+    // tid, plats, pris och antal, så panelen upprepar dem inte (Josef 2/9:
+    // "står 2 gånger"). Dela och Stäng står till höger i knappraden.
     return (
         <div
             ref={rootRef}
-            className="border-t border-slate-100 dark:border-zinc-800 px-4 pt-3 pb-4 animate-in fade-in slide-in-from-top-1 duration-200"
+            className="px-4 pt-2.5 pb-4 animate-in fade-in slide-in-from-top-1 duration-200"
         >
-            {/* Knappraden — runda ikonknappar (Dela, Karta) och stäng-krysset.
-                (ANMÄL/BOKA-pillret som satt här är FLYTTAT ner i svarsraden
-                7/10 kväll — Josef: "intresserad, kommer, bjud in och anmäl i
-                samma rad". Lägg inte tillbaka det här.) */}
-            <div className="flex items-center gap-2">
-                <button type="button" onClick={handleShare} aria-label="Dela eventet" title="Dela eventet" className={roundBtn}>
-                    <Share2 size={15} />
-                </button>
-                <Link
-                    href={e.href}
-                    onClick={onMapClick}
-                    title="Visa eventet på kartan"
-                    className="h-8 pl-2.5 pr-3 rounded-full border flex items-center gap-1.5 shrink-0 text-[11px] font-black uppercase tracking-wider transition-all active:scale-[0.97] bg-white border-slate-200 text-slate-600 hover:text-[#006AA7] hover:border-sky-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-sky-400 dark:hover:border-sky-900/50"
-                >
-                    <MapIcon size={14} />
-                    Karta
+            {/* Ett ÖVRIGT tillfälle ur en grupprad: radens huvud är
+                representantens, så det valda tillfällets titel, dag, tid och
+                plats står här. */}
+            {isDup && (
+                <div className="mb-2.5">
+                    <h4 className="text-sm font-black text-slate-900 dark:text-zinc-100 leading-snug">{e.title}</h4>
+                    <p className="mt-0.5 flex items-center gap-1.5 min-w-0 text-[11px] font-bold text-slate-500 dark:text-zinc-400">
+                        <CalendarDays size={12} className="text-[#006AA7] dark:text-sky-400 shrink-0" />
+                        <span className="truncate">
+                            <span className="first-letter:uppercase inline-block">{dayLabel}</span>
+                            {e.clock ? ` ${e.clock}` : ''}{e.place ? ` · ${e.place}` : ''}{e.price ? ` · ${e.price}` : ''}
+                        </span>
+                    </p>
+                </div>
+            )}
+
+            {/* ARRANGÖREN (#438-stilen): favicon (grön initial för event
+                skapade på VADKUL) och namnet. Med arrangörssida (29/9) leder
+                namnet dit, med pilen som säger att det går vidare. */}
+            {e.hostName && (
+                <div className="flex items-center gap-2 min-w-0">
+                    <span className={`w-6 h-6 rounded-full flex items-center justify-center border overflow-hidden shrink-0 ${hosted
+                        ? 'bg-emerald-500 border-emerald-400 text-white'
+                        : 'bg-white border-slate-200 dark:border-zinc-700 text-slate-700'}`}>
+                        {!hosted && faviconUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={faviconUrl} alt="" className="w-4 h-4 object-contain" />
+                        ) : (
+                            <span className="font-black text-[9px]">{e.hostName.charAt(0).toUpperCase()}</span>
+                        )}
+                    </span>
+                    {e.hostSlug ? (
+                        <Link
+                            href={organizerHref(e.hostSlug)}
+                            title={`Alla event från ${e.hostName}`}
+                            className="group/arr min-w-0 inline-flex items-center gap-0.5 text-xs font-black text-slate-800 dark:text-zinc-100 hover:text-[#006AA7] dark:hover:text-sky-400"
+                        >
+                            <span className="truncate underline decoration-slate-300 dark:decoration-zinc-600 underline-offset-2 group-hover/arr:decoration-current">{e.hostName}</span>
+                            <ChevronRight size={14} aria-hidden className="shrink-0 text-slate-400 group-hover/arr:text-current" />
+                        </Link>
+                    ) : (
+                        <span className="truncate text-xs font-black text-slate-800 dark:text-zinc-100">{e.hostName}</span>
+                    )}
+                </div>
+            )}
+
+            {/* BESKRIVNINGEN med Läs mer (#438-stilen): tre rader, och Läs
+                mer fäller ut hela texten på plats. Länkarna i texten är
+                klickbara (4/11) - samma LinkedText som kartans eventkort. */}
+            {/* Utan text (och när svaret landat) står inget: "Ingen
+                beskrivning" var bara brus i den kompakta panelen. */}
+            {(descriptionPending || description) && <div className={e.hostName ? 'mt-2' : ''}>
+                <p className={`text-[13px] text-slate-700 dark:text-zinc-200 whitespace-pre-wrap break-words leading-snug ${clampDescription ? 'line-clamp-3' : ''}`}>
+                    {descriptionPending
+                        ? <span className="loading-blink text-slate-500 dark:text-zinc-400">{text}</span>
+                        : <LinkedText text={text} />}
+                </p>
+                {descriptionNeedsMore(description) && (
+                    <button
+                        type="button"
+                        onClick={() => setDescOpen(o => !o)}
+                        aria-expanded={descOpen}
+                        className="mt-1 text-xs font-black text-[#006AA7] dark:text-sky-400 hover:underline underline-offset-2"
+                    >
+                        {descOpen ? 'Visa mindre' : 'Läs mer'}
+                    </button>
+                )}
+            </div>}
+
+            {/* KNAPPRADEN: Öppna eventet (hette Karta till #442, Josef 9/12:
+                "man kan ju inte gå till eventet ... då kan det vara karta i
+                den knappen med stå något annat") bär samma ?event=-länk och
+                seed som raden. Hitta hit bara när positionen är platsen och
+                inte stadens mittpunkt (#306). Dela och Stäng till höger. */}
+            <div className="mt-3 flex items-center gap-2">
+                <Link href={e.href} onClick={onMapClick} title="Öppna eventet på kartan" className={pill}>
+                    <MapIcon size={14} aria-hidden />
+                    Öppna eventet
                 </Link>
-                {/* Vägbeskrivning i kartappen (#306) - bara när positionen är
-                    platsen och inte stadens mittpunkt. */}
-                <DirectionsLink
-                    target={e}
-                    name={e.place || e.title}
-                    className="h-8 pl-2.5 pr-3 rounded-full border flex items-center gap-1.5 shrink-0 text-[11px] font-black uppercase tracking-wider transition-all active:scale-[0.97] bg-white border-slate-200 text-slate-600 hover:text-[#006AA7] hover:border-sky-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-sky-400 dark:hover:border-sky-900/50"
-                >
-                    <Navigation size={14} />
+                <DirectionsLink target={e} name={e.place || e.title} className={pill}>
+                    <Navigation size={14} aria-hidden />
                     Hitta hit
                 </DirectionsLink>
                 <span className="flex-1" />
+                <button type="button" onClick={handleShare} aria-label="Dela eventet" title="Dela eventet" className={roundBtn}>
+                    <Share2 size={15} />
+                </button>
                 <button type="button" onClick={onClose} aria-label="Stäng" title="Stäng" className={roundBtn}>
                     <X size={15} />
                 </button>
-            </div>
-
-            {/* Ett ÖVRIGT tillfälle ur en grupprad: radens rubrik är
-                representantens, så det valda tillfällets titel står här. */}
-            {isDup && (
-                <h4 className="mt-3 text-sm font-black text-slate-900 dark:text-zinc-100 leading-snug">{e.title}</h4>
-            )}
-
-            {/* VÄRDEN ÖVERST (Josef 2/9: "värden kan vara över dagen", ingen
-                "Värd"-etikett): favicon (initial som reserv) + namn, som
-                kartkortets Värd-rad fast utan rubriken. Därunder när & var med
-                samma ikoner som inforaden. (Kategorin står på själva raden,
-                nere till höger på bilden — inte här.) */}
-            <div className={`${isDup ? 'mt-1.5' : 'mt-3'} flex flex-col items-start gap-1 text-xs font-bold text-slate-600 dark:text-zinc-400`}>
-                {e.hostName && (
-                    <span className="mb-0.5 inline-flex items-center gap-2 min-w-0 max-w-full">
-                        <span className="w-5 h-5 rounded-full flex items-center justify-center border border-slate-200 dark:border-zinc-700 bg-white overflow-hidden shrink-0">
-                            {faviconUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={faviconUrl} alt="" className="w-3.5 h-3.5 object-contain" />
-                            ) : (
-                                <span className="font-bold text-[8px] text-slate-700">{e.hostName.charAt(0).toUpperCase()}</span>
-                            )}
-                        </span>
-                        {/* Arrangörssidan (29/9): alla deras kommande event. */}
-                        {e.hostSlug ? (
-                            <Link
-                                href={organizerHref(e.hostSlug)}
-                                className="truncate text-slate-800 dark:text-zinc-100 underline decoration-slate-300 dark:decoration-zinc-600 underline-offset-2 hover:text-[#006AA7] dark:hover:text-sky-400 hover:decoration-current"
-                            >
-                                {e.hostName}
-                            </Link>
-                        ) : (
-                            <span className="truncate text-slate-800 dark:text-zinc-100">{e.hostName}</span>
-                        )}
-                    </span>
-                )}
-                <span className="inline-flex items-center gap-1.5">
-                    <CalendarDays size={13} className="text-[#006AA7] dark:text-sky-400 shrink-0" />
-                    <span><span className="first-letter:uppercase inline-block">{dayLabel}</span>{e.clock ? ` kl ${e.clock}` : ''}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full">
-                    <MapPin size={13} className="text-[#006AA7] dark:text-sky-400 shrink-0" />
-                    <span className="truncate">{e.place}</span>
-                </span>
-                {e.price && (
-                    <span className="inline-flex items-center gap-1.5">
-                        <Ticket size={13} className="text-[#006AA7] dark:text-sky-400 shrink-0" />
-                        {e.price}
-                    </span>
-                )}
-                {!hosted && e.attendees > 0 && (
-                    <span className="inline-flex items-center gap-1.5">
-                        <Users size={13} className="text-[#006AA7] dark:text-sky-400 shrink-0" />
-                        {e.attendees} kommer
-                    </span>
-                )}
             </div>
 
             {/* SVARSRADEN (7/10, omgjord samma kväll — Josef: "då ska den
@@ -387,7 +403,7 @@ export default function EventExpanded({ e, isDup, dayLabel, onClose, onMapClick,
                     type="button"
                     aria-pressed={rsvp.my === 'interested'}
                     onClick={() => void pressRsvp('interested')}
-                    className={`min-w-0 shrink inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1.5 text-xs font-black border transition active:scale-95 ${
+                    className={`min-w-0 shrink inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3.5 py-2 text-[12px] sm:text-[13px] font-black border transition active:scale-95 ${
                         rsvp.my === 'interested'
                             ? 'bg-[#006AA7] text-white border-[#005590] shadow-md'
                             : 'bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700 hover:border-[#006AA7]/40'
@@ -402,7 +418,7 @@ export default function EventExpanded({ e, isDup, dayLabel, onClose, onMapClick,
                     type="button"
                     aria-pressed={rsvp.my === 'going'}
                     onClick={() => void handleGoingPress()}
-                    className={`min-w-0 shrink inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1.5 text-xs font-black border transition active:scale-95 ${
+                    className={`min-w-0 shrink inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3.5 py-2 text-[12px] sm:text-[13px] font-black border transition active:scale-95 ${
                         rsvp.my === 'going'
                             ? 'bg-[#006AA7] text-white border-[#005590] shadow-md'
                             : 'bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700 hover:border-[#006AA7]/40'
@@ -419,13 +435,15 @@ export default function EventExpanded({ e, isDup, dayLabel, onClose, onMapClick,
                     onClick={() => void handleInvite()}
                     aria-label="Bjud med någon — dela eventet"
                     title="Bjud med någon"
-                    className="shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black border transition active:scale-95 bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700 hover:border-[#006AA7]/40"
+                    className="shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3.5 py-2 text-[12px] sm:text-[13px] font-black border transition active:scale-95 bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700 hover:border-[#006AA7]/40"
                 >
                     <UserPlus size={14} strokeWidth={2.5} aria-hidden />
                     {/* Bara ikonen på mobil (som kartkortets footer): med
                         texten bröts raden i 375 px nu när ANMÄL också bor här. */}
                     <span className="hidden sm:inline">Bjud med</span>
                 </button>
+                {/* ANMÄL längst till höger, som listans svarsrad (#442). */}
+                {outlink && <span className="flex-1" />}
                 {outlink && (
                     <a
                         href={outlink}
@@ -482,14 +500,6 @@ export default function EventExpanded({ e, isDup, dayLabel, onClose, onMapClick,
                     </button>
                 </div>
             )}
-
-            {/* Länkarna i beskrivningen är klickbara (4/11) - samma LinkedText
-                som kartans eventkort. */}
-            <p className="mt-3 text-sm text-slate-800 dark:text-zinc-100 whitespace-pre-wrap break-words leading-relaxed font-medium">
-                {descriptionPending
-                    ? <span className="loading-blink text-slate-500 dark:text-zinc-400">{text}</span>
-                    : description ? <LinkedText text={text} /> : text}
-            </p>
 
             {/* (Den BREDA ANMÄL-CTA:n som stod här är RIVEN 7/10 kväll —
                 Josef: "då ska den breda anmälknappen ha först intresserad,

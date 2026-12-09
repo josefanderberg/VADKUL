@@ -1,10 +1,9 @@
 'use client';
 
-import EventSymbol from '@/components/ui/EventSymbol';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { Heart, Rocket, Star } from 'lucide-react';
+import { Rocket, Star } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, Timestamp } from 'firebase/firestore';
@@ -18,13 +17,12 @@ import { isVadkulHostedEvent } from '@/types';
 import { normalizePriceLabel } from '@/utils/priceLabel';
 import { writeEventSeed } from '@/utils/eventSeed';
 import { isPlainClick } from '@/utils/eventExpand';
-import { categoryLabel } from '@/components/v2/v2MapLabel';
 import { emojiForCategory } from '@/utils/categories';
 import { recordEventLike, getEventLikesBatch } from '@/services/eventStatsService';
 import { userService } from '@/services/userService';
 import { displayedLikeCount } from '@/utils/likeCount';
 import EventExpanded from './EventExpanded';
-import EventInfoRow from './EventInfoRow';
+import EventRowCard from './EventRowCard';
 
 // Lazy som i listan: inloggningsmodalen laddas först när ett hjärta trycks.
 const AuthModal = dynamic(() => import('@/components/v2/AuthModal'), { ssr: false });
@@ -176,24 +174,18 @@ function seedMap(e: SpotRow): void {
 // Ramen per rad (Josef 6/9): guld = boostat, grön = arrangerat på VADKUL
 // (samma gröna som kartbrickan), blå = tips (som förut). Badge-färgerna
 // följer ramen.
-const FRAME: Record<SpotFrame, { box: string; bubble: string; badge: string; badgeOnImage: string }> = {
+const FRAME: Record<SpotFrame, { box: string; badge: string }> = {
     gold: {
         box: 'border-2 bg-amber-50 dark:bg-amber-950/30 border-amber-400/80 dark:border-amber-500/50',
-        bubble: 'bg-amber-100 dark:bg-amber-900/40',
         badge: 'bg-amber-200/70 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300',
-        badgeOnImage: 'text-amber-600 dark:text-amber-400',
     },
     hosted: {
         box: 'border-2 bg-white dark:bg-zinc-900 border-emerald-500/80 dark:border-emerald-400/60',
-        bubble: 'bg-emerald-50 dark:bg-emerald-900/30',
         badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
-        badgeOnImage: 'text-emerald-700 dark:text-emerald-400',
     },
     tip: {
         box: 'border bg-white dark:bg-zinc-900 border-sky-200 dark:border-sky-500/30',
-        bubble: 'bg-sky-50 dark:bg-sky-950/40',
         badge: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
-        badgeOnImage: 'text-sky-700 dark:text-sky-300',
     },
 };
 
@@ -205,69 +197,21 @@ function Row({ e, cityName, expanded, onToggle, isSaved, likeCount = 0, onToggle
     likeCount?: number;
     onToggleSave: (id: string) => void;
 }) {
-    // Bildvakt som listradernas: trasig bild → kompakta emoji-raden.
-    const [imgFailed, setImgFailed] = useState(false);
-    const hasImage = !!e.coverImage && !imgFailed;
     const frame = FRAME[spotFrame(e)];
-    const gold = e.boosted;
 
-    // Skapat/Tipsat: uppe till VÄNSTER på bildkortet (Josef 4/9), i höger-
-    // kolumnen på den kompakta raden.
+    // Skapat/Tipsat som bricka längst ner (bodde uppe till vänster på
+    // bildkortet till #442).
     const badge = e.vadkul && (
-        <span className={`shrink-0 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
-            hasImage ? `bg-white/90 dark:bg-zinc-900/90 backdrop-blur shadow ${frame.badgeOnImage}` : frame.badge
-        }`}>
+        <span className={`shrink-0 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${frame.badge}`}>
             {e.isTip ? 'Tipsat' : 'Skapat'}
         </span>
     );
-    // Spara-hjärtat: samma knapp och regler som listans rader, med
-    // gilla-siffran bredvid när den finns.
-    const heartOverlay = (
-        <button
-            type="button"
-            onClick={() => onToggleSave(e.id)}
-            aria-pressed={isSaved}
-            aria-label={isSaved ? 'Ta bort från sparade' : 'Spara eventet'}
-            title={likeCount ? `${likeCount} har gillat det här eventet` : (isSaved ? 'Sparat — finns under Sparade i din profil' : 'Spara eventet')}
-            className={`absolute top-2 right-2 z-10 flex items-center justify-center h-8 rounded-full bg-white/90 dark:bg-zinc-900/90 backdrop-blur shadow transition-colors ${
-                likeCount ? 'px-2.5 gap-1' : 'w-8'
-            } ${
-                isSaved ? 'text-rose-500' : 'text-slate-400 dark:text-zinc-500 hover:text-rose-400'
-            }`}
-        >
-            <Heart size={16} fill={isSaved ? 'currentColor' : 'none'} />
-            {likeCount ? (
-                <span className="text-[11px] font-black tabular-nums leading-none">{likeCount}</span>
-            ) : null}
-        </button>
-    );
-    // "2 dagar" / "Varje vecka" på en sammanslagen rad (22/9). Kategorin
-    // viker undan på smala skärmar när chippet finns: emojin säger redan
-    // kategorin, och titeln ska inte klämmas av tre chip.
+    // "2 dagar" / "Varje vecka" på en sammanslagen rad (22/9).
     const spanTag = spotSpanTag(e);
     const spanChip = spanTag && (
-        <span className={`shrink-0 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
-            hasImage ? 'bg-white text-[#006AA7] shadow' : 'bg-[#006AA7]/10 text-[#006AA7] dark:bg-sky-400/15 dark:text-sky-300'
-        }`}>
+        <span className="shrink-0 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#006AA7]/10 text-[#006AA7] dark:bg-sky-400/15 dark:text-sky-300">
             {spanTag}
         </span>
-    );
-    const catChip = e.category && (
-        <span className={`shrink-0 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${spanTag ? 'hidden sm:inline' : ''} ${
-            hasImage ? 'bg-white/25 backdrop-blur-sm text-white' : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400'
-        }`}>
-            {categoryLabel(e.category)}
-        </span>
-    );
-    // Inforaden — SAMMA som listans rader (plats → tid → pris → antal), fast
-    // med dagen i tiden ("Idag 19:00") eftersom raderna saknar dagrubrik.
-    const infoRow = (
-        <EventInfoRow
-            place={e.locationName || cityName}
-            when={(e.days && e.lastTime ? spotRangeWhen(e.time, e.lastTime) : spotWhen(e.time)) || null}
-            price={normalizePriceLabel(e.price)}
-            attendees={e.attendees ?? 0}
-        />
     );
     const onClick = (ev: React.MouseEvent) => {
         if (!isPlainClick(ev)) { seedMap(e); return; }
@@ -275,80 +219,36 @@ function Row({ e, cityName, expanded, onToggle, isSaved, likeCount = 0, onToggle
         onToggle();
     };
 
+    // RADEN I LISTANS NYA STIL (#442): samma EventRowCard som daglistan och
+    // listan under eventkortet på kartan. Ramen per rad står kvar (Josef 6/9:
+    // guld = boostat, grön = arrangerat på VADKUL, blå = tips). Tiden har
+    // dagen med ("Idag 19:00") eftersom raderna saknar dagrubrik. Boostade
+    // rader har guldstjärnan framför titeln i stället för symbolen.
     return (
         // shrink-0: raden är flex-barn i den maxHeight-kapade listan, och med
         // overflow-hidden är dess automatiska min-höjd 0 — utan shrink-0
         // klämde flexbox ihop ALLA rader i taket i stället för att scrolla
         // (och ResizeObservern mätte om taket från de hopklämda raderna, så
         // höjden spiralerade ner mot noll i städer med många rader).
-        <div className={`relative shrink-0 rounded-2xl overflow-hidden transition-colors ${frame.box}`}>
-            {/* <a href=/?event=> står kvar för crawl + cmd/ctrl-klick (kartan i
-                ny flik) — vanligt klick fäller ut på plats, som listraderna. */}
-            {hasImage ? (
-                // Bildkort som listans rader (Josef 4/9: "bilden kommer ju inte
-                // med"): omslagsbild kant till kant, titel + kategori på mörk
-                // gradient, Skapat/Tipsat uppe till vänster, hjärtat uppe till
-                // höger (utanför länken). Bilden växer utfälld — UTAN
-                // animation, EventExpanded mäter sin höjd synkront.
-                <>
-                    <a href={`/?event=${encodeURIComponent(e.id)}`} onClick={onClick} className="block">
-                        <div className="relative">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src={e.coverImage}
-                                alt=""
-                                loading="lazy"
-                                onError={() => setImgFailed(true)}
-                                className={`w-full object-cover ${expanded ? 'h-52' : 'h-28'}`}
-                            />
-                            {badge && <span className="absolute top-2 left-2 z-10 flex">{badge}</span>}
-                            <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 px-4 pb-2 pt-8 bg-gradient-to-t from-black/75 via-black/35 to-transparent">
-                                <span className="text-lg leading-none shrink-0 drop-shadow text-white" aria-hidden>{gold ? <Star size={18} strokeWidth={2.4} className="text-[#fbbf24] fill-[#fbbf24]" /> : <EventSymbol emoji={spotEmoji(e)} category={e.category} ink="text" />}</span>
-                                <h4 className="flex-1 min-w-0 font-black text-sm text-white truncate [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">{e.title}</h4>
-                                {spanChip}
-                                {catChip}
-                            </div>
-                        </div>
-                        {!expanded && <div className="px-4 py-2">{infoRow}</div>}
-                    </a>
-                    {heartOverlay}
-                </>
-            ) : (
-                <div className="flex items-stretch">
-                    <a href={`/?event=${encodeURIComponent(e.id)}`} onClick={onClick} className="flex flex-1 min-w-0 items-start gap-3 pl-4 py-3">
-                        <span aria-hidden className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-lg leading-none mt-0.5 ${frame.bubble}`}>
-                            <EventSymbol emoji={spotEmoji(e)} category={e.category} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                            <span className="flex items-center gap-2">
-                                <span className="text-sm font-bold text-slate-900 dark:text-zinc-100 leading-snug truncate">
-                                    {gold && <Star size={13} strokeWidth={2.6} aria-hidden className="inline-block mr-1 -mt-0.5 text-[#f59e0b] fill-[#fbbf24]" />}{e.title}
-                                </span>
-                                {spanChip}
-                                {catChip}
-                                {badge}
-                            </span>
-                            {!expanded && <span className="block mt-1">{infoRow}</span>}
-                        </span>
-                    </a>
-                    {/* Hjärtat i radens högerkant — samma som listans bildlösa rader. */}
-                    <button
-                        type="button"
-                        onClick={() => onToggleSave(e.id)}
-                        aria-pressed={isSaved}
-                        aria-label={isSaved ? 'Ta bort från sparade' : 'Spara eventet'}
-                        title={likeCount ? `${likeCount} har gillat det här eventet` : (isSaved ? 'Sparat — finns under Sparade i din profil' : 'Spara eventet')}
-                        className={`shrink-0 flex items-center gap-1 px-3.5 rounded-r-2xl transition-colors ${
-                            isSaved ? 'text-rose-500' : 'text-slate-300 dark:text-zinc-600 hover:text-rose-400'
-                        }`}
-                    >
-                        <Heart size={17} fill={isSaved ? 'currentColor' : 'none'} />
-                        {likeCount ? (
-                            <span className="text-[11px] font-black tabular-nums leading-none">{likeCount}</span>
-                        ) : null}
-                    </button>
-                </div>
-            )}
+        <div className={`shrink-0 rounded-2xl overflow-hidden transition-colors ${frame.box}`}>
+            <EventRowCard
+                href={`/?event=${encodeURIComponent(e.id)}`}
+                onLinkClick={onClick}
+                expanded={expanded}
+                coverImage={e.coverImage}
+                emoji={spotEmoji(e)}
+                category={e.category ?? 'other'}
+                title={e.title}
+                star={!!e.boosted}
+                time={(e.days && e.lastTime ? spotRangeWhen(e.time, e.lastTime) : spotWhen(e.time)) || null}
+                place={e.locationName || cityName}
+                price={normalizePriceLabel(e.price)}
+                attendees={e.attendees ?? 0}
+                chips={spanChip || badge ? <>{spanChip}{badge}</> : null}
+                saved={isSaved}
+                likeCount={likeCount}
+                onToggleSave={() => onToggleSave(e.id)}
+            />
             {expanded && (
                 <EventExpanded
                     e={toExpanded(e, cityName)}
