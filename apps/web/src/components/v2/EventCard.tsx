@@ -34,7 +34,7 @@ import { linkEventService } from '@/services/linkEventService';
 import { sheetStops, nextStopAbove, nextStopBelow, snapRelease, releaseVelocity } from '@/utils/sheetSnap';
 import { cardSelectionKind } from '@/utils/cardSelectionKind';
 import { SIDE_PANEL_QUERY, SIDE_PANEL_W } from '@/utils/sidePanel';
-import { normalizeSearchQuery, splitCityFromQuery, eventSearchTier, CITY_SEARCH_RADIUS_KM, parseCategoryQuery, isFilterQuery, searchEvents, sortNearestFirst } from '@/utils/eventSearch';
+import { normalizeSearchQuery, splitCityFromQuery, eventSearchTier, CITY_SEARCH_RADIUS_KM, parseCategoryQuery, isFilterQuery, searchEvents, sortNearestFirst, farSearchStart } from '@/utils/eventSearch';
 import type { CityPoint } from '@/utils/cityPoints';
 import type { CityHit } from './SearchResults';
 import CitySearchCard from './CitySearchCard';
@@ -225,6 +225,9 @@ type NearbyItem = {
     evt: LinkEvent;
     distanceKm: number | null;
     dups?: { evt: LinkEvent; distanceKm: number | null }[];
+    /** Fria sökets första rad UTANFÖR närområdet (#433): avdelaren
+     *  "Längre bort" ritas före den. */
+    farStart?: boolean;
 };
 
 interface NearbyEventsListProps {
@@ -395,6 +398,36 @@ function ZoomRingDivider({ count, dayOffset }: { count: number; dayOffset: numbe
             </span>
             <span aria-hidden className="zoomout-line zoomout-line-r flex-1 h-[3px] rounded-full bg-[#006AA7] dark:bg-sky-400" />
         </div>
+    );
+}
+
+/** LÄNGRE BORT I SÖKETS TRÄFFLISTA (#433, ägarbeslut 9/12, Josef: "när man
+ *  söker då vill man ju inte se sådana som är så långt bort. eller inte
+ *  först iallafall"): närområdet (25 km) står först och resten i
+ *  avståndsordning (kontraktets rankSearchResults). Avdelaren står där
+ *  närområdet tar slut (farSearchStart), även överst när inget ligger nära.
+ *  Samma formspråk som zoomringen, men utan animation - inget har hänt,
+ *  listan bara fortsätter längre bort. Ett <li> eftersom den står i
+ *  träfflistans <ul>. */
+function FarAwayDivider({ first }: { first: boolean }) {
+    return (
+        <li
+            role="separator"
+            aria-label={first ? `Inga träffar inom ${CITY_SEARCH_RADIUS_KM} km - de här ligger längre bort` : `Längre bort än ${CITY_SEARCH_RADIUS_KM} km`}
+            className="px-4 md:px-6 pt-5 pb-3 flex items-center gap-3 !border-t-0"
+        >
+            <span aria-hidden className="flex-1 h-[3px] rounded-full bg-[#006AA7] dark:bg-sky-400" />
+            <span aria-hidden className="shrink-0 flex flex-col items-center gap-1 rounded-2xl bg-slate-900 dark:bg-zinc-800 text-white px-4 py-2 shadow-lg">
+                <span className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest leading-none">
+                    <MapPin size={14} strokeWidth={2.5} />
+                    Längre bort
+                </span>
+                <span className="text-[12px] font-black uppercase tracking-wider leading-none text-[#FECC02] whitespace-nowrap">
+                    {first ? `Inget inom ${CITY_SEARCH_RADIUS_KM} km` : `Mer än ${CITY_SEARCH_RADIUS_KM} km`}
+                </span>
+            </span>
+            <span aria-hidden className="flex-1 h-[3px] rounded-full bg-[#006AA7] dark:bg-sky-400" />
+        </li>
     );
 }
 
@@ -1103,16 +1136,19 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
             {onTabChange && rankedRows ? (
                 <>
                     {/* FRITT SÖK = RANKAD LISTA (21/10, utils/eventSearch):
-                        titel → plats/arrangör → kategori, närområdet först
-                        inom varje nivå. Ingen dagrubrik - raden bär datumet. */}
+                        närområdet först oavsett nivå, längre bort i
+                        avståndsordning med avdelaren emellan (#433), inom
+                        bandet titel → plats/arrangör → kategori. Ingen
+                        dagrubrik - raden bär datumet. */}
                     {rankedRows.length === 0 && (
                         <p className="px-4 md:px-6 py-6 text-center text-xs font-bold text-slate-500">
                             Inga populära bland träffarna.
                         </p>
                     )}
                     <ul className="divide-y divide-border">
-                        {rankedRows.map(({ evt, distanceKm, dups }, i) => (
+                        {rankedRows.map(({ evt, distanceKm, dups, farStart }, i) => (
                             <Fragment key={evt.id}>
+                                {farStart && <FarAwayDivider first={i === 0} />}
                                 <NearbyRow searchRow={searchRows} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} dated />
                                 {i === 3 && coachMarkerRef && (
                                     <li ref={coachMarkerRef} aria-hidden className="h-px" />
@@ -2795,7 +2831,8 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     // SÖKETS TVÅ LÄGEN (20-21/10, utils/eventSearch): FILTERLISTA = inget
     // fritt sökord (bara chips i sökarket, kategoriord och/eller en ort) -
     // dag för dag med det närmaste först; FRITT SÖK = rankad lista utan
-    // dagrubriker, närområdet först inom varje nivå. Utan sökning och
+    // dagrubriker, närområdet först oavsett nivå och längre bort i
+    // avståndsordning (#433). Utan sökning och
     // utanför sökarket är listan "vad händer där jag tittar" i tidsordning.
     const cardFilterQuery = useMemo(() => {
         if (!cardQNorm) return false;
@@ -2987,7 +3024,12 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
             const buildRanked = (include?: (e: LinkEvent) => boolean) => {
                 const items = (include ? ranked.filter(include) : ranked).map(withDistance);
                 const shown = imagesOnlyList ? items.filter(n => !!n.evt.coverImage) : items;
-                return { days: [], count: shown.length, earlier: 0, rows: groupNearby(shown).rows, boosted: [] as NearbyItem[] };
+                // Avdelaren "Längre bort" (#433) före första raden utanför
+                // närområdet - räknat på de visade raderna.
+                const rows: NearbyItem[] = groupNearby(shown).rows;
+                const far = farSearchStart(rows.map(r => r.evt), listOrigin);
+                if (far >= 0) rows[far] = { ...rows[far], farStart: true };
+                return { days: [], count: shown.length, earlier: 0, rows, boosted: [] as NearbyItem[] };
             };
             return { all: buildRanked(), popular: buildRanked(e => isPopularListed(e, now)) };
         }

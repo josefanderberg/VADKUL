@@ -4,6 +4,7 @@ import {
     SEARCH_TIER,
     categoryForWord,
     eventSearchTier,
+    farSearchStart,
     filterSearchMatches,
     highlightSegments,
     isFilterQuery,
@@ -90,7 +91,7 @@ describe('rankSearchResults', () => {
         expect(rankSearchResults([värd, plats, titel], 'jazz')).toEqual([titel, plats, värd]);
     });
 
-    it('NÄROMRÅDET först inom nivån (ägarbeslut 21/10), före titelns detaljnivå och tiden', () => {
+    it('NÄROMRÅDET först, före titelns detaljnivå och tiden', () => {
         const växjö = { lat: 56.88, lng: 14.81 };
         const stockholm = ev('Jazz i Stockholm', { lat: 59.33, lng: 18.06, time: new Date(2026, 9, 21, 12, 0) });
         const hemma = ev('Kväll med jazz', { lat: 56.87, lng: 14.80, time: new Date(2026, 9, 25, 19, 0) });
@@ -99,11 +100,42 @@ describe('rankSearchResults', () => {
         expect(rankSearchResults([stockholm, hemma], 'jazz')).toEqual([stockholm, hemma]);
     });
 
-    it('närområdet slår inte nivån: en titelträff långt bort före en platsträff hemma', () => {
+    it('närområdet slår nivån (#433): en platsträff hemma före en titelträff långt bort', () => {
         const växjö = { lat: 56.88, lng: 14.81 };
         const titelLångt = ev('Jazz i Stockholm', { lat: 59.33, lng: 18.06 });
         const platsHemma = ev('Kväll', { locationName: 'Jazzklubben', lat: 56.87, lng: 14.80 });
-        expect(rankSearchResults([platsHemma, titelLångt], 'jazz', växjö)).toEqual([titelLångt, platsHemma]);
+        expect(rankSearchResults([titelLångt, platsHemma], 'jazz', växjö)).toEqual([platsHemma, titelLångt]);
+        // Inom närområdet gäller nivån som förut: titel före plats.
+        const titelHemma = ev('Jazz på torget', { lat: 56.88, lng: 14.82 });
+        expect(rankSearchResults([titelLångt, platsHemma, titelHemma], 'jazz', växjö))
+            .toEqual([titelHemma, platsHemma, titelLångt]);
+    });
+
+    it('längre bort i avståndsordning, inte tidsordning (#433, lucia från Växjö)', () => {
+        const växjö = { lat: 56.88, lng: 14.81 };
+        const kiruna = ev('Luciatåg i Kiruna', { lat: 67.86, lng: 20.23, time: new Date(2026, 11, 10, 9, 0) });
+        const stockholm = ev('Lucia i Storkyrkan', { lat: 59.33, lng: 18.07, time: new Date(2026, 11, 11, 9, 0) });
+        const ljungby = ev('Lucia i Ljungby', { lat: 56.83, lng: 13.94, time: new Date(2026, 11, 13, 18, 0) });
+        const hemma = ev('Lucia i domkyrkan', { lat: 56.877, lng: 14.81, time: new Date(2026, 11, 13, 19, 0) });
+        expect(rankSearchResults([kiruna, stockholm, ljungby, hemma], 'lucia', växjö))
+            .toEqual([hemma, ljungby, stockholm, kiruna]);
+    });
+
+    it('samma avståndsband: nivån och tiden avgör, så grannorterna hålls ihop', () => {
+        const växjö = { lat: 56.88, lng: 14.81 };
+        // Båda ca 50-75 km bort (band 2): titeln före platsen, oavsett tid.
+        const platsLjungby = ev('Kväll', { locationName: 'Jazzklubben', lat: 56.83, lng: 13.94, time: new Date(2026, 11, 10, 18, 0) });
+        const titelLjungby = ev('Jazz i parken', { lat: 56.84, lng: 13.95, time: new Date(2026, 11, 20, 18, 0) });
+        expect(rankSearchResults([platsLjungby, titelLjungby], 'jazz', växjö)).toEqual([titelLjungby, platsLjungby]);
+    });
+
+    it('utan position hamnar träffen sist när närområdet gäller', () => {
+        const växjö = { lat: 56.88, lng: 14.81 };
+        const utan = ev('Jazz utan plats', { time: new Date(2026, 9, 20, 12, 0) });
+        const långt = ev('Jazz i Kiruna', { lat: 67.86, lng: 20.23 });
+        expect(rankSearchResults([utan, långt], 'jazz', växjö)).toEqual([långt, utan]);
+        // Utan närområde: som förut, tiden avgör.
+        expect(rankSearchResults([långt, utan], 'jazz')).toEqual([utan, långt]);
     });
 
     it('ISO-strängar som tid (appflödet) rankas likadant', () => {
@@ -120,6 +152,28 @@ describe('rankSearchResults', () => {
     it('tom söktext → listan orörd', () => {
         const events = [ev('A'), ev('B')];
         expect(rankSearchResults(events, '')).toEqual(events);
+    });
+});
+
+describe('farSearchStart', () => {
+    const växjö = { lat: 56.88, lng: 14.81 };
+    const hemma = { lat: 56.87, lng: 14.80 };
+    const ljungby = { lat: 56.83, lng: 13.94 };
+    const kiruna = { lat: 67.86, lng: 20.23 };
+
+    it('index för första träffen utanför närområdet - där avdelaren ritas', () => {
+        expect(farSearchStart([hemma, hemma, ljungby, kiruna], växjö)).toBe(2);
+    });
+
+    it('-1 utan närområde eller när allt ligger nära; 0 när inget gör det', () => {
+        expect(farSearchStart([hemma, ljungby], null)).toBe(-1);
+        expect(farSearchStart([hemma, hemma], växjö)).toBe(-1);
+        expect(farSearchStart([ljungby, kiruna], växjö)).toBe(0);
+        expect(farSearchStart([], växjö)).toBe(-1);
+    });
+
+    it('en träff utan position räknas som längre bort', () => {
+        expect(farSearchStart([hemma, {}], växjö)).toBe(1);
     });
 });
 

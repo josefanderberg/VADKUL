@@ -14,6 +14,7 @@ export {
     SEARCH_TIER,
     categoryForWord,
     eventSearchTier,
+    farSearchStart,
     filterSearchMatches,
     highlightSegments,
     isFilterQuery,

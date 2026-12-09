@@ -23,9 +23,10 @@
  *    dagen (`sortNearestFirst`). Kategoriorden (`parseCategoryQuery`)
  *    ERSÄTTER kartfiltrets kategorier och 🔥 för sökningen.
  *  - FRITT SÖK ("håkan hellström", "pustervik"): man letar efter en sak.
- *    Rankat (`searchEvents`/`rankSearchResults`): titel → plats/arrangör →
- *    kategori, NÄROMRÅDET först inom varje nivå (ägarbeslut 21/10:
- *    "närområdet prioriterat"), sedan nivån i detalj och tiden. Rena
+ *    Rankat (`searchEvents`/`rankSearchResults`): NÄROMRÅDET först oavsett
+ *    nivå, längre bort i avståndsband (#433, 9/12 - ersätter 21/10:s
+ *    "närområdet först inom varje nivå"), inom bandet titel →
+ *    plats/arrangör → kategori, sedan nivån i detalj och tiden. Rena
  *    länkträffar visas bara när inget annat träffar.
  *
  * Rent och miljöfritt (kontraktets regel): inga beroenden utöver kontraktet.
@@ -364,10 +365,37 @@ function searchLevel(tier: number): number {
 }
 
 /**
+ * Fria sökets avståndsband UTANFÖR närområdet (#433): 25-50 km, 50-75 km
+ * och så vidare. Inom ett band avgör nivån och tiden, så en ort och dess
+ * grannar hålls ihop i stället för att blandas med hela landet i tidsordning.
+ */
+export const FAR_SEARCH_BAND_KM = CITY_SEARCH_RADIUS_KM;
+
+/**
+ * Avståndsbandet för en träff: 0 = närområdet (inom CITY_SEARCH_RADIUS_KM
+ * från `near`), 1 = 25-50 km, 2 = 50-75 km ... Infinity utan position.
+ * Utan `near` är allt 0 - då rankas bara på nivå och tid.
+ */
+function searchDistanceBand(e: { lat?: number | null; lng?: number | null }, near: LatLng | null): number {
+    if (!near) return 0;
+    const p = positionOf(e);
+    if (!p) return Infinity;
+    const d = distanceKm(near, p);
+    return d <= CITY_SEARCH_RADIUS_KM ? 0 : Math.ceil(d / FAR_SEARCH_BAND_KM) - 1;
+}
+
+/**
  * Fria sökets träffar i visningsordning (`q` normaliserad, ortfri):
- *  1. nivå: titel → plats/arrangör → kategori → länk,
- *  2. NÄROMRÅDET först (inom CITY_SEARCH_RADIUS_KM från `near`; ägarbeslut
- *     21/10 "närområdet prioriterat") - utan `near` gäller det inte,
+ *  1. NÄROMRÅDET FÖRST, OAVSETT NIVÅ (#433, ägarbeslut 9/12, Josef: "när man
+ *     söker då vill man ju inte se sådana som är så långt bort. eller inte
+ *     först iallafall. lokalt borde prioriteras") - allt inom
+ *     CITY_SEARCH_RADIUS_KM från `near`, sedan resten i AVSTÅNDSBAND om
+ *     FAR_SEARCH_BAND_KM, närmast först. Ersätter 21/10-ordningen där nivån
+ *     gick före närområdet (en titelträff i Kiruna stod före en platsträff
+ *     hemma) och allt utanför närområdet stod i tidsordning (efter tio
+ *     lucia-träffar runt Växjö kom 320, 299, 396 och 1091 km bort, medan
+ *     träffar 27-32 km bort hamnade långt ner). Utan `near` gäller det inte;
+ *  2. inom bandet nivån: titel → plats/arrangör → kategori → länk,
  *  3. nivån i detalj (titelns början före ett ord i titeln före mitt i),
  *  4. tid, sist listans egen ordning.
  * Rena länkträffar följer bara med när INGET annat träffar - då är det
@@ -376,18 +404,31 @@ function searchLevel(tier: number): number {
  */
 export function rankSearchResults<T extends RankableEvent>(events: readonly T[], q: string, near: LatLng | null = null): T[] {
     if (!q) return [...events];
-    const hits: { evt: T; level: number; local: number; tier: number; t: number; i: number }[] = [];
+    const hits: { evt: T; band: number; level: number; tier: number; t: number; i: number }[] = [];
     events.forEach((evt, i) => {
         const tier = eventSearchTier(evt, q);
         if (tier < 0) return;
-        const local = near && !withinCitySearch(evt, near) ? 1 : 0;
-        hits.push({ evt, level: searchLevel(tier), local, tier, t: timeMs(evt.time), i });
+        hits.push({ evt, band: searchDistanceBand(evt, near), level: searchLevel(tier), tier, t: timeMs(evt.time), i });
     });
     const onlyLinks = hits.every(h => h.level === 3);
     return hits
         .filter(h => onlyLinks || h.level < 3)
-        .sort((a, b) => a.level - b.level || a.local - b.local || a.tier - b.tier || a.t - b.t || a.i - b.i)
+        .sort((a, b) => (a.band === b.band ? 0 : a.band < b.band ? -1 : 1)
+            || a.level - b.level || a.tier - b.tier || a.t - b.t || a.i - b.i)
         .map(h => h.evt);
+}
+
+/**
+ * Var den rankade listan lämnar närområdet (#433): index för första
+ * träffen UTANFÖR CITY_SEARCH_RADIUS_KM från `near` - där listan ritar
+ * avdelaren "Längre bort". Förutsätter rankSearchResults-ordningen
+ * (närområdet först). -1 utan `near` eller när allt ligger i närområdet;
+ * 0 när inget gör det (avdelaren säger då direkt att träffarna är längre
+ * bort).
+ */
+export function farSearchStart(events: readonly { lat?: number | null; lng?: number | null }[], near: LatLng | null): number {
+    if (!near) return -1;
+    return events.findIndex(e => !withinCitySearch(e, near));
 }
 
 /**
