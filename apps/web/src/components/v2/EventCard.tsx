@@ -308,8 +308,9 @@ interface NearbyEventsListProps {
     activeFilters?: ActiveFilter[];
     onRemoveFilter?: (key: string) => void;
     filterChips?: ReactNode;
-    /** Söket (sökarket eller kortets sök, #400): raderna blir sökrader -
-     *  symbolen i kolumnen, ingen kategoritagg, "06:00 · arrangör · avstånd". */
+    /** Söket (sökarket eller kortets sök, #400, #437): raderna blir sökrader -
+     *  bilden i kolumnen, symbolen framför titeln, ingen kategoritagg,
+     *  "06:00 · arrangör · avstånd". */
     searchRows?: boolean;
     /** UTFÄLLNINGEN (#430): nyckeln för den utfällda bildraden
      *  (listExpandKey) och trycket som fäller ut/ihop. Utelämnad
@@ -665,9 +666,10 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     evt: LinkEvent;
     /** Datum i tidsangivelsen - rader utan dagrubrik (fria sökets lista). */
     dated?: boolean;
-    /** Sökets rad (#400): symbolen i kolumnen i stället för bilden, ingen
-     *  kategoritagg och inforaden "06:00 · arrangör · avstånd". Bara den
-     *  kompakta layouten - listan under eventkortet är oförändrad. */
+    /** Sökets rad (#400, #437): symbolen framför titeln, ingen kategoritagg
+     *  och inforaden "06:00 · arrangör · avstånd". Kolumnen visar bilden som
+     *  alla kompakta rader (#334). Bara den kompakta layouten - listan under
+     *  eventkortet är oförändrad. */
     searchRow?: boolean;
     distanceKm: number | null;
     now: number;
@@ -981,11 +983,15 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     // none - trycket går till radknappen under). Bildlösa event, och bilder
     // som inte laddar, visar eventets emoji i samma ruta, så raden aldrig
     // byter form. Höger padding lämnar plats åt hjärtat.
-    const thumb = !searchRow && evt.coverImage && imgFailed === 'no' ? evt.coverImage : null;
+    // SÖKETS RADER har också bilden i kolumnen (#437, Josef 9/12: "det ska
+    // ju vara med bild om det finns och symbolen ska vara före varje titel")
+    // - #400 lät symbolen ersätta bilden där. Symbolen står i stället framför
+    // titeln på varje sökrad, även när kolumnen redan visar den.
+    const thumb = evt.coverImage && imgFailed === 'no' ? evt.coverImage : null;
     // SÖKETS INFORAD (#400, Josef 9/12: "ta bort den taggen typ kurs. Det
     // räcker att bara 06:00 står man fattar om det är tid. sen arrangör och
     // sen hur långt det är dit"): tid · arrangör · avstånd, utan ikoner och
-    // kategoritagg - symbolen i kolumnen säger redan vad det är. Arrangören
+    // kategoritagg - symbolen framför titeln säger redan vad det är. Arrangören
     // är det enda som kortas när det blir trångt. Pris och "kommer" står kvar
     // sist, som i kortlistan.
     const searchTime = searchRow ? searchRowTime(evt.time, now, evt.hasSpecificTime !== false, dated) : '';
@@ -1022,6 +1028,9 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                     <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-0.5">
                             <h4 className="font-black text-sm text-black dark:text-white truncate">
+                                {searchRow && (
+                                    <span aria-hidden className="mr-1.5"><EventSymbol emoji={eventEmoji(evt)} category={evt.category} /></span>
+                                )}
                                 {evt.title}
                             </h4>
                             {dups && dups.length > 0 && (

@@ -3,7 +3,7 @@
  * räcker att bara 06:00 står man fattar om det är tid. sen arrangör och sen
  * hur långt det är dit"). Raden i sökarket och kortets sök läser
  * "06:00 · arrangör · 2,3 km": ingen klockikon, inget "kl", ingen
- * kategoritagg (symbolen i kolumnen säger redan det).
+ * kategoritagg (symbolen framför titeln säger redan det, #437).
  *
  * Appens sökrad (vadkul-app src/lib/listRad sökTid/sökArrangör) är en kopia
  * - ändras reglerna här ska den följa.
