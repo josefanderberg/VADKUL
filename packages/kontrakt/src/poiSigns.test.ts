@@ -192,23 +192,23 @@ describe('addPoiSignLayers', () => {
         expect(lager(t, BAD_SIGN_LAYER_ID).minzoom).toBe(8);
     });
 
-    // #397, Josef 8/12: "om det är en lekplats eller någon skylt som hoppar fram
-    // och tillbaka då ska den vara framme hela tiden istället. även om den
-    // kommer nära texten".
-    it('skyltens platta göms inte av titlar och ortsnamn, utom matställenas', () => {
+    // #420, Josef 9/12 (ersätter #397:s alltid synliga platta): "Det ska alltid
+    // finnas en skylt om det ska stå en text. så hellre skylten före texten.
+    // Sen ska titlarna prioriteras yta på kartan före skyltarna".
+    it('titlarna går före skyltarna, och skyltens text står aldrig utan skylten', () => {
         const s = voyagerLik();
         addPoiSignLayers(s, { badData: 'https://vadkul.se/badplatser.json' });
-        for (const id of [BAD_SIGN_LAYER_ID, POI_SIGN_LAYER_ID, POI_SIGN_NEAR_LAYER_ID]) {
+        for (const id of [BAD_SIGN_LAYER_ID, POI_SIGN_LAYER_ID, POI_SIGN_NEAR_LAYER_ID, POI_SIGN_CLOSE_LAYER_ID]) {
             const layout = lager(s, id).layout!;
-            expect(layout['icon-allow-overlap']).toBe(true);
-            // Den tar fortfarande plats, så gatunamnen viker undan för den.
+            // Skylten ger vika i en krock (eventens titlar och brickor placeras först).
+            expect(layout['icon-allow-overlap']).toBe(false);
+            // Den tar plats, så gatunamnen viker undan för den.
             expect(layout['icon-ignore-placement']).toBeUndefined();
-            // Namnet under ger vika för texten som förut.
+            // Namnet är valfritt, skylten inte: aldrig text utan skylt.
             expect(layout['text-optional']).toBe(true);
+            expect(layout['icon-optional']).toBe(false);
             expect(layout['text-allow-overlap']).toBeUndefined();
         }
-        // Matställena är för många: krocken håller dem glesa.
-        expect(lager(s, POI_SIGN_CLOSE_LAYER_ID).layout!['icon-allow-overlap']).toBe(false);
     });
 
     it('barer, pubar och gym har ingen skylt', () => {

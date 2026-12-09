@@ -269,7 +269,8 @@ function perKind<T>(value: (key: PoiSignKey, index: number) => T, fallback: T): 
 /**
  * Lägg skyltlagren i stilen (muterar den). Under ortsnamnen och därmed under
  * allt kartan lägger till senare - eventens brickor och titlar ritas alltid
- * ovanpå en skylt. Skyltens platta göms inte av dem (#397), utom matställenas.
+ * ovanpå en skylt och går före den: en skylt som inte får plats döljs helt,
+ * platta och namn (#420, ersätter #397:s alltid synliga platta).
  * Hoppas över om stilen saknar platskällan. Returnerar true när lagren lades
  * till.
  */
@@ -298,7 +299,7 @@ export function addPoiSignLayers(style: PoiSignStyle, options: PoiSignLayerOptio
     const label = ['coalesce', ['get', 'name'], perKind(key => POI_SIGN_LABELS[key], '')];
     const signLayer = (
         id: string, keys: readonly PoiSignKey[], from: number, text: Record<string, unknown>,
-        fromFile = false, alwaysShown = true,
+        fromFile = false,
     ): PoiSignStyleLayer => ({
         id,
         type: 'symbol',
@@ -318,26 +319,28 @@ export function addPoiSignLayers(style: PoiSignStyle, options: PoiSignLayerOptio
                 : ['interpolate', ['linear'], ['zoom'], Math.min(from, 15), 0.8 * scale, 16, scale],
             // Stolpens fot står på platsen.
             'icon-anchor': 'bottom',
-            // SKYLTEN STÅR KVAR ÄVEN NÄR TEXT KOMMER NÄRA (#397, Josef 8/12:
-            // "om det är en lekplats eller någon skylt som hoppar fram och
-            // tillbaka då ska den vara framme hela tiden istället. även om den
-            // kommer nära texten"). Eventtitlarna placeras före skyltarna och
-            // byter text och läge (multibrickans bläddring, titelns åtta
-            // lägen), så en skylt som gav vika blinkade i takt med dem. Plattan
-            // ritas nu alltid; titlar och ortsnamn ligger ovanpå i ritordningen
-            // och står kvar. Den tar fortfarande plats (ignore-placement av),
-            // så gatunamn och matställen viker undan för den. Namnet under är
-            // valfritt som förut och ger vika för texten. MATSTÄLLENA undantas
-            // (alwaysShown false): de är för många (1217 i centrala Göteborg)
-            // och krocken är det som håller dem glesa.
-            'icon-allow-overlap': alwaysShown,
+            // TITLARNA GÅR FÖRE SKYLTARNA, OCH TEXT ALDRIG UTAN SKYLT (#420,
+            // ägarbeslut 9/12, Josef: "ibland står det lekplats och ingen
+            // skylt. Det ska alltid finnas en skylt om det ska stå en text. så
+            // hellre skylten före texten. Sen ska titlarna prioriteras yta på
+            // kartan före skyltarna" - ersätter #397:s "plattan ritas alltid").
+            // Eventens brickor (krocklagren) och titlar placeras före
+            // skyltarna; en skylt som inte får plats döljs HELT, platta och
+            // namn (icon-optional false). Med #397:s allow-overlap ritades
+            // plattan även under en eventbricka, och då syntes bara namnet
+            // under den - och skyltarna blandades med titlarna. Skylten tar
+            // fortfarande plats (ignore-placement av), så gatunamn och
+            // matställen viker undan för den.
+            'icon-allow-overlap': false,
+            'icon-optional': false,
             'symbol-sort-key': perKind((_, i) => i, KEYS.length),
             'text-font': font,
             'text-size': 11,
             'text-anchor': 'top',
             'text-offset': [0, 0.25],
             'text-max-width': 8,
-            // Får namnet inte plats står skylten kvar utan det.
+            // Får namnet inte plats står skylten kvar utan det - skylten före
+            // texten, aldrig tvärtom (#420).
             'text-optional': true,
             ...text,
         },
@@ -357,7 +360,7 @@ export function addPoiSignLayers(style: PoiSignStyle, options: PoiSignLayerOptio
     // Kvartersnivån: texten står där direkt.
     const near = signLayer(POI_SIGN_NEAR_LAYER_ID, POI_SIGN_NEAR_KEYS, nearMinZoom, { 'text-field': label });
     // Gatunivån (#242): matställena, också med texten direkt.
-    const close = signLayer(POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_CLOSE_KEYS, closeMinZoom, { 'text-field': label }, false, false);
+    const close = signLayer(POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_CLOSE_KEYS, closeMinZoom, { 'text-field': label });
     const firstPlace = style.layers.findIndex(l => l.type === 'symbol' && l['source-layer'] === 'places');
     // Det nära lagret UNDER det vanliga, och matställena underst: symboler
     // placeras och ritas uppifrån, så ett bad eller museum ritas ovanpå en
