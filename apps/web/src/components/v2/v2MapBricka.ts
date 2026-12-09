@@ -481,6 +481,22 @@ export function brickaSatAt(dx: number, dy: number, scale: number, count: number
 export type BrickaSat = { img: HTMLImageElement | null; color?: string };
 
 // Ritar en bild mittbeskuren i en cirkel (banan måste redan vara satt).
+/**
+ * BILDRUTAN I BILDBRICKAN (#407): upprätt runt kroppens mitt täcker brickan
+ * x -S/2..S/2 (cirkeln) och y -S/2 (toppen) ner till spetsen, S·√2/2 under
+ * mitten. Bilden mittbeskärs ("cover") till den rutans proportion - lite
+ * smalare än kvadraten, så den blir större och mer inzoomad.
+ */
+export function photoTipCover(iw: number, ih: number, S: number): { sx: number; sy: number; sw: number; sh: number; dx: number; dy: number; dw: number; dh: number } {
+    const dw = S;
+    const dh = S / 2 + (S * Math.SQRT2) / 2;
+    const aspect = dw / dh;
+    let sw = iw;
+    let sh = ih;
+    if (iw / ih > aspect) sw = ih * aspect; else sh = iw / aspect;
+    return { sx: (iw - sw) / 2, sy: (ih - sh) / 2, sw, sh, dx: -S / 2, dy: -S / 2, dw, dh };
+}
+
 function drawCoverInPath(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, size: number): void {
     const iw = img.naturalWidth || img.width;
     const ih = img.naturalHeight || img.height;
@@ -639,21 +655,24 @@ export function makeBrickaImageData(emoji: string, bodyColor?: string, selected 
         ctx.fill();
         ctx.shadowColor = 'transparent';
     }
-    // Bilden (#383) i kroppen: klipps till samma bana som fyllningen, ritas
-    // upprätt och mittbeskuren över kroppens CIRKEL (S x S) - hela bilden
-    // syns i cirkeln, och spetsen under behåller brickans färg som en nål.
-    // (Förr en ruta lika stor som diagonalen, som skar bort en tredjedel av
-    // bilden - Josef 8/12: "bilderna är för små".) Banan står kvar efter
-    // restore, så ramen nedan stryks ovanpå bilden.
+    // Bilden (#383) i kroppen: klipps till samma bana som fyllningen och ritas
+    // upprätt. (Förr en ruta lika stor som diagonalen, som skar bort en
+    // tredjedel av bilden - Josef 8/12: "bilderna är för små".) HELA VÄGEN NER
+    // TILL SPETSEN (#407, Josef 9/12: "Den kan förresten bilden vara hela vägen
+    // ner till spetsen på bildeventbrickan, så blir bilden ännu mer inzoomad
+    // eller större"): bildrutan täcker kroppens cirkel OCH spetsen under den
+    // (photoTipCover), så bilden fyller hela brickan; förr fick spetsen
+    // brickans färg. Banan står kvar efter restore, så ramen nedan stryks
+    // ovanpå bilden.
     if (withPhoto && photo) {
         const iw = photo.naturalWidth || photo.width;
         const ih = photo.naturalHeight || photo.height;
         if (iw > 0 && ih > 0) {
-            const side = Math.min(iw, ih);
+            const c = photoTipCover(iw, ih, S);
             ctx.save();
             ctx.clip();
             ctx.rotate(-Math.PI / 4);
-            ctx.drawImage(photo, (iw - side) / 2, (ih - side) / 2, side, side, -S / 2, -S / 2, S, S);
+            ctx.drawImage(photo, c.sx, c.sy, c.sw, c.sh, c.dx, c.dy, c.dw, c.dh);
             ctx.restore();
         }
     }

@@ -29,6 +29,7 @@ import {
     brickaSatAt,
     brickaSatCenter,
     brickaTopAboveCoordPx,
+    photoTipCover,
 } from './v2MapBricka';
 
 // "Har varit"-logiken delas av ALLA ytor (kartan, EventCard, SavedSection,
@@ -274,6 +275,29 @@ describe('brickans topp (#403, hoverbubblan ovanför)', () => {
             for (let i = 0; i < BRICKA_SAT_MAX; i++) {
                 expect((brickaSatCenter(i).up + BRICKA_SAT_R) * icon).toBeLessThan(top);
             }
+        }
+    });
+});
+
+describe('bilden ner till spetsen (#407)', () => {
+    const S = 40;
+    it('bildrutan täcker kroppens cirkel och hela vägen ner till spetsen', () => {
+        const c = photoTipCover(96, 96, S);
+        expect(c.dx).toBe(-S / 2);
+        expect(c.dx + c.dw).toBe(S / 2);
+        expect(c.dy).toBe(-S / 2);
+        // Spetsen ligger en halv diagonal under kroppens mitt.
+        expect(c.dy + c.dh).toBeCloseTo(S * Math.SQRT2 / 2, 6);
+    });
+
+    it('bilden mittbeskärs till rutans proportion, aldrig utsträckt', () => {
+        for (const [iw, ih] of [[96, 96], [200, 100], [100, 300]]) {
+            const c = photoTipCover(iw, ih, S);
+            expect(c.sw / c.sh).toBeCloseTo(c.dw / c.dh, 6);
+            expect(c.sw).toBeLessThanOrEqual(iw);
+            expect(c.sh).toBeLessThanOrEqual(ih);
+            expect(c.sx).toBeCloseTo((iw - c.sw) / 2, 6);
+            expect(c.sy).toBeCloseTo((ih - c.sh) / 2, 6);
         }
     });
 });
