@@ -4496,7 +4496,12 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     // kortet tar över den. Verktygspillen (sol, fokus, moln) får ge plats -
     // kartan den styr ligger ändå bakom kortet. Inte i sidopanelsläget (där
     // står väljaren fri i kartytan) och inte i spelläget (målet ska stå kvar).
-    const dayPillOn = !!dayPicker && !sideNav && !gameMode && heightVh > 50;
+    // BARA MED ARKET UPPE (Josef 9/12: "nu ser jag ju båda samtidigt. även om
+    // ett eventkort inte är öppet"): raden ritas även utan kort (den står då
+    // nere vid botten bredvid dagväljaren), och heightVh ligger kvar på det
+    // senaste kortets höjd när det stängts - höjden ensam räcker alltså inte.
+    // Samma villkor som arket renderas på.
+    const dayPillOn = !!dayPicker && (!!selectedEvent || searchOnly) && !sideNav && !gameMode && heightVh > 50;
     // ml-auto knuffar ut gruppen i högerkanten på raden - i kolumnen hade den
     // högerställt knapparna mot den bredaste, så den släpps där.
     const navMlAuto = sideNav ? '' : ' ml-auto';
