@@ -4024,4 +4024,22 @@ export const SNOWBALL_SOURCES: Source[] = [
         notes: 'web-snöboll 2026-12-01: sitemap-json-ld, smoke 3 event ok. Hänvisad av 2 event i DB (t.ex. "Vänföreningens julkonsert").',
         lastVerified: '2026-12-01',
     },
+
+    {
+        id: 'sb-goldenpath-se',
+        hostName: 'Goldenpath',
+        region: 'national',
+        engine: 'sitemap' as const,
+        config: { sitemapUrl: 'https://goldenpath.se/evenemang/', isHtmlCatalog: true, urlPatterns: [/^https?:\/\/(?:www\.)?goldenpath\.se\/event\/[^\/?#]+\/?$/i], skipPublishTimes: true, defaultCity: '', maxUrls: 80 },
+        updateFrequency: 'every-3d' as const,
+        status: 'experimental' as const,
+        discovery: {
+            method: 'hint' as const,
+            probeUrl: 'https://goldenpath.se/evenemang/',
+            date: '2026-12-08',
+            rawEventCount: 3,
+        },
+        notes: 'web-snöboll 2026-12-08: listing-catalog, smoke 3 event ok. Hänvisad av 3 event i DB (t.ex. "Tuesday Practice Session - Seven Factors of Awakening").',
+        lastVerified: '2026-12-08',
+    },
 ];
