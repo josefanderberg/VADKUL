@@ -6002,21 +6002,26 @@ export default function V2Map({
                     z-index: 10;
                 }
                 .pin-cat svg { width: 10px; height: 10px; }
-                /* NÄSTA PÅ DEN VALDA MULTIBRICKAN (#431): nere till höger,
-                   spegelbild av kategorimärket nere till vänster. Skalas med
-                   brickan (2x) som märket, så den blir ~38 px att trycka på. */
+                /* NÄSTA PÅ DEN VALDA MULTIBRICKAN (#431): nere till höger.
+                   Skalas med brickan (2x) som märket, så den blir ~32 px att
+                   trycka på. UTANFÖR BILDEN OCH DÄMPAD (Josef 9/12: "den ska
+                   vara lite mindre synlig och kanske lite åt höger så den inte
+                   täcker bilden"): droppens kant ligger vid x ≈ 39,5 i den
+                   höjden (cirkeln r 22 och spetsens 45°-linjer), så pilen
+                   börjar vid 41 i stället för att täcka ~10 px av bilden, och
+                   den är mindre och halvgenomskinlig tills man hovrar. */
                 .pin-next {
                     position: absolute;
-                    right: -4px;
-                    top: 26px;
-                    width: 19px;
-                    height: 19px;
+                    right: -13px;
+                    top: 28px;
+                    width: 16px;
+                    height: 16px;
                     padding: 0;
                     border-radius: 50%;
-                    border: 1.5px solid #fff;
-                    background: #006AA7;
+                    border: 1px solid rgba(255,255,255,0.8);
+                    background: rgba(0,106,167,0.7);
                     color: #fff;
-                    box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+                    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
                     display: flex;
                     align-items: center;
                     justify-content: center;
@@ -6024,9 +6029,9 @@ export default function V2Map({
                     z-index: 11;
                     animation: pin-cat-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both;
                 }
-                .pin-next svg { width: 12px; height: 12px; }
+                .pin-next svg { width: 10px; height: 10px; }
                 @media (hover: hover) and (pointer: fine) {
-                    .pin-next:hover { background: #005590; }
+                    .pin-next:hover { background: #006AA7; }
                 }
                 .pin-element.has-photo .pin-cat {
                     display: flex;
