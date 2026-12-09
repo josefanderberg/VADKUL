@@ -127,10 +127,9 @@ interface RsvpButtonsProps {
     onInvite: () => void;
 }
 
-/** Intresserad · Kommer · Bjud med - EN uppsättning, delad av raden i kortet
- *  och toppraden. INTRESSERAD FÖRE KOMMER (Josef 7/10: "kan inte intresserad
- *  vara före kommer?") - trappan går mjuk → skarp. */
-function RsvpButtons({ myRsvp, goingCount, interestedCount, onSetRsvp, onInvite }: RsvpButtonsProps) {
+/** Intresserad · Kommer - de två svarsknapparna, delade av kortets rad,
+ *  toppraden och listans utfällning (#430). */
+function AnswerButtons({ myRsvp, goingCount, interestedCount, onSetRsvp }: Omit<RsvpButtonsProps, 'onInvite'>) {
     return (
         <>
             <button
@@ -156,6 +155,17 @@ function RsvpButtons({ myRsvp, goingCount, interestedCount, onSetRsvp, onInvite 
                     <span className={`shrink-0 tabular-nums ${myRsvp === 'going' ? 'text-white/70' : 'text-slate-400'}`}>{goingCount}</span>
                 )}
             </button>
+        </>
+    );
+}
+
+/** Intresserad · Kommer · Bjud med - EN uppsättning, delad av raden i kortet
+ *  och toppraden. INTRESSERAD FÖRE KOMMER (Josef 7/10: "kan inte intresserad
+ *  vara före kommer?") - trappan går mjuk → skarp. */
+function RsvpButtons({ myRsvp, goingCount, interestedCount, onSetRsvp, onInvite }: RsvpButtonsProps) {
+    return (
+        <>
+            <AnswerButtons myRsvp={myRsvp} goingCount={goingCount} interestedCount={interestedCount} onSetRsvp={onSetRsvp} />
             <button
                 type="button"
                 onClick={onInvite}
@@ -170,6 +180,20 @@ function RsvpButtons({ myRsvp, goingCount, interestedCount, onSetRsvp, onInvite 
             </button>
         </>
     );
+}
+
+/** Intresserad · Kommer i en UTFÄLLD RAD I LISTAN under kortet (#430):
+ *  samma knappar, räknare och cache (countsMemo) som kortets svarsrad, så
+ *  ett svar i listan och i kortet är samma svar. Utan Bjud med - den bor i
+ *  kortet. Textknapparna krymper i stället för att raden bryts (aldrig två
+ *  rader, 25/10). */
+export function ListRsvpButtons({ event, myRsvp, onSetRsvp }: {
+    event: LinkEvent;
+    myRsvp: EventRsvpStatus | null;
+    onSetRsvp: (status: EventRsvpStatus) => void;
+}) {
+    const { goingCount, interestedCount } = useRsvpCounts(event, myRsvp);
+    return <AnswerButtons myRsvp={myRsvp} goingCount={goingCount} interestedCount={interestedCount} onSetRsvp={onSetRsvp} />;
 }
 
 type RsvpCta = { href: string; label: string; gold: boolean; affiliate?: boolean };

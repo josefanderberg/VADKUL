@@ -9,6 +9,7 @@ import { Tags, Globe, Plus, Video, Target, Crosshair, Lock, Users, Flag, Map as 
 import { EventWish, isVadkulHostedEvent, LinkEvent } from '../../types';
 import { EVENT_CATEGORIES } from '../../utils/categories';
 import { isValidLatLng, WEEK_VIEW_MIN_ZOOM, zoomForSpan, sameCityView, LABEL_TITLE_MIN_ZOOM } from '../../utils/mapUtils';
+import { shouldShowOnMap, showOnMapOffset, type ShowOnMapRequest } from '../../utils/listExpand';
 import { parsePlatsParam, readStartCity } from '../../utils/startCity';
 import { isTicketmasterEvent } from '../../utils/ticketmasterEvent';
 import { compareRevealRank, isFavoriteEvent } from '../../utils/favoriteCategories';
@@ -738,6 +739,10 @@ interface V2MapProps {
     events: LinkEvent[];
     selectedEvent: LinkEvent | null;
     onSelectEvent: (evt: LinkEvent | null) => void;
+    /** KARTA I LISTANS UTFÄLLNING (#430): centrera eventet i den fria
+     *  kartytan när det blivit valt - även inom dagbytets "stå still"-
+     *  fönster. Ny nonce = ny begäran (utils/listExpand). */
+    showOnMap?: ShowOnMapRequest | null;
     savedEventIds?: Set<string>;
     discardedEventIds?: Set<string>;
     /** FAVORITKATEGORIERNA (#271, introts kategorival): brickor med event i
@@ -933,6 +938,7 @@ export default function V2Map({
     eventsLoaded = true,
     eventsSettled = true,
     zoomToEventTrigger = 0,
+    showOnMap = null,
     zoomOutTrigger = 0,
     zoomRevealTarget = null,
     weekZoomInTrigger = 0,
@@ -5015,6 +5021,32 @@ export default function V2Map({
         recenterOnSelected();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedEvent, cardExpanded]);
+
+    // 2b0. KARTA I LISTANS UTFÄLLNING (#430, ägarbeslut 9/12, Josef: "men att
+    //      man kan klicka på karta för att se den centrerad på kartan"): när
+    //      kortets Karta-knapp bett om det och eventet blivit valt läggs det
+    //      mitt i den fria kartytan (ovanför det sänkta kortet, eller till
+    //      höger om sidopanelen), på samma zoom. Går FÖRBI "stå still"-
+    //      fönstret: en rad på en annan dag väljs via dagbytet
+    //      (daySwitchNonce), och då flyttade val-effekten aldrig kameran.
+    //      Ligger efter val-effekten (2) så den här vinner, och håller
+    //      auto-recentern borta under glidningen - kortet sänks samtidigt,
+    //      och cardExpanded-bytet hade annars knuffat kartan mitt i.
+    const handledShowOnMapRef = useRef(showOnMap?.nonce ?? 0);
+    useEffect(() => {
+        if (!shouldShowOnMap(showOnMap, selectedEvent?.id, handledShowOnMapRef.current, Date.now())) return;
+        const map = mapRef.current;
+        if (!map || !showOnMap || !selectedEvent || !isValidLatLng(selectedEvent.lat, selectedEvent.lng)) return;
+        handledShowOnMapRef.current = showOnMap.nonce;
+        const [ox, oy] = showOnMapOffset(map.getContainer().clientHeight, showOnMap.leftInset);
+        suppressAutoRecenterUntilRef.current = Math.max(suppressAutoRecenterUntilRef.current, performance.now() + 900);
+        map.easeTo({
+            center: [selectedEvent.lng, selectedEvent.lat],
+            zoom: map.getZoom(),
+            offset: [ox, oy],
+            duration: 600,
+        });
+    }, [showOnMap, selectedEvent]);
 
     // 2a. BORTTAGEN (5/8): "håll valda brickan synlig löpande" — en 5-sekunders
     //     interval som panorerade tillbaka till valt event så fort kartan stod

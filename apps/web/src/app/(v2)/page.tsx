@@ -23,6 +23,7 @@ import { starService } from '@/services/starService';
 import { acceptFriendInvite, fetchUserLite, recordInviteLanding } from '@/services/friendService';
 import { storageService } from '@/services/storageService';
 import { recordEventView, recordEventLike, recordEventRsvpCount } from '@/services/eventStatsService';
+import type { ShowOnMapRequest } from '@/utils/listExpand';
 import { setRsvpStatus } from '@/services/rsvpService';
 import { RSVP_LOGIN_PROMPT_KEY, rsvpLoginPromptText, shouldPromptRsvpLogin } from '@/utils/rsvpLoginPrompt';
 import { inviteUrl, nextRsvp, parseRsvpLocal, rsvpCountDeltas, rsvpShareId, RSVP_EVENTS_KEY, hostedAttendeeAction } from '@/utils/rsvpTransition';
@@ -1058,6 +1059,9 @@ export default function HomePage() {
     // eventet (klicket gör samtidigt "Nästa" i EventCard, så man landar inzoomad
     // på nästa event).
     const [zoomToEventTrigger, setZoomToEventTrigger] = useState(0);
+    // Karta i listans utfällning (#430): kartan centrerar eventet när det
+    // blivit valt (V2Map showOnMap), även efter ett dagbyte.
+    const [showOnMapReq, setShowOnMapReq] = useState<ShowOnMapRequest | null>(null);
     // Zooma ut-knappen i Nästa-pillen — bumpar denna trigger.
     const [zoomOutTrigger, setZoomOutTrigger] = useState(0);
 
@@ -5206,6 +5210,18 @@ export default function HomePage() {
         viewedEventIdsRef.current.add(id);
         recordEventView(id);
     }, [selectedEvent]);
+    // UTFÄLLNINGEN I LISTAN UNDER KORTET (#430): en utfälld rad räknas som
+    // en visning, med samma dedupe som ett öppnat kort - annars tappade
+    // glittret och dagens mest öppnade (#318) sitt underlag när man läser
+    // i listan i stället för att byta kort.
+    const handleListExpand = useCallback((id: string) => {
+        if (viewedEventIdsRef.current.has(id)) return;
+        viewedEventIdsRef.current.add(id);
+        recordEventView(id);
+    }, []);
+    const handleListShowOnMap = useCallback((id: string) => {
+        setShowOnMapReq(r => ({ id, nonce: (r?.nonce ?? 0) + 1, at: Date.now(), leftInset: chromeLeft }));
+    }, [chromeLeft]);
 
     // Index för valt event i sökresultaten (null = inget valt eller inte i listan)
     const currentEventIndex = selectedEvent
@@ -5969,6 +5985,7 @@ export default function HomePage() {
                 // startar när veckans markörer faktiskt står på skärmen.
                 onPaintRoundDone={handlePaintRoundDone}
                 zoomToEventTrigger={zoomToEventTrigger}
+                showOnMap={showOnMapReq}
                 zoomOutTrigger={zoomOutTrigger}
                 zoomRevealTarget={zoomRevealTarget}
                 // Stadsrutans "Hela veckan" i utzoomat läge: zooma in till
@@ -6930,6 +6947,13 @@ export default function HomePage() {
                         : interestedEventIds.has(selectedEvent.id) ? 'interested' : null)
                     : null}
                 onSetRsvp={handleSetRsvp}
+                // Utfällningen i listan under kortet (#430): svaren delar
+                // sidans set med kortets svarsrad, utfällningen räknas som
+                // visning och Karta centrerar eventet.
+                rsvpGoingIds={goingEventIds}
+                rsvpInterestedIds={interestedEventIds}
+                onListExpand={handleListExpand}
+                onListShowOnMap={handleListShowOnMap}
                 onInviteFriend={handleInviteFriend}
                 cardInvite={cardInvite}
                 onDismissInvite={() => setCardInvite(null)}

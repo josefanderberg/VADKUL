@@ -2,10 +2,13 @@
 
 import EventSymbol from '@/components/ui/EventSymbol';
 import { searchRowHost, searchRowTime } from '@/utils/searchRow';
+import { expandScrollBy, listExpandKey, nextExpandedKey, rsvpStatusOf } from '@/utils/listExpand';
 import { Flamma } from '@/components/ui/LevandeIkoner';
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, Fragment, type ReactNode } from 'react';
 import { isVadkulHostedEvent, LinkEvent, type EventRsvpStatus } from '../../types';
-import EventRsvpFooter, { EventRsvpTopBar } from './EventRsvpFooter';
+import EventRsvpFooter, { EventRsvpTopBar, ListRsvpButtons } from './EventRsvpFooter';
+import DirectionsLink from '@/components/ui/DirectionsLink';
+import { hasExactPosition } from '@/utils/directions';
 import { plateOverCover } from '@/utils/rsvpOverCover';
 import { SMOKE_BLOW_MS } from '@/utils/smokePuff';
 import CardMoreRows, { type OrganizerRowData } from './CardMoreRows';
@@ -38,7 +41,7 @@ import { normalizeSearchQuery, splitCityFromQuery, eventSearchTier, CITY_SEARCH_
 import type { CityPoint } from '@/utils/cityPoints';
 import type { CityHit } from './SearchResults';
 import CitySearchCard from './CitySearchCard';
-import { ArrowRight, ArrowLeft, ChevronRight, ChevronDown, CalendarDays, MapPin, Sun, LocateFixed, Clock, Ticket, Users, Heart, List, ZoomOut, SearchX, Star, Crosshair } from 'lucide-react';
+import { ArrowRight, ArrowLeft, ChevronRight, ChevronDown, CalendarDays, MapPin, Sun, LocateFixed, Clock, Ticket, Users, Heart, List, ZoomOut, SearchX, Star, Crosshair, Navigation, Map as MapIcon } from 'lucide-react';
 
 // Listflikarnas horisont (LIST_HORIZON_DAYS, utils/popularList). Kartan laddar
 // bara tidsfönstret (14 dagar, utils/timelineWindow); resten hämtas när man
@@ -308,6 +311,16 @@ interface NearbyEventsListProps {
     /** Söket (sökarket eller kortets sök, #400): raderna blir sökrader -
      *  symbolen i kolumnen, ingen kategoritagg, "06:00 · arrangör · avstånd". */
     searchRows?: boolean;
+    /** UTFÄLLNINGEN (#430): nyckeln för den utfällda bildraden
+     *  (listExpandKey) och trycket som fäller ut/ihop. Utelämnad
+     *  onToggleExpand = radtrycket väljer eventet som förut. */
+    expandedKey?: string | null;
+    onToggleExpand?: (key: string, evt: LinkEvent) => void;
+    /** Eget svar per event (sidans set) och svarstrycket. */
+    rsvpOf?: (eventId: string) => EventRsvpStatus | null;
+    onSetRsvp?: (evt: LinkEvent, status: EventRsvpStatus) => void;
+    /** Utfällningens Karta-knapp. */
+    onShowOnMap?: (evt: LinkEvent) => void;
 }
 
 /** Ett påslaget kartfilter som bricka i listans flikrad (7/10 sent). */
@@ -648,7 +661,7 @@ function NearbyDupList({ dups, repTitle, onSelect, className }: {
     );
 }
 
-function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWithoutImage = false, dups, saved = false, onToggleSave, dated = false, searchRow = false }: {
+function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWithoutImage = false, dups, saved = false, onToggleSave, dated = false, searchRow = false, expanded = false, onToggleExpand, myRsvp = null, onSetRsvp, onShowOnMap }: {
     evt: LinkEvent;
     /** Datum i tidsangivelsen - rader utan dagrubrik (fria sökets lista). */
     dated?: boolean;
@@ -672,6 +685,16 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     hideWithoutImage?: boolean;
     /** Dagens dubbletter (se NearbyItem) — ger ×N-brickan + utfällningen. */
     dups?: NearbyItem['dups'];
+    /** UTFÄLLNINGEN (#430, bara bildraderna i listan under kortet): raden
+     *  är utfälld, och trycket fäller ut/ihop den i stället för att välja
+     *  eventet. Utelämnad onToggleExpand = radtrycket väljer som förut. */
+    expanded?: boolean;
+    onToggleExpand?: () => void;
+    /** Utfällningens Intresserad/Kommer - sidans svar för eventet. */
+    myRsvp?: EventRsvpStatus | null;
+    onSetRsvp?: (status: EventRsvpStatus) => void;
+    /** Utfällningens Karta: välj eventet och visa det på kartan. */
+    onShowOnMap?: () => void;
 }) {
     const status = getEventStatus(evt.time, now, evt.hasSpecificTime !== false);
     const timeHint = formatTimeHint(evt.time, now, evt.hasSpecificTime !== false, dated);
@@ -696,6 +719,21 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
         const viewBottom = li?.closest('[data-card-scroll]')?.getBoundingClientRect().bottom ?? window.innerHeight;
         setImgFailed(li && li.getBoundingClientRect().top >= viewBottom ? 'fallback' : 'keepFrame');
     };
+    // En nyss utfälld rad scrollas fram så att knapparna syns (#430), men
+    // aldrig upp under listans klistrade huvud (utils/listExpand).
+    useEffect(() => {
+        if (!expanded) return;
+        const raf = requestAnimationFrame(() => {
+            const li = rowRef.current;
+            const sc = li?.closest('[data-card-scroll]') as HTMLElement | null;
+            if (!li || !sc) return;
+            const r = li.getBoundingClientRect();
+            const v = sc.getBoundingClientRect();
+            const by = expandScrollBy(r.top, r.bottom, v.top, v.bottom);
+            if (by > 0) sc.scrollBy({ top: by, behavior: 'smooth' });
+        });
+        return () => cancelAnimationFrame(raf);
+    }, [expanded]);
     const hasImage = showImages && !!evt.coverImage && imgFailed !== 'fallback';
     if (hideWithoutImage && !hasImage) return null;
     // Boost-stjärnan uppe till vänster på raden (4/11) - på bilden, eller på
@@ -797,61 +835,131 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     // platta och mellan två event ligger ett 8 px band i hela bredden (inte
     // över första raden). Gäller BARA bildraderna - söklistans kompakta rader
     // har bilderna direkt på varandra (#334).
+    // UTFÄLLNINGEN (#430, ägarbeslut 9/12): ett tryck på bildraden fäller ut
+    // den på plats i stället för att byta hela kortet (förut lämnade man
+    // listan, och kartan panorerade till eventet bakom ett högt kort där det
+    // inte syntes). Utfälld blir raden ett litet kort: bilden kant i kant i
+    // 16:9 överst, samma titel, inforad och brickor under, sedan Karta och
+    // Hitta hit som pillren i stadssidans utfällning (#306: Hitta hit bara
+    // med exakt position), början av beskrivningen när den finns, och
+    // Intresserad · Kommer - samma knappar, svar och räknare som kortets
+    // svarsrad (ListRsvpButtons), på en rad. Nytt tryck fäller ihop. En i
+    // taget (EventCard äger nyckeln).
     if (hasImage) {
         const time = searchRowTime(evt.time, now, evt.hasSpecificTime !== false, dated);
         const hasDups = !!dups && dups.length > 0;
         const vadkulHosted = isVadkulHostedEvent(evt);
         const hasChips = status !== 'later' || isFree || vadkulHosted || hasDups;
+        const stars = (
+            <>
+                {boosted && <BoostStar className="absolute top-1 left-1" />}
+                {tier && <TierStar tier={tier} className="absolute top-1 left-1" />}
+            </>
+        );
+        const textBlock = (
+            <>
+                <h4 className="font-black text-sm leading-snug text-black dark:text-white line-clamp-2 mb-0.5">
+                    <span aria-hidden className="mr-1.5"><EventSymbol emoji={eventEmoji(evt)} category={evt.category} /></span>
+                    {evt.title}
+                </h4>
+                {infoRow({ time, clock: false, freeChip: true })}
+                {hasChips && (
+                    <div className="mt-1.5 flex items-center gap-1.5 overflow-hidden">
+                        <StatusBadge status={status} />
+                        {isFree && (
+                            <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-px rounded-full whitespace-nowrap shrink-0 border border-emerald-500 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300">
+                                Gratis
+                            </span>
+                        )}
+                        {vadkulHosted && (
+                            <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-emerald-500 text-white">
+                                VADKUL
+                            </span>
+                        )}
+                        {hasDups && (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] font-black text-slate-500 dark:text-zinc-400 tabular-nums" title={`${dups!.length + 1} tillfällen`}>
+                                ×{dups!.length + 1}
+                            </span>
+                        )}
+                    </div>
+                )}
+            </>
+        );
+        // Karta och Hitta hit: samma pillerform som i stadssidans utfällning.
+        const navPill = 'h-8 pl-2.5 pr-3 rounded-full border flex items-center gap-1.5 shrink-0 text-[11px] font-black uppercase tracking-wider transition-all active:scale-[0.97] bg-white border-slate-200 text-slate-600 hover:text-[#006AA7] hover:border-sky-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-sky-400 dark:hover:border-sky-900/50';
         return (
             <li ref={rowRef} className="relative bg-white dark:bg-zinc-900 !border-t-8 !border-slate-200 dark:!border-zinc-950 first:!border-t-0">
                 <div className="relative">
                     <button
                         type="button"
-                        onClick={() => onSelect(evt)}
-                        className={`w-full min-h-24 text-left flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors ${onToggleSave ? 'pr-11 md:pr-12' : 'pr-4 md:pr-6'}`}
+                        onClick={() => (onToggleExpand ? onToggleExpand() : onSelect(evt))}
+                        aria-expanded={onToggleExpand ? expanded : undefined}
+                        className={expanded
+                            ? 'w-full text-left block hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors'
+                            : `w-full min-h-24 text-left flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors ${onToggleSave ? 'pr-11 md:pr-12' : 'pr-4 md:pr-6'}`}
                     >
-                        <span className="relative shrink-0 w-24 self-stretch">
-                            <LazyRowImage
-                                src={evt.coverImage!}
-                                alt=""
-                                className="absolute inset-0"
-                                onFailed={handleImgFailed}
-                            />
-                            {boosted && <BoostStar className="absolute top-1 left-1" />}
-                            {tier && <TierStar tier={tier} className="absolute top-1 left-1" />}
-                        </span>
-                        <div className="flex-1 min-w-0 py-2">
-                            <h4 className="font-black text-sm leading-snug text-black dark:text-white line-clamp-2 mb-0.5">
-                                <span aria-hidden className="mr-1.5"><EventSymbol emoji={eventEmoji(evt)} category={evt.category} /></span>
-                                {evt.title}
-                            </h4>
-                            {infoRow({ time, clock: false, freeChip: true })}
-                            {hasChips && (
-                                <div className="mt-1.5 flex items-center gap-1.5 overflow-hidden">
-                                    <StatusBadge status={status} />
-                                    {isFree && (
-                                        <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-px rounded-full whitespace-nowrap shrink-0 border border-emerald-500 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300">
-                                            Gratis
-                                        </span>
-                                    )}
-                                    {vadkulHosted && (
-                                        <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-emerald-500 text-white">
-                                            VADKUL
-                                        </span>
-                                    )}
-                                    {hasDups && (
-                                        <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] font-black text-slate-500 dark:text-zinc-400 tabular-nums" title={`${dups!.length + 1} tillfällen`}>
-                                            ×{dups!.length + 1}
-                                        </span>
-                                    )}
-                                </div>
-                            )}
-                        </div>
+                        {expanded ? (
+                            <>
+                                <span className="relative block w-full aspect-[16/9]">
+                                    <LazyRowImage
+                                        src={evt.coverImage!}
+                                        alt=""
+                                        className="absolute inset-0"
+                                        onFailed={handleImgFailed}
+                                    />
+                                    {stars}
+                                </span>
+                                <span className="block px-4 md:px-6 pt-2.5">{textBlock}</span>
+                            </>
+                        ) : (
+                            <>
+                                <span className="relative shrink-0 w-24 self-stretch">
+                                    <LazyRowImage
+                                        src={evt.coverImage!}
+                                        alt=""
+                                        className="absolute inset-0"
+                                        onFailed={handleImgFailed}
+                                    />
+                                    {stars}
+                                </span>
+                                <div className="flex-1 min-w-0 py-2">{textBlock}</div>
+                            </>
+                        )}
                     </button>
-                    {heartBtn(false, true)}
+                    {/* Utfälld: hjärtat på bilden uppe till höger, med mörk
+                        platta. Ihopfälld: mitt i höjdled där pilen stod (#427). */}
+                    {heartBtn(expanded, !expanded)}
                 </div>
+                {expanded && (
+                    <div className="px-4 md:px-6 pt-2.5 pb-3 animate-in fade-in slide-in-from-top-1 duration-200">
+                        {(onShowOnMap || hasExactPosition(evt)) && (
+                            <div className="flex items-center gap-2">
+                                {onShowOnMap && (
+                                    <button type="button" onClick={onShowOnMap} title="Visa eventet på kartan" className={navPill}>
+                                        <MapIcon size={14} aria-hidden />
+                                        Karta
+                                    </button>
+                                )}
+                                <DirectionsLink target={evt} name={evt.locationName || evt.title} className={navPill}>
+                                    <Navigation size={14} aria-hidden />
+                                    Hitta hit
+                                </DirectionsLink>
+                            </div>
+                        )}
+                        {evt.description && (
+                            <p className="mt-2.5 text-[13px] leading-snug text-slate-600 dark:text-zinc-300 line-clamp-3 whitespace-pre-line">
+                                {evt.description}
+                            </p>
+                        )}
+                        {onSetRsvp && (
+                            <div className="mt-3 flex flex-nowrap items-center gap-1.5 sm:gap-2">
+                                <ListRsvpButtons event={evt} myRsvp={myRsvp} onSetRsvp={onSetRsvp} />
+                            </div>
+                        )}
+                    </div>
+                )}
                 {hasDups && (
-                    <NearbyDupList dups={dups!} repTitle={evt.title} onSelect={onSelect} className="pl-[108px] pr-4 md:pr-6 pb-2.5" />
+                    <NearbyDupList dups={dups!} repTitle={evt.title} onSelect={onSelect} className={expanded ? 'px-4 md:px-6 pb-2.5' : 'pl-[108px] pr-4 md:pr-6 pb-2.5'} />
                 )}
             </li>
         );
@@ -998,7 +1106,7 @@ function EvaporatingFilterChip({ filter: f, onRemove }: { filter: ActiveFilter; 
     );
 }
 
-function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastItems, now, onSelect, onLoadMore, coachMarkerRef, imagesOnly = false, tab = 'all', onTabChange, allCount = 0, popularCount = 0, days = [], rankedRows, boostedRows, segmentCounts, fromToday, listZoom, daysHasMore = false, onLoadMoreDays, onLoadLaterDays, savedIds, onToggleSave, activeFilters = [], onRemoveFilter, filterChips, searchRows = false }: NearbyEventsListProps) {
+function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastItems, now, onSelect, onLoadMore, coachMarkerRef, imagesOnly = false, tab = 'all', onTabChange, allCount = 0, popularCount = 0, days = [], rankedRows, boostedRows, segmentCounts, fromToday, listZoom, daysHasMore = false, onLoadMoreDays, onLoadLaterDays, savedIds, onToggleSave, activeFilters = [], onRemoveFilter, filterChips, searchRows = false, expandedKey = null, onToggleExpand, rsvpOf, onSetRsvp, onShowOnMap }: NearbyEventsListProps) {
     const [showPast, setShowPast] = useState(false);
     // Kategoriraden utfälld under flikraden (filtersymbolen, 7/10 sent).
     const [chipsOpen, setChipsOpen] = useState(false);
@@ -1024,6 +1132,20 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
     // om listan är kortare — så "ser minst 4"-villkoret blir sant först när man
     // scrollat ända ner hit.
     const markerIdx = Math.min(3, upcomingItems.length - 1);
+    // Utfällningens props per rad (#430) - bara bildraderna använder dem.
+    // Boostblockets rad har en egen nyckel, så tvillingen på sin dag inte
+    // fälls ut samtidigt.
+    const rowExpand = (evt: LinkEvent, boostedBlock = false) => {
+        if (!onToggleExpand) return {};
+        const key = listExpandKey(evt.id, boostedBlock);
+        return {
+            expanded: expandedKey === key,
+            onToggleExpand: () => onToggleExpand(key, evt),
+            myRsvp: rsvpOf?.(evt.id) ?? null,
+            onSetRsvp: onSetRsvp ? (status: EventRsvpStatus) => onSetRsvp(evt, status) : undefined,
+            onShowOnMap: onShowOnMap ? () => onShowOnMap(evt) : undefined,
+        };
+    };
     return (
         <div
             className="w-full bg-slate-50 dark:bg-zinc-900/40 border-t border-border"
@@ -1149,7 +1271,7 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
                         {rankedRows.map(({ evt, distanceKm, dups, farStart }, i) => (
                             <Fragment key={evt.id}>
                                 {farStart && <FarAwayDivider first={i === 0} />}
-                                <NearbyRow searchRow={searchRows} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} dated />
+                                <NearbyRow searchRow={searchRows} {...rowExpand(evt)} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} dated />
                                 {i === 3 && coachMarkerRef && (
                                     <li ref={coachMarkerRef} aria-hidden className="h-px" />
                                 )}
@@ -1178,7 +1300,7 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
                             </h3>
                             <ul className="divide-y divide-border">
                                 {boostedRows.map(({ evt, distanceKm, dups }) => (
-                                    <NearbyRow searchRow={searchRows} key={`boost:${evt.id}`} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} dated />
+                                    <NearbyRow searchRow={searchRows} key={`boost:${evt.id}`} {...rowExpand(evt, true)} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} dated />
                                 ))}
                             </ul>
                         </section>
@@ -1236,7 +1358,7 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
                                 <ul className="divide-y divide-border">
                                     {day.rows.map(({ evt, distanceKm, dups }, i) => (
                                         <Fragment key={evt.id}>
-                                            <NearbyRow searchRow={searchRows} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} />
+                                            <NearbyRow searchRow={searchRows} {...rowExpand(evt)} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} />
                                             {before + i === 3 && coachMarkerRef && (
                                                 <li ref={coachMarkerRef} aria-hidden className="h-px" />
                                             )}
@@ -1265,7 +1387,7 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
             <ul className="divide-y divide-border">
                 {upcomingItems.map(({ evt, distanceKm, dups }, i) => (
                     <Fragment key={evt.id}>
-                        <NearbyRow searchRow={searchRows} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} />
+                        <NearbyRow searchRow={searchRows} {...rowExpand(evt)} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} />
                         {i === markerIdx && coachMarkerRef && (
                             <li ref={coachMarkerRef} aria-hidden className="h-px" />
                         )}
@@ -1305,7 +1427,7 @@ function NearbyEventsList({ upcomingItems, upcomingTotal, upcomingCount, pastIte
                     {showPast && (
                         <ul className="divide-y divide-border opacity-70">
                             {pastItems.map(({ evt, distanceKm, dups }) => (
-                                <NearbyRow searchRow={searchRows} key={evt.id} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} />
+                                <NearbyRow searchRow={searchRows} key={evt.id} {...rowExpand(evt)} evt={evt} distanceKm={distanceKm} now={now} onSelect={onSelect} showImages={effectiveShowImages} hideWithoutImage={imagesOnly} dups={dups} saved={!!savedIds?.has(evt.id)} onToggleSave={onToggleSave ? () => onToggleSave(evt.id) : undefined} />
                             ))}
                         </ul>
                     )}
@@ -1539,6 +1661,16 @@ interface EventCardProps {
      *  eventet + handlers. Utan onSetRsvp → ingen footer. */
     myRsvp?: EventRsvpStatus | null;
     onSetRsvp?: (evt: LinkEvent, status: EventRsvpStatus) => void;
+    /** UTFÄLLNINGEN I LISTAN UNDER KORTET (#430): sidans svar (samma set
+     *  som myRsvp), så listans Intresserad/Kommer delar läge med kortets
+     *  svarsrad. */
+    rsvpGoingIds?: ReadonlySet<string>;
+    rsvpInterestedIds?: ReadonlySet<string>;
+    /** En rad fälldes ut - sidan räknar den som en visning. */
+    onListExpand?: (eventId: string) => void;
+    /** Karta i utfällningen - sidan ber kartan centrera eventet när det
+     *  blivit valt (även efter ett dagbyte). */
+    onListShowOnMap?: (eventId: string) => void;
     /** Bjud med någon: sätter Kommer + öppnar delningsarket (sidan äger flödet). */
     onInviteFriend?: (evt: LinkEvent) => void;
     /** Inbjudningsbannern (?inb=1&fran=): visas när eventId matchar det valda. */
@@ -1606,7 +1738,7 @@ interface EventCardProps {
     searchFilterNote?: string | null;
 }
 
-export default function EventCard({ events, dayCount, eventsLoaded = true, eventsSettled = true, selectedEvent, onSelectEvent, groupChoice = null, onPickFromGroup, onBackToGroup, backToGroupCount = 0, onSelectGroup, onSaveEvent, onDiscardEvent, discardedEventIds, savedEventIds, userPos, onUnsaveEvent, onCardExpandedChange, onNavigate, pinShotHits = 0, dayOffset, dayRangeDays = 1, onDayRangeChange, inView, nextDayOffset = null, onDayStep, onSunClick, mainCloudOffScreen, sunCloudOffScreen, onRecallMainCloud, onRecallSunCloud, recallMainBlink, onRecenter, recenterBlink, slingshotReady, slingshotEngaged, gameMode = false, onRequireLogin, currentUserUid, onDeleteOwnEvent, onEditOwnEvent, onBoostOwnEvent, onSelectOrganizer, hideEmptyHint = false, starredEventIds, canPlaceStar = false, onPlaceStar, fullOpenNonce = 0, viewEvents, myRsvp = null, onSetRsvp, onInviteFriend, cardInvite = null, onDismissInvite, organizerRow = null, cityLink, filterChips, cardFilterOn = false, selectedFilteredOut = false, searchSheet = false, onCloseSearchSheet, popularFilterOn = false, activeFilters, onRemoveFilter, onListZoomOut, onOpenSearchSheet, onSearchChange, searchQuery, cityHits, onPickCity, listOrigin = null, searchFilterNote = null, favoriteCategories }: EventCardProps) {
+export default function EventCard({ events, dayCount, eventsLoaded = true, eventsSettled = true, selectedEvent, onSelectEvent, groupChoice = null, onPickFromGroup, onBackToGroup, backToGroupCount = 0, onSelectGroup, onSaveEvent, onDiscardEvent, discardedEventIds, savedEventIds, userPos, onUnsaveEvent, onCardExpandedChange, onNavigate, pinShotHits = 0, dayOffset, dayRangeDays = 1, onDayRangeChange, inView, nextDayOffset = null, onDayStep, onSunClick, mainCloudOffScreen, sunCloudOffScreen, onRecallMainCloud, onRecallSunCloud, recallMainBlink, onRecenter, recenterBlink, slingshotReady, slingshotEngaged, gameMode = false, onRequireLogin, currentUserUid, onDeleteOwnEvent, onEditOwnEvent, onBoostOwnEvent, onSelectOrganizer, hideEmptyHint = false, starredEventIds, canPlaceStar = false, onPlaceStar, fullOpenNonce = 0, viewEvents, myRsvp = null, onSetRsvp, rsvpGoingIds, rsvpInterestedIds, onListExpand, onListShowOnMap, onInviteFriend, cardInvite = null, onDismissInvite, organizerRow = null, cityLink, filterChips, cardFilterOn = false, selectedFilteredOut = false, searchSheet = false, onCloseSearchSheet, popularFilterOn = false, activeFilters, onRemoveFilter, onListZoomOut, onOpenSearchSheet, onSearchChange, searchQuery, cityHits, onPickCity, listOrigin = null, searchFilterNote = null, favoriteCategories }: EventCardProps) {
     // Peek-höjd när kortet öppnas från stängt läge eller när användaren väljer
     // ett nytt ankar-event på kartan. Navigering med Nästa/Föregående bevarar
     // den höjd användaren själv dragit till.
@@ -1918,6 +2050,12 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     // ("LISTVAL = SOM ETT KARTKLICK", 7/10), men bakåt-stacken står kvar -
     // dess översta post bär var man stod i listan (ListSpot).
     const listPickIdRef = useRef<string | null>(null);
+    // KARTA I LISTANS UTFÄLLNING (#430): valet ska sänka kortet till sin
+    // vanliga höjd så att eventet syns på kartan. Överlever dagbytet
+    // (stepToDay) och gäller lika länge som dess landning.
+    const mapPickRef = useRef<{ id: string; armedAt: number } | null>(null);
+    // Den utfällda raden i listan under kortet (listExpandKey), en i taget.
+    const [expandedListKey, setExpandedListKey] = useState<string | null>(null);
     // Bakåt till en ListSpot väntar på att eventet (och ev. väljarlistan)
     // landat innan listan läggs tillbaka - se återställnings-effekten.
     const pendingSpotRef = useRef<{ evtId: string; spot: ListSpot; groupAsked: boolean; armedAt: number; search?: boolean } | null>(null);
@@ -2471,6 +2609,10 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
             && Date.now() - step.armedAt < DAY_STEP_LANDING_MS;
         const isListPick = listPickIdRef.current === selectedEvent.id;
         listPickIdRef.current = null;
+        const mapPick = mapPickRef.current;
+        const isMapPick = !!mapPick && mapPick.id === selectedEvent.id
+            && Date.now() - mapPick.armedAt < DAY_STEP_LANDING_MS;
+        if (isMapPick) mapPickRef.current = null;
         const isSearchPick = searchPickIdRef.current === selectedEvent.id;
         searchPickIdRef.current = null;
         const selectionKind = cardSelectionKind({ prevId, id: selectedEvent.id, isPickNext, isDayStepLanding, isListPick });
@@ -2537,6 +2679,9 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
             if (wantsFullOpen) updateHeightVh(DEEPLINK_HEIGHT_VH);
             else if (freshOpen) updateHeightVh(measureDefaultHeight());
             else if (wasCompact) updateHeightVh(compact ?? measureDefaultHeight());
+            // Karta i listans utfällning (#430): ner till den vanliga
+            // höjden, aldrig upp (ett lägre kort står kvar).
+            else if (isMapPick) updateHeightVh(Math.min(heightVhRef.current, measureDefaultHeight()));
         });
         return () => cancelAnimationFrame(raf);
         // fullOpenNonce bumpas i samma commit som selectedEvent sätts (djup-
@@ -2559,6 +2704,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         setIsAnimating(true);
         setCardRevealStep(0); // Återställ bildremsa vid nytt event
         setCardView('info'); // Nytt event öppnar alltid i infovyn (chatt/lista är per event)
+        setExpandedListKey(null); // Listans utfällning (#430) gäller förra eventets lista
     }, [selectedEvent?.id]);
 
     // Väljarlistan börjar alltid från toppen (Josef 2/9): kortet kan ha stått
@@ -3981,6 +4127,30 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         }
         onSelectEvent(evt);
     };
+    // UTFÄLLNINGEN I LISTAN (#430, ägarbeslut 9/12, Josef: "kanske att man
+    // kan öppna den direkt där också. men att man kan klicka på karta för
+    // att se den centrerad på kartan"): ett tryck på en bildrad fäller ut
+    // den på plats (en i taget) och räknas som en visning. Kartan står
+    // still. Karta väljer eventet som ett radtryck gjorde förut
+    // (handleListPick: ListSpot, dagbytet), sänker kortet och ber sidan
+    // centrera eventet på kartan.
+    const handleListToggleExpand = (key: string, evt: LinkEvent) => {
+        const next = nextExpandedKey(expandedListKey, key);
+        setExpandedListKey(next);
+        if (next) onListExpand?.(evt.id);
+    };
+    const handleListShowOnMap = (evt: LinkEvent) => {
+        onListShowOnMap?.(evt.id);
+        if (selectedEvent && evt.id === selectedEvent.id) {
+            // Redan valt: inget val som sänker kortet - gör det här.
+            setIsAnimating(true);
+            updateHeightVh(Math.min(heightVhRef.current, measureDefaultHeight()));
+            return;
+        }
+        mapPickRef.current = { id: evt.id, armedAt: Date.now() };
+        handleListPick(evt);
+    };
+    const listRsvpOf = (id: string) => rsvpStatusOf(id, rsvpGoingIds, rsvpInterestedIds);
 
     // KORTSÖKET + FILTERSYMBOLEN (7/10 kväll, Josef: "visa filtersymbolen
     // jämte sökrutan i eventkortet"): fältet + en filterknapp som öppnar/
@@ -4771,6 +4941,13 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                             filterChips={searchOnly ? undefined : filterChips}
                             // Sökets rader (#400): sökarket och kortets sök.
                             searchRows={searchOnly || !!cardQNorm}
+                            // Utfällningen (#430): tryck fäller ut raden, med
+                            // sidans svar, Hitta hit och Karta.
+                            expandedKey={expandedListKey}
+                            onToggleExpand={handleListToggleExpand}
+                            rsvpOf={listRsvpOf}
+                            onSetRsvp={onSetRsvp}
+                            onShowOnMap={handleListShowOnMap}
                         />
                     )}
                     {/* INGET MATCHAR (11/10): med sökterm och noll träffar
