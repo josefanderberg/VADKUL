@@ -2,6 +2,20 @@ import { coverThumbUrl } from '@vadkul/kontrakt';
 import { labelTimeLeft } from './v2MapLabel';
 import { usableImageUrl } from '@/lib/deepLinkEventIndex';
 import { isOpenOnDay, type OpenOnDay } from './v2MapDayPicks';
+import { LABEL_TITLE_MIN_ZOOM } from '../../utils/mapUtils';
+
+/**
+ * BILDBRICKOR BARA FRÅN STADSZOOM (#411, ägarbeslut 9/12, Josef: "De kanske
+ * inte ska synas när man ser hela sverige. Egentligen så ser man inte så
+ * mycket i dem", valt: "Från stadszoom"): bilden i brickan, bildhögarna och
+ * sammanslagningen (#399) gäller först från zoom 13, där titlarna börjar stå
+ * under brickorna. Utzoomat är det vanliga symbolbrickor, och inga omslag
+ * laddas för dem. Den valda brickan (DOM-markören) har alltid sin bild.
+ */
+export const PHOTO_BRICK_MIN_ZOOM = LABEL_TITLE_MIN_ZOOM;
+export function photosAtZoom(zoom: number): boolean {
+    return Number.isFinite(zoom) && zoom >= PHOTO_BRICK_MIN_ZOOM;
+}
 
 /**
  * BILDEN I BRICKAN FÖR DET SOM PÅGÅR ELLER BÖRJAR SNART (#383, ägarbeslut

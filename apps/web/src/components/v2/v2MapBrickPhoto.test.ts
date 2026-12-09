@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brickPhotoTag, brickPhotoUrl, dueCarousel, isOpenBrick, photoCarouselFrames, PHOTO_CAROUSEL_SATS, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
+import { brickPhotoTag, brickPhotoUrl, dueCarousel, isOpenBrick, photoCarouselFrames, PHOTO_CAROUSEL_SATS, PHOTO_BRICK_MIN_ZOOM, photosAtZoom, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
 
 // Fast "nu": 8/12 2026 kl 15 (TZ låst till Europe/Stockholm i vitest-configen).
 const now = new Date(2026, 11, 8, 15, 0).getTime();
@@ -226,5 +226,16 @@ describe('bildcirklarna bort (#410)', () => {
         expect(frames.map(f => f.main)).toEqual([0, 1, 2, 3]);
         for (const f of frames) expect(f.sats).toEqual([]);
         expect(photoCarouselFrames(1, PHOTO_CAROUSEL_SATS)).toEqual([]);
+    });
+});
+
+describe('bildbrickor bara från stadszoom (#411)', () => {
+    it('från zoom 13, där titlarna börjar stå under brickorna', () => {
+        expect(PHOTO_BRICK_MIN_ZOOM).toBe(13);
+        expect(photosAtZoom(12.99)).toBe(false);
+        expect(photosAtZoom(13)).toBe(true);
+        expect(photosAtZoom(16)).toBe(true);
+        expect(photosAtZoom(5)).toBe(false);
+        expect(photosAtZoom(NaN)).toBe(false);
     });
 });
