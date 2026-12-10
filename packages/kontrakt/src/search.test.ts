@@ -7,7 +7,9 @@ import {
     farSearchStart,
     filterSearchMatches,
     highlightSegments,
+    inSearchArea,
     isFilterQuery,
+    limitToSearchArea,
     nearestOrigin,
     normalizeSearchQuery,
     parseCategoryQuery,
@@ -195,14 +197,86 @@ describe('searchEvents', () => {
         expect(searchEvents([iSthlm, iGbg], 'jazz göteborg')).toEqual([iGbg]);
     });
 
-    it('utan ort rankas närområdet först', () => {
-        expect(searchEvents([iSthlm, iGbg], 'jazz', göteborg)).toEqual([iGbg, iSthlm]);
+    it('utan ort och utan område rankas hela underlaget', () => {
+        expect(searchEvents([iSthlm, iGbg], 'jazz')).toEqual([iSthlm, iGbg]);
     });
 
     it('bara orten = allt i cirkeln i tidsordning; tom text = inget', () => {
         const sent = ev('Sent', { lat: 57.71, lng: 11.97, time: new Date(2026, 9, 21, 22, 0) });
         expect(searchEvents([sent, iSthlm, iGbg], 'i göteborg')).toEqual([iGbg, sent]);
         expect(searchEvents([iGbg], '   ')).toEqual([]);
+    });
+});
+
+describe('searchEvents: listan håller sig till området (#447)', () => {
+    const växjö = { lat: 56.88, lng: 14.81 };
+    const hemma = ev('Lucia i domkyrkan', { lat: 56.87, lng: 14.80 });
+    const ljungby = ev('Lucia i Ljungby', { lat: 56.83, lng: 13.94 });      // ~53 km
+    const kiruna = ev('Lucia i Kiruna', { lat: 67.86, lng: 20.23 });
+    const sthlm = ev('Lucia i Stockholm', { lat: 59.33, lng: 18.06 });
+    // Kartans ruta över södra Småland - Ljungby med, Stockholm inte.
+    const småland = { west: 13.5, south: 56.4, east: 16.0, north: 57.3 };
+
+    it('bara närområdet när det har träffar - inte hela landet under avdelaren', () => {
+        expect(searchEvents([kiruna, sthlm, ljungby, hemma], 'lucia', växjö)).toEqual([hemma]);
+    });
+
+    it('kartans ruta hör till området: det man tittar på följer med, närmast först', () => {
+        expect(searchEvents([kiruna, sthlm, ljungby, hemma], 'lucia', växjö, småland)).toEqual([hemma, ljungby]);
+    });
+
+    it('ruta utan träff i närområdet: rutans träffar, inte resten av landet', () => {
+        expect(searchEvents([kiruna, sthlm, ljungby], 'lucia', växjö, småland)).toEqual([ljungby]);
+    });
+
+    it('inget i området: de längre bort visas ändå, närmast först', () => {
+        expect(searchEvents([kiruna, sthlm], 'lucia', växjö)).toEqual([sthlm, kiruna]);
+        expect(searchEvents([kiruna, sthlm], 'lucia', växjö, småland)).toEqual([sthlm, kiruna]);
+    });
+
+    it('ortnamnet i söket går före området', () => {
+        expect(searchEvents([kiruna, hemma], 'lucia kiruna', växjö, småland)).toEqual([kiruna]);
+    });
+
+    it('träffar utan position räknas som utanför området', () => {
+        const utan = ev('Lucia utan plats');
+        expect(searchEvents([utan, hemma], 'lucia', växjö)).toEqual([hemma]);
+        expect(searchEvents([utan], 'lucia', växjö)).toEqual([utan]);
+    });
+});
+
+describe('inSearchArea', () => {
+    const växjö = { lat: 56.88, lng: 14.81 };
+    const ruta = { west: 13.5, south: 56.4, east: 16.0, north: 57.3 };
+
+    it('närområdets cirkel eller kartans ruta', () => {
+        expect(inSearchArea({ lat: 56.87, lng: 14.80 }, växjö)).toBe(true);
+        expect(inSearchArea({ lat: 56.83, lng: 13.94 }, växjö)).toBe(false);
+        expect(inSearchArea({ lat: 56.83, lng: 13.94 }, växjö, ruta)).toBe(true);
+        expect(inSearchArea({ lat: 56.83, lng: 13.94 }, null, ruta)).toBe(true);
+        expect(inSearchArea({ lat: 59.33, lng: 18.06 }, växjö, ruta)).toBe(false);
+    });
+
+    it('utan position eller utan område = utanför', () => {
+        expect(inSearchArea({}, växjö, ruta)).toBe(false);
+        expect(inSearchArea({ lat: 0, lng: 0 }, växjö, ruta)).toBe(false);
+        expect(inSearchArea({ lat: 56.87, lng: 14.80 }, null, null)).toBe(false);
+    });
+});
+
+describe('limitToSearchArea', () => {
+    const växjö = { lat: 56.88, lng: 14.81 };
+    const hemma = { lat: 56.87, lng: 14.80 };
+    const kiruna = { lat: 67.86, lng: 20.23 };
+
+    it('bara området, i samma ordning', () => {
+        expect(limitToSearchArea([kiruna, hemma, kiruna, hemma], växjö)).toEqual([hemma, hemma]);
+    });
+
+    it('tomt område eller inget område = alla', () => {
+        expect(limitToSearchArea([kiruna], växjö)).toEqual([kiruna]);
+        expect(limitToSearchArea([kiruna, hemma], null, null)).toEqual([kiruna, hemma]);
+        expect(limitToSearchArea([], växjö)).toEqual([]);
     });
 });
 

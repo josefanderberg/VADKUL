@@ -3437,7 +3437,9 @@ export default function HomePage() {
             // tre veckor" i en annan stad ska synas i listan också, inte bara
             // som markör. Själva textmatchningen gör kortet (fria söket
             // rankas med utils/eventSearch searchEvents, filterlistan tar
-            // ortcirkeln via matchesCardSearch).
+            // ortcirkeln via matchesCardSearch). Sedan #447 (11/12) visar
+            // fria söket bara området (närområdet + rutan) när det har
+            // träffar - underlaget är ändå hela landet, för reservfallet.
             return events.filter(e =>
                 hasValidCoords(e)
                 && (!!searchQ
@@ -7069,8 +7071,10 @@ export default function HomePage() {
                 // 🔥-chippet kopplar listan till Populärt-fliken (7/10 kväll) -
                 // inte under en kategorisökning, som ersätter 🔥 (20/10).
                 popularFilterOn={popularOnly && !categorySearch}
-                // Söket räknar "nära" härifrån (20-21/10).
+                // Söket räknar "nära" härifrån (20-21/10) och håller sig
+                // till närområdet plus kartans ruta (#447).
                 listOrigin={listOrigin}
+                listBounds={settledMapBounds}
                 searchFilterNote={searchFilterNote}
                 activeFilters={cardActiveFilters}
                 onRemoveFilter={handleRemoveCardFilter}

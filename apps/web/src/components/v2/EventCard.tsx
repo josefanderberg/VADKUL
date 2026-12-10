@@ -36,7 +36,7 @@ import { linkEventService } from '@/services/linkEventService';
 import { sheetStops, nextStopAbove, nextStopBelow, snapRelease, releaseVelocity } from '@/utils/sheetSnap';
 import { cardSelectionKind } from '@/utils/cardSelectionKind';
 import { SIDE_PANEL_QUERY, SIDE_PANEL_W } from '@/utils/sidePanel';
-import { normalizeSearchQuery, splitCityFromQuery, eventSearchTier, CITY_SEARCH_RADIUS_KM, parseCategoryQuery, isFilterQuery, searchEvents, sortNearestFirst, farSearchStart } from '@/utils/eventSearch';
+import { normalizeSearchQuery, splitCityFromQuery, eventSearchTier, CITY_SEARCH_RADIUS_KM, parseCategoryQuery, isFilterQuery, searchEvents, sortNearestFirst, farSearchStart, type SearchBounds } from '@/utils/eventSearch';
 import type { CityPoint } from '@/utils/cityPoints';
 import type { CityHit } from './SearchResults';
 import CitySearchCard from './CitySearchCard';
@@ -434,6 +434,9 @@ function ZoomRingDivider({ count, dayOffset }: { count: number; dayOffset: numbe
  *  först iallafall"): närområdet (25 km) står först och resten i
  *  avståndsordning (kontraktets rankSearchResults). Avdelaren står där
  *  närområdet tar slut (farSearchStart), även överst när inget ligger nära.
+ *  Sedan #447 (11/12) följer bara kartans ruta med efter närområdet; resten
+ *  av landet visas bara när området saknar träffar, och då står avdelaren
+ *  överst.
  *  Samma formspråk som zoomringen, men utan animation - inget har hänt,
  *  listan bara fortsätter längre bort. Ett <li> eftersom den står i
  *  träfflistans <ul>. */
@@ -1959,12 +1962,15 @@ interface EventCardProps {
      *  först inom dagen och fria sökets närområde. Sidan väljer sökets ort,
      *  ens position i kartans ruta eller rutans mitt; kortet väljer läget. */
     listOrigin?: { lat: number; lng: number } | null;
+    /** Kartans (lugnade) ruta: fria söket håller sig till den plus
+     *  närområdet runt listOrigin (#447, kontraktets searchEvents). */
+    listBounds?: SearchBounds | null;
     /** "Visar allt inom Konst - sökordet går före filtret." - sökets
      *  kategoriord ersätter ett kartfilter som säger något annat (20/10). */
     searchFilterNote?: string | null;
 }
 
-export default function EventCard({ events, dayCount, eventsLoaded = true, eventsSettled = true, selectedEvent, onSelectEvent, groupChoice = null, onPickFromGroup, onBackToGroup, backToGroupCount = 0, onSelectGroup, onSaveEvent, onDiscardEvent, discardedEventIds, savedEventIds, userPos, onUnsaveEvent, onCardExpandedChange, onNavigate, pinShotHits = 0, dayOffset, dayRangeDays = 1, onDayRangeChange, inView, nextDayOffset = null, onDayStep, dayPicker, onSunClick, mainCloudOffScreen, sunCloudOffScreen, onRecallMainCloud, onRecallSunCloud, recallMainBlink, onRecenter, recenterBlink, slingshotReady, slingshotEngaged, gameMode = false, onRequireLogin, currentUserUid, onDeleteOwnEvent, onEditOwnEvent, onBoostOwnEvent, onSelectOrganizer, hideEmptyHint = false, starredEventIds, canPlaceStar = false, onPlaceStar, fullOpenNonce = 0, viewEvents, myRsvp = null, onSetRsvp, rsvpGoingIds, rsvpInterestedIds, onListExpand, onListShowOnMap, onInviteFriend, cardInvite = null, onDismissInvite, organizerRow = null, cityLink, filterChips, cardFilterOn = false, selectedFilteredOut = false, searchSheet = false, onCloseSearchSheet, popularFilterOn = false, activeFilters, onRemoveFilter, onListZoomOut, onOpenSearchSheet, onSearchChange, searchQuery, cityHits, onPickCity, listOrigin = null, searchFilterNote = null, favoriteCategories }: EventCardProps) {
+export default function EventCard({ events, dayCount, eventsLoaded = true, eventsSettled = true, selectedEvent, onSelectEvent, groupChoice = null, onPickFromGroup, onBackToGroup, backToGroupCount = 0, onSelectGroup, onSaveEvent, onDiscardEvent, discardedEventIds, savedEventIds, userPos, onUnsaveEvent, onCardExpandedChange, onNavigate, pinShotHits = 0, dayOffset, dayRangeDays = 1, onDayRangeChange, inView, nextDayOffset = null, onDayStep, dayPicker, onSunClick, mainCloudOffScreen, sunCloudOffScreen, onRecallMainCloud, onRecallSunCloud, recallMainBlink, onRecenter, recenterBlink, slingshotReady, slingshotEngaged, gameMode = false, onRequireLogin, currentUserUid, onDeleteOwnEvent, onEditOwnEvent, onBoostOwnEvent, onSelectOrganizer, hideEmptyHint = false, starredEventIds, canPlaceStar = false, onPlaceStar, fullOpenNonce = 0, viewEvents, myRsvp = null, onSetRsvp, rsvpGoingIds, rsvpInterestedIds, onListExpand, onListShowOnMap, onInviteFriend, cardInvite = null, onDismissInvite, organizerRow = null, cityLink, filterChips, cardFilterOn = false, selectedFilteredOut = false, searchSheet = false, onCloseSearchSheet, popularFilterOn = false, activeFilters, onRemoveFilter, onListZoomOut, onOpenSearchSheet, onSearchChange, searchQuery, cityHits, onPickCity, listOrigin = null, listBounds = null, searchFilterNote = null, favoriteCategories }: EventCardProps) {
     // Peek-höjd när kortet öppnas från stängt läge eller när användaren väljer
     // ett nytt ankar-event på kartan. Navigering med Nästa/Föregående bevarar
     // den höjd användaren själv dragit till.
@@ -3399,11 +3405,14 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         if (rankedSearch) {
             // FRITT SÖK (21/10): alla kommande träffar från IDAG (inte från
             // kartans dag - man letar efter en sak), rankade med samma kod
-            // som appen. Dubbletter samma dag blir en rad som förut.
+            // som appen. Dubbletter samma dag blir en rad som förut. Bara
+            // området man är i eller tittar på (#447): närområdet runt
+            // listOrigin plus kartans ruta, hela landet bara när där inget finns.
             const ranked = searchEvents(
                 viewEvents.filter(e => !discardedEventIds.has(e.id) && e.id !== selectedEvent?.id && !isEventPast(e, now)),
                 cardSearchQ,
                 listOrigin,
+                listBounds,
             );
             const buildRanked = (include?: (e: LinkEvent) => boolean) => {
                 const items = (include ? ranked.filter(include) : ranked).map(withDistance);
@@ -3455,7 +3464,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         };
         return { all: build(), popular: build(e => isPopularListed(e, now)) };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [viewEvents, discardedEventIds, selectedEvent, shownDay, listTodayAt, now, userPos, imagesOnlyList, matchesCardSearch, rankedSearch, cardSearchQ, listOrigin, nearestFirstFrom, favoriteCategories]);
+    }, [viewEvents, discardedEventIds, selectedEvent, shownDay, listTodayAt, now, userPos, imagesOnlyList, matchesCardSearch, rankedSearch, cardSearchQ, listOrigin, listBounds, nearestFirstFrom, favoriteCategories]);
     const rankedTabRows = tabDays[listTab].rows;
     const activeTabDays = tabDays[listTab].days;
     // Zoomringarna (8/10): det som fanns före varje utzoomning står kvar

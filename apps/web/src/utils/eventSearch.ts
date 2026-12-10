@@ -17,7 +17,9 @@ export {
     farSearchStart,
     filterSearchMatches,
     highlightSegments,
+    inSearchArea,
     isFilterQuery,
+    limitToSearchArea,
     nearestOrigin,
     normalizeSearchQuery,
     parseCategoryQuery,
@@ -28,6 +30,7 @@ export {
     withinCitySearch,
     type HighlightSegment,
     type LatLng,
+    type SearchBounds,
     type RankableEvent,
     type SearchableEvent,
 } from '@vadkul/kontrakt';

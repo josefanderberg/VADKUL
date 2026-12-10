@@ -27,7 +27,9 @@
  *    nivå, längre bort i avståndsband (#433, 9/12 - ersätter 21/10:s
  *    "närområdet först inom varje nivå"), inom bandet titel →
  *    plats/arrangör → kategori, sedan nivån i detalj och tiden. Rena
- *    länkträffar visas bara när inget annat träffar.
+ *    länkträffar visas bara när inget annat träffar. Listan håller sig
+ *    till OMRÅDET man är i eller tittar på (#447, 11/12): träffar längre
+ *    bort visas bara när området inte har någon (`searchEvents`).
  *
  * Rent och miljöfritt (kontraktets regel): inga beroenden utöver kontraktet.
  */
@@ -54,6 +56,9 @@ export interface RankableEvent extends SearchableEvent {
 }
 
 export type LatLng = { lat: number; lng: number };
+
+/** Kartans ruta i grader (webben). Appens sökskärm har ingen. */
+export type SearchBounds = { west: number; south: number; east: number; north: number };
 
 /**
  * Hur nära orten ett event måste ligga för att räknas till en stadssökning
@@ -327,7 +332,7 @@ export const SAME_DISTANCE_KM = 2;
 export function nearestOrigin(
     searchCity: LatLng | null,
     userPos: LatLng | null,
-    bounds: { west: number; south: number; east: number; north: number } | null,
+    bounds: SearchBounds | null,
 ): LatLng | null {
     if (searchCity) return { lat: searchCity.lat, lng: searchCity.lng };
     if (!bounds) return userPos;
@@ -444,18 +449,68 @@ export function filterSearchMatches<T extends SearchableEvent>(events: readonly 
 }
 
 /**
+ * SÖKETS OMRÅDE (#447): inom CITY_SEARCH_RADIUS_KM från `near` (sökets
+ * ort, ens position eller kartans mitt) ELLER i kartans ruta `bounds`.
+ * Cirkeln täcker orten när man zoomat in på ett kvarter, rutan det man
+ * ser när man zoomat ut över ett län. Utan position = utanför.
+ */
+export function inSearchArea(
+    e: { lat?: number | null; lng?: number | null },
+    near: LatLng | null,
+    bounds: SearchBounds | null = null,
+): boolean {
+    const p = positionOf(e);
+    if (!p) return false;
+    if (near && distanceKm(near, p) <= CITY_SEARCH_RADIUS_KM) return true;
+    return !!bounds && p.lat >= bounds.south && p.lat <= bounds.north
+        && p.lng >= bounds.west && p.lng <= bounds.east;
+}
+
+/**
+ * Bara händelserna i sökets område (inSearchArea, #447) - eller ALLA när
+ * området inte har någon, så listan aldrig blir tom av att man tittar på
+ * en tom del av kartan. Utan `near` och `bounds`: alla. Ordningen behålls.
+ */
+export function limitToSearchArea<T extends { lat?: number | null; lng?: number | null }>(
+    events: readonly T[],
+    near: LatLng | null,
+    bounds: SearchBounds | null = null,
+): T[] {
+    if (!near && !bounds) return [...events];
+    const inArea = events.filter(e => inSearchArea(e, near, bounds));
+    return inArea.length > 0 ? inArea : [...events];
+}
+
+/**
  * Hela fria söket från rå söktext: ortnamnet ("jazz göteborg") begränsar
  * till ortcirkeln och är då också närområdet, resten rankas
  * (rankSearchResults). Bara en ort ("i göteborg") = allt i cirkeln i
  * tidsordning. Filterlistan (isFilterQuery) går INTE den här vägen.
+ *
+ * LISTAN HÅLLER SIG TILL OMRÅDET (#447, ägarbeslut 11/12, Josef: "när man
+ * söker så kommer det ju upp en lista. den ska ju vara över området där man
+ * är eller där man kollar, inte event jättelångt bort" - ersätter 11/10:s
+ * "sökningen går över hela landet" och #433:s lista där allt längre bort
+ * följde med under avdelaren): med `near` eller `bounds` visas bara
+ * träffarna i sökets område (inSearchArea). Har området INGEN träff visas
+ * de längre bort som förut, närmast först - "Håkan Hellström" som spelar
+ * i en annan stad ska fortfarande gå att hitta. Utan `near` och `bounds`
+ * är listan hela underlaget.
  */
-export function searchEvents<T extends RankableEvent>(events: readonly T[], query: string, near: LatLng | null = null): T[] {
+export function searchEvents<T extends RankableEvent>(
+    events: readonly T[],
+    query: string,
+    near: LatLng | null = null,
+    bounds: SearchBounds | null = null,
+): T[] {
     const q = normalizeSearchQuery(query);
     if (!q) return [];
     const { city, text } = splitCityFromQuery(q);
     const pool = city ? events.filter(e => withinCitySearch(e, city)) : events;
     if (!text) return [...pool].sort((a, b) => timeMs(a.time) - timeMs(b.time));
-    return rankSearchResults(pool, text, city ?? near);
+    const ranked = rankSearchResults(pool, text, city ?? near);
+    // Ortnamnet har redan begränsat till sin cirkel.
+    return city ? ranked : limitToSearchArea(ranked, near, bounds);
 }
 
 export interface HighlightSegment {
