@@ -3,7 +3,9 @@
   "sources": {
     "allsvenskan": {
       "since": "2026-12-03",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-10",
+      "emptyRetries": 1
     },
     "bjorndammens-masugn": {
       "since": "2026-10-07",
@@ -30,8 +32,8 @@
     "elitettan": {
       "since": "2026-11-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-03",
-      "emptyRetries": 2
+      "lastRetry": "2026-12-10",
+      "emptyRetries": 3
     },
     "engso-hembygds-och-intresseforening": {
       "since": "2026-08-19",
@@ -48,8 +50,8 @@
     "gotska-sandons-hembygdsforening": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-03",
-      "emptyRetries": 15
+      "lastRetry": "2026-12-10",
+      "emptyRetries": 16
     },
     "karlskoga": {
       "since": "2026-11-29",
@@ -60,8 +62,8 @@
     "kulturen": {
       "since": "2026-11-22",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-01",
-      "emptyRetries": 1
+      "lastRetry": "2026-12-10",
+      "emptyRetries": 2
     },
     "liseberg": {
       "since": "2026-11-20",
@@ -80,6 +82,10 @@
       "reason": "4 raka tomma körningar (found=0, inga skips)",
       "lastRetry": "2026-12-05",
       "emptyRetries": 15
+    },
+    "rumskulla-hembygdsforening": {
+      "since": "2026-12-10",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "sb-drottninggatan35-se": {
       "since": "2026-12-05",
@@ -112,8 +118,8 @@
     "superettan": {
       "since": "2026-11-11",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-03",
-      "emptyRetries": 3
+      "lastRetry": "2026-12-10",
+      "emptyRetries": 4
     },
     "tickster-ort-eskilstuna-2": {
       "since": "2026-10-23",
@@ -136,14 +142,14 @@
     "tickster-ort-orebro-4": {
       "since": "2026-11-26",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-03",
-      "emptyRetries": 1
+      "lastRetry": "2026-12-10",
+      "emptyRetries": 2
     },
     "tickster-ort-ostersund-2": {
       "since": "2026-11-05",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-03",
-      "emptyRetries": 4
+      "lastRetry": "2026-12-10",
+      "emptyRetries": 5
     },
     "tickster-ort-uppsala-4": {
       "since": "2026-11-10",
