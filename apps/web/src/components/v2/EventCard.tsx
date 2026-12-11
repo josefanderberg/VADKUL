@@ -3,7 +3,7 @@
 import EventSymbol from '@/components/ui/EventSymbol';
 import { searchRowHost, searchRowTime } from '@/utils/searchRow';
 import { DupCountChip, EVENT_ROW_BAND, EVENT_ROW_TEXT_INSET, EventRowSquare, EventRowText, FreeChip, VadkulChip } from '@/components/EventListRow';
-import { descriptionNeedsMore, eventCta, eventHost, expandScrollBy, listExpandKey, nextExpandedKey, rsvpStatusOf } from '@/utils/listExpand';
+import { descriptionNeedsMore, eventCta, eventHost, expandAlignBy, listExpandKey, nextExpandedKey, rsvpStatusOf, stuckBottom } from '@/utils/listExpand';
 import LinkedText from '@/components/ui/LinkedText';
 import { withRecoveredLineBreaks } from '@/utils/eventExpand';
 import { Flamma } from '@/components/ui/LevandeIkoner';
@@ -706,20 +706,43 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
         const viewBottom = li?.closest('[data-card-scroll]')?.getBoundingClientRect().bottom ?? window.innerHeight;
         setImgFailed(li && li.getBoundingClientRect().top >= viewBottom ? 'fallback' : 'keepFrame');
     };
-    // En nyss utfälld rad scrollas fram så att knapparna syns (#430), men
-    // aldrig upp under listans klistrade huvud (utils/listExpand).
+    // EN NYSS UTFÄLLD RAD LÄGGS MED BILDEN PRECIS UNDER DAGRUBRIKEN (#452,
+    // Josef 11/12: "Den ska ju öppnas så den placeras med bilden kant i kant
+    // med där uppe där dagen står"). Ersätter #430:s "scrolla fram
+    // knapparna", som hoppade olika långt beroende på beskrivningen och räknade
+    // med fasta 88 px för huvudet. Huvudet mäts: dagrubriken i radens sektion
+    // som den står när den sitter fast, annars flikzonen (sökets rankade
+    // lista och boostblocket har ingen klistrad dagrubrik). Bildens överkant
+    // är radens innehåll, inte 8 px-bandet ovanför (utils/listExpand).
+    // Kortets svarsrad (EventRsvpTopBar) klistras upp först när man scrollat
+    // förbi den - scrollen hit kan alltså tända den, och då växer huvudet med
+    // dess höjd och bilden hamnar under. Därför rättas läget EN gång till när
+    // scrollen landat.
     useEffect(() => {
         if (!expanded) return;
-        const raf = requestAnimationFrame(() => {
+        const align = () => {
             const li = rowRef.current;
             const sc = li?.closest('[data-card-scroll]') as HTMLElement | null;
             if (!li || !sc) return;
-            const r = li.getBoundingClientRect();
-            const v = sc.getBoundingClientRect();
-            const by = expandScrollBy(r.top, r.bottom, v.top, v.bottom);
-            if (by > 0) sc.scrollBy({ top: by, behavior: 'smooth' });
-        });
-        return () => cancelAnimationFrame(raf);
+            const head = li.closest('section')?.querySelector(':scope > h3') as HTMLElement | null;
+            const sticky = head && getComputedStyle(head).position === 'sticky'
+                ? head
+                : (sc.querySelector('[data-tab-zone]')?.parentElement as HTMLElement | null);
+            const scStyle = getComputedStyle(sc);
+            const bottom = stuckBottom(
+                sc.getBoundingClientRect().top,
+                sc.clientTop,
+                parseFloat(scStyle.paddingTop) || 0,
+                sticky ? parseFloat(getComputedStyle(sticky).top) || 0 : 0,
+                sticky?.offsetHeight ?? 0,
+            );
+            const imageTop = ((li.firstElementChild as HTMLElement | null) ?? li).getBoundingClientRect().top;
+            const by = expandAlignBy(imageTop, bottom);
+            if (by !== 0) sc.scrollBy({ top: by, behavior: 'smooth' });
+        };
+        const raf = requestAnimationFrame(align);
+        const settle = window.setTimeout(align, 550);
+        return () => { cancelAnimationFrame(raf); window.clearTimeout(settle); };
     }, [expanded]);
     const hasImage = showImages && !!evt.coverImage && imgFailed !== 'fallback';
     if (hideWithoutImage && !hasImage) return null;

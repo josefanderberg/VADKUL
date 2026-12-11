@@ -5,7 +5,8 @@ import {
     descriptionNeedsMore,
     eventCta,
     eventHost,
-    expandScrollBy,
+    expandAlignBy,
+    stuckBottom,
     listExpandKey,
     nextExpandedKey,
     rsvpStatusOf,
@@ -86,21 +87,31 @@ describe('showOnMapOffset', () => {
     });
 });
 
-describe('expandScrollBy', () => {
-    it('raden ryms: ingen scroll', () => {
-        expect(expandScrollBy(300, 500, 0, 800)).toBe(0);
+describe('expandAlignBy (#452)', () => {
+    it('raden längre ner: scrolla tills bilden står under huvudet', () => {
+        expect(expandAlignBy(500, 180)).toBe(320);
     });
 
-    it('nederkanten under kanten: scrolla fram den med luft', () => {
-        expect(expandScrollBy(500, 900, 0, 800, 88, 12)).toBe(112);
+    it('raden delvis under huvudet: scrolla uppåt', () => {
+        expect(expandAlignBy(120, 180)).toBe(-60);
     });
 
-    it('högre rad än ytan: överkanten stannar under det klistrade huvudet', () => {
-        expect(expandScrollBy(300, 1400, 0, 800, 88, 12)).toBe(212);
+    it('står redan där (inom en pixel): ingen scroll', () => {
+        expect(expandAlignBy(180.6, 180)).toBe(0);
+        expect(expandAlignBy(179, 180)).toBe(0);
     });
 
-    it('raden redan uppe vid huvudet: ingen scroll', () => {
-        expect(expandScrollBy(60, 1400, 0, 800, 88, 12)).toBe(0);
+});
+
+describe('stuckBottom (#452)', () => {
+    it('portens överkant + ram + padding + top + höjd', () => {
+        // Kortet 300 px ner, pt-6, svarsraden 56 px klistrad, flikraden 44
+        // och dagrubriken 41 px hög: dagrubriken har top 100.
+        expect(stuckBottom(300, 0, 24, 100, 41)).toBe(465);
+    });
+
+    it('utan svarsrad och kategorirad: flikraden ensam ovanför', () => {
+        expect(stuckBottom(300, 0, 24, 44, 41)).toBe(409);
     });
 });
 

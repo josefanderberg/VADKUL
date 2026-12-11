@@ -71,26 +71,29 @@ export function showOnMapOffset(mapHeightPx: number, leftInset: number): [number
     return [0, mapHeightPx * (0.40 - 0.5)];
 }
 
-/** Listans klistrade huvud ovanför raderna: flikraden (h-11) och en
- *  dagrubrik. En utfälld rad scrollas aldrig upp under dem. */
-export const LIST_STICKY_TOP_PX = 88;
+/**
+ * UTFÄLLD RAD UNDER DAGRUBRIKEN (#452, Josef 11/12: "Den ska ju öppnas så den
+ * placeras med bilden kant i kant med där uppe där dagen står. nu hoppar den
+ * olika mycket beroende på beskrivningen ... och ibland hamnar den så högt
+ * upp så man inte ens ser bilden"). ERSÄTTER expandScrollBy (#430), som bara
+ * scrollade så långt att radens nederkant syntes: hoppet berodde på hur lång
+ * beskrivningen var, och de fasta 88 px för det klistrade huvudet stämde inte
+ * när kortets svarsrad eller kategoriraden också stod klistrad - då hamnade
+ * bilden under rubrikerna. Nu läggs bildens överkant ALLTID precis under
+ * huvudets uppmätta underkant, uppåt eller nedåt. Hur lång utfällningen blir
+ * spelar ingen roll. 0 = raden står redan där.
+ */
+export function expandAlignBy(rowTop: number, stickyBottom: number): number {
+    const by = Math.round(rowTop - stickyBottom);
+    return Math.abs(by) <= 1 ? 0 : by;
+}
 
-/** Hur långt listan ska scrollas så att en nyss utfälld rad syns: inget om
- *  raden redan ryms, annars så att nederkanten kommer fram (med lite luft)
- *  - men aldrig så långt att radens överkant hamnar under det klistrade
- *  huvudet. 0 = scrolla inte. */
-export function expandScrollBy(
-    rowTop: number,
-    rowBottom: number,
-    viewTop: number,
-    viewBottom: number,
-    stickyTop = LIST_STICKY_TOP_PX,
-    margin = 12,
-): number {
-    if (rowBottom + margin <= viewBottom) return 0;
-    const toShowBottom = rowBottom + margin - viewBottom;
-    const toTopLimit = rowTop - (viewTop + stickyTop);
-    return Math.max(0, Math.min(toShowBottom, toTopLimit));
+/** Underkanten på ett klistrat element när det sitter fast: scrollportens
+ *  överkant innanför ram och padding (offsets räknas från padding-kanten, så
+ *  grip-zonens pt-6 ingår - se flikraden i EventCard) plus elementets `top`
+ *  och höjd. Allt i fönstrets koordinater/px. */
+export function stuckBottom(portTop: number, borderTop: number, paddingTop: number, stickyTop: number, height: number): number {
+    return portTop + borderTop + paddingTop + stickyTop + height;
 }
 
 // ── Den nya eventstilen (#438) ───────────────────────────────────────────────
