@@ -765,6 +765,8 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     // Silverstjärnan (#365) på samma plats - guldet går före.
     const tier = boosted ? undefined : evt.starTier;
 
+    // (Sedan #448 har bildraderna en egen info på två rader, stackedInfo, och
+    // den här används bara av listvyns kompakta rad.)
     // EN inforad (klocka, avstånd, plats, pris, kommer) — delas av båda
     // layouterna; platsnamnet är det enda som trunkeras när det blir trångt.
     // KATEGORIN FÖRST, före avståndet, i den kompakta raden (#334, Josef 1/12:
@@ -853,6 +855,14 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     //   VADKUL och ×N. Statusen satt förut bredvid titeln, lite över mitten;
     // - ingen pil - hela raden är tryckbar - och hjärtat mitt i höjdled.
     // Texten får då ca 220 px på 375 px.
+    // STÖRRE BILD, HÖGRE RAD (#448, Josef 11/12: "kan vi inte göra bilderna
+    // större. alltså tror det är bättre att fylla mer grafiskt även om raderna
+    // i listan blir högre", och efter första varvet "ännu lite mer större.
+    // kanske fixa något med infon också"): bilden är 144 px i fyrkant (raden
+    // minst lika hög) i stället för 96 px. Texten får ca 175 px på 375 px, så
+    // titeln får tre rader och INFON STÅR PÅ TVÅ RADER i stället för en som
+    // klipptes: "19:00 · Plats" (när och var), sedan avstånd, pris och kommer
+    // (bryts hellre än klipps). Brickraden står kvar längst ner.
     // VARJE EVENT ÄR AVGRÄNSAT i scrollistan under kortet (#370, Josef 8/12:
     // "så man ser tydligt att varje event är avgränsat"): raden är en vit
     // platta och mellan två event ligger ett 8 px band i hela bredden (inte
@@ -874,11 +884,66 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     // Öppna eventet (hette Karta), Hitta hit och hela svarsraden med Bjud med
     // och ANMÄL/BOKA (ListRsvpRow). Stadssidorna och arrangörssidorna ska få
     // samma stil.
+    // BRICKRADEN (#427) - bildraderna och sedan #448 även de kompakta raderna:
+    // statusen (Pågår/Snart/...), Gratis ramad, VADKUL och ×N längst ner i
+    // textdelen i stället för bredvid titeln, så titeln får hela bredden.
+    const hasDups = !!dups && dups.length > 0;
+    const vadkulHosted = isVadkulHostedEvent(evt);
+    const hasChips = status !== 'later' || isFree || vadkulHosted || hasDups;
+    const chipRow = hasChips && (
+        <div className="mt-1.5 flex items-center gap-1.5 overflow-hidden">
+            <StatusBadge status={status} />
+            {isFree && (
+                <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-px rounded-full whitespace-nowrap shrink-0 border border-emerald-500 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300">
+                    Gratis
+                </span>
+            )}
+            {vadkulHosted && (
+                <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-emerald-500 text-white">
+                    VADKUL
+                </span>
+            )}
+            {hasDups && (
+                <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] font-black text-slate-500 dark:text-zinc-400 tabular-nums" title={`${dups!.length + 1} tillfällen`}>
+                    ×{dups!.length + 1}
+                </span>
+            )}
+        </div>
+    );
     if (hasImage) {
         const time = searchRowTime(evt.time, now, evt.hasSpecificTime !== false, dated);
-        const hasDups = !!dups && dups.length > 0;
-        const vadkulHosted = isVadkulHostedEvent(evt);
-        const hasChips = status !== 'later' || isFree || vadkulHosted || hasDups;
+        // INFON PÅ TVÅ RADER (#448): när och var först, sedan avstånd, pris och
+        // kommer. Platsen är det enda som kortas; andra raden bryts hellre än
+        // att pris eller "N kommer" klipps bort.
+        const stackedInfo = (
+            <div className="text-[11px] font-bold text-slate-500 dark:text-zinc-400">
+                {(time || evt.locationName) && (
+                    <div className="flex items-center gap-x-1.5 overflow-hidden">
+                        {time && <span className="shrink-0 whitespace-nowrap tabular-nums">{time}</span>}
+                        {time && evt.locationName && <span aria-hidden className="shrink-0 text-slate-300 dark:text-zinc-600">·</span>}
+                        {evt.locationName && <span className="truncate min-w-0">{evt.locationName}</span>}
+                    </div>
+                )}
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                        <MapPin size={11} className="text-primary" />
+                        {distanceKm !== null ? formatDistanceKm(distanceKm) : 'Okänt avstånd'}
+                    </span>
+                    {priceLabel && !isFree && (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                            <Ticket size={11} className="text-primary" />
+                            {priceLabel}
+                        </span>
+                    )}
+                    {attendees > 0 && (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                            <Users size={11} className="text-primary" />
+                            {attendees} kommer
+                        </span>
+                    )}
+                </div>
+            </div>
+        );
         const stars = (
             <>
                 {boosted && <BoostStar className="absolute top-1 left-1" />}
@@ -887,31 +952,12 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
         );
         const textBlock = (
             <>
-                <h4 className="font-black text-sm leading-snug text-black dark:text-white line-clamp-2 mb-0.5">
+                <h4 className="font-black text-sm leading-snug text-black dark:text-white line-clamp-3 mb-0.5">
                     <span aria-hidden className="mr-1.5"><EventSymbol emoji={eventEmoji(evt)} category={evt.category} /></span>
                     {evt.title}
                 </h4>
-                {infoRow({ time, clock: false, freeChip: true })}
-                {hasChips && (
-                    <div className="mt-1.5 flex items-center gap-1.5 overflow-hidden">
-                        <StatusBadge status={status} />
-                        {isFree && (
-                            <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-px rounded-full whitespace-nowrap shrink-0 border border-emerald-500 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300">
-                                Gratis
-                            </span>
-                        )}
-                        {vadkulHosted && (
-                            <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-emerald-500 text-white">
-                                VADKUL
-                            </span>
-                        )}
-                        {hasDups && (
-                            <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] font-black text-slate-500 dark:text-zinc-400 tabular-nums" title={`${dups!.length + 1} tillfällen`}>
-                                ×{dups!.length + 1}
-                            </span>
-                        )}
-                    </div>
-                )}
+                {stackedInfo}
+                {chipRow}
             </>
         );
         // Öppna eventet och Hitta hit: samma pillerform som i stadssidans utfällning.
@@ -925,7 +971,7 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                         aria-expanded={onToggleExpand ? expanded : undefined}
                         className={expanded
                             ? 'w-full text-left block hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors'
-                            : `w-full min-h-24 text-left flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors ${onToggleSave ? 'pr-11 md:pr-12' : 'pr-4 md:pr-6'}`}
+                            : `w-full min-h-36 text-left flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors ${onToggleSave ? 'pr-11 md:pr-12' : 'pr-4 md:pr-6'}`}
                     >
                         {expanded ? (
                             <>
@@ -942,7 +988,7 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                             </>
                         ) : (
                             <>
-                                <span className="relative shrink-0 w-24 self-stretch">
+                                <span className="relative shrink-0 w-36 self-stretch">
                                     <LazyRowImage
                                         src={evt.coverImage!}
                                         alt=""
@@ -971,7 +1017,7 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                     />
                 )}
                 {hasDups && (
-                    <NearbyDupList dups={dups!} repTitle={evt.title} onSelect={onSelect} className={expanded ? 'px-4 md:px-6 pb-2.5' : 'pl-[108px] pr-4 md:pr-6 pb-2.5'} />
+                    <NearbyDupList dups={dups!} repTitle={evt.title} onSelect={onSelect} className={expanded ? 'px-4 md:px-6 pb-2.5' : 'pl-[156px] pr-4 md:pr-6 pb-2.5'} />
                 )}
             </li>
         );
@@ -985,7 +1031,7 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     // längst åt vänster. täcka 100% av höjden, om de inte har en bild så ska
     // de bara visa sin symbol" + "så de blir flera bilder på varandra utan
     // padding eller margin mellan varje event"). Ersätter den runda emoji-
-    // cirkeln. Bildkolumnen (w-16) ligger kant i kant mot listans vänsterkant
+    // cirkeln. Bildkolumnen (w-16, w-36 sedan #448) ligger kant i kant mot listans vänsterkant
     // och raderna står tätt: listans divide-y-linje går INTE genom kolumnen
     // (!border-t-0 på raden) utan står överst i textdelen (inte på första
     // raden), så bilderna ligger direkt på varandra. Kolumnen täcker hela
@@ -997,6 +1043,18 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     // ju vara med bild om det finns och symbolen ska vara före varje titel")
     // - #400 lät symbolen ersätta bilden där. Symbolen står i stället framför
     // titeln på varje sökrad, även när kolumnen redan visar den.
+    // STÖRRE BILD, HÖGRE RAD (#448, Josef 11/12: "fylla mer grafiskt även om
+    // raderna i listan blir högre" och "ännu lite mer större. kanske fixa
+    // något med infon också"): kolumnen är 144 px bred (förut 64) och raden
+    // minst 144 px hög, så bilden blir en fyrkant i stället för en smal
+    // remsa. SAMMA STORLEK I ALLA TRE LISTORNA (Josef 11/12: "gjorde du
+    // bilderna på sök, under eventkorten och den på en multievent lika
+    // stora?"): sökraderna, bildraderna under kortet och väljarlistan har
+    // alla 144 px. Texten fick samtidigt mer plats och luft: titeln har tre rader
+    // och hela bredden, brickorna (status, Gratis, VADKUL, ×N) står på en
+    // egen rad längst ner som i bildraderna (#427) i stället för att trängas
+    // bredvid titeln, och pilen till höger är borta (hela raden är tryckbar).
+    // Höger padding är den vanliga - hjärtat ritas inte på de kompakta raderna.
     const thumb = evt.coverImage && imgFailed === 'no' ? evt.coverImage : null;
     // SÖKETS INFORAD (#400, Josef 9/12: "ta bort den taggen typ kurs. Det
     // räcker att bara 06:00 står man fattar om det är tid. sen arrangör och
@@ -1013,7 +1071,8 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                 searchHost && <span key="h" className="truncate min-w-0">{searchHost}</span>,
                 distanceKm !== null && <span key="d" className="shrink-0 whitespace-nowrap">{formatDistanceKm(distanceKm)}</span>,
             ].filter(Boolean).flatMap((part, i) => (i === 0 ? [part] : [<span key={`s${i}`} aria-hidden className="shrink-0 text-slate-300 dark:text-zinc-600">·</span>, part]))}
-            {priceLabel && (
+            {/* Gratis står i brickraden (#448), inte här. */}
+            {priceLabel && !isFree && (
                 <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap ml-0.5">
                     <Ticket size={11} className="text-primary" />
                     {priceLabel}
@@ -1032,39 +1091,26 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
             <button
                 type="button"
                 onClick={() => onSelect(evt)}
-                className="w-full text-left pl-16 flex hover:bg-white dark:hover:bg-zinc-800/60 transition-colors"
+                className="w-full text-left pl-36 flex hover:bg-white dark:hover:bg-zinc-800/60 transition-colors"
             >
-                <div className={`flex-1 min-w-0 flex items-center gap-3 pl-3 py-2.5 border-t border-border group-first/row:border-t-0 ${onToggleSave ? 'pr-11 md:pr-12' : 'pr-4 md:pr-6'}`}>
+                <div className="flex-1 min-w-0 min-h-36 flex items-center pl-3 pr-4 md:pr-6 py-2.5 border-t border-border group-first/row:border-t-0">
                     <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-0.5">
-                            <h4 className="font-black text-sm text-black dark:text-white truncate">
-                                {searchRow && (
-                                    <span aria-hidden className="mr-1.5"><EventSymbol emoji={eventEmoji(evt)} category={evt.category} /></span>
-                                )}
-                                {evt.title}
-                            </h4>
-                            {dups && dups.length > 0 && (
-                                <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] font-black text-slate-500 dark:text-zinc-400 tabular-nums" title={`${dups.length + 1} tillfällen`}>
-                                    ×{dups.length + 1}
-                                </span>
+                        <h4 className="font-black text-sm leading-snug text-black dark:text-white line-clamp-3 mb-0.5">
+                            {searchRow && (
+                                <span aria-hidden className="mr-1.5"><EventSymbol emoji={eventEmoji(evt)} category={evt.category} /></span>
                             )}
-                            {isVadkulHostedEvent(evt) && (
-                                <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-emerald-500 text-white">
-                                    VADKUL
-                                </span>
-                            )}
-                            <StatusBadge status={status} />
-                        </div>
-                        {searchRow ? searchInfo : infoRow({ withCategory: true })}
+                            {evt.title}
+                        </h4>
+                        {searchRow ? searchInfo : infoRow({ withCategory: true, freeChip: true })}
+                        {chipRow}
                     </div>
-                    <ChevronRight size={16} className="text-slate-400 shrink-0" />
                 </div>
             </button>
-            {dups && dups.length > 0 && (
-                <NearbyDupList dups={dups} repTitle={evt.title} onSelect={onSelect} className="pl-[4.75rem] pr-4 md:pr-6 pb-2.5 -mt-1" />
+            {hasDups && (
+                <NearbyDupList dups={dups!} repTitle={evt.title} onSelect={onSelect} className="pl-[156px] pr-4 md:pr-6 pb-2.5 -mt-1" />
             )}
             <span
-                className={`pointer-events-none absolute left-0 inset-y-0 w-16 overflow-hidden flex items-center justify-center text-2xl leading-none ${
+                className={`pointer-events-none absolute left-0 inset-y-0 w-36 overflow-hidden flex items-center justify-center text-3xl leading-none ${
                     isVadkulHostedEvent(evt)
                         ? 'bg-emerald-50 dark:bg-emerald-900/30'
                         : 'bg-slate-100 dark:bg-zinc-800'
@@ -1081,8 +1127,8 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
                         onError={() => { failedCoverImages.add(thumb); setImgFailed('fallback'); }}
                     />
                 ) : <EventSymbol emoji={eventEmoji(evt)} category={evt.category} />}
-                {boosted && <BoostStar small className="absolute top-1 left-1" />}
-                {tier && <TierStar tier={tier} small className="absolute top-1 left-1" />}
+                {boosted && <BoostStar className="absolute top-1 left-1" />}
+                {tier && <TierStar tier={tier} className="absolute top-1 left-1" />}
             </span>
         </li>
     );

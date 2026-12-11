@@ -2,7 +2,7 @@
 
 import EventSymbol from '@/components/ui/EventSymbol';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight, Clock } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { LinkEvent } from '../../types';
 import { eventEmoji, isEventPast } from './v2MapBricka';
 import { EVENT_CATEGORIES, EventCategoryType } from '@/utils/categories';
@@ -172,6 +172,11 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
     // tiderna står i lod genom hela högen - en plats med flera event läses
     // som ett schema. Event utan klockslag lämnar kolumnen tom (raden byter
     // inte form). Tiden stod förut i den lilla grå raden under titeln.
+    // TIDSKOLUMNEN ÄR RIVEN (#448, Josef 11/12: "I multieventens lista
+    // behöver inte tiden vara till vänster för sig själv. utan det ska
+    // grupperat som de andra"): tiden står FÖRST i inforaden under titeln,
+    // "19:00 · Arrangör · 420 kr", som sökraderna och listan under kortet,
+    // och bilden ligger kant i kant mot vänsterkanten som i de listorna.
     //
     // SYMBOLEN PÅ VARJE RAD (#376, Josef: "jag vill att vi ska ha deras
     // passande symbolen jämte alla eventen i listan"): rader med bild visade
@@ -186,15 +191,19 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
         const catKey = (ev.category && ev.category in EVENT_CATEGORIES ? ev.category : 'other') as EventCategoryType;
         const catLabel = EVENT_CATEGORIES[catKey].label;
         const { who, price } = groupRowMeta(ev, catLabel);
+        const time = timeLabel(ev);
+        const dot = <span aria-hidden className={`shrink-0 ${isSel ? 'text-white/50' : 'text-slate-300 dark:text-zinc-600'}`}>·</span>;
         return (
-            <span className={`flex items-center gap-1 text-[11px] font-semibold ${isSel ? 'text-white/80' : 'text-slate-500 dark:text-zinc-400'}`}>
-                {/* ARRANGÖREN, sedan priset (#227, Josef 13/11) - kategorin
-                    står kvar bara tills värden landat med kortlagret. Värden
-                    trunkeras, priset viker aldrig. Tiden står sedan #376 i
-                    radens egen kolumn längst till vänster. */}
+            <span className={`flex items-center gap-x-1.5 text-[11px] font-bold ${isSel ? 'text-white/80' : 'text-slate-500 dark:text-zinc-400'}`}>
+                {/* TIDEN FÖRST (#448, förut en egen kolumn, #376), sedan
+                    ARRANGÖREN och priset (#227, Josef 13/11) - kategorin står
+                    kvar bara tills värden landat med kortlagret. Värden
+                    trunkeras, tid och pris viker aldrig. */}
+                {time && <span className="shrink-0 whitespace-nowrap tabular-nums">{time}</span>}
+                {time && dot}
                 <span className="min-w-0 truncate">{who}</span>
-                {price && <span className="shrink-0">{`· ${price}`}</span>}
-                {isPast && <span className="shrink-0">· har varit</span>}
+                {price && <>{dot}<span className="shrink-0 whitespace-nowrap">{price}</span></>}
+                {isPast && <>{dot}<span className="shrink-0 whitespace-nowrap">har varit</span></>}
             </span>
         );
     };
@@ -216,19 +225,24 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
         // texten har den i stället - och är minst lika hög som kolumnen är
         // bred, så bilden blir en fyrkant på 64 px (var 48 px med luft runt).
         // Bildlösa rader har symbolen i samma kolumn, så raden aldrig byter form.
+        //
+        // STOR BILD SOM I DE ANDRA LISTORNA (#448, Josef 11/12: "kan du göra
+        // de som är i den multi eventlistan också stor bild"): bilden är 144 px
+        // i fyrkant (förut 64), raden minst lika hög - samma storlek som
+        // sökraderna och listan under kortet. Bilden står kant i kant mot
+        // vänsterkanten och tiden i inforaden (tidskolumnen riven, se ovan).
+        // Pilen till höger är borta - hela raden är tryckbar, som listan under
+        // kortet (#427) - så titeln får plats på flera rader i stället för att
+        // klippas efter några ord.
         return (
             <li key={ev.id} data-ev-id={ev.id}>
                 <button
                     type="button"
                     onClick={() => onSelect(ev)}
-                    className={`relative w-full min-h-16 text-left px-4 flex items-center gap-3 transition-colors ${isSel ? 'bg-[#006AA7] z-10' : 'hover:bg-slate-50 dark:hover:bg-zinc-800 active:bg-slate-100 dark:active:bg-zinc-700'}${isPast && !isSel ? ' opacity-50' : ''}`}
+                    className={`relative w-full min-h-36 text-left pr-4 flex items-center gap-3 transition-colors ${isSel ? 'bg-[#006AA7] z-10' : 'hover:bg-slate-50 dark:hover:bg-zinc-800 active:bg-slate-100 dark:active:bg-zinc-700'}${isPast && !isSel ? ' opacity-50' : ''}`}
                 >
-                    {/* Tidskolumnen (#376): fast bredd, tom utan klockslag. */}
-                    <span className={`shrink-0 w-10 text-[13px] font-black tabular-nums leading-none ${isSel ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
-                        {timeLabel(ev)}
-                    </span>
                     <span
-                        className={`relative shrink-0 w-16 self-stretch overflow-hidden flex items-center justify-center text-xl leading-none ${
+                        className={`relative shrink-0 w-36 self-stretch overflow-hidden flex items-center justify-center text-3xl leading-none ${
                             img ? 'bg-slate-200 dark:bg-zinc-700' : isSel ? 'bg-white/20' : 'bg-slate-100 dark:bg-zinc-800'
                         }`}
                         aria-hidden
@@ -246,18 +260,17 @@ export default function EventCardGroupList({ events, selectedEvent, onSelect, mo
                         )}
                         {/* Boost-stjärnan i bildens övre vänstra hörn (4/11),
                             silverstjärnan (#365) på samma plats - guldet går före. */}
-                        {!isPast && isFeaturedNow(ev.featuredUntil) && <BoostStar small className="absolute top-1 left-1" />}
-                        {!isPast && !isFeaturedNow(ev.featuredUntil) && ev.starTier && <TierStar tier={ev.starTier} small className="absolute top-1 left-1" />}
+                        {!isPast && isFeaturedNow(ev.featuredUntil) && <BoostStar className="absolute top-1 left-1" />}
+                        {!isPast && !isFeaturedNow(ev.featuredUntil) && ev.starTier && <TierStar tier={ev.starTier} className="absolute top-1 left-1" />}
                     </span>
                     <span className="flex-1 min-w-0 py-2.5">
-                        <span className={`block font-bold text-sm truncate ${isSel ? 'text-white' : 'text-slate-800 dark:text-zinc-100'}`}>
+                        <span className={`font-black text-sm leading-snug line-clamp-3 mb-0.5 ${isSel ? 'text-white' : 'text-slate-800 dark:text-zinc-100'}`}>
                             {/* Symbolen framför titeln på rader med bild (#376). */}
                             {img && <span aria-hidden className="mr-1.5"><EventSymbol emoji={eventEmoji(ev)} category={ev.category} ink={isSel ? 'text' : 'kategori'} /></span>}
                             {ev.title}
                         </span>
                         {infoRow(ev, isPast, isSel)}
                     </span>
-                    <ChevronRight size={16} className={`shrink-0 ${isSel ? 'text-white' : 'text-slate-400'}`} />
                     {isSel && <span aria-hidden className="pointer-events-none absolute inset-0 ring-2 ring-inset ring-white" />}
                 </button>
             </li>
