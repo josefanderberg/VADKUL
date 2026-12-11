@@ -853,12 +853,6 @@ interface V2MapProps {
      *  hamnar under de matchande i staplingen — så man ser direkt VAR i staden
      *  den sorten ligger. null = ingen framhävning, allt ritas normalt. */
     highlightEmoji?: string | null;
-    /** POPULÄRA ÖPPNA (#389, Josef 8/12: "när vi är på andra dagar än idag. då
-     *  kan vi ju visa de populäraste öppna"): true när kartan visar en annan
-     *  dag än idag (sidans dayOffset > 0). Då visas 🔥-populära brickor som
-     *  öppna - eventets bild, bildcirklarna och etiketten med klockslag ·
-     *  arrangör · pris - precis som det som pågår eller börjar snart idag. */
-    popularOpen?: boolean;
     /** Fyrar när användarens GPS-position blir känd/uppdateras (samma position
      *  som den blå plats-pricken). Sidan skickar den vidare till EventCard som
      *  visar avstånd till valt event. */
@@ -967,7 +961,6 @@ export default function V2Map({
     onPickSignpost,
     signpostsHidden = false,
     highlightEmoji = null,
-    popularOpen = false,
     onUserPosChange,
     locationAskNonce = 0,
     wishes = [],
@@ -1517,15 +1510,18 @@ export default function V2Map({
         return out;
     }, [groups, mapBounds, selectedEvent, isSpecialGroup]);
 
-    // DE BÄSTA I BILD PÅ ANDRA DAGAR (#393, ägarbeslut 8/12 kväll): utöver de
-    // 🔥-populära (#389) öppnas de högst rankade eventen inom kartans synliga
-    // yta, upp till DAY_PICKS_MAX (de populära inräknade) - annars fick Växjö
-    // 0-4 bildbrickor per dag och Alvesta inga. Idag (popularOpen false) gäller
-    // bara snart-regeln som förut. Urvalet följer mapBounds (strypt till ~5 ggr
-    // per sekund), men plainData räknas bara om när id:na faktiskt ändras:
+    // DE BÄSTA I BILD (#393, ägarbeslut 8/12 kväll): utöver de 🔥-populära
+    // (#389) öppnas de högst rankade eventen inom kartans synliga yta, upp
+    // till DAY_PICKS_MAX (de populära inräknade) - annars fick Växjö 0-4
+    // bildbrickor per dag och Alvesta inga. ÄVEN IDAG sedan #449 (Josef 11/12:
+    // "det funkar ju inte nu när man är på idag. bara om man är på imorgon och
+    // framt"): det som pågår eller börjar inom 2 h har kvar sin "om 45 min",
+    // de populära och de bästa i bild får klockslaget. Passerade räknas inte -
+    // minuteTick räknar om urvalet så att ett event som just passerat lämnar
+    // plats åt nästa. Urvalet följer mapBounds (strypt till ~5 ggr per
+    // sekund), men plainData räknas bara om när id:na faktiskt ändras:
     // nyckeln är en sträng, och mängden byggs om först när den byter.
     const dayPickKey = useMemo(() => {
-        if (!popularOpen) return null;
         const box = mapBounds
             ? { west: mapBounds.getWest(), south: mapBounds.getSouth(), east: mapBounds.getEast(), north: mapBounds.getNorth() }
             : null;
@@ -1533,9 +1529,10 @@ export default function V2Map({
         const all: LinkEvent[] = [];
         for (const group of groups.values()) all.push(...group);
         return pickDayOpenIds(all, box, DAY_PICKS_MAX, ev => discardedEventIds.has(ev.id) || isEventPast(ev as LinkEvent, nowMs)).join('\n');
-    }, [popularOpen, groups, mapBounds, discardedEventIds]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- minuteTick: klockan, inte data
+    }, [groups, mapBounds, discardedEventIds, minuteTick]);
     const dayOpen = useMemo<OpenOnDay>(
-        () => (dayPickKey == null ? false : new Set(dayPickKey ? dayPickKey.split('\n') : [])),
+        () => new Set(dayPickKey ? dayPickKey.split('\n') : []),
         [dayPickKey],
     );
     popularOpenRef.current = dayOpen;

@@ -6042,10 +6042,6 @@ export default function HomePage() {
                 discardedEventIds={discardedEventIds}
                 favoriteCategories={favoriteCategories}
                 symbolStyle={symbolStyle}
-                // En annan dag än idag (#389): de 🔥-populära visas öppna med
-                // bild och klockslag · arrangör · pris. Idag bara det som
-                // pågår eller börjar inom 2 h (#383).
-                popularOpen={dayOffset > 0}
                 cardExpanded={cardExpanded}
                 onCenterChange={handleMapCenterChange}
                 eventsLoaded={eventsLoaded}

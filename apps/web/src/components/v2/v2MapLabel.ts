@@ -447,6 +447,9 @@ export function labelTimeLeft(
 // · 420 kr`, samma format som den valda brickans kort) - "om 45 min" säger
 // ingenting om en annan dag. Inte varm (soon false): det är inte snart. Utan
 // klockslag står bara arrangör · pris; finns inget av dem ingen rad alls.
+// SEDAN #449 ÄVEN IDAG (Josef 11/12: "det funkar ju inte nu när man är på
+// idag"): kartan skickar sin mängd varje dag. Det som pågår eller börjar inom
+// 2 h vinner och har kvar "om 45 min"; senare idag står klockslaget.
 export function labelTimeWithInfo(
     ev: { id?: string; time?: Date | null; hasSpecificTime?: boolean; hostName?: string | null; price?: number | string | null; pop?: boolean },
     nowMs: number,

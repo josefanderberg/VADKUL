@@ -462,6 +462,30 @@ describe('labelTimeWithInfo för de bästa i bild på andra dagar (#393)', () =>
     });
 });
 
+describe('labelTimeWithInfo idag (#449)', () => {
+    const now = new Date(2026, 11, 11, 12, 0).getTime();
+    const idag = (h: number, m = 0) => new Date(2026, 11, 11, h, m);
+    const open = new Set(['julbord', 'snart', 'om3']);
+
+    it('senare idag får de valda och de populära klockslaget och priset', () => {
+        expect(labelTimeWithInfo({ id: 'julbord', time: idag(19), hostName: 'Palladium', price: '420' }, now, open))
+            .toEqual({ text: '19:00 · Palladium · 420 kr', soon: false, chip: '19:00', free: false, rest: 'Palladium · 420 kr', price: '420 kr' });
+        expect(labelTimeWithInfo({ id: 'p', time: idag(20), pop: true, price: 'Gratis' }, now, open))
+            .toMatchObject({ chip: '20:00', free: true, soon: false });
+    });
+
+    it('2-5 h bort blir klockslaget i stället för "om 3 h"', () => {
+        expect(labelTimeWithInfo({ id: 'om3', time: idag(15), price: '100' }, now, open))
+            .toMatchObject({ chip: '15:00', soon: false, price: '100 kr' });
+        expect(labelTimeWithInfo({ id: 'annat', time: idag(15) }, now, open)).toEqual({ text: 'om 3 h', soon: false });
+    });
+
+    it('det som börjar snart har kvar sin relativa tid', () => {
+        expect(labelTimeWithInfo({ id: 'snart', time: idag(12, 45), price: '100' }, now, open))
+            .toMatchObject({ chip: 'om 45 min', soon: true });
+    });
+});
+
 describe('bildbrickornas chips (#383)', () => {
     it('eventLabels bär chipfälten från labelTimeWithInfo', () => {
         const now = new Date(2026, 11, 8, 12, 0).getTime();

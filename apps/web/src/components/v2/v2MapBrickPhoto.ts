@@ -53,7 +53,8 @@ type PhotoEvent = { id?: string; time?: Date | null; hasSpecificTime?: boolean; 
  * visa bilder och det vi programmerat"). På andra dagar är inget "snart", så
  * utan det syntes bildbrickorna aldrig där. "Populär" är pipelinens pop-flagga
  * (samma som 🔥-filtret); den kräver inget klockslag - dagen är redan vald.
- * Sidan sätter popularOpen (dayOffset > 0); idag gäller bara snart-regeln.
+ * Sedan #449 gäller det även idag (kartan skickar alltid sin mängd); bara
+ * förbakningen av grannperioderna skickar false.
  *
  * DE BÄSTA I BILD (#393, Josef 8/12 kväll: "Ja, gör det"): på andra dagar
  * skickar kartan en MÄNGD i stället för true - de populära plus de högst

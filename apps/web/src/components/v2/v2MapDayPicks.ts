@@ -10,10 +10,14 @@
  * kartans synliga yta, upp till DAY_PICKS_MAX. Rangen är pipelinens poäng
  * (`rankScore`: `ps` för populära, `rs` för övriga med bild över golvet 20),
  * så de populära kommer först och räknas in i de fem: har rutan fem populära
- * tillkommer inget. Idag gäller fortfarande bara snart-regeln (#383).
+ * tillkommer inget. SEDAN #449 ÄVEN IDAG (Josef 11/12: "det funkar ju inte nu
+ * när man är på idag. bara om man är på imorgon och framt"): kartan räknar
+ * urvalet för varje dag, och det som pågår eller börjar snart har kvar sin
+ * relativa tid.
  *
- * `OpenOnDay` är det kartan skickar runt: false = idag, true = de populära
- * (gamla anropet), en mängd = de populära plus de valda id:na.
+ * `OpenOnDay` är det kartan skickar runt: false = bara snart-regeln
+ * (förbakningen av grannperioderna), true = de populära (gamla anropet), en
+ * mängd = de populära plus de valda id:na.
  */
 
 export type OpenOnDay = boolean | ReadonlySet<string>;
