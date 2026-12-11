@@ -138,7 +138,20 @@ jobs:
           # Samma version som den lokalt verifierade deployen — v14 genererar
           # ett funktionspaket med äldre sharp än repo-lockfilen (npm ci-krasch
           # i Cloud Build).
-          npx firebase-tools@15.22.4 deploy --only hosting --project vadkul-f2cb2 --force
+          # LAPPEN FÖR firebase-tools #11709 (#453, 11/12 2026): sedan 10/12
+          # faller varje uppdatering av en befintlig 2nd gen-funktion med
+          # "Could not clone object ... No such object" - uppdateringsmasken
+          # skickar storageSource.bucket och .object men lämnar kvar den
+          # lagrade generation, som sedan söks på den nya zip-filen. Lappen
+          # gör buildConfig.source till ett stopp i masken, så källan byts
+          # helt (som gcloud gör). Ta bort lappen när firebase-tools har
+          # fixen och versionen här lyfts.
+          npm install --prefix "$RUNNER_TEMP/fbt" --no-save --no-audit --no-fund firebase-tools@15.22.4
+          CF="$RUNNER_TEMP/fbt/node_modules/firebase-tools/lib/gcp/cloudfunctionsv2.js"
+          sed -i 's/"buildConfig.environmentVariables");/"buildConfig.environmentVariables", "buildConfig.source");/' "$CF"
+          grep -q '"buildConfig.environmentVariables", "buildConfig.source");' "$CF" \
+            || { echo "::error::Lappen för firebase-tools #11709 gick inte in - raden har ändrats i den här versionen"; exit 1; }
+          "$RUNNER_TEMP/fbt/node_modules/.bin/firebase" deploy --only hosting --project vadkul-f2cb2 --force
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
