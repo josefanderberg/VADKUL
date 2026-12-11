@@ -1108,19 +1108,31 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
  * bara vart det leder (Dag, Vecka) - båda de långa etiketterna ryms inte
  * bredvid Nästa på en telefon. Bakåtpilen dämpas på idag (idag är botten)
  * i stället för att försvinna, så pillen inte hoppar i sidled.
+ *
+ * FAST BREDD (#450, Josef 11/12: "kan vi inte ha den så den är lika bred
+ * hela tiden. för det är svårt att klicka på nästa när den hoppar och bli
+ * bredare varje nästa dag"): pillen är alltid 224 px, så framåtpilen står
+ * still när man stegar (Idag, Imorgon, Torsdag, 20 dec) och när man växlar
+ * dag och vecka. Det valda segmentet tar den lediga bredden och centrerar
+ * etiketten. 224 px rymmer de längsta etiketterna i systemfonten: Imorgon
+ * (57 px) i dagläget och veckor över ett månadsskifte som "28 juni-4 juli"
+ * (90 px) i veckoläget, med px-2 i segmenten. Är raden smalare än så (smal
+ * telefon med bakåtknappen bredvid Nästa) ger pillen fortfarande efter
+ * (min-w-0, etiketten kortas) i stället för att trycka Nästa ur bild - men
+ * bredden följer då raden, inte etiketten.
  */
 function CardDayPill({ picker }: { picker: CardDayPicker }) {
     const { dayLabel, weekLabel, week, canStepBack, onStep, onPickRange } = picker;
     const arrow = 'shrink-0 w-[30px] h-[30px] rounded-full flex items-center justify-center text-white/80 transition hover:bg-white/20 hover:text-white active:scale-95 disabled:opacity-30 disabled:pointer-events-none outline-none focus-visible:ring-2 focus-visible:ring-white/70';
-    const segment = (active: boolean) => `min-w-0 h-[30px] rounded-full px-2.5 flex items-center transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
-        active ? 'bg-white text-slate-900 shadow-sm' : 'text-white/55 hover:bg-white/20 hover:text-white/90'
+    const segment = (active: boolean) => `min-w-0 h-[30px] rounded-full px-2 flex items-center justify-center transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${
+        active ? 'grow bg-white text-slate-900 shadow-sm' : 'text-white/55 hover:bg-white/20 hover:text-white/90'
     }`;
     const text = 'truncate text-[10px] font-black uppercase tracking-wider leading-tight';
     return (
         <div
             role="group"
             aria-label="Dag och vecka"
-            className="flex min-w-0 items-center gap-0.5 h-[38px] p-1 box-border rounded-full bg-slate-900/85 backdrop-blur-md border border-white/10 shadow-xl animate-in fade-in duration-200"
+            className="flex w-[224px] min-w-0 items-center gap-0.5 h-[38px] p-1 box-border rounded-full bg-slate-900/85 backdrop-blur-md border border-white/10 shadow-xl animate-in fade-in duration-200"
         >
             <button
                 type="button"
