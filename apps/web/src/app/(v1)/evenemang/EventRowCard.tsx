@@ -1,9 +1,11 @@
 'use client';
 
-import EventSymbol from '@/components/ui/EventSymbol';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import { Heart, MapPin, Star, Ticket, Users } from 'lucide-react';
+import { Heart } from 'lucide-react';
+import { EventRowSquare, EventRowText, FreeChip } from '@/components/EventListRow';
+
+export { DupCountChip } from '@/components/EventListRow';
 
 // EVENTRADEN PÅ STADSSIDORNA I LISTANS NYA STIL (#442, Josef 9/12: "detta är
 // nya eventlist stilen. Så att vi kan uppdatera stadssidorna och
@@ -11,12 +13,17 @@ import { Heart, MapPin, Star, Ticket, Users } from 'lucide-react';
 // rad som listan under eventkortet på kartan (EventCard NearbyRow, #427/#438):
 //   - ihopfälld: fyrkantig bild kant i kant till vänster i radens hela höjd
 //     (symbolen i samma ruta när bild saknas, så raden aldrig byter form),
-//     titeln med symbolen framför på två rader, inforaden med TIDEN FÖRST,
+//     titeln med symbolen framför (tre rader sedan #451), TIDEN FÖRST,
 //     brickorna längst ner (status, Gratis, ×N ...) och hjärtat mitt i
 //     höjdled;
 //   - utfälld: bilden i 16:9 överst, samma titel, inforad och brickor under,
 //     hjärtat på bilden. Utfällningen (EventExpanded) läggs under av
 //     föräldern.
+// SAMMA RAD SOM ALLA LISTOR (#451, ägarbeslut 11/12, Josef: "alla listor med
+// event kan egentligen se likadana ut när de ändå är så lika nu"): bildrutan
+// och texten är components/EventListRow, samma som kartans listor - bilden
+// 144 px (#448), titeln på upp till tre rader och infon på två ("18:30 ·
+// Plats", sedan pris och kommer).
 // Delas av daglistan (DayFilteredList: stads-, kategori- och arrangörs-
 // sidorna) och spotlighten (CityVadkulSpotlight). Raden är en riktig länk
 // (/?event=) i HTML:n - crawlbar, och cmd/ctrl-klick öppnar kartan i ny
@@ -63,24 +70,6 @@ export function LazyRowImage({ src, className, onFailed }: {
     );
 }
 
-/** Gratis som bricka (#427): priset står då inte i inforaden. */
-function FreeChip() {
-    return (
-        <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-px rounded-full whitespace-nowrap shrink-0 border border-emerald-500 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300">
-            Gratis
-        </span>
-    );
-}
-
-/** ×N på en grupprad: hur många tillfällen raden bär. */
-export function DupCountChip({ count }: { count: number }) {
-    return (
-        <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] font-black text-slate-500 dark:text-zinc-400 tabular-nums" title={`${count} tillfällen`}>
-            ×{count}
-        </span>
-    );
-}
-
 export interface EventRowCardProps {
     href: string;
     /** Radens klick: föräldern fäller ut vid ett vanligt klick (isPlainClick)
@@ -122,51 +111,23 @@ export default function EventRowCard({
     const hasImage = !!coverImage && !imgFailed;
     const isFree = price === 'Gratis';
     const showBook = !!book && !expanded;
-    const hasChips = !!chips || isFree || showBook;
-
+    
+    // Brickraden längst ner. Med BOKA (ihopfälld) får raden alltid plats och
+    // luft till höger, där BOKA står.
     const textBlock = (
-        <>
-            <h4 className="font-black text-sm leading-snug text-slate-900 dark:text-white line-clamp-2 mb-0.5">
-                <span aria-hidden className="mr-1.5">
-                    {star
-                        ? <Star size={14} strokeWidth={2.6} className="inline-block -mt-0.5 text-[#f59e0b] fill-[#fbbf24]" />
-                        : <EventSymbol emoji={emoji} category={category} />}
-                </span>
-                {title}
-            </h4>
-            {/* TIDEN FÖRST (#370, #427): samma grå vikt som resten av raden,
-                platsen är det enda som kortas när det blir trångt. */}
-            <div className="flex items-center gap-x-2 text-[11px] font-bold text-slate-500 dark:text-zinc-400 overflow-hidden">
-                {time && <span className="shrink-0 whitespace-nowrap">{time}</span>}
-                {/* Platsen får alltid lite plats (en 375 px-telefon med pris
-                    och "N kommer" tryckte annars ihop den till ingenting);
-                    på mobil står bara siffran vid ikonen. */}
-                <span className="inline-flex items-center gap-1 min-w-[4.5rem]">
-                    <MapPin size={11} className="text-[#006AA7] dark:text-sky-400 shrink-0" />
-                    <span className="truncate">{place}</span>
-                </span>
-                {price && !isFree && (
-                    <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                        <Ticket size={11} className="text-[#006AA7] dark:text-sky-400" />
-                        {price}
-                    </span>
-                )}
-                {attendees > 0 && (
-                    <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap" title={`${attendees} kommer`}>
-                        <Users size={11} className="text-[#006AA7] dark:text-sky-400" />
-                        {attendees}<span className="hidden sm:inline"> kommer</span>
-                    </span>
-                )}
-            </div>
-            {/* Brickraden längst ner. Med BOKA (ihopfälld) får raden alltid
-                plats och luft till höger, där BOKA står. */}
-            {hasChips && (
-                <div className={`mt-1.5 flex items-center gap-1.5 overflow-hidden ${showBook ? 'min-h-8 pr-[4.75rem]' : ''}`}>
-                    {chips}
-                    {isFree && <FreeChip />}
-                </div>
-            )}
-        </>
+        <EventRowText
+            title={title}
+            emoji={emoji}
+            category={category}
+            star={star}
+            time={time}
+            where={place || null}
+            price={price}
+            attendees={attendees}
+            chips={chips || isFree ? <>{chips}{isFree && <FreeChip />}</> : null}
+            alwaysChips={showBook}
+            chipsClassName={showBook ? 'min-h-8 pr-[4.75rem]' : ''}
+        />
     );
 
     const onImage = expanded && hasImage;
@@ -186,22 +147,17 @@ export default function EventRowCard({
                     href={href}
                     onClick={onLinkClick}
                     aria-expanded={expanded}
-                    className="flex items-stretch min-h-24 pr-12 hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition-colors"
+                    className="flex items-stretch min-h-36 pr-12 hover:bg-slate-50/60 dark:hover:bg-zinc-800/40 transition-colors"
                 >
                     {/* Bildrutan kant i kant: bilden, eller symbolen i samma
                         ruta när bild saknas eller inte laddar. */}
-                    <span className="relative shrink-0 w-24 self-stretch">
-                        {hasImage ? (
-                            <LazyRowImage src={coverImage!} className="absolute inset-0" onFailed={() => setImgFailed(true)} />
-                        ) : (
-                            <span aria-hidden className="absolute inset-0 flex items-center justify-center bg-slate-100 dark:bg-zinc-800">
-                                {star
-                                    ? <Star size={30} strokeWidth={2.2} className="text-[#f59e0b] fill-[#fbbf24]" />
-                                    : <EventSymbol emoji={emoji} category={category} size="30px" />}
-                            </span>
-                        )}
-                    </span>
-                    <div className="flex-1 min-w-0 py-2.5 pl-3">{textBlock}</div>
+                    <EventRowSquare
+                        image={hasImage ? <LazyRowImage src={coverImage!} className="absolute inset-0" onFailed={() => setImgFailed(true)} /> : null}
+                        emoji={emoji}
+                        category={category}
+                        star={star}
+                    />
+                    <div className="flex-1 min-w-0 py-2.5 pl-3 self-center">{textBlock}</div>
                 </Link>
             )}
             {showBook && (

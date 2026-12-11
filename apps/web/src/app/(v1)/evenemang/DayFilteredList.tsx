@@ -18,6 +18,7 @@ import { userService } from '@/services/userService';
 import { displayedLikeCount } from '@/utils/likeCount';
 import EventExpanded, { type ExpandedOrganizerItem, type ExpandedOrganizerRow } from './EventExpanded';
 import EventRowCard, { DupCountChip } from './EventRowCard';
+import { EVENT_ROW_TEXT_INSET } from '@/components/EventListRow';
 
 // Inloggningsmodalen (samma som kartans) — laddas först när någon utloggad
 // trycker på ett hjärta. Stadssidorna är SEO-ytor och ska inte bära
@@ -366,7 +367,7 @@ function EventRow({ e, dimmed, isSaved, likeCount = 0, onToggleSave, nowTs, expa
             {/* Övriga tillfällen under raden, i textens linje ihopfällt
                 (bildrutan 96 px + luften). */}
             {dups.length > 0 && (
-                <div className={expanded ? 'px-4 pb-2.5' : 'pl-[108px] pr-4 pb-2.5 -mt-1'}>
+                <div className={expanded ? 'px-4 pb-2.5' : `${EVENT_ROW_TEXT_INSET} pr-4 pb-2.5 -mt-1`}>
                     <DupList dups={dups} repTitle={e.title} onPick={pick} activeId={expandedId} />
                 </div>
             )}

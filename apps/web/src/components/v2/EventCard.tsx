@@ -2,6 +2,7 @@
 
 import EventSymbol from '@/components/ui/EventSymbol';
 import { searchRowHost, searchRowTime } from '@/utils/searchRow';
+import { DupCountChip, EVENT_ROW_BAND, EVENT_ROW_TEXT_INSET, EventRowSquare, EventRowText, FreeChip, VadkulChip } from '@/components/EventListRow';
 import { descriptionNeedsMore, eventCta, eventHost, expandScrollBy, listExpandKey, nextExpandedKey, rsvpStatusOf } from '@/utils/listExpand';
 import LinkedText from '@/components/ui/LinkedText';
 import { withRecoveredLineBreaks } from '@/utils/eventExpand';
@@ -25,7 +26,6 @@ import { EVENT_CATEGORIES, EventCategoryType } from '../../utils/categories';
 import LinkEventCard from '../ui/LinkEventCard';
 import EventChatPanel from './EventChatPanel';
 import EventCardGroupList from './EventCardGroupList';
-import { categoryLabel } from './v2MapLabel';
 import { eventDays, isPopularListed, LIST_HORIZON_DAYS, takeRows } from '@/utils/popularList';
 import { featuredFirst, isFeaturedAt } from '@/utils/featured';
 import { favoritesFirst, isFavoriteEvent, pickFavoriteFirst } from '@/utils/favoriteCategories';
@@ -40,7 +40,7 @@ import { normalizeSearchQuery, splitCityFromQuery, eventSearchTier, CITY_SEARCH_
 import type { CityPoint } from '@/utils/cityPoints';
 import type { CityHit } from './SearchResults';
 import CitySearchCard from './CitySearchCard';
-import { ArrowRight, ArrowLeft, ChevronLeft, ChevronRight, ChevronDown, CalendarDays, MapPin, Sun, LocateFixed, Clock, Ticket, Users, Heart, List, ZoomOut, SearchX, Star, Crosshair, Navigation, Map as MapIcon } from 'lucide-react';
+import { ArrowRight, ArrowLeft, ChevronLeft, ChevronRight, ChevronDown, CalendarDays, MapPin, Sun, LocateFixed, Heart, List, ZoomOut, SearchX, Star, Crosshair, Navigation, Map as MapIcon } from 'lucide-react';
 
 // Listflikarnas horisont (LIST_HORIZON_DAYS, utils/popularList). Kartan laddar
 // bara tidsfönstret (14 dagar, utils/timelineWindow); resten hämtas när man
@@ -92,40 +92,6 @@ const formatDistanceKm = (km: number): string => {
     }
     if (km < 10) return `${km.toFixed(1)} km`;
     return `${Math.round(km)} km`;
-};
-
-// "Inom 3h" / "Inom 5h" om eventet ligger nära i tid — annars klocktid eller
-// veckodag+tid om det är en annan dag. Returnerar tom sträng för Pågår/Snart;
-// då säger statusbadgen redan vad som behöver sägas.
-// `dated` (fria sökets rankade lista, 21/10): ingen dagrubrik ovanför, så
-// en annan dag får datumet ("imorgon 19:00", "ons 12 nov 19:00") i stället
-// för bara veckodagen.
-const formatTimeHint = (time: Date, now: number, hasSpecificTime = true, dated = false): string => {
-    // Visa ALLTID klockslaget — även för "Snart"/pågående event. Tidigare gav
-    // <1h en tom sträng, så just de eventen saknade tid (det användaren såg).
-    // UNDANTAG: event utan riktigt klockslag (midnatt = bara datum från källan)
-    // ska inte påstå "kl 00:00" — visa bara dagen. Samma dag FÖRE kl 20 säger
-    // statusbadgen redan "Idag" (tom hint = ingen dubblering); efter kl 20
-    // säger badgen "Har varit" och då behövs dagen här.
-    const sameDay = new Date(time).toDateString() === new Date(now).toDateString();
-    if (!hasSpecificTime) {
-        if (sameDay) {
-            const cutoff = new Date(time);
-            cutoff.setHours(NO_TIME_PAST_HOUR, 0, 0, 0);
-            return now >= cutoff.getTime() ? 'Idag' : '';
-        }
-        return time.toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' });
-    }
-    const hhmm = time.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
-    if (sameDay) return `kl ${hhmm}`;
-    if (dated) {
-        const tomorrow = new Date(now);
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        if (time.toDateString() === tomorrow.toDateString()) return `imorgon ${hhmm}`;
-        return `${time.toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' })} ${hhmm}`;
-    }
-    const weekday = time.toLocaleDateString('sv-SE', { weekday: 'short' });
-    return `${weekday} ${hhmm}`;
 };
 
 // Haversine-avstånd i km mellan två punkter
@@ -683,10 +649,8 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     evt: LinkEvent;
     /** Datum i tidsangivelsen - rader utan dagrubrik (fria sökets lista). */
     dated?: boolean;
-    /** Sökets rad (#400, #437): symbolen framför titeln, ingen kategoritagg
-     *  och inforaden "06:00 · arrangör · avstånd". Kolumnen visar bilden som
-     *  alla kompakta rader (#334). Bara den kompakta layouten - listan under
-     *  eventkortet är oförändrad. */
+    /** Sökets rad (#400): arrangören efter tiden i stället för platsen.
+     *  Raden ser annars ut som alla listors rad (#451). */
     searchRow?: boolean;
     distanceKm: number | null;
     now: number;
@@ -695,8 +659,9 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
      *  <button> (absolut positionerat) — knapp-i-knapp är ogiltig HTML. */
     saved?: boolean;
     onToggleSave?: () => void;
-    /** True = den stora bildlayouten (bara bildflödet, imagesOnly); annars
-     *  den kompakta raden med bilden till vänster (#334). */
+    /** True = bildflödet (infovyns lista, imagesOnly): raden fälls ut på
+     *  plats och en trasig bild som syns lämnar en tom ram. Raden ser likadan
+     *  ut i alla listor (#451). */
     showImages?: boolean;
     /** Bildflödes-läget (listvyn): en rad utan visningsbar bild — saknad
      *  ELLER trasig länk — renderas inte alls i stället för att falla
@@ -704,9 +669,9 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     hideWithoutImage?: boolean;
     /** Dagens dubbletter (se NearbyItem) — ger ×N-brickan + utfällningen. */
     dups?: NearbyItem['dups'];
-    /** UTFÄLLNINGEN (#430, bara bildraderna i listan under kortet): raden
-     *  är utfälld, och trycket fäller ut/ihop den i stället för att välja
-     *  eventet. Utelämnad onToggleExpand = radtrycket väljer som förut. */
+    /** UTFÄLLNINGEN (#430, bara bildflödet under kortet): raden är utfälld,
+     *  och trycket fäller ut/ihop den i stället för att välja eventet.
+     *  Utelämnad onToggleExpand = radtrycket väljer som förut. */
     expanded?: boolean;
     onToggleExpand?: () => void;
     /** Utfällningens Intresserad/Kommer - sidans svar för eventet. */
@@ -720,7 +685,6 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     onSelectOrganizer?: (slug: string, name: string) => void;
 }) {
     const status = getEventStatus(evt.time, now, evt.hasSpecificTime !== false);
-    const timeHint = formatTimeHint(evt.time, now, evt.hasSpecificTime !== false, dated);
     const priceLabel = normalizePriceLabel(evt.price);
     const isFree = priceLabel === 'Gratis';
     const attendees = evt.attendees ?? 0;
@@ -759,68 +723,16 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
     }, [expanded]);
     const hasImage = showImages && !!evt.coverImage && imgFailed !== 'fallback';
     if (hideWithoutImage && !hasImage) return null;
-    // Boost-stjärnan uppe till vänster på raden (4/11) - på bilden, eller på
-    // emoji-cirkeln i den kompakta layouten. Samma regel som kortet/kartan.
+    // Boost-stjärnan uppe till vänster i bildrutan (4/11). Samma regel som
+    // kortet/kartan. Silverstjärnan (#365) på samma plats - guldet går före.
     const boosted = isFeaturedAt(evt.featuredUntil, now);
-    // Silverstjärnan (#365) på samma plats - guldet går före.
     const tier = boosted ? undefined : evt.starTier;
 
-    // (Sedan #448 har bildraderna en egen info på två rader, stackedInfo, och
-    // den här används bara av listvyns kompakta rad.)
-    // EN inforad (klocka, avstånd, plats, pris, kommer) — delas av båda
-    // layouterna; platsnamnet är det enda som trunkeras när det blir trångt.
-    // KATEGORIN FÖRST, före avståndet, i den kompakta raden (#334, Josef 1/12:
-    // "gärna vilken kategori det är åt vänster om hur långt det är till
-    // eventet") - kortformen, samma ord som under markörerna på kartan
-    // (categoryLabel). Bildraderna har ingen kategoritagg sedan #427:
-    // symbolen framför titeln säger samma sak (som sökraden, #400).
-    // Bildraderna (#427) skickar sökradens tid ("19:00", utan klocka och
-    // "kl") och visar Gratis som bricka i stället för här (`freeChip`).
-    const infoRow = ({ withCategory = false, time = timeHint, clock = true, freeChip = false }: {
-        withCategory?: boolean; time?: string; clock?: boolean; freeChip?: boolean;
-    } = {}) => (
-        <div className="flex items-center gap-x-2 text-[11px] font-bold text-slate-500 dark:text-zinc-400 overflow-hidden">
-            {/* TIDEN FÖRST av allt på raden (#370, Josef 8/12: "då måste
-                tiden visas först av allt som visas på raden"). Samma grå
-                vikt som resten av raden: svart och fet blandades den ihop
-                med titeln (Josef 8/12). */}
-            {time && (
-                <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                    {clock && <Clock size={11} className="text-primary" />}
-                    {time}
-                </span>
-            )}
-            {withCategory && (
-                <span className="shrink-0 rounded-full bg-slate-200/80 dark:bg-zinc-800 px-1.5 py-px text-[9px] font-black uppercase tracking-wider text-slate-600 dark:text-zinc-300 whitespace-nowrap">
-                    {categoryLabel(evt.category)}
-                </span>
-            )}
-            <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                <MapPin size={11} className="text-primary" />
-                {distanceKm !== null ? formatDistanceKm(distanceKm) : 'Okänt avstånd'}
-            </span>
-            <span className="truncate min-w-0">{evt.locationName}</span>
-            {priceLabel && !(freeChip && isFree) && (
-                <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                    <Ticket size={11} className="text-primary" />
-                    {priceLabel}
-                </span>
-            )}
-            {attendees > 0 && (
-                <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-                    <Users size={11} className="text-primary" />
-                    {attendees} kommer
-                </span>
-            )}
-        </div>
-    );
-
-    // Hjärtat (spara-toggeln) uppe till höger — utanför radknappen och
-    // absolut positionerat, med mörk platta på bilden och naket i den
-    // kompakta layouten. z-[5]: över radens bild/gradient men UNDER listans
-    // sticky flikrad (z-10) och dagrubriker (z-[9]) - med z-10 låg hjärtat
-    // ovanpå filterraden när man scrollade listan (Josef 8/10).
-    // `centered` (bildraderna, #427): mitt i radens höjd, där pilen stod.
+    // Hjärtat (spara-toggeln) — utanför radknappen och absolut positionerat,
+    // med mörk platta på bilden (utfälld) och naket på raden. z-[5]: över
+    // radens bild men UNDER listans sticky flikrad (z-10) och dagrubriker
+    // (z-[9]) - med z-10 låg hjärtat ovanpå filterraden när man scrollade
+    // listan (Josef 8/10). `centered`: mitt i radens höjd (#427).
     const heartBtn = (over: boolean, centered = false) => onToggleSave && (
         <button
             type="button"
@@ -838,298 +750,136 @@ function NearbyRow({ evt, distanceKm, now, onSelect, showImages = true, hideWith
         </button>
     );
 
-    // RAD MED BILD (listan under eventkortet, bildflödet): STOR FYRKANTIG
-    // BILD KANT I KANT | TITEL, INFORAD OCH BRICKOR (#427, Josef 9/12:
-    // "kanske större bild också. sen tycker jag inte den pågår, snart chipen
-    // är bra placerad ... ha den alined i mitten eller där nere ... gratis kan
-    // ju också vara med en sådan chip"). ERSÄTTER #423:s tidskolumn: på en
-    // 375 px-telefon fick titel och inforad bara ca 143 px, titeln bröts
-    // efter ett par ord och pris och "N kommer" klipptes bort. Nu:
-    // - bilden 96 px i radens hela höjd, kant i kant mot listans vänsterkant
-    //   som söklistans bildkolumn (#334), stjärnorna i bildens hörn;
-    // - titeln med symbolen framför (två rader);
-    // - inforaden med TIDEN FÖRST i sökradens form (#400: "19:00", utan
-    //   klocka och "kl"; datumet med i rader utan dagrubrik), sedan avstånd,
-    //   plats, pris och kommer. Ingen kategoritagg - symbolen säger det;
-    // - BRICKRADEN LÄNGST NER: statusbrickan (Pågår/Snart/...), Gratis,
-    //   VADKUL och ×N. Statusen satt förut bredvid titeln, lite över mitten;
-    // - ingen pil - hela raden är tryckbar - och hjärtat mitt i höjdled.
-    // Texten får då ca 220 px på 375 px.
-    // STÖRRE BILD, HÖGRE RAD (#448, Josef 11/12: "kan vi inte göra bilderna
-    // större. alltså tror det är bättre att fylla mer grafiskt även om raderna
-    // i listan blir högre", och efter första varvet "ännu lite mer större.
-    // kanske fixa något med infon också"): bilden är 144 px i fyrkant (raden
-    // minst lika hög) i stället för 96 px. Texten får ca 175 px på 375 px, så
-    // titeln får tre rader och INFON STÅR PÅ TVÅ RADER i stället för en som
-    // klipptes: "19:00 · Plats" (när och var), sedan avstånd, pris och kommer
-    // (bryts hellre än klipps). Brickraden står kvar längst ner.
-    // VARJE EVENT ÄR AVGRÄNSAT i scrollistan under kortet (#370, Josef 8/12:
-    // "så man ser tydligt att varje event är avgränsat"): raden är en vit
-    // platta och mellan två event ligger ett 8 px band i hela bredden (inte
-    // över första raden). Gäller BARA bildraderna - söklistans kompakta rader
-    // har bilderna direkt på varandra (#334).
-    // UTFÄLLNINGEN (#430, ägarbeslut 9/12): ett tryck på bildraden fäller ut
-    // den på plats i stället för att byta hela kortet (förut lämnade man
-    // listan, och kartan panorerade till eventet bakom ett högt kort där det
-    // inte syntes). Utfälld blir raden ett litet kort: bilden kant i kant i
-    // 16:9 överst, samma titel, inforad och brickor under, sedan Karta och
-    // Hitta hit som pillren i stadssidans utfällning (#306: Hitta hit bara
-    // med exakt position), början av beskrivningen när den finns, och
-    // Intresserad · Kommer - samma knappar, svar och räknare som kortets
-    // svarsrad, på en rad. Nytt tryck fäller ihop. En i taget (EventCard
-    // äger nyckeln).
-    // DEN NYA EVENTSTILEN (#438, Josef 9/12: "detta är nya eventlist stilen
-    // ... men då måste den innehålla allt info och knappar"): utfällningen
-    // har allt kortet har - arrangören, hela beskrivningen bakom Läs mer,
-    // Öppna eventet (hette Karta), Hitta hit och hela svarsraden med Bjud med
-    // och ANMÄL/BOKA (ListRsvpRow). Stadssidorna och arrangörssidorna ska få
-    // samma stil.
-    // BRICKRADEN (#427) - bildraderna och sedan #448 även de kompakta raderna:
-    // statusen (Pågår/Snart/...), Gratis ramad, VADKUL och ×N längst ner i
-    // textdelen i stället för bredvid titeln, så titeln får hela bredden.
+    // EN RAD FÖR ALLA LISTOR (#451, ägarbeslut 11/12, Josef: "alla listor med
+    // event kan egentligen se likadana ut när de ändå är så lika nu. Känns som
+    // det bästa alternativet, för bilder säljer ändå bra"). Listan under
+    // kortet (bildflödet), sökarket och listvyn ritar SAMMA rad, med samma
+    // delar som multieventlistan och stadssidorna (components/EventListRow):
+    // - bilden 144 px i fyrkant kant i kant mot vänster i radens hela höjd
+    //   (#448), symbolen i rutan när bild saknas eller inte laddar, stjärnorna
+    //   i hörnet;
+    // - titeln med symbolen framför på upp till tre rader;
+    // - infon på två rader: tiden först i sökradens form (#400: "19:00", utan
+    //   klocka och "kl"; datumet med i rader utan dagrubrik) och platsen -
+    //   ARRANGÖREN på sökraderna (#400) - sedan avstånd, pris och kommer.
+    //   Ingen kategoritagg (symbolen säger det, #427);
+    // - brickraden längst ner: status (Pågår/Snart/...), Gratis ramad, VADKUL
+    //   och ×N (#427);
+    // - hjärtat mitt i höjdled, ingen pil (hela raden är tryckbar);
+    // - ett 8 px band mellan raderna (#370: "så man ser tydligt att varje
+    //   event är avgränsat").
+    // ERSÄTTER den kompakta raden (#334 smal bildkolumn med bilderna direkt på
+    // varandra, #400/#437 sökraden med en inforad) - "Visa bilder"-knappen är
+    // fortfarande riven. Bildflödet (infovyns lista, imagesOnly) visar bara
+    // rader med bild; där faller en trasig bild som syns tillbaka till en tom
+    // ram (keepFrame, se ovan), på de andra listorna till symbolen.
+    // UTFÄLLNINGEN (#430/#438) gäller bara bildflödet: ett tryck fäller ut
+    // raden på plats - bilden kant i kant i 16:9 överst, samma text under och
+    // ListRowExpansion (arrangören, beskrivningen bakom Läs mer, Öppna
+    // eventet, Hitta hit och hela svarsraden). Nytt tryck fäller ihop, en i
+    // taget (EventCard äger nyckeln). Sökarkets och listvyns rader väljer
+    // eventet som förut.
     const hasDups = !!dups && dups.length > 0;
     const vadkulHosted = isVadkulHostedEvent(evt);
-    const hasChips = status !== 'later' || isFree || vadkulHosted || hasDups;
-    const chipRow = hasChips && (
-        <div className="mt-1.5 flex items-center gap-1.5 overflow-hidden">
+    const canExpand = showImages && !!onToggleExpand;
+    const isExpanded = canExpand && expanded && !!evt.coverImage;
+    const chips = (status !== 'later' || isFree || vadkulHosted || hasDups) ? (
+        <>
             <StatusBadge status={status} />
-            {isFree && (
-                <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-px rounded-full whitespace-nowrap shrink-0 border border-emerald-500 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300">
-                    Gratis
-                </span>
-            )}
-            {vadkulHosted && (
-                <span className="inline-flex items-center text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-emerald-500 text-white">
-                    VADKUL
-                </span>
-            )}
-            {hasDups && (
-                <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] font-black text-slate-500 dark:text-zinc-400 tabular-nums" title={`${dups!.length + 1} tillfällen`}>
-                    ×{dups!.length + 1}
-                </span>
-            )}
-        </div>
+            {isFree && <FreeChip />}
+            {vadkulHosted && <VadkulChip />}
+            {hasDups && <DupCountChip count={dups!.length + 1} />}
+        </>
+    ) : null;
+    const textBlock = (
+        <EventRowText
+            title={evt.title}
+            emoji={eventEmoji(evt)}
+            category={evt.category}
+            time={searchRowTime(evt.time, now, evt.hasSpecificTime !== false, dated) || null}
+            where={searchRow ? searchRowHost(evt.hostName, evt.url) : (evt.locationName || null)}
+            distance={distanceKm !== null ? formatDistanceKm(distanceKm) : null}
+            price={priceLabel}
+            attendees={attendees}
+            chips={chips}
+        />
     );
-    if (hasImage) {
-        const time = searchRowTime(evt.time, now, evt.hasSpecificTime !== false, dated);
-        // INFON PÅ TVÅ RADER (#448): när och var först, sedan avstånd, pris och
-        // kommer. Platsen är det enda som kortas; andra raden bryts hellre än
-        // att pris eller "N kommer" klipps bort.
-        const stackedInfo = (
-            <div className="text-[11px] font-bold text-slate-500 dark:text-zinc-400">
-                {(time || evt.locationName) && (
-                    <div className="flex items-center gap-x-1.5 overflow-hidden">
-                        {time && <span className="shrink-0 whitespace-nowrap tabular-nums">{time}</span>}
-                        {time && evt.locationName && <span aria-hidden className="shrink-0 text-slate-300 dark:text-zinc-600">·</span>}
-                        {evt.locationName && <span className="truncate min-w-0">{evt.locationName}</span>}
-                    </div>
-                )}
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                        <MapPin size={11} className="text-primary" />
-                        {distanceKm !== null ? formatDistanceKm(distanceKm) : 'Okänt avstånd'}
-                    </span>
-                    {priceLabel && !isFree && (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                            <Ticket size={11} className="text-primary" />
-                            {priceLabel}
-                        </span>
-                    )}
-                    {attendees > 0 && (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                            <Users size={11} className="text-primary" />
-                            {attendees} kommer
-                        </span>
-                    )}
-                </div>
-            </div>
-        );
-        const stars = (
-            <>
-                {boosted && <BoostStar className="absolute top-1 left-1" />}
-                {tier && <TierStar tier={tier} className="absolute top-1 left-1" />}
-            </>
-        );
-        const textBlock = (
-            <>
-                <h4 className="font-black text-sm leading-snug text-black dark:text-white line-clamp-3 mb-0.5">
-                    <span aria-hidden className="mr-1.5"><EventSymbol emoji={eventEmoji(evt)} category={evt.category} /></span>
-                    {evt.title}
-                </h4>
-                {stackedInfo}
-                {chipRow}
-            </>
-        );
-        // Öppna eventet och Hitta hit: samma pillerform som i stadssidans utfällning.
-        const navPill = 'h-8 pl-2.5 pr-3 rounded-full border flex items-center gap-1.5 shrink-0 text-[11px] font-black uppercase tracking-wider transition-all active:scale-[0.97] bg-white border-slate-200 text-slate-600 hover:text-[#006AA7] hover:border-sky-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-sky-400 dark:hover:border-sky-900/50';
-        return (
-            <li ref={rowRef} className="relative bg-white dark:bg-zinc-900 !border-t-8 !border-slate-200 dark:!border-zinc-950 first:!border-t-0">
-                <div className="relative">
-                    <button
-                        type="button"
-                        onClick={() => (onToggleExpand ? onToggleExpand() : onSelect(evt))}
-                        aria-expanded={onToggleExpand ? expanded : undefined}
-                        className={expanded
-                            ? 'w-full text-left block hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors'
-                            : `w-full min-h-36 text-left flex items-center gap-3 hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors ${onToggleSave ? 'pr-11 md:pr-12' : 'pr-4 md:pr-6'}`}
-                    >
-                        {expanded ? (
-                            <>
-                                <span className="relative block w-full aspect-[16/9]">
-                                    <LazyRowImage
-                                        src={evt.coverImage!}
-                                        alt=""
-                                        className="absolute inset-0"
-                                        onFailed={handleImgFailed}
-                                    />
-                                    {stars}
-                                </span>
-                                <span className="block px-4 md:px-6 pt-2.5">{textBlock}</span>
-                            </>
-                        ) : (
-                            <>
-                                <span className="relative shrink-0 w-36 self-stretch">
-                                    <LazyRowImage
-                                        src={evt.coverImage!}
-                                        alt=""
-                                        className="absolute inset-0"
-                                        onFailed={handleImgFailed}
-                                    />
-                                    {stars}
-                                </span>
-                                <div className="flex-1 min-w-0 py-2">{textBlock}</div>
-                            </>
-                        )}
-                    </button>
-                    {/* Utfälld: hjärtat på bilden uppe till höger, med mörk
-                        platta. Ihopfälld: mitt i höjdled där pilen stod (#427). */}
-                    {heartBtn(expanded, !expanded)}
-                </div>
-                {expanded && (
-                    <ListRowExpansion
-                        evt={evt}
-                        navPill={navPill}
-                        onShowOnMap={onShowOnMap}
-                        onSelectOrganizer={onSelectOrganizer}
-                        myRsvp={myRsvp}
-                        onSetRsvp={onSetRsvp}
-                        onInvite={onInvite}
-                    />
-                )}
-                {hasDups && (
-                    <NearbyDupList dups={dups!} repTitle={evt.title} onSelect={onSelect} className={expanded ? 'px-4 md:px-6 pb-2.5' : 'pl-[156px] pr-4 md:pr-6 pb-2.5'} />
-                )}
-            </li>
-        );
-    }
-
-    // KOMPAKT RAD (listan i sökarket och listvyn under kortet - alltid sedan
-    // #334, "Visa bilder"-knappen är riven):
-    // SAMMA STRUKTUR SOM FÖRUT, MEN BILDEN STÅR DÄR SYMBOLEN STOD - längst
-    // till vänster i radens hela höjd (#334, ägarbeslut 1/12, Josef: "i den listan
-    // som kommer upp med event när man klickar sök. den bilden ska vara
-    // längst åt vänster. täcka 100% av höjden, om de inte har en bild så ska
-    // de bara visa sin symbol" + "så de blir flera bilder på varandra utan
-    // padding eller margin mellan varje event"). Ersätter den runda emoji-
-    // cirkeln. Bildkolumnen (w-16, w-36 sedan #448) ligger kant i kant mot listans vänsterkant
-    // och raderna står tätt: listans divide-y-linje går INTE genom kolumnen
-    // (!border-t-0 på raden) utan står överst i textdelen (inte på första
-    // raden), så bilderna ligger direkt på varandra. Kolumnen täcker hela
-    // raden, även utfällda tillfällen, och tar inga tryck (pointer-events-
-    // none - trycket går till radknappen under). Bildlösa event, och bilder
-    // som inte laddar, visar eventets emoji i samma ruta, så raden aldrig
-    // byter form. Höger padding lämnar plats åt hjärtat.
-    // SÖKETS RADER har också bilden i kolumnen (#437, Josef 9/12: "det ska
-    // ju vara med bild om det finns och symbolen ska vara före varje titel")
-    // - #400 lät symbolen ersätta bilden där. Symbolen står i stället framför
-    // titeln på varje sökrad, även när kolumnen redan visar den.
-    // STÖRRE BILD, HÖGRE RAD (#448, Josef 11/12: "fylla mer grafiskt även om
-    // raderna i listan blir högre" och "ännu lite mer större. kanske fixa
-    // något med infon också"): kolumnen är 144 px bred (förut 64) och raden
-    // minst 144 px hög, så bilden blir en fyrkant i stället för en smal
-    // remsa. SAMMA STORLEK I ALLA TRE LISTORNA (Josef 11/12: "gjorde du
-    // bilderna på sök, under eventkorten och den på en multievent lika
-    // stora?"): sökraderna, bildraderna under kortet och väljarlistan har
-    // alla 144 px. Texten fick samtidigt mer plats och luft: titeln har tre rader
-    // och hela bredden, brickorna (status, Gratis, VADKUL, ×N) står på en
-    // egen rad längst ner som i bildraderna (#427) i stället för att trängas
-    // bredvid titeln, och pilen till höger är borta (hela raden är tryckbar).
-    // Höger padding är den vanliga - hjärtat ritas inte på de kompakta raderna.
-    const thumb = evt.coverImage && imgFailed === 'no' ? evt.coverImage : null;
-    // SÖKETS INFORAD (#400, Josef 9/12: "ta bort den taggen typ kurs. Det
-    // räcker att bara 06:00 står man fattar om det är tid. sen arrangör och
-    // sen hur långt det är dit"): tid · arrangör · avstånd, utan ikoner och
-    // kategoritagg - symbolen framför titeln säger redan vad det är. Arrangören
-    // är det enda som kortas när det blir trångt. Pris och "kommer" står kvar
-    // sist, som i kortlistan.
-    const searchTime = searchRow ? searchRowTime(evt.time, now, evt.hasSpecificTime !== false, dated) : '';
-    const searchHost = searchRow ? searchRowHost(evt.hostName, evt.url) : null;
-    const searchInfo = (
-        <div className="flex items-center gap-x-1.5 text-[11px] font-bold text-slate-500 dark:text-zinc-400 overflow-hidden">
-            {[
-                searchTime && <span key="t" className="shrink-0 whitespace-nowrap tabular-nums">{searchTime}</span>,
-                searchHost && <span key="h" className="truncate min-w-0">{searchHost}</span>,
-                distanceKm !== null && <span key="d" className="shrink-0 whitespace-nowrap">{formatDistanceKm(distanceKm)}</span>,
-            ].filter(Boolean).flatMap((part, i) => (i === 0 ? [part] : [<span key={`s${i}`} aria-hidden className="shrink-0 text-slate-300 dark:text-zinc-600">·</span>, part]))}
-            {/* Gratis står i brickraden (#448), inte här. */}
-            {priceLabel && !isFree && (
-                <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap ml-0.5">
-                    <Ticket size={11} className="text-primary" />
-                    {priceLabel}
-                </span>
-            )}
-            {attendees > 0 && (
-                <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap ml-0.5">
-                    <Users size={11} className="text-primary" />
-                    {attendees} kommer
-                </span>
-            )}
-        </div>
+    const stars = (
+        <>
+            {boosted && <BoostStar className="absolute top-1 left-1" />}
+            {tier && <TierStar tier={tier} className="absolute top-1 left-1" />}
+        </>
     );
+    // Bildrutans bild. Bildflödet tar fel via handleImgFailed (keepFrame),
+    // övriga listor visar symbolen direkt.
+    const squareImg = evt.coverImage && imgFailed !== 'fallback' ? evt.coverImage : null;
+    const onSquareFailed = showImages
+        ? handleImgFailed
+        : () => { if (evt.coverImage) failedCoverImages.add(evt.coverImage); setImgFailed('fallback'); };
+    // Öppna eventet och Hitta hit: samma pillerform som i stadssidans utfällning.
+    const navPill = 'h-8 pl-2.5 pr-3 rounded-full border flex items-center gap-1.5 shrink-0 text-[11px] font-black uppercase tracking-wider transition-all active:scale-[0.97] bg-white border-slate-200 text-slate-600 hover:text-[#006AA7] hover:border-sky-200 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-sky-400 dark:hover:border-sky-900/50';
     return (
-        <li ref={rowRef} className="relative group/row !border-t-0">
-            <button
-                type="button"
-                onClick={() => onSelect(evt)}
-                className="w-full text-left pl-36 flex hover:bg-white dark:hover:bg-zinc-800/60 transition-colors"
-            >
-                <div className="flex-1 min-w-0 min-h-36 flex items-center pl-3 pr-4 md:pr-6 py-2.5 border-t border-border group-first/row:border-t-0">
-                    <div className="flex-1 min-w-0">
-                        <h4 className="font-black text-sm leading-snug text-black dark:text-white line-clamp-3 mb-0.5">
-                            {searchRow && (
-                                <span aria-hidden className="mr-1.5"><EventSymbol emoji={eventEmoji(evt)} category={evt.category} /></span>
-                            )}
-                            {evt.title}
-                        </h4>
-                        {searchRow ? searchInfo : infoRow({ withCategory: true, freeChip: true })}
-                        {chipRow}
-                    </div>
-                </div>
-            </button>
-            {hasDups && (
-                <NearbyDupList dups={dups!} repTitle={evt.title} onSelect={onSelect} className="pl-[156px] pr-4 md:pr-6 pb-2.5 -mt-1" />
+        <li ref={rowRef} className={`relative bg-white dark:bg-zinc-900 ${EVENT_ROW_BAND} first:!border-t-0`}>
+            <div className="relative">
+                <button
+                    type="button"
+                    onClick={() => (canExpand ? onToggleExpand!() : onSelect(evt))}
+                    aria-expanded={canExpand ? isExpanded : undefined}
+                    className={isExpanded
+                        ? 'w-full text-left block hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors'
+                        : `w-full min-h-36 text-left flex items-stretch gap-3 hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors ${onToggleSave ? 'pr-11 md:pr-12' : 'pr-4 md:pr-6'}`}
+                >
+                    {isExpanded ? (
+                        <>
+                            <span className="relative block w-full aspect-[16/9]">
+                                <LazyRowImage
+                                    src={evt.coverImage!}
+                                    alt=""
+                                    className="absolute inset-0"
+                                    onFailed={handleImgFailed}
+                                />
+                                {stars}
+                            </span>
+                            <span className="block px-4 md:px-6 pt-2.5">{textBlock}</span>
+                        </>
+                    ) : (
+                        <>
+                            <EventRowSquare
+                                image={squareImg ? (
+                                    <LazyRowImage
+                                        src={squareImg}
+                                        alt=""
+                                        className="absolute inset-0"
+                                        onFailed={onSquareFailed}
+                                    />
+                                ) : null}
+                                emoji={eventEmoji(evt)}
+                                category={evt.category}
+                                symbolBg={vadkulHosted ? 'bg-emerald-50 dark:bg-emerald-900/30' : undefined}
+                                overlay={stars}
+                            />
+                            <div className="flex-1 min-w-0 py-2.5 self-center">{textBlock}</div>
+                        </>
+                    )}
+                </button>
+                {/* Utfälld: hjärtat på bilden uppe till höger, med mörk
+                    platta. Ihopfälld: mitt i höjdled (#427). */}
+                {heartBtn(isExpanded, !isExpanded)}
+            </div>
+            {isExpanded && (
+                <ListRowExpansion
+                    evt={evt}
+                    navPill={navPill}
+                    onShowOnMap={onShowOnMap}
+                    onSelectOrganizer={onSelectOrganizer}
+                    myRsvp={myRsvp}
+                    onSetRsvp={onSetRsvp}
+                    onInvite={onInvite}
+                />
             )}
-            <span
-                className={`pointer-events-none absolute left-0 inset-y-0 w-36 overflow-hidden flex items-center justify-center text-3xl leading-none ${
-                    isVadkulHostedEvent(evt)
-                        ? 'bg-emerald-50 dark:bg-emerald-900/30'
-                        : 'bg-slate-100 dark:bg-zinc-800'
-                }`}
-                aria-hidden
-            >
-                {thumb ? (
-                    <img
-                        src={thumb}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        className="absolute inset-0 w-full h-full object-cover"
-                        onError={() => { failedCoverImages.add(thumb); setImgFailed('fallback'); }}
-                    />
-                ) : <EventSymbol emoji={eventEmoji(evt)} category={evt.category} />}
-                {boosted && <BoostStar className="absolute top-1 left-1" />}
-                {tier && <TierStar tier={tier} className="absolute top-1 left-1" />}
-            </span>
+            {hasDups && (
+                <NearbyDupList dups={dups!} repTitle={evt.title} onSelect={onSelect} className={isExpanded ? 'px-4 md:px-6 pb-2.5' : `${EVENT_ROW_TEXT_INSET} pr-4 md:pr-6 pb-2.5`} />
+            )}
         </li>
     );
 }
