@@ -53,6 +53,10 @@
       "lastRetry": "2026-12-10",
       "emptyRetries": 16
     },
+    "hembygd": {
+      "since": "2026-12-12",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "karlskoga": {
       "since": "2026-11-29",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
@@ -74,14 +78,14 @@
     "ortraskbygdens-intresse-och-hembygdsfor": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-05",
-      "emptyRetries": 15
+      "lastRetry": "2026-12-12",
+      "emptyRetries": 16
     },
     "rosendals-tradgard": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-05",
-      "emptyRetries": 15
+      "lastRetry": "2026-12-12",
+      "emptyRetries": 16
     },
     "rumskulla-hembygdsforening": {
       "since": "2026-12-10",
@@ -100,8 +104,12 @@
     "skordefest": {
       "since": "2026-10-31",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-05",
-      "emptyRetries": 5
+      "lastRetry": "2026-12-12",
+      "emptyRetries": 6
+    },
+    "soderkoping-guide": {
+      "since": "2026-12-12",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "sollero-hembygdsforening": {
       "since": "2026-09-06",
