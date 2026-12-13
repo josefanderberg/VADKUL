@@ -50,14 +50,12 @@ export function detectInstallPlatform(ua: string, maxTouchPoints = 0): InstallPl
 // erbjudandet gäller som förut). Finns länken tar butiksbannern över: en
 // riktig app slår "lägg till på hemskärmen".
 //   iOS:     släppt 23/10 2026 (ascAppId i vadkul-app/eas.json).
-//   Android: fyll i 'https://play.google.com/store/apps/details?id=se.vadkul.app'
-//            när appen är släppt i Google Play - aldrig före, då blir det
-//            en död butikssida. Till dess säger Android-kortet "kommer snart".
+//   Android: släppt i Google Play 3/12 2026 (paketet se.vadkul.app).
 // APP_STORE_ID styr också Safaris egen Hämta-rad (Smart App Banner, metataggen
 // apple-itunes-app i rotlayouten) - en källa för både länken och raden.
 export const APP_STORE_ID: string | null = '6820135961';
 export const APP_STORE_URL: string | null = APP_STORE_ID ? `https://apps.apple.com/se/app/id${APP_STORE_ID}` : null;
-export const PLAY_STORE_URL: string | null = null;
+export const PLAY_STORE_URL: string | null = 'https://play.google.com/store/apps/details?id=se.vadkul.app';
 
 export interface StoreLinks {
     ios: string | null;

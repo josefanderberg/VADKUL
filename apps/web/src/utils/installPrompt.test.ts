@@ -9,6 +9,7 @@ import {
     INSTALL_SNOOZE_MS,
     APP_STORE_ID,
     APP_STORE_URL,
+    PLAY_STORE_URL,
     type InstallPlatform,
 } from './installPrompt';
 
@@ -139,10 +140,13 @@ describe('appStoreLinkFor + storeNameFor (butiksbannern)', () => {
         expect(appStoreLinkFor('android', { ios: länkar.ios, android: null })).toBeNull();
     });
 
-    it('defaultlänkarna: App Store släppt 23/10, Play inte än', () => {
+    // null på Android = PWA-kortet i stället för Play-knappen (det var så
+    // "Android-appen kommer snart" levde kvar efter släppet, #457).
+    it('defaultlänkarna: App Store släppt 23/10, Google Play 3/12', () => {
         expect(appStoreLinkFor('ios-safari')).toBe('https://apps.apple.com/se/app/id6820135961');
         expect(appStoreLinkFor('desktop')).toBe('https://apps.apple.com/se/app/id6820135961');
-        expect(appStoreLinkFor('android')).toBeNull();
+        expect(appStoreLinkFor('android')).toBe('https://play.google.com/store/apps/details?id=se.vadkul.app');
+        expect(appStoreLinkFor('android-firefox')).toBe(PLAY_STORE_URL);
     });
 
     // Safaris Hämta-rad (apple-itunes-app i rotlayouten) läser APP_STORE_ID.

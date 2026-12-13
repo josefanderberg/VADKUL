@@ -46,14 +46,13 @@ function AppleLogo({ size = 20 }: { size?: number }) {
 // sätts vid släppet) visas i stället BUTIKSBANNERN: samma kort, men knappen
 // leder till App Store/Google Play. Egna nycklar, samma besöksgrind:
 // krysset eller ett tryck på butiksknappen = aldrig mer, "Senare" = två
-// veckor. Android saknar butik än - där säger PWA-kortet att appen kommer.
+// veckor. Desktop får App Store-kortet plus en rad om Google Play.
 export default function InstallPrompt() {
     const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
     const [showPrompt, setShowPrompt] = useState(false);
     const [manualGuide, setManualGuide] = useState<InstallGuide | null>(null);
     const [showGuide, setShowGuide] = useState(false);
-    const [storeOffer, setStoreOffer] = useState<{ url: string; store: string } | null>(null);
-    const [androidSoon, setAndroidSoon] = useState(false);
+    const [storeOffer, setStoreOffer] = useState<{ url: string; store: string; desktop: boolean } | null>(null);
 
     useEffect(() => {
         // Sidorna appen själv öppnar: där är man redan i appen.
@@ -85,18 +84,14 @@ export default function InstallPrompt() {
         // efter samma lilla fördröjning som guiden.
         if (storeUrl) {
             const timer = setTimeout(() => {
-                setStoreOffer({ url: storeUrl, store: storeNameFor(platform) });
+                setStoreOffer({ url: storeUrl, store: storeNameFor(platform), desktop: platform === 'desktop' });
                 setShowPrompt(true);
             }, 3000);
             return () => clearTimeout(timer);
         }
 
-        // Android saknar butik än - kortet säger att appen kommer.
-        const androidSoon = platform.startsWith('android');
-
         const onBeforeInstall = (e: Event) => {
             e.preventDefault();
-            setAndroidSoon(androidSoon);
             setDeferredPrompt(e as BeforeInstallPromptEvent);
             setShowPrompt(true);
         };
@@ -117,7 +112,6 @@ export default function InstallPrompt() {
         let timer: ReturnType<typeof setTimeout> | undefined;
         if (guide) {
             timer = setTimeout(() => {
-                setAndroidSoon(androidSoon);
                 setManualGuide(guide);
                 setShowPrompt(true);
             }, 3000);
@@ -247,7 +241,7 @@ export default function InstallPrompt() {
     );
 
     // Butiksbannern: appikonen, butiksknappen i App Store-märkets svarta
-    // form med Apples logga, och raden om Android så länge Play saknas.
+    // form med Apples logga. På datorn även en rad om Android-appen.
     if (storeOffer) {
         const isAppStore = storeOffer.store === 'App Store';
         return (
@@ -258,12 +252,12 @@ export default function InstallPrompt() {
                         <img src="/pwa-icon-bla-192.png" alt="" className="h-12 w-12 flex-shrink-0 rounded-xl ring-1 ring-white/40" />
                         <div className="flex-1 pr-6">
                             <h3 className="font-bold text-lg mb-1">
-                                {isAppStore ? 'Nu finns VADKUL i App Store' : 'Skaffa VADKUL-appen'}
+                                {isAppStore ? 'Nu finns VADKUL i App Store' : 'Nu finns VADKUL i Google Play'}
                             </h3>
                             <p className="text-sm text-sky-100 mb-3">
                                 {isAppStore
                                     ? 'Hela eventkartan som app på din iPhone - snabbare och med notiser.'
-                                    : 'Hela eventkartan i fickan - snabbare och med notiser.'}
+                                    : 'Hela eventkartan som app på din Android - snabbare och med notiser.'}
                             </p>
                             <div className="flex items-center gap-2">
                                 <a
@@ -287,8 +281,19 @@ export default function InstallPrompt() {
                                 </a>
                                 {laterButton}
                             </div>
-                            {!PLAY_STORE_URL && (
-                                <p className="mt-3 text-xs text-sky-100">Android-appen kommer inom kort.</p>
+                            {storeOffer.desktop && PLAY_STORE_URL && (
+                                <p className="mt-3 text-xs text-sky-100">
+                                    Har du Android?{' '}
+                                    <a
+                                        href={PLAY_STORE_URL}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={() => { track('store_banner_click', { butik: 'Google Play' }); dismissForever(); }}
+                                        className="font-semibold text-white underline underline-offset-2"
+                                    >
+                                        Hämta i Google Play
+                                    </a>
+                                </p>
                             )}
                         </div>
                     </div>
@@ -307,12 +312,10 @@ export default function InstallPrompt() {
                     </div>
                     <div className="flex-1 pr-6">
                         <h3 className="font-bold text-lg mb-1">
-                            {androidSoon ? 'Android-appen kommer snart' : 'Installera VADKUL'}
+                            Installera VADKUL
                         </h3>
                         <p className="text-sm text-sky-100 mb-3">
-                            {androidSoon
-                                ? 'Tills dess: lägg VADKUL på hemskärmen - kartan ett tryck bort.'
-                                : 'Lägg till på hemskärmen - kartan ett tryck bort.'}
+                            Lägg till på hemskärmen - kartan ett tryck bort.
                         </p>
                         <div className="flex gap-2">
                             <button
