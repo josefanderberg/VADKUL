@@ -57,12 +57,6 @@
       "since": "2026-12-12",
       "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
-    "karlskoga": {
-      "since": "2026-11-29",
-      "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-06",
-      "emptyRetries": 1
-    },
     "kulturen": {
       "since": "2026-11-22",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
@@ -98,8 +92,8 @@
     "sb-gamlalinkoping-info": {
       "since": "2026-11-16",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-04",
-      "emptyRetries": 2
+      "lastRetry": "2026-12-13",
+      "emptyRetries": 3
     },
     "skordefest": {
       "since": "2026-10-31",
@@ -114,8 +108,8 @@
     "sollero-hembygdsforening": {
       "since": "2026-09-06",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-06",
-      "emptyRetries": 12
+      "lastRetry": "2026-12-13",
+      "emptyRetries": 13
     },
     "storsjoyran": {
       "since": "2026-09-18",
