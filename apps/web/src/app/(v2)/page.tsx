@@ -17,6 +17,7 @@ import { categoryLabel } from '@/components/v2/v2MapLabel';
 import AuthModal from '@/components/v2/AuthModal';
 import EventCard, { type ActiveFilter, type CardDayPicker } from '@/components/v2/EventCard';
 import { dayPillLabel, weekPillLabel } from '@/utils/dayPill';
+import { rangeAfterDayStep } from '@/utils/dayStepRange';
 import ProfilePanel from '@/components/v2/ProfilePanel';
 import WelcomeOverlay from '@/components/v2/WelcomeOverlay';
 import StartCityPicker from '@/components/v2/StartCityPicker';
@@ -1351,7 +1352,13 @@ export default function HomePage() {
     const handleTourDayStep = useCallback((delta: number, selectEventId?: string) => {
         daySwitchSelectIdRef.current = selectEventId ?? null;
         setPulseSuppressed(true);
-        startTransition(() => setDayOffset(o => Math.max(0, o + delta)));
+        // Dag och vecka står kvar, men stadssidans länkperiod (?dagar=31)
+        // blir en dag vid första egna steget - en period visar aldrig väder
+        // i plattan (#390, utils/dayStepRange).
+        startTransition(() => {
+            setDayOffset(o => Math.max(0, o + delta));
+            setDayRangeDays(rangeAfterDayStep);
+        });
     }, []);
 
     // Kalenderknappen på stadsrutan (Josef 10/8; alltid-synlig 18/8): sitter
@@ -5962,8 +5969,14 @@ export default function HomePage() {
                         type="button"
                         onClick={() => {
                             setPulseSuppressed(true);
-                            const home = computeBumpHere() && dayRangeDays === 1 ? 1 : 0;
-                            startTransition(() => setDayOffset(home));
+                            // En länkperiod släpps till en dag (#390), så
+                            // plattan visar vädret för hemmadagen.
+                            const range = rangeAfterDayStep(dayRangeDays);
+                            const home = computeBumpHere() && range === 1 ? 1 : 0;
+                            startTransition(() => {
+                                setDayRangeDays(range);
+                                setDayOffset(home);
+                            });
                         }}
                         aria-label={`Tillbaka till idag, nu ${dayOffset} ${dayOffset === 1 ? 'dag' : 'dagar'} fram`}
                         title="Tillbaka till idag"
