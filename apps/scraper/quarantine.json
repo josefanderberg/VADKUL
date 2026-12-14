@@ -44,8 +44,8 @@
     "folk-goteborg": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-05",
-      "emptyRetries": 12
+      "lastRetry": "2026-12-14",
+      "emptyRetries": 13
     },
     "gotska-sandons-hembygdsforening": {
       "since": "2026-08-19",
@@ -87,13 +87,19 @@
     },
     "sb-drottninggatan35-se": {
       "since": "2026-12-05",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-14",
+      "emptyRetries": 1
     },
     "sb-gamlalinkoping-info": {
       "since": "2026-11-16",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
       "lastRetry": "2026-12-13",
       "emptyRetries": 3
+    },
+    "sb-gavlekonserthus-se": {
+      "since": "2026-12-14",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "skordefest": {
       "since": "2026-10-31",
