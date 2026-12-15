@@ -19,7 +19,9 @@ import {
 } from '@/utils/mapPoiSigns';
 import { directionsHref } from '@/utils/directions';
 import { skyltKopHref, skyltKopSynlig } from '@/utils/skyltKop';
+import { LOGGSKYLT_HIT, LOGGSKYLT_LAYER_ID, type Loggskylt } from '@/utils/loggskyltar';
 import { skyltUndantagNu } from './v2MapPoiSignUndantag';
+import { loggskyltFor } from './v2MapLoggskyltar';
 
 export interface PoiSignPopup {
     /** Ett tryck på kartan som inte tog en eventbricka. true = en skylt träffades. */
@@ -33,6 +35,8 @@ interface Hit {
     lngLat: [number, number];
     /** Kaklens feature-id = OSM-objektet (kontraktets osmSkyltId). */
     featureId: unknown;
+    /** Prenumerantens loggskylt (#332), när trycket träffade en sådan. */
+    loggskylt?: Loggskylt;
 }
 
 // ── Bilder och länk i skyltkortet (#329, #335, del av #232) ─────────────────
@@ -325,15 +329,20 @@ function dittStälle(hit: Hit): HTMLElement | null {
     return rad;
 }
 
-function findSign(map: maplibregl.Map, point: { x: number; y: number }): Hit | null {
-    const layers = POI_SIGN_LAYER_IDS.filter(id => map.getLayer(id));
+function findSign(
+    map: maplibregl.Map,
+    point: { x: number; y: number },
+    skyltlager: readonly string[] = POI_SIGN_LAYER_IDS,
+    yta: { halfWidth: number; above: number; below: number } = POI_SIGN_HIT,
+): Hit | null {
+    const layers = skyltlager.filter(id => map.getLayer(id));
     if (layers.length === 0) return null;
     let features: maplibregl.MapGeoJSONFeature[] = [];
     try {
         features = map.queryRenderedFeatures(
             [
-                [point.x - POI_SIGN_HIT.halfWidth, point.y - POI_SIGN_HIT.below],
-                [point.x + POI_SIGN_HIT.halfWidth, point.y + POI_SIGN_HIT.above],
+                [point.x - yta.halfWidth, point.y - yta.below],
+                [point.x + yta.halfWidth, point.y + yta.above],
             ],
             { layers },
         );
@@ -351,8 +360,46 @@ function findSign(map: maplibregl.Map, point: { x: number; y: number }): Hit | n
         hits.push({ info, lngLat, featureId: f.id });
         feet.push({ x: p.x, y: p.y });
     }
-    const index = pickPoiSignHit(feet, point);
+    const index = pickPoiSignHit(feet, point, yta);
     return index == null ? null : hits[index];
+}
+
+/**
+ * Prenumerantens loggskylt under trycket (#332). Den ligger överst bland
+ * skyltarna och är större, så den frågas först och med sin egen tryckyta.
+ */
+function findLoggskylt(map: maplibregl.Map, point: { x: number; y: number }): Hit | null {
+    const träff = findSign(map, point, [LOGGSKYLT_LAYER_ID], LOGGSKYLT_HIT);
+    const loggskylt = träff ? loggskyltFor(träff.featureId) : null;
+    if (!träff || !loggskylt) return null;
+    // Stället håller skylten rätt (#332): dess eget namn och position.
+    return {
+        ...träff,
+        info: { ...träff.info, name: loggskylt.namn },
+        lngLat: [loggskylt.lng, loggskylt.lat],
+        loggskylt,
+    };
+}
+
+// ── Loggskyltens kort (#332) ────────────────────────────────────────────────
+// Märkt som annons (marknadsföringslagen): stället har betalat för skylten.
+// Loggan går först i bläddringen, sedan gratisnivåns foton ur skyltbildfilen;
+// ställets egen hemsida och adress gäller före OpenStreetMaps.
+function annonsmärke(): HTMLElement {
+    const m = document.createElement('div');
+    m.className = 'mb-1 flex justify-center';
+    const t = document.createElement('span');
+    t.className = 'rounded border border-slate-200 px-1 text-[9px] font-bold uppercase tracking-wider text-slate-400';
+    t.textContent = 'Annons';
+    t.title = 'Stället betalar för skylten med sin logga';
+    m.appendChild(t);
+    return m;
+}
+
+function loggskyltPost(s: Loggskylt, foton: readonly SkyltBild[]): SkyltPost {
+    const bilder: SkyltBild[] = s.logga ? [{ url: s.logga, typ: 'logga', ...(s.loggaLjus ? { ljus: true } : {}) }] : [];
+    bilder.push(...foton);
+    return s.sajt ? { bilder, sajt: s.sajt } : { bilder };
 }
 
 function content(info: PoiSignInfo, lngLat: [number, number]): { el: HTMLElement; knappar: HTMLElement } {
@@ -399,8 +446,61 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         popup?.remove();
         popup = null;
     };
+    const visa = (hit: Hit, el: HTMLElement, offset: number) => new maplibregl.Popup({
+        closeButton: false,
+        // Vi stänger själva: nästa kartklick går genom handleClick.
+        closeOnClick: false,
+        anchor: 'bottom',
+        offset,
+        maxWidth: '220px',
+        className: 'vadkul-skylt-popup',
+    })
+        .setLngLat(hit.lngLat)
+        .setDOMContent(el)
+        .addTo(map);
+    const loggskyltKort = (hit: Hit): maplibregl.Popup => {
+        const s = hit.loggskylt!;
+        const { el, knappar } = content(hit.info, hit.lngLat);
+        el.prepend(annonsmärke());
+        if (s.adress) {
+            const adress = document.createElement('div');
+            adress.className = 'text-[11px] font-medium text-slate-500';
+            adress.textContent = s.adress;
+            // Under namnet, före knapparna.
+            el.insertBefore(adress, knappar);
+        }
+        let bildblock = galleri(loggskyltPost(s, []));
+        if (bildblock) el.insertBefore(bildblock, el.children[1] ?? null);
+        if (s.sajt) knappar.appendChild(hemsidaknapp(s.sajt));
+        el.appendChild(felPåSkylten(hit));
+        const öppen = visa(hit, el, LOGGSKYLT_HIT.above);
+        // Gratisnivåns bilder och hemsida (#329) följer med. Har stället en
+        // egen godkänd logga ersätter den loggan ur skyltbildfilen, och en
+        // egen hemsida går före OpenStreetMaps.
+        void laddaSkyltbilder([hit.lngLat[0], hit.lngLat[1]]).then(fil => {
+            const post = skyltPostFor(fil, hit.featureId);
+            if (!post || popup !== öppen) return;
+            const foton = s.logga ? post.bilder.filter(b => b.typ === 'foto') : post.bilder;
+            if (foton.length > 0) {
+                const nytt = galleri(loggskyltPost(s, foton));
+                if (nytt) {
+                    if (bildblock) bildblock.replaceWith(nytt);
+                    else el.insertBefore(nytt, el.children[1] ?? null);
+                    bildblock = nytt;
+                }
+            }
+            if (!s.sajt && post.sajt) knappar.appendChild(hemsidaknapp(post.sajt));
+        });
+        return öppen;
+    };
     return {
         handleClick(point) {
+            const logga = findLoggskylt(map, point);
+            if (logga) {
+                close();
+                popup = loggskyltKort(logga);
+                return true;
+            }
             const träff = findSign(map, point);
             close();
             if (!träff) return false;
@@ -414,18 +514,7 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
             if (ditt) el.appendChild(ditt);
             // Fel på skylten? bara när id:t pekar ut OSM-objektet.
             if (osmFranSkyltId(hit.featureId)) el.appendChild(felPåSkylten(hit));
-            const öppen = new maplibregl.Popup({
-                closeButton: false,
-                // Vi stänger själva: nästa kartklick går genom handleClick.
-                closeOnClick: false,
-                anchor: 'bottom',
-                offset: POI_SIGN_HIT.above,
-                maxWidth: '220px',
-                className: 'vadkul-skylt-popup',
-            })
-                .setLngLat(hit.lngLat)
-                .setDOMContent(el)
-                .addTo(map);
+            const öppen = visa(hit, el, POI_SIGN_HIT.above);
             popup = öppen;
             if (hit.featureId != null) {
                 void laddaSkyltbilder(hit.lngLat).then(fil => {

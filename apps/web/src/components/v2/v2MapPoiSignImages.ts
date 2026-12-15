@@ -20,8 +20,7 @@ const PIXEL_RATIO = 2;
 const PLATE = 30;
 const OUTLINE = 1.5; // mörk tecknad kontur
 const EDGE = 1.5; // vägmärkets vita kantlinje innanför konturen
-// Vita fältet är 62,5 % av plattan, som på vägmärket.
-const FIELD = PLATE * 0.625;
+// Vita fältet är 62,5 % av plattan, som på vägmärket (drawSignPlate).
 const POLE_H = 9;
 const POLE_W = 4;
 const PAD = 5; // luft för skugga och lutning
@@ -76,41 +75,55 @@ export function drawSignCanvas(key: PoiSignKey, pixelRatio: number = PIXEL_RATIO
     ctx.fillStyle = '#9aa4b2';
     roundRect(ctx, cx - POLE_W / 2, top + PLATE - 2, POLE_W, POLE_H + 1, 1.5);
     ctx.fill();
+    drawSignPlate(ctx, PAD, top, PLATE, key);
+    return cv;
+}
+
+/**
+ * Själva plattan med motivet, med övre vänstra hörnet i (x, y) och sidan
+ * `size` CSS-px. Allt skalas från den vanliga skyltens 30 px (där blir
+ * ritningen exakt som förut). Loggskylten (#332) bär en mindre platta som
+ * matsymbol ovanför loggan (components/v2/v2MapLoggskyltar).
+ */
+export function drawSignPlate(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, key: PoiSignKey): void {
+    const k = size / PLATE;
+    const outline = OUTLINE * k;
+    const field = size * 0.625;
     // Plattan: mörk kontur med mjuk skugga, vit kantlinje, blå botten.
     ctx.save();
     ctx.shadowColor = 'rgba(15,23,42,0.4)';
-    ctx.shadowBlur = 3;
-    ctx.shadowOffsetY = 2;
+    ctx.shadowBlur = 3 * k;
+    ctx.shadowOffsetY = 2 * k;
     ctx.fillStyle = INK;
-    roundRect(ctx, PAD, top, PLATE, PLATE, 7);
+    roundRect(ctx, x, y, size, size, 7 * k);
     ctx.fill();
     ctx.restore();
     ctx.fillStyle = WHITE;
-    roundRect(ctx, PAD + OUTLINE, top + OUTLINE, PLATE - OUTLINE * 2, PLATE - OUTLINE * 2, 5.5);
+    roundRect(ctx, x + outline, y + outline, size - outline * 2, size - outline * 2, 5.5 * k);
     ctx.fill();
-    const inset = OUTLINE + EDGE;
-    const blue = ctx.createLinearGradient(0, top, 0, top + PLATE);
+    const inset = outline + EDGE * k;
+    const blue = ctx.createLinearGradient(0, y, 0, y + size);
     blue.addColorStop(0, BLUE_TOP);
     blue.addColorStop(0.6, BLUE);
     ctx.fillStyle = blue;
-    roundRect(ctx, PAD + inset, top + inset, PLATE - inset * 2, PLATE - inset * 2, 4);
+    roundRect(ctx, x + inset, y + inset, size - inset * 2, size - inset * 2, 4 * k);
     ctx.fill();
     // Glansen: en ljus båge över plattans övre del.
     ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    roundRect(ctx, PAD + inset + 1.5, top + inset + 1, PLATE - inset * 2 - 3, 2.5, 1.25);
+    roundRect(ctx, x + inset + 1.5 * k, y + inset + 1 * k, size - inset * 2 - 3 * k, 2.5 * k, 1.25 * k);
     ctx.fill();
     // Vita fältet med motivet, skalat från motivets egen ruta.
-    const fx = cx - FIELD / 2;
-    const fy = top + (PLATE - FIELD) / 2;
+    const fx = x + (size - field) / 2;
+    const fy = y + (size - field) / 2;
     ctx.fillStyle = WHITE;
-    roundRect(ctx, fx, fy, FIELD, FIELD, 2);
+    roundRect(ctx, fx, fy, field, field, 2 * k);
     ctx.fill();
     const { box, shapes } = POI_SIGN_PICTOGRAMS[key];
     ctx.save();
-    roundRect(ctx, fx, fy, FIELD, FIELD, 2);
+    roundRect(ctx, fx, fy, field, field, 2 * k);
     ctx.clip();
     ctx.translate(fx, fy);
-    ctx.scale(FIELD / box[2], FIELD / box[2]);
+    ctx.scale(field / box[2], field / box[2]);
     ctx.translate(-box[0], -box[1]);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -127,7 +140,6 @@ export function drawSignCanvas(key: PoiSignKey, pixelRatio: number = PIXEL_RATIO
         }
     }
     ctx.restore();
-    return cv;
 }
 
 function drawSign(key: PoiSignKey): ImageData | null {
@@ -165,3 +177,6 @@ export function attachPoiSignImages(map: maplibregl.Map): () => void {
         try { map.off('styleimagemissing', onMissing); } catch { /* kartan är redan riven */ }
     };
 }
+
+/** Konturens färg och de runda hörnen, åt loggskylten (#332). */
+export { INK as SIGN_INK, roundRect as signRoundRect };

@@ -88,6 +88,7 @@
     "badplatser": "ts-node src/scripts/badplatser.ts",
     "skyltbilder": "ts-node src/scripts/skyltbilder.ts",
     "skyltanmalningar": "ts-node src/scripts/skyltanmalningar.ts",
+    "skyltlogga": "ts-node src/scripts/skyltlogga.ts",
     "backfill-categories": "ts-node src/scripts/backfill-categories.ts",
     "backfill-content": "ts-node src/scripts/backfill-content-quality.ts",
     "price-refine": "ts-node src/scripts/price-refine.ts",

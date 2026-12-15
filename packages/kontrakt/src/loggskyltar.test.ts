@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import {
+    doljUnderLoggskyltar, lasLoggskyltar, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_ID, LOGGSKYLT_MIN_ZOOM, LOGGSKYLT_SOURCE_ID,
+    loggaSokvag, loggskyltBildId, loggskyltFranPost, loggskyltGeoJson, loggskyltIdFranBild, loggskyltLayer,
+    loggskyltSlut, type Loggskylt,
+} from './loggskyltar';
+import { pickPoiSignHit, POI_SIGN_HIT } from './poiSigns';
+import { SKYLT_FRIST_MS } from './skyltPrenumeration';
+
+// Kaklens riktiga id:n (se skyltbilder.test.ts).
+const NODE = 17592526118008; // node 340073592
+const WAY = 35184654941646; // way 282852814
+
+const NU = Date.UTC(2026, 11, 15, 12);
+const DAG = 24 * 60 * 60 * 1000;
+
+const POST = {
+    skyltId: String(NODE),
+    typ: 'restaurang',
+    namn: 'Pizza Lovers',
+    lat: 56.8777,
+    lng: 14.8091,
+    status: 'active',
+    periodSlutMs: NU + 20 * DAG,
+    avslutasMs: null,
+};
+
+describe('loggskyltSlut', () => {
+    it('en uppsagd skylt slocknar när prenumerationen upphör', () => {
+        expect(loggskyltSlut({ status: 'active', periodSlutMs: NU + DAG, avslutasMs: NU + 2 * DAG })).toBe(NU + 2 * DAG);
+    });
+    it('annars periodens slut plus fristen, eller tills vidare', () => {
+        expect(loggskyltSlut({ status: 'active', periodSlutMs: NU + DAG })).toBe(NU + DAG + SKYLT_FRIST_MS);
+        expect(loggskyltSlut({ status: 'active', periodSlutMs: null })).toBeNull();
+    });
+});
+
+describe('loggskyltFranPost (servern som bygger listan)', () => {
+    it('en aktiv post blir en skylt med sin egen position, sitt namn och när den slocknar', () => {
+        expect(loggskyltFranPost(POST, NU)).toEqual({
+            skyltId: String(NODE), typ: 'restaurang', namn: 'Pizza Lovers', lat: 56.8777, lng: 14.8091,
+            till: NU + 20 * DAG + SKYLT_FRIST_MS,
+        });
+    });
+
+    it('en post som inte är aktiv syns inte', () => {
+        expect(loggskyltFranPost({ ...POST, status: 'canceled' }, NU)).toBeNull();
+        expect(loggskyltFranPost({ ...POST, status: 'saknas' }, NU)).toBeNull();
+        expect(loggskyltFranPost({ ...POST, avslutasMs: NU - 1 }, NU)).toBeNull();
+        expect(loggskyltFranPost({ ...POST, periodSlutMs: NU - SKYLT_FRIST_MS - 1 }, NU)).toBeNull();
+    });
+
+    it('tar med adress, hemsida och en godkänd logga', () => {
+        const s = loggskyltFranPost({
+            ...POST, adress: ' Storgatan  1 ', sajt: 'https://pizzalovers.se', logga: `/skyltloggor/${NODE}.png?v=2`, loggaLjus: true,
+        }, NU);
+        expect(s).toMatchObject({ adress: 'Storgatan 1', sajt: 'https://pizzalovers.se/', logga: `/skyltloggor/${NODE}.png?v=2`, loggaLjus: true });
+    });
+
+    it('en logga som inte är vår egen fil ritas inte, och då gäller inte ljus heller', () => {
+        for (const logga of ['https://annan.se/logga.png', '/skyltloggor/../hemligt.png', '/skyltloggor/x.svg', '/annat/x.png', 42]) {
+            const s = loggskyltFranPost({ ...POST, logga, loggaLjus: true }, NU);
+            expect(s?.logga).toBeUndefined();
+            expect(s?.loggaLjus).toBeUndefined();
+        }
+    });
+
+    it('en trasig post faller bort i stället för att fälla listan', () => {
+        expect(loggskyltFranPost({ ...POST, skyltId: '42' }, NU)).toBeNull();
+        expect(loggskyltFranPost({ ...POST, typ: 'bar' }, NU)).toBeNull();
+        expect(loggskyltFranPost({ ...POST, namn: '  ' }, NU)).toBeNull();
+        expect(loggskyltFranPost({ ...POST, lat: '56.8' }, NU)).toBeNull();
+    });
+});
+
+describe('loggaSokvag', () => {
+    it('godtar våra egna bildfiler med versionsparameter', () => {
+        expect(loggaSokvag(`/skyltloggor/${NODE}.png`)).toBe(`/skyltloggor/${NODE}.png`);
+        expect(loggaSokvag(`/skyltloggor/${WAY}.webp?v=1734000000`)).toBe(`/skyltloggor/${WAY}.webp?v=1734000000`);
+        expect(loggaSokvag('/skyltloggor/pizza-lovers.jpeg')).toBe('/skyltloggor/pizza-lovers.jpeg');
+    });
+    it('nekar allt annat', () => {
+        for (const v of [null, '', '/skyltloggor/', '/skyltloggor/x.gif', '/skyltloggor/a/b.png', '/skyltloggor/.png',
+            '//evil.se/skyltloggor/x.png', '/skyltloggor/x.png?v=1&y=2', '/skyltloggor/x..png']) {
+            expect(loggaSokvag(v)).toBeNull();
+        }
+    });
+});
+
+describe('lasLoggskyltar (kartan läser listan)', () => {
+    const rad = (över: Partial<Record<string, unknown>> = {}) => ({
+        skyltId: String(NODE), typ: 'restaurang', namn: 'Pizza Lovers', lat: 56.8777, lng: 14.8091, till: NU + DAG, ...över,
+    });
+
+    it('läser giltiga rader', () => {
+        const ut = lasLoggskyltar({ skyltar: [rad(), rad({ skyltId: String(WAY), typ: 'kafe', namn: 'Café Ett', till: null })] }, NU);
+        expect(ut.map(s => s.skyltId)).toEqual([String(NODE), String(WAY)]);
+        expect(ut[1].till).toBeNull();
+    });
+
+    it('en skylt som slocknat sedan listan cachades ritas inte', () => {
+        expect(lasLoggskyltar({ skyltar: [rad({ till: NU })] }, NU)).toEqual([]);
+        expect(lasLoggskyltar({ skyltar: [rad({ till: NU + 1 })] }, NU)).toHaveLength(1);
+    });
+
+    it('samma skylt bara en gång, trasiga rader och fel form faller bort', () => {
+        expect(lasLoggskyltar({ skyltar: [rad(), rad({ namn: 'Dubblett' }), null, 'x', rad({ lat: 200 })] }, NU)
+            .map(s => s.namn)).toEqual(['Pizza Lovers']);
+        for (const fel of [null, undefined, {}, { skyltar: 'x' }, []]) expect(lasLoggskyltar(fel, NU)).toEqual([]);
+    });
+});
+
+describe('loggskylten i kartan', () => {
+    const skyltar: Loggskylt[] = [
+        { skyltId: String(NODE), typ: 'restaurang', namn: 'Pizza Lovers', lat: 56.8777, lng: 14.8091, till: null, logga: '/skyltloggor/a.png' },
+        { skyltId: String(WAY), typ: 'kafe', namn: 'Café Ett', lat: 56.88, lng: 14.81, till: null },
+    ];
+
+    it('bild-id:t går fram och tillbaka och krockar inte med de vanliga skyltarnas', () => {
+        expect(loggskyltIdFranBild(loggskyltBildId(String(NODE)))).toBe(String(NODE));
+        expect(loggskyltIdFranBild('vadkul-skylt-restaurang')).toBeNull();
+        expect(loggskyltIdFranBild('vadkul-loggskylt-abc')).toBeNull();
+    });
+
+    it('GeoJSON:en bär kaklens id, kaklens kind och om loggan finns', () => {
+        const g = loggskyltGeoJson(skyltar);
+        expect(g.features.map(f => f.id)).toEqual([NODE, WAY]);
+        expect(g.features[0].geometry.coordinates).toEqual([14.8091, 56.8777]);
+        expect(g.features[0].properties).toEqual({ kind: 'restaurant', name: 'Pizza Lovers', bild: loggskyltBildId(String(NODE)), logga: true });
+        expect(g.features[1].properties).toMatchObject({ kind: 'cafe', logga: false });
+    });
+
+    it('lagret tänds från zoom 14 på webben och kan tändas tidigare i appen', () => {
+        const l = loggskyltLayer();
+        expect(l).toMatchObject({ id: LOGGSKYLT_LAYER_ID, source: LOGGSKYLT_SOURCE_ID, minzoom: LOGGSKYLT_MIN_ZOOM });
+        expect(LOGGSKYLT_MIN_ZOOM).toBe(14);
+        expect(loggskyltLayer({ minZoom: 13 }).minzoom).toBe(13);
+    });
+
+    it('titlarna går före även loggskylten, och dess namn står aldrig utan skylten (#420)', () => {
+        const layout = loggskyltLayer().layout!;
+        expect(layout['icon-allow-overlap']).toBe(false);
+        expect(layout['icon-optional']).toBe(false);
+        expect(layout['text-optional']).toBe(true);
+    });
+
+    it('den vanliga skylten på samma ställe döljs, andra skyltar står kvar', () => {
+        const filter = ['match', ['get', 'kind'], ['restaurant'], true, false];
+        expect(doljUnderLoggskyltar(filter, skyltar)).toEqual(['all', filter, ['match', ['id'], [NODE, WAY], false, true]]);
+        expect(doljUnderLoggskyltar(filter, [])).toBe(filter);
+    });
+
+    it('trycket når loggskyltens matsymbol högst upp, som en vanlig skylt inte gör', () => {
+        const fot = { x: 100, y: 200 };
+        const överst = { x: 100, y: 200 - 62 };
+        expect(pickPoiSignHit([fot], överst)).toBeNull();
+        expect(pickPoiSignHit([fot], överst, LOGGSKYLT_HIT)).toBe(0);
+        expect(LOGGSKYLT_HIT.halfWidth).toBeGreaterThan(POI_SIGN_HIT.halfWidth);
+    });
+});

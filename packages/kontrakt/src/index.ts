@@ -36,7 +36,9 @@
  *    namn, utan bilder eller länk, 3/12 2026, starTier.ts =
  *    silverstjärnan: event där någon har klickat på Anmäl, 8/12 2026,
  *    skyltPrenumeration.ts = prenumerationen på matskylten: vad en teckning
- *    får innehålla, Stripe-metadatan och när skylten är aktiv, 9/12 2026)
+ *    får innehålla, Stripe-metadatan och när skylten är aktiv, 9/12 2026,
+ *    loggskyltar.ts = prenumeranternas loggskyltar på kartan: listan, lagret
+ *    och den vanliga skylten som döljs, 15/12 2026)
  *
  * REGLER: paketet får aldrig bero på firebase, react eller node-API:er —
  * det ska gå att importera oförändrat i Next, Cloud Functions och React
@@ -72,3 +74,4 @@ export * from './skyltUndantag';
 export * from './placeCheck';
 export * from './starTier';
 export * from './skyltPrenumeration';
+export * from './loggskyltar';

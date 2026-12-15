@@ -185,21 +185,23 @@ export const POI_SIGN_HIT = { halfWidth: 22, above: 46, below: 16 } as const;
 /**
  * Vilken skylt ett tryck träffar: index för den vars platta ligger närmast
  * trycket, eller null om trycket inte ligger på någon skylt. `feet` är
- * skyltarnas fotpunkter på skärmen.
+ * skyltarnas fotpunkter på skärmen. `hit` är skyltens tryckyta: den större
+ * loggskylten (#332) har en egen (LOGGSKYLT_HIT).
  */
 export function pickPoiSignHit(
     feet: readonly { x: number; y: number }[],
     click: { x: number; y: number },
+    hit: { halfWidth: number; above: number; below: number } = POI_SIGN_HIT,
 ): number | null {
     let best: number | null = null;
     let bestDist = Infinity;
     feet.forEach((foot, i) => {
         const dx = click.x - foot.x;
         const dy = click.y - foot.y;
-        if (Math.abs(dx) > POI_SIGN_HIT.halfWidth) return;
-        if (dy < -POI_SIGN_HIT.above || dy > POI_SIGN_HIT.below) return;
+        if (Math.abs(dx) > hit.halfWidth) return;
+        if (dy < -hit.above || dy > hit.below) return;
         // Avståndet mäts till plattans mitt, inte till foten.
-        const dist = Math.hypot(dx, dy + POI_SIGN_HIT.above / 2);
+        const dist = Math.hypot(dx, dy + hit.above / 2);
         if (dist < bestDist) { bestDist = dist; best = i; }
     });
     return best;

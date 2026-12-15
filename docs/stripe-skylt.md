@@ -32,13 +32,44 @@ köpsidan öppnar Stripes kundportal (handling 'portal'), och returen därifrån
 synkar posten direkt (handling 'status').
 ```
 
+## Loggskylten på kartan (#332)
+
+Kartan hämtar de aktiva skyltarna från `/api/skyltar` (webbens server,
+`app/api/skyltar/route.ts`) när den laddas. Svaret CDN-cachas i tio minuter,
+så Firestore frågas några gånger i timmen oavsett antalet besökare, och en ny
+skylt syns inom tio minuter efter köpet. Varje skylt bär när den slocknar, så
+en uppsagd skylt släcks i rätt stund även ur ett cachat svar.
+
+Skylten tänds från zoom 14 (vanliga matställen vid 16): matsymbolen (H6
+eller H5) liten överst och under den en vit tavla med loggan, eller med
+ställets namn tills loggan är inlagd. Den står på prenumerationens egen
+position och den vanliga skylten på samma OSM-nyckel döljs. Skyltkortet är
+märkt **Annons** och visar ställets egen adress och hemsida. Logiken bor i
+kontraktets `loggskyltar.ts`, ritningen i `components/v2/v2MapLoggskyltar.ts`.
+
+**Loggan** (tills uppladdningen och granskningen i #331 finns): stället
+mejlar den efter köpet. Titta på den och lägg in den från MacBooken:
+
+```bash
+cd apps/scraper
+npm run skyltlogga                                     # prenumeranterna och deras loggor
+npm run skyltlogga -- <skylt-id> ~/Downloads/logga.png # lägg in (png, jpg eller webp, högst 300 kB)
+npm run skyltlogga -- <skylt-id> ~/Downloads/logga.png --ljus   # vit logga på genomskinlig botten
+npm run skyltlogga -- <skylt-id> bort                  # ta bort loggan
+```
+
+Filen hamnar i `apps/web/public/skyltloggor/` och ska committas: den syns på
+kartan efter nästa deploy. Posten får sökvägen direkt, och fram till deployen
+står ställets namn på skylten.
+
 Posten `skyltPrenumerationer/{skyltId}`: en per skylt, doc-id = kaklens
 feature-id (samma nyckel som skyltbilderna och undantagen). Fälten: `skyltId`,
 `osm` {typ, id}, `typ`, `namn`, `lat`, `lng`, `adress`, `sajt`, `uid`,
 `stripeKund`, `prenumeration`, `status`, `periodSlut`, `avslutas`,
-`sessionId`, `skapad`, `uppdaterad`. Stängd för klienter i firestore.rules;
-bara functions skriver. Kartan läser de aktiva skyltarna ur en fil (#332),
-aldrig posterna.
+`sessionId`, `skapad`, `uppdaterad`, och när loggan är inlagd `logga` och
+`loggaLjus`. Stängd för klienter i firestore.rules; bara functions (och
+`npm run skyltlogga`) skriver. Kartan läser de aktiva skyltarna ur
+`/api/skyltar`, aldrig posterna.
 
 När skylten syns avgör kontraktets `skyltAktiv`
 (`packages/kontrakt/src/skyltPrenumeration.ts`, testad): status active,

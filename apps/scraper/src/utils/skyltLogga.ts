@@ -1,0 +1,52 @@
+/**
+ * Loggan på prenumerantens skylt (#332, del av #232), admins sida: stället
+ * mejlar loggan efter köpet (köpsidans "Skicka loggan"), vi godkänner den och
+ * lägger in den med `npm run skyltlogga`. Den fulla granskningen med
+ * uppladdning och studion är #331; det här är vägen dit.
+ *
+ * Loggan ligger på vår egen domän (apps/web/public/skyltloggor/), så kartan
+ * får rita den på sin canvas utan CORS. Posten i skyltPrenumerationer får
+ * sökvägen med en versionsparameter, så en utbytt logga inte fastnar i en
+ * cache. Kontraktets loggaSokvag (packages/kontrakt/src/loggskyltar.ts) är
+ * vad kartan godtar; ts-node kan inte läsa ESM-paketet, så formen hålls här
+ * och skyltLogga.test.ts läser det som skrivs med kontraktets läsare.
+ *
+ * Ren modul: Firestore och filerna bor i scripts/skyltlogga.ts.
+ */
+
+export const SKYLT_PRENUMERATION_COLLECTION = 'skyltPrenumerationer';
+
+/** Statusarna där skylten syns (kontraktets SKYLT_LEVANDE_STATUSAR). */
+export const LEVANDE_STATUSAR = ['active', 'trialing', 'past_due'] as const;
+
+export const LOGGA_FILTYPER = ['png', 'jpg', 'jpeg', 'webp'] as const;
+/** Skylten är 52 px bred: en större fil gör bara kartan långsammare. */
+export const LOGGA_MAX_BYTES = 300_000;
+
+const OSM_ID_STEG = 2 ** 44;
+
+/** Kaklens feature-id (skyltens nyckel), som kontraktets osmFranSkyltId godtar. */
+export function arSkyltId(v: string): boolean {
+    if (!/^\d+$/.test(v)) return false;
+    const n = Number(v);
+    if (!Number.isSafeInteger(n) || n <= 0) return false;
+    const typ = Math.floor(n / OSM_ID_STEG);
+    return typ >= 1 && typ <= 3 && n % OSM_ID_STEG > 0;
+}
+
+/** Filtypen ur filnamnet, eller null om kartan inte kan rita den (svg, gif ...). */
+export function loggaFiltyp(fil: string): typeof LOGGA_FILTYPER[number] | null {
+    const ext = fil.toLowerCase().split('.').pop() ?? '';
+    return (LOGGA_FILTYPER as readonly string[]).includes(ext) ? ext as typeof LOGGA_FILTYPER[number] : null;
+}
+
+/** Filens namn i public/skyltloggor/: skyltens nyckel och filtypen. */
+export function loggaFilnamn(skyltId: string, typ: typeof LOGGA_FILTYPER[number]): string {
+    if (!arSkyltId(skyltId)) throw new Error(`${skyltId} är ingen skylt-id (kaklens feature-id)`);
+    return `${skyltId}.${typ}`;
+}
+
+/** Sökvägen posten får: filen på vadkul.se med en version (tiden, base36). */
+export function loggaSokvagFor(filnamn: string, nuMs: number): string {
+    return `/skyltloggor/${filnamn}?v=${Math.floor(nuMs).toString(36)}`;
+}

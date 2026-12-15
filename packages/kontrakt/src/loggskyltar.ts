@@ -1,0 +1,275 @@
+/**
+ * Loggskylten på kartan (#332, del av #232): restauranger och kaféer som
+ * prenumererar på skylten (#330, 99 kr/månad) ritas som en lite större skylt
+ * med sin logga och vägmärkets matsymbol liten ovanför. Josef 1/12 2026: "de
+ * kan ju bli en lite större skylt och vara en liten matsymbol lite över den
+ * skylten". Den tänds från zoom 14 på webben (13 i appen, #333), när vanliga
+ * matställen tänds först vid 16 (Josef 1/12: "Ja, tidigare").
+ *
+ * VI HÅLLER SKYLTEN RÄTT (Josef 2/12: "Kan inte de ingå i premium för
+ * restaurangskylten att vi uppdaterar?"): loggskylten står på prenumerationens
+ * egen position med eget namn och egen hemsida, inte kaklens. Den vanliga
+ * skylten på samma OSM-nyckel döljs, även när den står på fel plats.
+ *
+ * Kartan läser de aktiva skyltarna ur en liten lista (LOGGSKYLTAR_PATH), aldrig
+ * posterna i Firestore. Listan byggs av webbens server ur
+ * skyltPrenumerationer och CDN-cachas, så Firestore frågas några gånger i
+ * timmen oavsett antalet besökare (samma mönster som dagens mest öppnade,
+ * #318). Varje skylt bär när den slocknar (`till`), så en uppsagd skylt
+ * släcks i rätt stund även ur en cachad lista.
+ *
+ * LOGGAN läggs in av oss när stället skickat den och vi godkänt den (#331).
+ * Den ligger på vår egen domän (LOGGA_MAPP), så kartan får rita den utan
+ * CORS. Utan godkänd logga ritas skylten med ställets namn på plattan i
+ * stället, så den som betalat syns från första dagen.
+ *
+ * DELAS AV WEBBEN OCH APPEN. Ren modul: inget kartbibliotek importeras.
+ */
+import { POI_SIGN_HIT, type PoiSignStyleLayer } from './poiSigns';
+import { osmFranSkyltId } from './skyltbilder';
+import {
+    SKYLT_ADRESS_MAX, SKYLT_FRIST_MS, SKYLT_SAJT_MAX, SKYLT_TYPER, skyltAktiv,
+    type SkyltPrenumerationLage, type SkyltTyp,
+} from './skyltPrenumeration';
+import { SKYLT_NAMN_MAX } from './skyltUndantag';
+
+/** Listan med aktiva loggskyltar på vadkul.se (webbens API, CDN-cachad). */
+export const LOGGSKYLTAR_PATH = '/api/skyltar';
+
+/** Loggornas mapp på vadkul.se (webbens public/). */
+export const LOGGA_MAPP = '/skyltloggor/';
+
+export const LOGGSKYLT_LAYER_ID = 'vadkul-poi-signs-logga';
+export const LOGGSKYLT_SOURCE_ID = 'vadkul-loggskyltar';
+/** Webben. Appen tänder skyltarna ett steg tidigare (#251), alltså 13. */
+export const LOGGSKYLT_MIN_ZOOM = 14;
+
+/**
+ * Loggskyltens tryckyta kring stolpens fot, i skärmpixlar. Skylten är högre
+ * och bredare än de vanliga (POI_SIGN_HIT): matsymbolen sitter överst.
+ */
+export const LOGGSKYLT_HIT = { halfWidth: 30, above: 68, below: POI_SIGN_HIT.below } as const;
+
+export interface Loggskylt {
+    /** Kaklens feature-id som sträng (skyltNyckel), samma nyckel som posten. */
+    skyltId: string;
+    typ: SkyltTyp;
+    /** Ställets eget namn (från teckningen). */
+    namn: string;
+    lat: number;
+    lng: number;
+    adress?: string;
+    sajt?: string;
+    /** Godkänd logga, en sökväg under LOGGA_MAPP. Saknas = namnet på plattan. */
+    logga?: string;
+    /** Vit logga på genomskinlig botten: rita den på mörk botten. */
+    loggaLjus?: true;
+    /** När skylten slocknar (ms), null = tills vidare. */
+    till: number | null;
+}
+
+const TEXT_MAX = { namn: SKYLT_NAMN_MAX, adress: SKYLT_ADRESS_MAX, sajt: SKYLT_SAJT_MAX } as const;
+
+function text(v: unknown, max: number): string | null {
+    if (typeof v !== 'string') return null;
+    // eslint-disable-next-line no-control-regex
+    const ren = v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+    return ren && ren.length <= max ? ren : null;
+}
+
+function sajtUrl(v: unknown): string | null {
+    const t = text(v, TEXT_MAX.sajt);
+    if (!t) return null;
+    try {
+        const url = new URL(t);
+        return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+    } catch {
+        return null;
+    }
+}
+
+const LOGGA_RE = /^\/skyltloggor\/[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(png|jpe?g|webp)(\?v=[A-Za-z0-9]{1,20})?$/;
+
+/**
+ * En godkänd loggas sökväg, eller null. Bara filer på vår egen domän under
+ * LOGGA_MAPP: kartan ritar loggan på en canvas, och en bild från en annan
+ * domän utan CORS går inte att rita där. Ingen svg (kan bära skript).
+ */
+export function loggaSokvag(v: unknown): string | null {
+    return typeof v === 'string' && LOGGA_RE.test(v) && !v.includes('..') ? v : null;
+}
+
+/** När skylten slocknar (ms), med samma regler som skyltAktiv. null = tills vidare. */
+export function loggskyltSlut(lage: SkyltPrenumerationLage): number | null {
+    if (lage.avslutasMs != null) return lage.avslutasMs;
+    if (lage.periodSlutMs != null) return lage.periodSlutMs + SKYLT_FRIST_MS;
+    return null;
+}
+
+/** Posten i Firestore, med tiderna redan omräknade till ms (serverns sak). */
+export interface LoggskyltPost extends SkyltPrenumerationLage {
+    skyltId?: unknown;
+    typ?: unknown;
+    namn?: unknown;
+    lat?: unknown;
+    lng?: unknown;
+    adress?: unknown;
+    sajt?: unknown;
+    logga?: unknown;
+    loggaLjus?: unknown;
+}
+
+/**
+ * Posten som loggskylt, eller null när den inte ska synas nu (inte aktiv,
+ * eller trasig). Används av servern som bygger listan.
+ */
+export function loggskyltFranPost(post: LoggskyltPost, nuMs: number): Loggskylt | null {
+    if (!skyltAktiv(post, nuMs)) return null;
+    return lasLoggskylt({ ...post, till: loggskyltSlut(post) }, nuMs);
+}
+
+/** En rad ur listan, kontrollerad. Okända fält faller bort tyst. */
+function lasLoggskylt(raw: unknown, nuMs: number): Loggskylt | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const r = raw as Record<string, unknown>;
+    const skyltId = typeof r.skyltId === 'string' || typeof r.skyltId === 'number' ? String(r.skyltId) : '';
+    if (!/^\d+$/.test(skyltId) || !osmFranSkyltId(skyltId)) return null;
+    const typ = SKYLT_TYPER.find(t => t === r.typ);
+    if (!typ) return null;
+    const namn = text(r.namn, TEXT_MAX.namn);
+    if (!namn) return null;
+    const { lat, lng } = r;
+    if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng)
+        || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+    const till = typeof r.till === 'number' && Number.isFinite(r.till) ? r.till : null;
+    if (till !== null && nuMs >= till) return null;
+    const skylt: Loggskylt = { skyltId: String(Number(skyltId)), typ, namn, lat, lng, till };
+    const adress = text(r.adress, TEXT_MAX.adress);
+    if (adress) skylt.adress = adress;
+    const sajt = sajtUrl(r.sajt);
+    if (sajt) skylt.sajt = sajt;
+    const logga = loggaSokvag(r.logga);
+    if (logga) {
+        skylt.logga = logga;
+        if (r.loggaLjus === true) skylt.loggaLjus = true;
+    }
+    return skylt;
+}
+
+/**
+ * Läser listan som kartan hämtar ({ skyltar: [...] }). Trasiga rader och
+ * skyltar som redan slocknat faller bort; en och samma skylt bara en gång.
+ */
+export function lasLoggskyltar(json: unknown, nuMs: number): Loggskylt[] {
+    const rader = (json as { skyltar?: unknown } | null)?.skyltar;
+    if (!Array.isArray(rader)) return [];
+    const sedda = new Set<string>();
+    const ut: Loggskylt[] = [];
+    for (const rad of rader) {
+        const s = lasLoggskylt(rad, nuMs);
+        if (!s || sedda.has(s.skyltId)) continue;
+        sedda.add(s.skyltId);
+        ut.push(s);
+    }
+    return ut;
+}
+
+// ── Kartan ───────────────────────────────────────────────────────────────────
+
+const BILD_PREFIX = 'vadkul-loggskylt-';
+
+/** Skyltens egen bild i kartan: loggan eller namnplattan ritas per ställe. */
+export function loggskyltBildId(skyltId: string): string {
+    return BILD_PREFIX + skyltId;
+}
+/** Skyltens nyckel bakom ett bild-id, eller null om bilden inte är en loggskylt. */
+export function loggskyltIdFranBild(id: string): string | null {
+    if (!id.startsWith(BILD_PREFIX)) return null;
+    const rest = id.slice(BILD_PREFIX.length);
+    return /^\d+$/.test(rest) ? rest : null;
+}
+
+/** Kaklens kind för skylttypen: trycket läser skylten som en vanlig skylt. */
+const KIND: Record<SkyltTyp, string> = { restaurang: 'restaurant', kafe: 'cafe' };
+
+/**
+ * Skyltarna som GeoJSON. Feature-id = kaklens feature-id, så att trycket,
+ * skyltbilderna och "Fel på skylten?" hittar rätt ställe. `kind` och `name`
+ * som i kaklen, så skyltkortet läser loggskylten som en vanlig skylt.
+ */
+export function loggskyltGeoJson(skyltar: readonly Loggskylt[]) {
+    return {
+        type: 'FeatureCollection' as const,
+        features: skyltar.map(s => ({
+            type: 'Feature' as const,
+            id: Number(s.skyltId),
+            geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] as [number, number] },
+            properties: {
+                kind: KIND[s.typ],
+                name: s.namn,
+                bild: loggskyltBildId(s.skyltId),
+                // Namnet står på plattan när loggan saknas, annars under skylten.
+                logga: Boolean(s.logga),
+            },
+        })),
+    };
+}
+
+export interface LoggskyltLayerOptions {
+    /** Lagrets startzoom. Utelämnad = LOGGSKYLT_MIN_ZOOM (webben). */
+    minZoom?: number;
+    /** Stilens font för namnet (samma som skyltlagren). */
+    font?: string[];
+    /** Faktor på skyltens storlek, som addPoiSignLayers iconScale. */
+    iconScale?: number;
+}
+
+/**
+ * Loggskyltarnas lager. Läggs DIREKT OVANFÖR de vanliga skyltlagren: symboler
+ * placeras uppifrån, så loggskylten vinner en krock mot alla andra skyltar.
+ * Eventens brickor och titlar ligger ännu högre och går före som för alla
+ * skyltar (#420): en loggskylt som inte får plats döljs helt.
+ */
+export function loggskyltLayer(options: LoggskyltLayerOptions = {}): PoiSignStyleLayer {
+    const from = options.minZoom ?? LOGGSKYLT_MIN_ZOOM;
+    const scale = options.iconScale ?? 1;
+    return {
+        id: LOGGSKYLT_LAYER_ID,
+        type: 'symbol',
+        source: LOGGSKYLT_SOURCE_ID,
+        minzoom: from,
+        layout: {
+            'icon-image': ['get', 'bild'],
+            'icon-size': ['interpolate', ['linear'], ['zoom'], from, 0.85 * scale, 16, scale],
+            'icon-anchor': 'bottom',
+            'icon-allow-overlap': false,
+            'icon-optional': false,
+            'text-field': ['case', ['get', 'logga'], ['get', 'name'], ''],
+            'text-font': options.font ?? ['Montserrat SemiBold', 'Open Sans Bold', 'Noto Sans Regular'],
+            'text-size': 11,
+            'text-anchor': 'top',
+            'text-offset': [0, 0.25],
+            'text-max-width': 8,
+            'text-optional': true,
+        },
+        paint: {
+            'text-color': '#12384f',
+            'text-halo-color': 'rgba(255,255,255,0.92)',
+            'text-halo-width': 1.4,
+        },
+    };
+}
+
+/**
+ * Filtret på matställenas vanliga skyltlager: dölj skylten på samma OSM-nyckel
+ * som en loggskylt, så att samma ställe inte står två gånger (även när kaklens
+ * skylt står på en gammal plats). Utgår från lagrets nuvarande filter; ingen
+ * loggskylt = filtret oförändrat.
+ */
+export function doljUnderLoggskyltar(filter: unknown, skyltar: readonly Loggskylt[]): unknown {
+    const ids = skyltar.map(s => Number(s.skyltId));
+    if (ids.length === 0 || filter === undefined) return filter;
+    // match, inte in: appens MapLibre Native kan läsa ett filter som börjar
+    // med "in" som det äldre filterformatet (se addPoiSignLayers).
+    return ['all', filter, ['match', ['id'], ids, false, true]];
+}
