@@ -5452,11 +5452,17 @@ export const SOURCES: Source[] = [
             // sparades som event med en listad konserts datum (#303, 15/12).
             // Bara eventsidorna bär sidmallen event-template.
             detailRequire: /class="[^"]*\bevent-template\b/,
+            // Datumet ur sidans EGNA tillfällen (Next.js-datan): bara de bär
+            // tixlyOccasionId, inte de relaterade eventen eller sajtbannern
+            // ("Humorfesten 19 dec"), som flyttade fem passerade konserter
+            // till 19/12 (#303, 15/12). Första tillfället, med klockslag.
+            detailDateRegex: /"startDate":"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?[+-]\d{2}:\d{2})","tixlyOccasionId"/,
         },
         updateFrequency: 'weekly',
         status: 'experimental',
-        notes: 'Probe-venues 2026-06-09: 521 event-URLs (evenemang-mönster) — konserthus. Inspekterad 2026-06-09: extraherar PERFEKT (rena titlar+datum) men hela säsongen ligger aug 2026→apr 2027 = sommaruppehåll, 0 i fönstret nu. Blir active automatiskt i aug. OBS: 0 med lastmod + cap 300/520 → närmaste kan kapas i höst.',
-        lastVerified: '2026-06-09',
+        notes: 'Probe-venues 2026-06-09: 521 event-URLs (evenemang-mönster) — konserthus. Inspekterad 2026-06-09: extraherar PERFEKT (rena titlar+datum) men hela säsongen ligger aug 2026→apr 2027 = sommaruppehåll, 0 i fönstret nu. Blir active automatiskt i aug. OBS: 0 med lastmod + cap 300/520 → närmaste kan kapas i höst. ' +
+            '15/12 (#303): borttagna event omdirigeras till /evenemang/ (motorn minns dem som borta), kategorisidorna stoppas av detailRequire och datumet läses ur sidans egna tillfällen (detailDateRegex).',
+        lastVerified: '2026-12-15',
     },
     {
         id: 'norrlandsoperan',

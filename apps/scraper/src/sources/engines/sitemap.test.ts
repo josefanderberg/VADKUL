@@ -1409,6 +1409,21 @@ describe('Vara Konserthus: bara eventsidorna är event (#303, 15/12)', () => {
         expect(meetsDetailRequirement('<main class="category-template"><h1>Barn &amp; familj</h1></main>', require)).toBe(false);
         expect(meetsDetailRequirement('<main class="archive"><h1>Evenemang</h1></main>', require)).toBe(false);
     });
+    it('datumet kommer ur sidans egna tillfällen, inte bannern eller de relaterade eventen', () => {
+        const re = (vara?.config as { detailDateRegex?: RegExp } | undefined)?.detailDateRegex;
+        expect(re).toBeDefined();
+        const html = '<p>50% rabatt på standupkvällen Humorfesten 19 dec</p>'
+            + '<script>{"infoBanner":{"endDate":"2026-12-03T22:59:00.000Z","startDate":"2026-11-30T23:00:00.000Z"},'
+            + '"occasions":[{"saleStart":"2026-10-24T10:00:00+02:00","startDate":"2026-12-15T16:00:00+01:00","tixlyOccasionId":136896},'
+            + '{"startDate":"2026-12-15T19:00:00+01:00","tixlyOccasionId":136897}],'
+            + '"related":[{"occasions":[{"price":585,"startDate":"2026-12-18T19:00:00+01:00","venue":"Stora salen"}]}]}</script>';
+        const d = dateFromDetailRegex(html, re!, new Date('2026-12-15T08:00:00Z'));
+        expect(d?.date.toISOString()).toBe('2026-12-15T15:00:00.000Z');
+        expect(d?.hasTime).toBe(true);
+        // En passerad konsert flyttas inte till bannerns 19 dec.
+        const passerad = '<p>Humorfesten 19 dec</p><script>{"startDate":"2026-12-03T19:00:00+01:00","tixlyOccasionId":1}</script>';
+        expect(dateFromDetailRegex(passerad, re!)?.date.toISOString()).toBe('2026-12-03T18:00:00.000Z');
+    });
 });
 
 describe('redirectedToParent: borttaget event omdirigerat till listsidan (#303, 15/12)', () => {
