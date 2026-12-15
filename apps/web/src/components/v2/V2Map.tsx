@@ -3542,10 +3542,19 @@ export default function V2Map({
             // (inte i nya). Unionen är ~50–100 tända en knapp sekund, så
             // reportRevealCounts >80-varning kan blinka förbi i konsolen —
             // avstämningen i paint-finish krymper till de riktiga 50.
+            // SAMMA URVAL SOM SEEDET (#458, Josef 15/12: "längst ut i kanterna
+            // blinkar flera till och öppnas med bilder för att sedan stängas"):
+            // förtändningen tog de 50 närmaste mitten rakt av, utan kantramen
+            // (#262/#412), zoom-ransonen och utspridningen. Avstämningen efter
+            // målningen räknar seedet med pickRevealKeys och släckte då de som
+            // låg i kantramen eller utanför bild - de tittade fram och stängdes.
+            // Sedan #449 byts plainData efter nästan varje flytt (de bästa i
+            // bild räknas om även på Idag), så det blinkade varje gång. Nu
+            // tänds exakt det som avstämningen sedan behåller.
             const map = mapRef.current;
             if (map && layerExists(map, 'plain-events')) {
                 const c = map.getCenter();
-                for (const k of nearestKeysTo(c.lng, c.lat, REVEAL_SEED_COUNT)) {
+                for (const k of pickRevealKeys(c.lng, c.lat)) {
                     try { map.setFeatureState({ source: 'plain-events', id: k }, { reveal: 1 }); } catch { /* källan ej redo */ }
                     revealWrittenRef.current.set(k, 1);
                     revealSeedRef.current.add(k);
@@ -3560,7 +3569,7 @@ export default function V2Map({
             return;
         }
         reconcileRevealWithData();
-    }, [plainData, reconcileRevealWithData, nearestKeysTo, cloudHoleKeys]);
+    }, [plainData, reconcileRevealWithData, pickRevealKeys, cloudHoleKeys]);
 
     // Tvinga fram det VALDA eventets GL-bricka oavsett var den ligger (även när
     // den inte är bland de N närmaste senaste tappet, t.ex. efter Nästa till ett
