@@ -5447,6 +5447,11 @@ export const SOURCES: Source[] = [
             sitemapUrl: 'https://www.varakonserthus.se/sitemap.xml',
             urlPatterns: [/\/(?:sv\/)?evenemang\/[^/]+\/?$/i],
             defaultCity: 'Vara',
+            // Kategorisidorna (/evenemang/dans/, /evenemang/barn-och-familj/,
+            // /evenemang/julkonsert/ …) delar adressform med eventen och
+            // sparades som event med en listad konserts datum (#303, 15/12).
+            // Bara eventsidorna bär sidmallen event-template.
+            detailRequire: /class="[^"]*\bevent-template\b/,
         },
         updateFrequency: 'weekly',
         status: 'experimental',

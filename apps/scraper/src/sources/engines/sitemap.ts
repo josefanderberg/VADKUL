@@ -424,6 +424,31 @@ export function meetsDetailRequirement(html: string, require: RegExp | undefined
     return !require || require.test(html);
 }
 
+/**
+ * Omdirigerades detaljsidan UPPÅT i sin egen sökväg (#303, 15/12 2026)? Vara
+ * Konserthus skickar borttagna event (/evenemang/zirkonen/) till listsidan
+ * /evenemang/, med 200. Motorn sparade listsidan som ett event med rubriken
+ * "Evenemang" och listans första datum, och hämtade den om varje körning.
+ * En sådan sida är borta precis som en 404: den går in i borta-minnet.
+ *
+ * Bara en strikt förälder på samma sajt räknas (sökvägen kortare, varje kvar-
+ * varande del lika, www. och avslutande snedstreck spelar ingen roll), så
+ * http -> https, ett tillagt snedstreck, ett bytt språkprefix eller en ny
+ * adress för samma event är INTE borta. Exporterad för test.
+ */
+export function redirectedToParent(requested: string, final: string | undefined): boolean {
+    if (!final || final === requested) return false;
+    let a: URL;
+    let b: URL;
+    try { a = new URL(requested); b = new URL(final); } catch { return false; }
+    const host = (u: URL) => u.hostname.toLowerCase().replace(/^www\./, '');
+    if (host(a) !== host(b)) return false;
+    const parts = (u: URL) => u.pathname.split('/').filter(Boolean);
+    const from = parts(a);
+    const to = parts(b);
+    return to.length < from.length && to.every((p, i) => p === from[i]);
+}
+
 /** SitemapConfig.detailCancelled: bär sidan källans markering för inställt? Utan mönster är ingen sida inställd. Exporterad för test. */
 export function isCancelledPage(html: string, marker: RegExp | undefined): boolean {
     return !!marker && marker.test(html);
@@ -809,7 +834,7 @@ async function fetchRenderedHtml(url: string, cfg: SitemapConfig): Promise<strin
  *
  * Returnerar HTML/XML-strängen eller null om alla försök misslyckas.
  */
-async function fetchText(url: string, cfg: SitemapConfig, signal?: AbortSignal, onStatus?: (status: number) => void): Promise<string | null> {
+async function fetchText(url: string, cfg: SitemapConfig, signal?: AbortSignal, onStatus?: (status: number, finalUrl: string) => void): Promise<string | null> {
     const isGzUrl = url.toLowerCase().endsWith('.gz');
     await domainLimiter.wait(url);
     try {
@@ -833,7 +858,7 @@ async function fetchText(url: string, cfg: SitemapConfig, signal?: AbortSignal, 
             redirect: 'follow',
         }, { signal, timeoutPerAttemptMs: cfg.timeoutMs ?? DEFAULT_TIMEOUT, label: url });
 
-        onStatus?.(res.status);
+        onStatus?.(res.status, res.url || url);
         if (!res.ok) return null;
 
         const ct = (res.headers.get('content-type') || '').toLowerCase();
@@ -2075,9 +2100,14 @@ export const sitemapEngine = async (
     // Puppeteer för SPAer — singleton browser, mindre concurrency för stabilitet
     const detailFetch = config.useBrowser
         ? (url: string) => fetchRenderedHtml(url, config)
-        : (url: string) => fetchText(url, config, ctx.signal, status => { lastStatus.set(url, status); });
+        : (url: string) => fetchText(url, config, ctx.signal, (status, finalUrl) => {
+            lastStatus.set(url, status);
+            lastFinal.set(url, finalUrl);
+        });
     // Borta-minnet: 404/410 är inget fel, sidan är borttagen (se GoneMemory).
+    // Samma sak för en omdirigering uppåt till listsidan (redirectedToParent).
     const lastStatus = new Map<string, number>();
+    const lastFinal = new Map<string, string>();
     const newlyGone: SitemapEntry[] = [];
     const alive: string[] = [];
     // Datumminnet: sidor som lästes, och de vars event föll utanför fönstret.
@@ -2106,6 +2136,12 @@ export const sitemapEngine = async (
             if (!html) {
                 const status = lastStatus.get(entry.url);
                 if (status === 404 || status === 410) { gone++; newlyGone.push(entry); } else failed++;
+                events.push(null);
+                continue;
+            }
+            if (redirectedToParent(entry.url, lastFinal.get(entry.url))) {
+                gone++;
+                newlyGone.push(entry);
                 events.push(null);
                 continue;
             }
@@ -2226,7 +2262,7 @@ export const sitemapEngine = async (
 
     const exitNote = aborted ? ` [early-exit ${fetched}/${entries.length}]` : '';
     const knownNote = skippedKnown > 0 ? `, ${skippedKnown} kända URL:er skippade före fetch` : '';
-    const goneNote = gone > 0 ? `, ${gone} borttagna sidor (404) ihågkomna` : '';
+    const goneNote = gone > 0 ? `, ${gone} borttagna sidor (404 eller omdirigerade till listan) ihågkomna` : '';
     const cancelledNote = cancelled > 0 ? `, ${cancelled} inställda` : '';
     ctx.log(`sitemap: ${extracted} events extraherade (${failed} fetch-fel${goneNote}${cancelledNote}, ${noEvent} utan event-struktur${knownNote})${exitNote}`);
     if (newlyGone.length > 0 || alive.length > 0) {

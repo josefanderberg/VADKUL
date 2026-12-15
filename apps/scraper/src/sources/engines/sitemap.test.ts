@@ -4,7 +4,7 @@
  * ur riktiga Tickster-detaljsidor (probade 2026-07-02).
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement, pickStartClock, rangeClocks, venueIsJustCity, labeledSingleDate, isCancelledPage, isPlaceless, withLeadText } from './sitemap';
+import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement, pickStartClock, rangeClocks, venueIsJustCity, labeledSingleDate, isCancelledPage, isPlaceless, withLeadText, redirectedToParent } from './sitemap';
 import { pickBetterDescription } from '../../utils/contentRefresh';
 import type { RawEvent } from '../types';
 import { SOURCES } from '../registry';
@@ -1397,6 +1397,47 @@ describe('meetsDetailRequirement — evenemang och kurser på samma adress (Sens
     });
     it('utan krav räknas alla sidor', () => {
         expect(meetsDetailRequirement('<html></html>', undefined)).toBe(true);
+    });
+});
+
+describe('Vara Konserthus: bara eventsidorna är event (#303, 15/12)', () => {
+    const vara = SOURCES.find(s => s.id === 'vara-konserthus');
+    const require = (vara?.config as { detailRequire?: RegExp } | undefined)?.detailRequire;
+    it('eventsidan bär sidmallen event-template, kategori- och listsidan gör det inte', () => {
+        expect(require).toBeDefined();
+        expect(meetsDetailRequirement('<main class="event-template relative"><h1>Jul med AMB</h1></main>', require)).toBe(true);
+        expect(meetsDetailRequirement('<main class="category-template"><h1>Barn &amp; familj</h1></main>', require)).toBe(false);
+        expect(meetsDetailRequirement('<main class="archive"><h1>Evenemang</h1></main>', require)).toBe(false);
+    });
+});
+
+describe('redirectedToParent: borttaget event omdirigerat till listsidan (#303, 15/12)', () => {
+    it('ett steg upp till listsidan eller till startsidan är borta', () => {
+        expect(redirectedToParent('https://www.varakonserthus.se/evenemang/zirkonen/', 'https://www.varakonserthus.se/evenemang/')).toBe(true);
+        expect(redirectedToParent('https://www.varakonserthus.se/evenemang/zirkonen/', 'https://www.varakonserthus.se/')).toBe(true);
+        expect(redirectedToParent('https://example.se/evenemang/2026/zirkonen', 'https://example.se/evenemang')).toBe(true);
+    });
+    it('www. och protokollet spelar ingen roll för förälderskapet', () => {
+        expect(redirectedToParent('http://varakonserthus.se/evenemang/zirkonen/', 'https://www.varakonserthus.se/evenemang/')).toBe(true);
+    });
+    it('ingen omdirigering, samma sida eller ett tillagt snedstreck är inte borta', () => {
+        expect(redirectedToParent('https://a.se/evenemang/x/', undefined)).toBe(false);
+        expect(redirectedToParent('https://a.se/evenemang/x/', 'https://a.se/evenemang/x/')).toBe(false);
+        expect(redirectedToParent('https://a.se/evenemang/x', 'https://a.se/evenemang/x/')).toBe(false);
+        expect(redirectedToParent('http://a.se/evenemang/x/', 'https://a.se/evenemang/x/')).toBe(false);
+    });
+    it('en ny adress för samma event är inte borta', () => {
+        expect(redirectedToParent('https://a.se/sv/evenemang/x/', 'https://a.se/evenemang/x/')).toBe(false);
+        expect(redirectedToParent('https://a.se/evenemang/x/', 'https://a.se/sv/evenemang/x/')).toBe(false);
+        expect(redirectedToParent('https://a.se/evenemang/x/', 'https://a.se/program/x/')).toBe(false);
+        expect(redirectedToParent('https://a.se/event/gammal-slug/', 'https://a.se/event/ny-slug/')).toBe(false);
+    });
+    it('en annan sajt räknas aldrig som förälder', () => {
+        expect(redirectedToParent('https://a.se/evenemang/x/', 'https://b.se/evenemang/')).toBe(false);
+        expect(redirectedToParent('https://a.se/evenemang/x/', 'https://tickster.com/')).toBe(false);
+    });
+    it('trasiga adresser ger aldrig borta', () => {
+        expect(redirectedToParent('inte en adress', 'https://a.se/')).toBe(false);
     });
 });
 
