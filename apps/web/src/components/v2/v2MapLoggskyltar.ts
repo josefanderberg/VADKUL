@@ -20,6 +20,7 @@ import {
     loggskyltIdFranBild, loggskyltLayer, LOGGSKYLTAR_PATH, type Loggskylt,
 } from '@/utils/loggskyltar';
 import { POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_LAYER_IDS } from '@/utils/mapPoiSigns';
+import { laggSkyltValPa } from './v2MapSkyltVal';
 import { drawSignPlate, SIGN_INK, signRoundRect } from './v2MapPoiSignImages';
 
 const PIXEL_RATIO = 2;
@@ -227,6 +228,9 @@ function läggPå(map: maplibregl.Map) {
                 const filter = doljUnderLoggskyltar(map.getFilter(POI_SIGN_CLOSE_LAYER_ID) ?? undefined, skyltar);
                 if (filter !== undefined) map.setFilter(POI_SIGN_CLOSE_LAYER_ID, filter as maplibregl.FilterSpecification);
             }
+            // Kartvalet i profilen (#459) gäller loggskyltarna också: en
+            // avslagen restaurang- eller kafétyp göms även här.
+            laggSkyltValPa(map, [LOGGSKYLT_LAYER_ID]);
         }
     } catch {
         // Stilen laddas fortfarande: 'style.load' lägger på dem när den är klar.

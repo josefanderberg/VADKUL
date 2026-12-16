@@ -38,7 +38,8 @@
  *    skyltPrenumeration.ts = prenumerationen på matskylten: vad en teckning
  *    får innehålla, Stripe-metadatan och när skylten är aktiv, 9/12 2026,
  *    loggskyltar.ts = prenumeranternas loggskyltar på kartan: listan, lagret
- *    och den vanliga skylten som döljs, 15/12 2026)
+ *    och den vanliga skylten som döljs, 15/12 2026, kartVal.ts = kartvalet i
+ *    profilen: vilka skyltar som syns och om vädret och molnen ritas, 16/12 2026)
  *
  * REGLER: paketet får aldrig bero på firebase, react eller node-API:er —
  * det ska gå att importera oförändrat i Next, Cloud Functions och React
@@ -75,3 +76,4 @@ export * from './placeCheck';
 export * from './starTier';
 export * from './skyltPrenumeration';
 export * from './loggskyltar';
+export * from './kartVal';

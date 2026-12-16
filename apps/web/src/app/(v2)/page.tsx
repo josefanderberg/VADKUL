@@ -83,6 +83,7 @@ import MapPrecipitation from '@/components/v2/MapPrecipitation';
 import IconTestButton from '@/components/v2/IconTestButton';
 import type { BrickaSymbolStyle } from '@/utils/brickaSymbolStyle';
 import { useWeatherSweep } from '@/hooks/useWeatherSweep';
+import { useKartVal } from '@/hooks/useKartVal';
 import { useSnowCover } from '@/hooks/useSnowCover';
 import { cloudThicknessForSymbol } from '@/utils/smhiWeather';
 import { findPlaceMismatch, formatPinDistance, parsePhotonHits, photonSearchUrl, PLACE_CHECK_DEBOUNCE_MS, placeCheckQuery, type PlaceHit, type PlaceMismatch } from '@/utils/placeCheck';
@@ -4105,6 +4106,12 @@ export default function HomePage() {
         && (mapOrganizer ? organizerDays : effectiveRangeDays) === 1
         && weeksAheadLabel(dayOffset) !== null;
 
+    // KARTVALET I PROFILEN (#459, Josef 16/12: "kan du göra så man har
+    // alternativ för vilka skyltar som man visar, och om man vill ha väder och
+    // moln. så man kan bestämma det själv i profilen."): skylttyperna, vädret
+    // över kartan och molnen. Enheten minns valet, kontot vinner (läses i
+    // kategorihydreringen nedan, users.kartval).
+    const { val: kartVal, change: setKartVal, applyAccount: applyAccountKartVal } = useKartVal(user?.uid ?? null);
     // VÄDRET I PLATTAN (#202, Josef 13/11: "hämta in vädret på den givna
     // platsen och tempratur. som vi kan visa uppe stadssida knappen"): SMHI:s
     // punktprognos för ORTEN i plattan (samma ort som namnet - aldrig
@@ -4131,10 +4138,11 @@ export default function HomePage() {
     // tills det blir plusgrader igen"): har det snöat på plattans ort och inte
     // varit plusgrader sedan dess blir kartans mark vit (hooks/useSnowCover,
     // regeln i kontraktets snowCover). Samma ort, dag och villkor som vädret.
+    // Vädret avslaget i profilen (#459): ingen snö på marken, och inget hämtas.
     const snowOnGround = useSnowCover(
         plattaWeatherPoint,
         dayOffset,
-        !mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0,
+        kartVal.vader && !mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0,
     );
     // Bara i npm run dev: ?sno=1 lägger snön oavsett väder, så täcket går att
     // granska en dag utan snö. Läses en gång vid start (URL-synken skriver om
@@ -5036,9 +5044,11 @@ export default function HomePage() {
             try {
                 const snap = await getDoc(doc(db, 'users', user.uid));
                 const data = snap.exists()
-                    ? snap.data() as { mapCategories?: unknown; mapFilter?: unknown; hasChildren?: unknown; age?: unknown; citySlug?: unknown; startstad?: unknown }
+                    ? snap.data() as { mapCategories?: unknown; mapFilter?: unknown; hasChildren?: unknown; age?: unknown; citySlug?: unknown; startstad?: unknown; kartval?: unknown }
                     : null;
                 if (!cancelled) applyAccountStartRef.current(data?.startstad);
+                // Kartvalet (#459): kontots val vinner över enhetens.
+                if (!cancelled) applyAccountKartVal(data?.kartval);
                 // Opt-in-läget följer alltid profilen — även när en inkommande
                 // ?kategori=-länk vinner över det sparade kategorivalet.
                 profileAgeRef.current = data?.age;
@@ -5119,7 +5129,7 @@ export default function HomePage() {
             }
         })();
         return () => { cancelled = true; };
-    }, [user, eventsLoaded, catPrefsUid, selectedCategories]);
+    }, [user, eventsLoaded, catPrefsUid, selectedCategories, applyAccountKartVal]);
 
     // Utloggning ⇒ tillbaka till BESÖKARLÄGET: familj-opt-in nollas (besökare
     // ska alltid se familjeeventen) och kategorivalet nollställs (besökare har
@@ -6040,6 +6050,7 @@ export default function HomePage() {
                 optInCategories={{ selected: selectedCategories, onToggle: handleToggleCategory }}
                 onOpenAbout={() => { setProfilePanelOpen(false); setWelcomeOpen(true); }}
                 startCity={{ name: chosenStart?.name ?? null, onChange: () => { setProfilePanelOpen(false); setStartPicker({ withCategories: false }); } }}
+                kartVal={{ val: kartVal, onChange: setKartVal }}
                 leftInset={chromeLeft}
             />
 
@@ -6144,15 +6155,20 @@ export default function HomePage() {
                 chromeHidden={chromeHidden}
                 onUserInteraction={handleMapUserInteraction}
                 startPlats={startPlats}
-                cloudThickness={cloudThicknessForSymbol(mapWeatherSymbol)}
-                snowCover={snowOnGround || devSnow}
+                // Vädret avslaget i profilen (#459): molnen har vanlig tjocklek.
+                cloudThickness={kartVal.vader ? cloudThicknessForSymbol(mapWeatherSymbol) : 1}
+                snowCover={kartVal.vader && (snowOnGround || devSnow)}
+                doldaSkyltar={kartVal.doldaSkyltar}
+                moln={kartVal.moln}
                 // Molnigheten per trakt (#314): samma dag som dagchipets väder.
-                cloudCoverDay={!mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0 ? dayOffset : null}
+                // Den är väder - avslaget i profilen (#459) hämtas den inte.
+                cloudCoverDay={kartVal.vader && !mapOrganizer && effectiveRangeDays === 1 && dayOffset >= 0 ? dayOffset : null}
             />
 
             {/* Snö/regn över kartan när dagchipets väder säger det (#308).
                 Direkt ovanför kartan (z-0), under kromet; klick går igenom. */}
-            <MapPrecipitation symbol={mapWeatherSymbol} timeMs={mapWeatherTime} />
+            {/* Vädret går att slå av i profilen (#459). */}
+            {kartVal.vader && <MapPrecipitation symbol={mapWeatherSymbol} timeMs={mapWeatherTime} />}
             {/* Testknapp för egna ikoner på brickorna (#367) - bara npm run dev. */}
             <IconTestButton style={symbolStyle} onChange={setSymbolStyle} />
 

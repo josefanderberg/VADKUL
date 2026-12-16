@@ -238,6 +238,9 @@ export function loggskyltLayer(options: LoggskyltLayerOptions = {}): PoiSignStyl
         type: 'symbol',
         source: LOGGSKYLT_SOURCE_ID,
         minzoom: from,
+        // Samma typurval som de vanliga skyltlagren: kartvalet i profilen
+        // (#459, kartVal.ts) slår av loggskyltarna med restaurang- och kafévalet.
+        filter: ['match', ['get', 'kind'], Object.values(KIND), true, false],
         layout: {
             'icon-image': ['get', 'bild'],
             'icon-size': ['interpolate', ['linear'], ['zoom'], from, 0.85 * scale, 16, scale],

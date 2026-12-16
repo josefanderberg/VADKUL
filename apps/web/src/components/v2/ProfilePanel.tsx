@@ -27,6 +27,8 @@ import { countForturInvites } from '@/services/forturService';
 import { fetchBoostCredit } from '@/services/boostService';
 import { readTrophies, type TrophyMirror } from '@vadkul/kontrakt';
 import TrophyLines from './TrophyLines';
+import KartValSection from './KartValSection';
+import type { KartVal } from '@/utils/kartVal';
 
 /** "Visa även på kartan"-raderna: opt-in-källorna + 🧸 (samma ordning som
  *  kategorikolumnen hade dem överst, innan den revs 15/9). */
@@ -77,6 +79,9 @@ interface ProfilePanelProps {
     /** Kartans startstad (8/10): name null = "där jag är". onChange öppnar
      *  väljaren. Utelämnad (stadssidornas toppnav) → raden döljs. */
     startCity?: { name: string | null; onChange: () => void };
+    /** "Kartan visar" (#459): vädret, molnen och skylttyperna. Utelämnad
+     *  (stadssidornas toppnav, där ingen karta finns) → sektionen döljs. */
+    kartVal?: { val: KartVal; onChange: (next: KartVal) => void };
 }
 
 // Stabil tom lista när allEvents utelämnas — en ny [] per render hade varit
@@ -88,7 +93,7 @@ const NO_EVENTS: LinkEvent[] = [];
  * e-post, egna event, sparat-genväg, lösenordsbyte, logga ut och radera
  * konto. Ersätter gamla profilmenyn + v1-profilsidan.
  */
-export default function ProfilePanel({ open, onClose, myEvents, allEvents = NO_EVENTS, onPickEvent, onDeleteEvent, saved, anchor = 'left', leftInset = 0, optInCategories, onOpenAbout, startCity }: ProfilePanelProps) {
+export default function ProfilePanel({ open, onClose, myEvents, allEvents = NO_EVENTS, onPickEvent, onDeleteEvent, saved, anchor = 'left', leftInset = 0, optInCategories, onOpenAbout, startCity, kartVal }: ProfilePanelProps) {
     // Mina event HOPGRUPPERADE till en rad per sak man skapat (Josef 14/9:
     // "nu blir det en jättelång lista"): både veckoserier och samma event
     // inlagt på flera datum (Josef 16/9, destilleribesöken på Stobirk —
@@ -927,6 +932,9 @@ export default function ProfilePanel({ open, onClose, myEvents, allEvents = NO_E
                                 })}
                             </div>
                         )}
+
+                        {/* Kartan visar (#459) — vädret, molnen och skylttyperna. */}
+                        {kartVal && <KartValSection val={kartVal.val} onChange={kartVal.onChange} />}
 
                         {/* Inställningar — utfällbar mapp: klick visar de 3 alternativen */}
                         <div className="border-t border-slate-100 dark:border-slate-800">

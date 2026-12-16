@@ -65,6 +65,8 @@ import { attachPoiSignImages } from './v2MapPoiSignImages';
 import { createPoiSignPopup, type PoiSignPopup } from './v2MapPoiSignPopup';
 import { attachPoiSignUndantag } from './v2MapPoiSignUndantag';
 import { attachLoggskyltar } from './v2MapLoggskyltar';
+import { attachSkyltVal, type SkyltVal } from './v2MapSkyltVal';
+import type { PoiSignKey } from '@/utils/mapPoiSigns';
 import {
     createSourceHealer, createTileRetrier, isFeatureIndexError, isRetryableTileFetch, type TileXYZ,
 } from './v2MapEngineHeal';
@@ -928,7 +930,14 @@ interface V2MapProps {
     /** Snö på backen (#381): det har snöat på plattans ort och inte varit
      *  plusgrader sedan dess (hooks/useSnowCover). Marken blir vit inzoomat. */
     snowCover?: boolean;
+    /** Kartvalet i profilen (#459): skylttyperna man slagit av. */
+    doldaSkyltar?: readonly PoiSignKey[];
+    /** Kartvalet i profilen (#459): false = inget molnlager. */
+    moln?: boolean;
 }
+
+/** Stabil tom lista när doldaSkyltar utelämnas. */
+const INGA_DOLDA_SKYLTAR: readonly PoiSignKey[] = [];
 
 export default function V2Map({
     events,
@@ -979,6 +988,8 @@ export default function V2Map({
     cloudThickness = 1,
     cloudCoverDay = null,
     snowCover = false,
+    doldaSkyltar = INGA_DOLDA_SKYLTAR,
+    moln = true,
 }: V2MapProps) {
     // DEN VALDA STÅR KVAR VID KARTKLICK (#431, Josef 9/12: "om jag klickar på
     // kartan så kan väl fortfarande den man valt vara en stor bildeventmarkör.
@@ -1041,45 +1052,61 @@ export default function V2Map({
     // kartans klick-lyssnare anropar rutan via refen.
     // Undantagen (#339): dolda och omdöpta skyltar ur public/skylt-undantag.json.
     // Loggskyltarna (#332): prenumeranternas större skyltar ur api/skyltar.
+    // Kartvalet (#459): skylttyperna man slagit av i profilen göms.
     const poiSignPopupRef = useRef<PoiSignPopup | null>(null);
+    const skyltValRef = useRef<SkyltVal | null>(null);
     useEffect(() => {
         if (!mapInstance) return;
         const detach = attachPoiSignImages(mapInstance);
         const detachUndantag = attachPoiSignUndantag(mapInstance);
         const detachLoggskyltar = attachLoggskyltar(mapInstance);
+        const skyltVal = attachSkyltVal(mapInstance);
+        skyltValRef.current = skyltVal;
         const popup = createPoiSignPopup(mapInstance);
         poiSignPopupRef.current = popup;
         return () => {
             detach();
             detachUndantag();
             detachLoggskyltar();
+            skyltVal.destroy();
+            skyltValRef.current = null;
             popup.remove();
             poiSignPopupRef.current = null;
         };
     }, [mapInstance]);
+    const doldaSkyltarKey = doldaSkyltar.join(',');
+    useEffect(() => {
+        skyltValRef.current?.set(doldaSkyltar);
+        // Nyckeln, inte listan: en ny lista med samma innehåll ändrar inget.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [mapInstance, doldaSkyltarKey]);
+    // Molnen går att slå av i profilen (#459): då kopplas lagret aldrig in.
+    // Molnhålet som tänder de närmaste eventen (#309) är brickornas och
+    // gäller ändå; klicket som pyser bort ett moln träffar då inget.
     const cloudsRef = useRef<EventClouds | null>(null);
     useEffect(() => {
-        if (!mapInstance) return;
+        if (!mapInstance || !moln) return;
         const clouds = attachEventClouds(mapInstance);
         cloudsRef.current = clouds;
         return () => {
             clouds.destroy();
             cloudsRef.current = null;
         };
-    }, [mapInstance]);
+    }, [mapInstance, moln]);
     useEffect(() => {
         cloudsRef.current?.setPoints(events);
-    }, [mapInstance, events]);
+    }, [mapInstance, moln, events]);
     // Vädret tätar eller tunnar molnen (#308) - lagret tonar själv dit.
     useEffect(() => {
         cloudsRef.current?.setThickness(cloudThickness);
-    }, [mapInstance, cloudThickness]);
+    }, [mapInstance, moln, cloudThickness]);
     // ...och utzoomat molnigheten där varje moln står (#314): SMHI:s rutnät
-    // för plattans dag, hämtat först när kartan varit utzoomad.
-    const cloudCover = useCloudCover(mapInstance, cloudCoverDay);
+    // för plattans dag, hämtat först när kartan varit utzoomad. Utan moln
+    // hämtas inget.
+    const cloudCover = useCloudCover(mapInstance, moln ? cloudCoverDay : null);
     useEffect(() => {
         cloudsRef.current?.setCover(cloudCover);
-    }, [mapInstance, cloudCover]);
+    }, [mapInstance, moln, cloudCover]);
     // Snö på backen (#381): snölagret ligger alltid i nöjesfältsstilen
     // (utils/mapSnow) och tonas in och ut här. Stilbytet från bootstrap-stilen
     // nollar lagret, så värdet sätts om vid varje 'style.load'. Reservstilen
@@ -1104,7 +1131,7 @@ export default function V2Map({
         cloudsRef.current?.setFocus(
             selectedLat && selectedLng ? { lat: selectedLat, lng: selectedLng } : null,
         );
-    }, [mapInstance, selectedLat, selectedLng]);
+    }, [mapInstance, moln, selectedLat, selectedLng]);
     // ── Glitter över dagens mest öppnade event (#318) ──────────────────────
     // Eget DOM-lager direkt efter GL-canvasen (v2MapGlitter) - skapas efter
     // molnen, så det hamnar under dem som brickorna. Rör varken källor, lager

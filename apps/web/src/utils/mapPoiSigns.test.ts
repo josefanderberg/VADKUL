@@ -11,6 +11,8 @@ import {
     lasSkyltUndantag, poiSignUndantagUttryck,
 } from './mapPoiSigns';
 import { DEEP_POI_KINDS, DEEP_SOURCE_ID, deepLayersFor } from './deepTiles';
+import { skyltFilterMedVal } from './kartVal';
+import { loggskyltLayer, LOGGSKYLT_SOURCE_ID } from './loggskyltar';
 import { addZoomedOutLandcover } from './mapLandcover';
 import { POI_SIGN_PICTOGRAMS } from './poiSignPictograms';
 
@@ -418,3 +420,49 @@ describe('skyltlagren med undantag (#339)', () => {
         expect(visar({ type: 1, properties: { kind: 'restaurant' } } as unknown as ReturnType<typeof restaurang>)).toBe(POI_SIGN_LABELS.restaurang);
     });
 });
+
+// #459, Josef 16/12: "kan du göra så man har alternativ för vilka skyltar som
+// man visar". Kartvalet läggs på skyltlagren efter att stilen byggts
+// (components/v2/v2MapSkyltVal), före eller efter undantagen.
+describe('skyltlagren med kartvalet (#459)', () => {
+    const DOLD = 17594472969803;
+    const lista = lasSkyltUndantag({ undantag: { [DOLD]: { dold: true } } });
+    const medVal = (s: maplibregl.StyleSpecification, dolda: Parameters<typeof skyltFilterMedVal>[1], undantagFörst: boolean) => {
+        s.sources[LOGGSKYLT_SOURCE_ID] = { type: 'geojson', data: { type: 'FeatureCollection', features: [] } };
+        s.layers.push(loggskyltLayer() as maplibregl.LayerSpecification);
+        for (const l of s.layers) {
+            const sym = l as maplibregl.SymbolLayerSpecification;
+            if (!sym.filter) continue;
+            const undantag = (f: unknown) => poiSignUndantagUttryck({ filter: f }, lista).filter;
+            const ut = undantagFörst ? skyltFilterMedVal(undantag(sym.filter), dolda) : undantag(skyltFilterMedVal(sym.filter, dolda));
+            sym.filter = ut as maplibregl.FilterSpecification;
+        }
+        return s;
+    };
+    const plats = (kind: string, id = 1) => ({ type: 1 as const, id, properties: { kind } });
+
+    it('ger en giltig stil med några, alla och inga skylttyper avslagna', () => {
+        for (const dolda of [[], ['bad', 'restaurang'], [...Object.keys(POI_SIGNS)]] as PoiSignKey[][]) {
+            for (const undantagFörst of [true, false]) {
+                const s = voyagerLike();
+                addPoiSigns(s, 'https://vadkul.se');
+                expect(validateStyleMin(medVal(s, dolda, undantagFörst))).toEqual([]);
+            }
+        }
+    });
+
+    it('en avslagen typ göms i sitt lager, andra typer och undantagen står kvar', () => {
+        const s = medVal(färdig(), ['restaurang'], false);
+        const close = s.layers.find(l => l.id === POI_SIGN_CLOSE_LAYER_ID) as maplibregl.SymbolLayerSpecification;
+        const f = featureFilter(close.filter, 'layers[0].filter');
+        expect(f.filter({ zoom: 17 }, plats('restaurant'))).toBe(false);
+        expect(f.filter({ zoom: 17 }, plats('fast_food'))).toBe(false);
+        expect(f.filter({ zoom: 17 }, plats('cafe'))).toBe(true);
+        expect(f.filter({ zoom: 17 }, plats('cafe', DOLD))).toBe(false);
+        const logga = s.layers.find(l => l.id === loggskyltLayer().id) as maplibregl.SymbolLayerSpecification;
+        const fl = featureFilter(logga.filter, 'layers[0].filter');
+        expect(fl.filter({ zoom: 17 }, plats('restaurant', 5))).toBe(false);
+        expect(fl.filter({ zoom: 17 }, plats('cafe', 5))).toBe(true);
+    });
+});
+
