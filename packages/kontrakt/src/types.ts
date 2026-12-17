@@ -280,6 +280,15 @@ export interface LinkEvent {
    */
   anonTip?: boolean;
   /**
+   * PRIVAT event (#460): syns bara för värden och de inbjudna. Bor i en egen
+   * samling (privateEvents, aldrig linkEvents som alla kan läsa och som
+   * pipelinen speglar ut). Klientens id har prefixet `privat_` så att varje
+   * yta kan känna igen det utan att slå upp dokumentet.
+   */
+  privat?: boolean;
+  /** Privata event: de inbjudnas uid (värden ingår inte). */
+  invitedUids?: string[];
+  /**
    * Återkommer varje vecka på samma veckodag och klockslag som `time`.
    * Lagras som en REGEL på ett enda dokument — inte som N kopior. Klienten
    * veckla ut den till konkreta tillfällen vid inläsning (expandWeekly), så

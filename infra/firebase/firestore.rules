@@ -482,6 +482,150 @@ service cloud.firestore {
       }
     }
 
+    // 8b2. PRIVATA EVENT (#460) — syns BARA för värden och de inbjudna. Egen
+    // collection, ALDRIG linkEvents: den är läsbar för alla och speglas av
+    // pipelinen ut i publika filer. Datamodellen och tolkningen bor i
+    // apps/web/src/utils/privateEvent.ts (testad).
+    //   privateEvents/{id}              eventet + invitedUids + inviteCode
+    //   privateEvents/{id}/intrade/{uid} beviset att man hade länken (koden)
+    //   privateEvents/{id}/svar/{uid}    kommer / kanske / kan-inte
+    // Inbjudan sker på två vägar: värden lägger in vänners uid i invitedUids,
+    // eller så öppnar någon den hemliga länken (?privat=<id>&k=<kod>) och går
+    // med själv i en batch: intrade/{uid} med koden + sitt eget uid i listan.
+    match /privateEvents/{eventId} {
+      function privateEventPath() {
+        return /databases/$(database)/documents/privateEvents/$(eventId);
+      }
+      function joinPath(uid) {
+        return /databases/$(database)/documents/privateEvents/$(eventId)/intrade/$(uid);
+      }
+      // Samma fältkrav som egna event i linkEvents (validLinkEventDoc), plus
+      // de privata fälten. Taket 100 speglar MAX_INVITED i utils/privateEvent.
+      function validPrivateEventDoc(d) {
+        return d.title is string
+          && d.title.size() >= 3
+          && d.title.size() <= 120
+          && d.time is timestamp
+          && d.lat is number
+          && d.lng is number
+          && d.hostUid is string
+          && d.invitedUids is list
+          && d.invitedUids.size() <= 100
+          && d.inviteCode is string
+          && d.inviteCode.size() == 32
+          && (!d.keys().hasAny(['price'])
+              || (d.price is string && d.price.size() <= 40))
+          && (!d.keys().hasAny(['emoji'])
+              || (d.emoji is string && d.emoji.size() <= 16
+                  && !d.emoji.matches('.*[<>].*')))
+          && (!d.keys().hasAny(['description'])
+              || (d.description is string && d.description.size() <= 5000))
+          && (!d.keys().hasAny(['hostName'])
+              || (d.hostName is string && d.hostName.size() <= 80))
+          && (!d.keys().hasAny(['locationName'])
+              || (d.locationName is string && d.locationName.size() <= 200))
+          && (!d.keys().hasAny(['category'])
+              || (d.category is string && d.category.size() <= 40))
+          && (!d.keys().hasAny(['coverImage'])
+              || (d.coverImage is string
+                  && (d.coverImage == ''
+                      || (d.coverImage.size() <= 500
+                          && d.coverImage.matches('https://.*')))))
+          && (!d.keys().hasAny(['repeatWeekly']) || d.repeatWeekly is bool)
+          && (!d.keys().hasAny(['repeatWeeks'])
+              || (d.repeatWeeks is int && d.repeatWeeks >= 1 && d.repeatWeeks <= 52))
+          && (!d.keys().hasAny(['repeatIntervalWeeks'])
+              || (d.repeatIntervalWeeks is int
+                  && d.repeatIntervalWeeks >= 2 && d.repeatIntervalWeeks <= 4))
+          && (!d.keys().hasAny(['repeatDays'])
+              || (d.repeatDays is int && d.repeatDays >= 2 && d.repeatDays <= 14))
+          && (!d.keys().hasAny(['updatedAt']) || d.updatedAt is timestamp)
+          && d.keys().hasOnly([
+              'title', 'time', 'lat', 'lng', 'locationName', 'category', 'emoji',
+              'hostName', 'hostUid', 'description', 'createdAt', 'updatedAt',
+              'coverImage', 'price', 'repeatWeekly', 'repeatWeeks',
+              'repeatIntervalWeeks', 'repeatDays', 'invitedUids', 'inviteCode'
+          ]);
+      }
+
+      // Läsa: värden och de inbjudna. Gäller även listningar — klienten frågar
+      // på hostUid == uid och invitedUids array-contains uid, och reglerna
+      // kräver att frågan bara kan träffa sådana dokument.
+      allow read: if isAuthenticated()
+        && (resource.data.hostUid == request.auth.uid
+            || request.auth.uid in resource.data.invitedUids);
+
+      // Skapa: riktigt konto (värden visas upp för gästerna), sig själv som värd.
+      allow create: if isAuthenticated() && !isAnonymous()
+        && request.resource.data.hostUid == request.auth.uid
+        && validPrivateEventDoc(request.resource.data);
+
+      // Värden: redigera, bjuda in, ta bort inbjudna, byta kod (gör gamla
+      // länkar döda). Värdskapet går inte att flytta.
+      allow update: if isAuthenticated() && !isAnonymous()
+        && resource.data.hostUid == request.auth.uid
+        && request.resource.data.hostUid == resource.data.hostUid
+        && validPrivateEventDoc(request.resource.data);
+
+      // Gå med via länken: BARA sitt eget uid läggs till, och i samma batch
+      // skapas intrade/{uid} — vars regel kräver rätt kod. Att dokumentet inte
+      // fanns före batchen hindrar en borttagen gäst från att återanvända ett
+      // gammalt bevis (värden raderar det när hen tar bort gästen).
+      allow update: if isAuthenticated() && !isAnonymous()
+        && resource.data.hostUid != request.auth.uid
+        && !(request.auth.uid in resource.data.invitedUids)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invitedUids'])
+        && request.resource.data.invitedUids is list
+        && request.resource.data.invitedUids.size() == resource.data.invitedUids.size() + 1
+        && request.resource.data.invitedUids.size() <= 100
+        && request.resource.data.invitedUids.toSet()
+             == resource.data.invitedUids.toSet().union([request.auth.uid].toSet())
+        && !exists(joinPath(request.auth.uid))
+        && existsAfter(joinPath(request.auth.uid));
+
+      // Lämna: en gäst tar bort BARA sig själv ur listan.
+      allow update: if isAuthenticated()
+        && request.auth.uid in resource.data.invitedUids
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['invitedUids'])
+        && request.resource.data.invitedUids is list
+        && request.resource.data.invitedUids.size() == resource.data.invitedUids.size() - 1
+        && request.resource.data.invitedUids.toSet()
+             == resource.data.invitedUids.toSet().difference([request.auth.uid].toSet());
+
+      allow delete: if isAuthenticated()
+        && resource.data.hostUid == request.auth.uid;
+
+      // Beviset för länken. get() i reglerna läser koden utan att gästen
+      // själv får läsa eventet. Ingen läser bevisen (bara existensen räknas).
+      match /intrade/{uid} {
+        allow create: if isAuthenticated() && !isAnonymous()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['code', 'at'])
+          && request.resource.data.code is string
+          && request.resource.data.code == get(privateEventPath()).data.inviteCode;
+        allow delete: if isAuthenticated()
+          && (request.auth.uid == uid
+              || get(privateEventPath()).data.hostUid == request.auth.uid);
+      }
+
+      // Svaren: läses av alla på gästlistan, skrivs av var och en för sig.
+      match /svar/{uid} {
+        function isMember() {
+          let ev = get(privateEventPath()).data;
+          return isAuthenticated()
+            && (ev.hostUid == request.auth.uid || request.auth.uid in ev.invitedUids);
+        }
+        allow read: if isMember();
+        allow create, update: if isMember()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['svar', 'at'])
+          && request.resource.data.svar in ['kommer', 'kanske', 'kan-inte'];
+        allow delete: if isAuthenticated()
+          && (request.auth.uid == uid
+              || get(privateEventPath()).data.hostUid == request.auth.uid);
+      }
+    }
+
     // 8c. EVENT-ÖNSKNINGAR ("någon borde ordna X här") — egen collection, HELT
     // skild från linkEvents. Alla kan läsa (önske-brickorna syns för alla på
     // kartan). Bara inloggade får önska, med sig själva som avsändare och hårt

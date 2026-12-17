@@ -4,6 +4,11 @@ import { db } from '../lib/firebase';
 import { eventShareSlug } from '../utils/eventShareSlug';
 import { track } from './analyticsService';
 import { stockholmDay, VIEWS_BY_DAY_FIELD } from '../utils/hotToday';
+import { isPrivateEventId } from '../utils/privateEvent';
+
+// PRIVATA EVENT (#460) räknas aldrig: eventStats är publikt läsbar och bär
+// eventId, och titeln kan ligga i slug-underlaget. Varje skrivning nedan
+// börjar därför med den här vakten.
 
 /**
  * Visningsräknare per event: eventStats/{slug} med fältet `views`.
@@ -16,6 +21,7 @@ import { stockholmDay, VIEWS_BY_DAY_FIELD } from '../utils/hotToday';
  * Visas som 👁-badge på eventkortet (LinkEventCard) + läsbart i konsolen.
  */
 export function recordEventView(eventId: string): void {
+    if (isPrivateEventId(eventId)) return;
     try {
         track('event_view', { event_slug: eventShareSlug(eventId) });
         const ref = doc(db, 'eventStats', eventShareSlug(eventId));
@@ -49,6 +55,7 @@ export function recordEventView(eventId: string): void {
  * clicks — se docs/outreach/README.md.
  */
 export function recordEventClick(evt: { id: string; url?: string; title?: string; hostName?: string }): void {
+    if (isPrivateEventId(evt.id)) return;
     try {
         const ref = doc(db, 'eventStats', eventShareSlug(evt.id));
         const now = new Date().toISOString();
@@ -87,6 +94,7 @@ export function recordEventClick(evt: { id: string; url?: string; title?: string
  * users.savedEventIds och alltid går igenom).
  */
 export function recordEventLike(eventId: string, delta: 1 | -1): void {
+    if (isPrivateEventId(eventId)) return;
     try {
         if (delta === 1) track('event_like', { event_slug: eventShareSlug(eventId) });
         const ref = doc(db, 'eventStats', eventShareSlug(eventId));
@@ -105,6 +113,7 @@ export function recordEventLike(eventId: string, delta: 1 | -1): void {
  * själva svaret bor i eventRsvps/{slug}/svar/{uid} och går alltid igenom.
  */
 export function recordEventRsvpCount(eventId: string, deltas: { going?: number; interested?: number }): void {
+    if (isPrivateEventId(eventId)) return;
     const fields: Record<string, unknown> = {};
     if (deltas.going) fields.going = increment(deltas.going);
     if (deltas.interested) fields.interested = increment(deltas.interested);
@@ -135,6 +144,7 @@ const engagementCache = new Map<string, Promise<EventEngagement | null>>();
  * deployade) så siffrorna döljs i stället för att ljuga "0".
  */
 export function getEventEngagement(eventId: string): Promise<EventEngagement | null> {
+    if (isPrivateEventId(eventId)) return Promise.resolve(null);
     const slug = eventShareSlug(eventId);
     let p = engagementCache.get(slug);
     if (!p) {

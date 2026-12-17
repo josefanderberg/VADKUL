@@ -26,6 +26,9 @@ import { starService } from '@/services/starService';
 import { acceptFriendInvite, fetchUserLite, recordInviteLanding } from '@/services/friendService';
 import { storageService } from '@/services/storageService';
 import { recordEventView, recordEventLike, recordEventRsvpCount } from '@/services/eventStatsService';
+import { createPrivateEvent, deletePrivateEvent, fetchPrivateEvent, joinPrivateEvent, subscribeMyPrivateEvents, updatePrivateEvent } from '@/services/privateEventService';
+import { expandPrivateEvents, isPrivateEventId, parsePrivateInvite, privateDocId, stripPrivateInvite, toPrivateEventId } from '@/utils/privateEvent';
+import PrivateInvitePicker from '@/components/v2/PrivateInvitePicker';
 import type { ShowOnMapRequest } from '@/utils/listExpand';
 import { setRsvpStatus } from '@/services/rsvpService';
 import { RSVP_LOGIN_PROMPT_KEY, rsvpLoginPromptText, shouldPromptRsvpLogin } from '@/utils/rsvpLoginPrompt';
@@ -656,6 +659,11 @@ export default function HomePage() {
     const [showMoreDetails, setShowMoreDetails] = useState(false);
     const [newEventUrl, setNewEventUrl] = useState('');   // tips: länk till källan (valfri)
     const [newEventHost, setNewEventHost] = useState('');  // tips: arrangörens namn (valfritt)
+    // PRIVAT EVENT (#460): bara i "Jag arrangerar". Syns enbart för värden och
+    // de inbjudna (vänners uid här; fler går med via den hemliga länken).
+    // Går inte att slå av/på vid redigering - eventen bor i olika samlingar.
+    const [newEventPrivate, setNewEventPrivate] = useState(false);
+    const [newEventInvited, setNewEventInvited] = useState<Set<string>>(() => new Set());
     // ── Önska-funktionen ✨ ──────────────────────────────────────────────────
     // Modalen har två lägen: skapa ett riktigt event ELLER önska ett ("någon
     // borde ordna X här"). En önskan har bara titel/kategori/beskrivning —
@@ -749,6 +757,8 @@ export default function HomePage() {
         setShowMoreDetails(false);
         setNewEventUrl('');
         setNewEventHost('');
+        setNewEventPrivate(false);
+        setNewEventInvited(new Set());
         setCreateKind('event');
         setFulfillingWish(null);
         setRepicking(false);
@@ -850,6 +860,8 @@ export default function HomePage() {
         setFulfillingWish(null);
         setRepicking(false);
         setNewEventRole(evt.isTip || !!evt.url ? 'tip' : 'host');
+        setNewEventPrivate(!!evt.privat);
+        setNewEventInvited(new Set(evt.invitedUids ?? []));
         setNewEventTitle(evt.title);
         // Dagsserie: formuläret visar HELA serien från första dagen, även om
         // man redigerar från dag 2. Annars krympte "3 dagar" till de dagar
@@ -1559,6 +1571,10 @@ export default function HomePage() {
     // användarevent. Båda slås in i varje callback (id-dedup → `fetched` vinner).
     const myCreatedRef = useRef<LinkEvent[]>([]);
     const lastUserEventsRef = useRef<LinkEvent[]>([]);
+    // PRIVATA EVENT (#460): utvecklade tillfällen från den egna lyssnaren
+    // (mina som värd + de jag är bjuden till). Slås in i varje callback precis
+    // som myCreatedRef, så den publika pollen aldrig rensar bort dem.
+    const privateEventsRef = useRef<LinkEvent[]>([]);
     // Real-time Firestore listener — uppdaterar kartan direkt när scraper hittar events
     useEffect(() => {
         const unsubscribe = linkEventService.subscribeToAll(true, (fetched) => {
@@ -1566,7 +1582,7 @@ export default function HomePage() {
             if (fetchedUser.length) lastUserEventsRef.current = fetchedUser;
             const seen = new Set(fetched.map(e => e.id));
             const extras: LinkEvent[] = [];
-            for (const e of [...myCreatedRef.current, ...lastUserEventsRef.current]) {
+            for (const e of [...myCreatedRef.current, ...lastUserEventsRef.current, ...privateEventsRef.current]) {
                 if (!seen.has(e.id)) { seen.add(e.id); extras.push(e); }
             }
             const sorted = [...fetched, ...extras].sort((a, b) => a.time.getTime() - b.time.getTime());
@@ -1597,6 +1613,32 @@ export default function HomePage() {
         const hangGuard = setTimeout(() => { setEventsLoaded(true); setEventsSettled(true); setDayCountReady(true); }, 15000);
         return () => { unsubscribe(); clearTimeout(hangGuard); };
     }, []);
+    // PRIVATA EVENT (#460): stående lyssnare så länge man är inloggad med ett
+    // riktigt konto (`user` är null för anonyma sessioner). Utloggning tömmer.
+    // Koderna (bara för mina egna, värden) går till kortets inbjudningslänk.
+    const [privateInviteCodes, setPrivateInviteCodes] = useState<Map<string, string>>(() => new Map());
+    const myUid = user?.uid ?? null;
+    useEffect(() => {
+        const apply = (bases: LinkEvent[]) => {
+            const expanded = expandPrivateEvents(bases, todayMidnight());
+            privateEventsRef.current = expanded;
+            const ids = new Set(expanded.map(e => e.id));
+            setEvents(prev => [...prev.filter(e => !isPrivateEventId(e.id)), ...expanded]
+                .sort((a, b) => a.time.getTime() - b.time.getTime()));
+            // Borttagen ur gästlistan (eller eventet raderat) medan kortet var öppet.
+            setSelectedEvent(prev => (prev && isPrivateEventId(prev.id) && !ids.has(prev.id) ? null : prev));
+        };
+        if (!myUid) {
+            if (privateEventsRef.current.length) apply([]);
+            setPrivateInviteCodes(new Map());
+            return;
+        }
+        return subscribeMyPrivateEvents(myUid, (bases, codes) => {
+            apply(bases);
+            setPrivateInviteCodes(codes);
+        });
+    }, [myUid]);
+
     // RUTLÄGET (utils/eventTiles, docs/egress-optimering.md): servicen hämtar
     // bara de fasta rutorna runt kartan, inte hela Sverige. Oftast vet vi
     // redan vid mount var kartan öppnar — ?plats= eller den sparade staden,
@@ -2057,7 +2099,17 @@ export default function HomePage() {
                 // Värden: tips ändrar via fältet (som vid skapande); eget event
                 // behåller originalets värd — den ska inte räknas om.
                 const editHostName = isTip ? hostName : (orig?.hostName || hostName);
-                await linkEventService.updateUserEvent(editingEventId, {
+                const editingPrivate = isPrivateEventId(editingEventId);
+                if (editingPrivate) {
+                    await updatePrivateEvent(privateDocId(editingEventId), {
+                        title: newEventTitle, time,
+                        lat: pickedLocation.lat, lng: pickedLocation.lng,
+                        locationName: newEventPlace, description: newEventDescription,
+                        price, category: newEventCategory, hostName: editHostName,
+                        coverImage: editImage,
+                        ...seriesFields,
+                    });
+                } else await linkEventService.updateUserEvent(editingEventId, {
                     title: newEventTitle,
                     time,
                     lat: pickedLocation.lat,
@@ -2089,8 +2141,12 @@ export default function HomePage() {
                 // som pollen ger, så ingenting dubbleras när den kommer.
                 const occurrences = isSeriesEvent(updated) ? expandSeries(updated, todayMidnight()) : [updated];
                 const belongsTo = (id: string) => id === editingEventId || id.startsWith(`${editingEventId}__`);
-                myCreatedRef.current = [...myCreatedRef.current.filter(e => !belongsTo(e.id)), ...occurrences];
-                lastUserEventsRef.current = [...lastUserEventsRef.current.filter(e => !belongsTo(e.id)), ...occurrences];
+                // Privata event kommer från sin egen lyssnare (se
+                // privateEventsRef) - de ska aldrig in i de publika listorna.
+                if (!editingPrivate) {
+                    myCreatedRef.current = [...myCreatedRef.current.filter(e => !belongsTo(e.id)), ...occurrences];
+                    lastUserEventsRef.current = [...lastUserEventsRef.current.filter(e => !belongsTo(e.id)), ...occurrences];
+                }
                 setEvents(prev => [...prev.filter(e => !belongsTo(e.id)), ...occurrences]
                     .sort((a, b) => a.time.getTime() - b.time.getTime()));
                 // Följ eventet till dess (kanske nya) dag — annars redigerar man
@@ -2107,7 +2163,19 @@ export default function HomePage() {
                 return;
             }
 
-            const docId = await linkEventService.createUserEvent({
+            // PRIVAT (#460): egen samling, egen lyssnare. Aldrig från en önskan
+            // (den är publik) och aldrig som tips.
+            const makePrivate = !isTip && newEventPrivate && !fulfillingWish;
+            const invitedList = [...newEventInvited];
+            const docId = makePrivate
+                ? toPrivateEventId((await createPrivateEvent({
+                    title: newEventTitle, time,
+                    lat: pickedLocation.lat, lng: pickedLocation.lng,
+                    locationName: newEventPlace, description: newEventDescription,
+                    price, category: newEventCategory, hostName, coverImage,
+                    ...seriesFields,
+                }, authorUid, invitedList)).docId)
+                : await linkEventService.createUserEvent({
                 title: newEventTitle,
                 time,
                 lat: pickedLocation.lat,
@@ -2132,14 +2200,20 @@ export default function HomePage() {
                 isLocationVerified: true, userCreated: true, isTip, anonTip: isAnonTip,
                 ...seriesFields,
                 hostUid: authorUid,
+                ...(makePrivate ? { privat: true, invitedUids: invitedList } : {}),
             } as LinkEvent;
             // En serie läggs in UTVECKLAD (en bricka per dag/vecka) med samma
             // id:n som pollen ger. Förr lades bara basdokumentet in, så en ny
             // serie fick en dubbelbricka på första dagen när pollen kom.
             const createdOccurrences = isSeriesEvent(created) ? expandSeries(created, todayMidnight()) : [created];
             // Behåll i sessions-listan så pollen inte rensar bort det (se myCreatedRef).
-            myCreatedRef.current = [...myCreatedRef.current, ...createdOccurrences];
-            setEvents(prev => [...prev, ...createdOccurrences].sort((a, b) => a.time.getTime() - b.time.getTime()));
+            // Privata går via sin egen lyssnare (privateEventsRef) i stället.
+            if (makePrivate) privateEventsRef.current = [...privateEventsRef.current.filter(e => !createdOccurrences.some(o => o.id === e.id)), ...createdOccurrences];
+            else myCreatedRef.current = [...myCreatedRef.current, ...createdOccurrences];
+            // Dedup per id: det privata eventets lyssnare kan redan ha lagt in
+            // det (Firestore ger lokala skrivningar direkt i snapshoten).
+            const createdIds = new Set(createdOccurrences.map(o => o.id));
+            setEvents(prev => [...prev.filter(e => !createdIds.has(e.id)), ...createdOccurrences].sort((a, b) => a.time.getTime() - b.time.getTime()));
             // Hoppa till eventets dag så det garanterat ligger inom dag-filtret —
             // annars syns det inte om det skapades för en annan dag än den visade.
             const startToday = new Date(); startToday.setHours(0, 0, 0, 0);
@@ -2162,7 +2236,11 @@ export default function HomePage() {
                 wishService.markFulfilled(wishId).catch(err =>
                     console.warn('Kunde inte kvittera önskan som uppfylld:', err));
             }
-            toast.success(fulfillingWish
+            toast.success(makePrivate
+                ? (invitedList.length
+                    ? `Det privata eventet är skapat - ${invitedList.length === 1 ? 'en vän är bjuden' : `${invitedList.length} vänner är bjudna`}. Bara ni ser det.`
+                    : 'Det privata eventet är skapat. Dela inbjudningslänken i kortet - bara de du bjuder in ser det.')
+                : fulfillingWish
                 ? 'Önskan uppfylld - eventet är skapat och syns på kartan!'
                 : isTip
                 ? 'Tack för tipset - eventet syns nu på kartan!'
@@ -2174,7 +2252,7 @@ export default function HomePage() {
             // PostCreateNudge (dela → boost) öppnas direkt efter kvittot.
             // Bara riktiga konton: tips-flödet är anonymt och backend
             // avvisar anonyma köp ändå.
-            if (!isTip && user) {
+            if (!isTip && user && !makePrivate) {
                 setPostCreateNudge({ id: docId, title: newEventTitle.trim() });
             }
             if (!fulfillingWish) discardCreateDraft();
@@ -2187,7 +2265,7 @@ export default function HomePage() {
         } finally {
             setCreatingEvent(false);
         }
-    }, [pickedLocation, newEventTitle, newEventTime, newEventCategory, newEventPlace, newEventPrice, newEventDescription, newEventImage, newEventImagePreview, newEventRole, newEventUrl, newEventHost, newEventRepeats, newEventRepeatInterval, newEventRepeatTimes, user, ensureTipIdentity, openLogin, fulfillingWish, resetCreateFlow, discardCreateDraft, editingEventId]);
+    }, [pickedLocation, newEventTitle, newEventTime, newEventCategory, newEventPlace, newEventPrice, newEventDescription, newEventImage, newEventImagePreview, newEventRole, newEventUrl, newEventHost, newEventRepeats, newEventRepeatInterval, newEventRepeatTimes, newEventPrivate, newEventInvited, user, ensureTipIdentity, openLogin, fulfillingWish, resetCreateFlow, discardCreateDraft, editingEventId]);
 
     // Önska ett event: kräver konto (samma spärr som skapa), skrivs till den
     // EGNA collectionen eventWishes (aldrig linkEvents) och dyker upp direkt
@@ -2238,13 +2316,15 @@ export default function HomePage() {
             const docIds = [...new Set((Array.isArray(eventIdOrIds) ? eventIdOrIds : [eventIdOrIds])
                 .map(id => id.split('__')[0]))];
             for (const docId of docIds) {
-                await linkEventService.deleteUserEvent(docId);
+                if (isPrivateEventId(docId)) await deletePrivateEvent(privateDocId(docId));
+                else await linkEventService.deleteUserEvent(docId);
             }
             // ...och städa bort ALLA tillfällen som hör till dokumenten, inte
             // bara det man råkade ha framme.
             const belongsToDeleted = (id: string) => docIds.some(d => id === d || id.startsWith(`${d}__`));
             myCreatedRef.current = myCreatedRef.current.filter(e => !belongsToDeleted(e.id));
             lastUserEventsRef.current = lastUserEventsRef.current.filter(e => !belongsToDeleted(e.id));
+            privateEventsRef.current = privateEventsRef.current.filter(e => !belongsToDeleted(e.id));
             setEvents(prev => prev.filter(e => !belongsToDeleted(e.id)));
             setSelectedEvent(prev => (prev && belongsToDeleted(prev.id) ? null : prev));
             setSavedEventIds(prev => {
@@ -2351,6 +2431,8 @@ export default function HomePage() {
     }, [user]);
 
     const handleSaveEvent = (eventId: string) => {
+        // Privata event (#460) sparas inte: users-dokumentet är publikt läsbart.
+        if (isPrivateEventId(eventId)) return;
         // Gilla kräver konto (Josef 22/8). Navbar-hjärtat är borttaget, så en
         // utloggad gillning hade landat i en localStorage-låda utan väg
         // tillbaka — Sparat-panelen nås numera bara från profilpanelen.
@@ -3700,6 +3782,9 @@ export default function HomePage() {
     // skrivs i bakgrunden. INGET konto krävs: anonyma sessioner räknas med
     // ("okända från typ facebook ska räknas med"), utan namn/bild.
     const handleSetRsvp = useCallback(async (evt: LinkEvent, pressed: EventRsvpStatus) => {
+        // Privata event (#460) svarar i sin egen gästlista, aldrig i de
+        // publika eventRsvps/eventStats.
+        if (evt.privat || isPrivateEventId(evt.id)) return;
         const prev: EventRsvpStatus | null = goingEventIds.has(evt.id) ? 'going'
             : interestedEventIds.has(evt.id) ? 'interested' : null;
         const next = nextRsvp(prev, pressed);
@@ -3752,6 +3837,7 @@ export default function HomePage() {
     // kortets footer och svarar utan konto. /e/-sidan för frågeparametrarna
     // vidare till kartan (MapRedirect).
     const handleInviteFriend = useCallback(async (evt: LinkEvent) => {
+        if (evt.privat || isPrivateEventId(evt.id)) return;
         if (!goingEventIds.has(evt.id)) void handleSetRsvp(evt, 'going');
         // Starta den PRIVATA tråden för ens inbjudna (spår 3) i bakgrunden —
         // mottagaren av länken ska kunna gå med även innan man själv öppnat
@@ -4758,6 +4844,53 @@ export default function HomePage() {
             flyToPoint(target.lat!, target.lng!, city.name);
         }
     }, [flyToPoint]);
+
+    // ── PRIVAT INBJUDAN (#460) ──────────────────────────────────────────────
+    // ?privat=<id>&k=<kod>. Fångas EN gång vid mount (URL-synken skriver om
+    // adressfältet) och stryks ur adressen direkt, så koden varken blir kvar
+    // i historiken eller följer med när man delar vyn. Utloggad: inloggningen
+    // öppnas, och inbjudan väntar tills kontot finns.
+    const privateInviteRef = useRef<{ docId: string; code: string } | null>(null);
+    const [privateInvitePending, setPrivateInvitePending] = useState(false);
+    useEffect(() => {
+        const inv = parsePrivateInvite(window.location.search);
+        if (!inv) return;
+        privateInviteRef.current = inv;
+        setPrivateInvitePending(true);
+        deepLinkedRef.current = true;
+        const rest = stripPrivateInvite(window.location.search);
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest}${window.location.hash}`);
+    }, []);
+    useEffect(() => {
+        if (!privateInvitePending || authLoading) return;
+        const inv = privateInviteRef.current;
+        if (!inv) return;
+        if (!user) { openLogin('Logga in för att se eventet du är bjuden till'); return; }
+        privateInviteRef.current = null;
+        setPrivateInvitePending(false);
+        const uid = user.uid;
+        void (async () => {
+            const res = await joinPrivateEvent(inv.docId, inv.code, uid);
+            const found = res === 'joined' || res === 'already'
+                ? await fetchPrivateEvent(inv.docId).catch(() => null)
+                : null;
+            if (!found) {
+                toast.error('Inbjudan gäller inte längre. Be värden om en ny länk.');
+                return;
+            }
+            const first = expandPrivateEvents([found.event], todayMidnight())[0];
+            if (!first) {
+                toast(`${found.event.title} har redan varit.`);
+                return;
+            }
+            if (res === 'joined') {
+                toast.success(`Du är med på gästlistan till ${found.event.title}!`, {
+                    icon: <ToastIkon icon={PartyPopper} tone="gron" />,
+                });
+            }
+            applyDeepLinkedEvent(first);
+        })();
+    }, [privateInvitePending, user, authLoading, openLogin, applyDeepLinkedEvent]);
 
     // ── DJUPLÄNKS-SNABBSTART ────────────────────────────────────────────────
     // ?event= ska inte vänta på Sverige-lagren (16+ MB JSON): stadssidorna
@@ -6264,6 +6397,51 @@ export default function HomePage() {
                                 </div>
                             );
                         })()}
+                        {/* PRIVAT EVENT (#460): bara när man arrangerar själv
+                            (ett tips eller en önskan är publika till sin natur).
+                            Vid redigering går valet inte att ändra - privata och
+                            publika event bor i olika samlingar. */}
+                        {createKind === 'event' && newEventRole === 'host' && !fulfillingWish && (!editingEventId || newEventPrivate) && (
+                            <div className={`flex flex-col gap-3 rounded-xl border px-4 py-3 ${newEventPrivate ? 'border-green-500/60 bg-green-50/60 dark:bg-green-500/10' : 'border-slate-200 dark:border-slate-700'}`}>
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={newEventPrivate}
+                                    disabled={!!editingEventId}
+                                    onClick={() => setNewEventPrivate(v => !v)}
+                                    className="flex items-center gap-3 text-left disabled:cursor-default"
+                                >
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block text-sm font-bold text-slate-800 dark:text-white">Privat event</span>
+                                        <span className="block text-xs text-slate-500 dark:text-slate-400">
+                                            {editingEventId
+                                                ? 'Syns bara för dig och de inbjudna. Gästlistan sköter du i eventkortet.'
+                                                : 'Syns bara för dig och dem du bjuder in - inte på kartan för alla andra.'}
+                                        </span>
+                                    </span>
+                                    {!editingEventId && (
+                                        <span aria-hidden className={`relative w-10 h-6 shrink-0 rounded-full transition-colors ${newEventPrivate ? 'bg-green-600' : 'bg-slate-300 dark:bg-slate-600'}`}>
+                                            <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${newEventPrivate ? 'translate-x-4' : ''}`} />
+                                        </span>
+                                    )}
+                                </button>
+                                {newEventPrivate && !editingEventId && (
+                                    user ? (
+                                        <div className="flex flex-col gap-2">
+                                            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                                                Bjud in vänner{newEventInvited.size > 0 ? ` (${newEventInvited.size})` : ''}
+                                            </span>
+                                            <PrivateInvitePicker uid={user.uid} selected={newEventInvited} onChange={setNewEventInvited} />
+                                            <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                                                Fler bjuder du in med en länk från eventkortet efteråt.
+                                            </span>
+                                        </div>
+                                    ) : (
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">Logga in för att bjuda in dina vänner.</p>
+                                    )
+                                )}
+                            </div>
+                        )}
                         {fulfillingWish && (
                             <p className="text-xs font-semibold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/15 rounded-lg px-3 py-2">
                                 <EventSymbol emoji="✨" ink="text" />{' '}Förifyllt från {fulfillingWish.hostName}s önskan — justera fritt, även platsen.
@@ -6633,7 +6811,7 @@ export default function HomePage() {
                                     : createKind === 'event' && newEventRole === 'tip'
                                     ? 'Tipsa'
                                     : user
-                                    ? (createKind === 'wish' ? 'Önska' : 'Skapa')
+                                    ? (createKind === 'wish' ? 'Önska' : newEventPrivate && newEventRole === 'host' && !fulfillingWish ? 'Skapa privat event' : 'Skapa')
                                     : (createKind === 'wish' ? 'Logga in & önska' : 'Logga in & skapa')}
                             </button>
                         </div>
@@ -7040,6 +7218,7 @@ export default function HomePage() {
                 onRequireLogin={() => openLogin('Logga in för att chatta')}
                 currentUserUid={user?.uid}
                 onDeleteOwnEvent={handleDeleteOwnEvent}
+                privateInviteCodes={privateInviteCodes}
                 onEditOwnEvent={handleEditOwnEvent}
                 onBoostOwnEvent={handleBoostOwnEvent}
                 starredEventIds={starredEventIds}

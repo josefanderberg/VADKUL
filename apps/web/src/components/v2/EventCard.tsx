@@ -25,6 +25,8 @@ import { type BoostChoice } from '../../services/boostService';
 import { EVENT_CATEGORIES, EventCategoryType } from '../../utils/categories';
 import LinkEventCard from '../ui/LinkEventCard';
 import EventChatPanel from './EventChatPanel';
+import PrivateEventPanel from './PrivateEventPanel';
+import { privateDocId, toPrivateEventId } from '@/utils/privateEvent';
 import EventCardGroupList from './EventCardGroupList';
 import { eventDays, isPopularListed, LIST_HORIZON_DAYS, takeRows } from '@/utils/popularList';
 import { featuredFirst, isFeaturedAt } from '@/utils/featured';
@@ -1144,7 +1146,7 @@ function ListRowExpansion({ evt, navPill, onShowOnMap, onSelectOrganizer, myRsvp
                 {/* SVARSRADEN som i kortet (#438): Intresserad · Kommer
                     · Bjud med · ANMÄL/BOKA på en rad, samma svar och
                     klickstatistik. */}
-                {onSetRsvp && (
+                {onSetRsvp && !evt.privat && (
                     <div className="mt-3">
                         <ListRsvpRow
                             event={evt}
@@ -1691,6 +1693,8 @@ interface EventCardProps {
     /** Inloggad användares uid — ägaren av ett användarskapat event får ta bort det. */
     currentUserUid?: string;
     onDeleteOwnEvent?: (eventId: string) => void;
+    /** Privata event (#460): inbjudningskoden per event-id (bara värdens egna). */
+    privateInviteCodes?: Map<string, string>;
     /** Redigera sitt eget event — öppnar skapa-formuläret förifyllt (6/9). */
     onEditOwnEvent?: (evt: LinkEvent) => void;
     /** Boosta (featura) ett event — startar Stripe Checkout på vald nivå
@@ -1802,7 +1806,7 @@ interface EventCardProps {
     searchFilterNote?: string | null;
 }
 
-export default function EventCard({ events, dayCount, eventsLoaded = true, eventsSettled = true, selectedEvent, onSelectEvent, groupChoice = null, onPickFromGroup, onBackToGroup, backToGroupCount = 0, onSelectGroup, onSaveEvent, onDiscardEvent, discardedEventIds, savedEventIds, userPos, onUnsaveEvent, onCardExpandedChange, onNavigate, pinShotHits = 0, dayOffset, dayRangeDays = 1, onDayRangeChange, inView, nextDayOffset = null, onDayStep, dayPicker, onSunClick, mainCloudOffScreen, sunCloudOffScreen, onRecallMainCloud, onRecallSunCloud, recallMainBlink, onRecenter, recenterBlink, slingshotReady, slingshotEngaged, gameMode = false, onRequireLogin, currentUserUid, onDeleteOwnEvent, onEditOwnEvent, onBoostOwnEvent, onSelectOrganizer, hideEmptyHint = false, starredEventIds, canPlaceStar = false, onPlaceStar, fullOpenNonce = 0, viewEvents, myRsvp = null, onSetRsvp, rsvpGoingIds, rsvpInterestedIds, onListExpand, onListShowOnMap, onInviteFriend, cardInvite = null, onDismissInvite, organizerRow = null, cityLink, filterChips, cardFilterOn = false, selectedFilteredOut = false, searchSheet = false, onCloseSearchSheet, popularFilterOn = false, activeFilters, onRemoveFilter, onListZoomOut, onOpenSearchSheet, onSearchChange, searchQuery, cityHits, onPickCity, listOrigin = null, listBounds = null, searchFilterNote = null, favoriteCategories }: EventCardProps) {
+export default function EventCard({ events, dayCount, eventsLoaded = true, eventsSettled = true, selectedEvent, onSelectEvent, groupChoice = null, onPickFromGroup, onBackToGroup, backToGroupCount = 0, onSelectGroup, onSaveEvent, onDiscardEvent, discardedEventIds, savedEventIds, userPos, onUnsaveEvent, onCardExpandedChange, onNavigate, pinShotHits = 0, dayOffset, dayRangeDays = 1, onDayRangeChange, inView, nextDayOffset = null, onDayStep, dayPicker, onSunClick, mainCloudOffScreen, sunCloudOffScreen, onRecallMainCloud, onRecallSunCloud, recallMainBlink, onRecenter, recenterBlink, slingshotReady, slingshotEngaged, gameMode = false, onRequireLogin, currentUserUid, onDeleteOwnEvent, privateInviteCodes, onEditOwnEvent, onBoostOwnEvent, onSelectOrganizer, hideEmptyHint = false, starredEventIds, canPlaceStar = false, onPlaceStar, fullOpenNonce = 0, viewEvents, myRsvp = null, onSetRsvp, rsvpGoingIds, rsvpInterestedIds, onListExpand, onListShowOnMap, onInviteFriend, cardInvite = null, onDismissInvite, organizerRow = null, cityLink, filterChips, cardFilterOn = false, selectedFilteredOut = false, searchSheet = false, onCloseSearchSheet, popularFilterOn = false, activeFilters, onRemoveFilter, onListZoomOut, onOpenSearchSheet, onSearchChange, searchQuery, cityHits, onPickCity, listOrigin = null, listBounds = null, searchFilterNote = null, favoriteCategories }: EventCardProps) {
     // Peek-höjd när kortet öppnas från stängt läge eller när användaren väljer
     // ett nytt ankar-event på kartan. Navigering med Nästa/Föregående bevarar
     // den höjd användaren själv dragit till.
@@ -2226,7 +2230,8 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
     // committade höjden (uppdateras när gesten tystnat), så footern blinkar
     // inte under själva draget.
     const rsvpFooterVisible = useMemo(() => {
-        if (!selectedEvent || !onSetRsvp || chooserActive || cardView !== 'info') return false;
+        // Privata event (#460) har ingen publik svarsrad - PrivateEventPanel.
+        if (!selectedEvent || selectedEvent.privat || !onSetRsvp || chooserActive || cardView !== 'info') return false;
         const compact = measureCompactHeight();
         return compact === null ? heightVh > 26 : heightVh > compact + 3;
         // measureCompactHeight läser DOM — heightVh i deps räcker som trigger,
@@ -4822,8 +4827,11 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                         distance={distanceFromUserKm}
                         showFullAddress
                         // Kommer = Anmäl dig på värdade event (4/11).
-                        myRsvp={myRsvp}
-                        onSetRsvp={onSetRsvp ? (status) => onSetRsvp(selectedEvent, status) : undefined}
+                        // Privata event (#460): inget publikt svar, ingen
+                        // sparning i den publika users-spegeln, ingen boost
+                        // eller stjärna - gästlistan bor i PrivateEventPanel.
+                        myRsvp={selectedEvent.privat ? null : myRsvp}
+                        onSetRsvp={onSetRsvp && !selectedEvent.privat ? (status) => onSetRsvp(selectedEvent, status) : undefined}
                         // Djuplänksöppningen (DEEPLINK_HEIGHT_VH) startar med ALLT
                         // uppfällt — ett nästan-fullhöjdskort med bara headern vore
                         // mest tomyta. Läses vid mount; nonce-förbrukningen (ref-
@@ -4840,7 +4848,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                             }
                         }}
                         saved={savedEventIds?.has(selectedEvent.id) ?? false}
-                        onToggleSave={savedEventIds && onUnsaveEvent
+                        onToggleSave={savedEventIds && onUnsaveEvent && !selectedEvent.privat
                             ? () => (savedEventIds.has(selectedEvent.id)
                                 ? onUnsaveEvent(selectedEvent.id)
                                 : onSaveEvent(selectedEvent.id))
@@ -4861,7 +4869,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                         // (5/8) OCH skrapade (18/8: featuredUntil för skrapade bor i
                         // eventBoosts-overlayn, se createBoostCheckout/boostTargetRef).
                         // Nivån väljs i kortets BoostTierPicker (ägs av BOOST_TIERS).
-                        onBoost={onBoostOwnEvent ? (choice) => onBoostOwnEvent(selectedEvent.id, choice) : undefined}
+                        onBoost={onBoostOwnEvent && !selectedEvent.privat ? (choice) => onBoostOwnEvent(selectedEvent.id, choice) : undefined}
                         onSelectOrganizer={onSelectOrganizer}
                         // Chatt-knappen i knappraden BORTTAGEN (Josef 21/8) —
                         // chatten nås genom att scrolla ner i kortet, den
@@ -4893,7 +4901,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                         hasStar={starredEventIds?.has(selectedEvent.id) ?? false}
                         // Passerade event kan inte stjärnmärkas — stjärnan vore
                         // förbrukad direkt (den lyser bara tills eventet varit).
-                        canPlaceStar={canPlaceStar && !isEventPast(selectedEvent, Date.now())}
+                        canPlaceStar={canPlaceStar && !selectedEvent.privat && !isEventPast(selectedEvent, Date.now())}
                         onPlaceStar={onPlaceStar ? () => onPlaceStar(selectedEvent.id) : undefined}
                     />
                     {/* KOMMER/INTRESSERAD + BJUD MED + ANMÄL - MELLAN
@@ -4934,7 +4942,17 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
                         PUBLIK + PRIVAT sedan samma kväll (två block, se
                         EventChatPanel). Döljs i listvyn så träfflistan
                         hamnar direkt under sökraden. */}
-                    {onRequireLogin && cardView !== 'nearby' && (
+                    {/* PRIVAT EVENT (#460): gästlistan, svaren och inbjudan i
+                        stället för den publika chatten (eventChats är läsbar
+                        för alla inloggade). */}
+                    {selectedEvent.privat && cardView !== 'nearby' && (
+                        <PrivateEventPanel
+                            event={selectedEvent}
+                            currentUid={currentUserUid ?? null}
+                            inviteCode={privateInviteCodes?.get(toPrivateEventId(privateDocId(selectedEvent.id)))}
+                        />
+                    )}
+                    {onRequireLogin && cardView !== 'nearby' && !selectedEvent.privat && (
                         <div className="px-4 md:px-6 pt-3 pb-4 flex flex-col gap-3">
                             <EventChatPanel
                                 eventId={selectedEvent.id}
