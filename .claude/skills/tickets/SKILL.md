@@ -134,6 +134,12 @@ i tickets eller kommentarer.
 
 ## Stänga och städa
 
+- **GitHub tar högst 100 under-tickets per förälder.** `tickets.sh ny` lossar själv
+  gruppens 20 äldst stängda under-tickets när gruppen är full, och städning för hand
+  görs med `tickets.sh plats <gruppnr> [antal]`. De lossade behåller sin `grupp:`-label
+  (`gh issue list --label grupp:webb --state closed`). Webben (#152) slog i taket 17/12
+  2026 och fick 30 platser (#464).
+
 - Normalt stänger `Closes #nr` ticketen vid push. Manuellt: `tickets.sh stang 179 "Fixat i abc1234"`.
 - Ticket som inte längre är aktuell: stäng med en rad om varför (`--reason "not planned"` via gh).
 - Gruppföräldrarna stängs aldrig; de är strukturen.

@@ -14,6 +14,7 @@
 #   tickets.sh paus <nr>               flyttar tillbaka till Kvar
 #   tickets.sh pagar                   det som ligger i Pågår och Ska ut
 #   tickets.sh board                   öppnar boarden i webbläsaren
+#   tickets.sh plats <gruppnr> [antal] lossar äldsta stängda under-tickets (GitHubs tak är 100)
 set -euo pipefail
 OWNER=josefanderberg
 REPO=VADKUL
@@ -51,6 +52,23 @@ subissues() {
       subIssues(first:100){ nodes{ number state title labels(first:10){nodes{name}} } } } } }' \
     --jq '.data.repository.issue.subIssues.nodes[]
           | "\(.number)|\(.state)|\(.title)|\(.labels.nodes|map(.name)|join(","))"'
+}
+
+# GitHub tar högst 100 under-tickets per förälder (#464). gor_plats lossar
+# förälderns äldst stängda under-tickets tills den har <ledigt> lediga
+# platser (standard 20). De stängda behåller sin grupp:-label, så de hittas
+# fortfarande med gh issue list --label grupp:<namn> --state closed.
+gor_plats() {
+  local parent="$1" ledigt="${2:-20}" total n id
+  total=$(gh api "repos/$OWNER/$REPO/issues/$parent" --jq '.sub_issues_summary.total')
+  n=$(( total + ledigt - 100 ))
+  [ "$n" -le 0 ] && return 0
+  gh api --paginate "repos/$OWNER/$REPO/issues/$parent/sub_issues?per_page=100" \
+      --jq '.[] | select(.state=="closed") | "\(.closed_at) \(.id)"' \
+    | sort | head -n "$n" | while read -r _ id; do
+      gh api -X DELETE "repos/$OWNER/$REPO/issues/$parent/sub_issue" -F sub_issue_id="$id" >/dev/null
+    done
+  echo "#$parent var full: lossade $n stängda under-tickets (äldst först)"
 }
 
 # Skriver ett träd under <nr> med indrag <prefix>; $ALLA=1 visar stängda också
@@ -129,6 +147,8 @@ case "$cmd" in
     [ -z "$parent" ] && { echo "Hittar ingen ticketgrupp med label grupp:$g" >&2; exit 1; }
     url=$(gh issue create --title "$titel" --label "$labels" --body "$body")
     nr="${url##*/}"
+    # Full grupp: städa först, annars hamnar ticketen utanför trädet (#464).
+    [ "$(gh api "repos/$OWNER/$REPO/issues/$parent" --jq '.sub_issues_summary.total')" -ge 100 ] && gor_plats "$parent"
     pid=$(gh issue view "$parent" --json id --jq .id)
     cid=$(gh issue view "$nr" --json id --jq .id)
     gql -f p="$pid" -f c="$cid" -f query='mutation($p:ID!,$c:ID!){ addSubIssue(input:{issueId:$p, subIssueId:$c}){ issue{number} } }' >/dev/null
@@ -157,6 +177,9 @@ case "$cmd" in
                "", "Ska ut (committat, inte pushat):",
                ($i | map(select(.status=="Ska ut")) | sort_by(.content.number) | .[] | "- #\(.content.number) \(.content.title)"))' \
       || { board_miss; exit 1; }
+    ;;
+  plats)
+    gor_plats "${1:?gruppens nummer saknas}" "${2:-20}"
     ;;
   board)
     gh project view "$PROJEKT" --owner "$OWNER" --web
