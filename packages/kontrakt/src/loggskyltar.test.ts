@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
     doljUnderLoggskyltar, lasLoggskyltar, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_ID, LOGGSKYLT_MIN_ZOOM, LOGGSKYLT_SOURCE_ID,
     loggaSokvag, loggskyltBildId, loggskyltFranPost, loggskyltGeoJson, loggskyltIdFranBild, loggskyltLayer,
-    loggskyltSlut, type Loggskylt,
+    loggskyltHarSymbol, loggskyltSlut, LOGGSKYLT_VERKSAMHET_KIND, type Loggskylt,
 } from './loggskyltar';
+import { skyltFilterMedVal } from './kartVal';
 import { pickPoiSignHit, POI_SIGN_HIT } from './poiSigns';
-import { SKYLT_FRIST_MS } from './skyltPrenumeration';
+import { egenSkyltId, SKYLT_FRIST_MS } from './skyltPrenumeration';
 
 // Kaklens riktiga id:n (se skyltbilder.test.ts).
 const NODE = 17592526118008; // node 340073592
@@ -156,5 +157,29 @@ describe('loggskylten i kartan', () => {
         expect(pickPoiSignHit([fot], överst)).toBeNull();
         expect(pickPoiSignHit([fot], överst, LOGGSKYLT_HIT)).toBe(0);
         expect(LOGGSKYLT_HIT.halfWidth).toBeGreaterThan(POI_SIGN_HIT.halfWidth);
+    });
+});
+
+describe('egna nålar på kartan (#462)', () => {
+    const EGEN = egenSkyltId(777) as string;
+    const EGEN_POST = { ...POST, skyltId: EGEN, typ: 'verksamhet', namn: 'Eventbolaget' };
+
+    it('en egen nål blir en loggskylt, men bara som verksamhet', () => {
+        expect(loggskyltFranPost(EGEN_POST, NU)).toMatchObject({ skyltId: EGEN, typ: 'verksamhet', namn: 'Eventbolaget' });
+        expect(loggskyltFranPost({ ...EGEN_POST, typ: 'restaurang' }, NU)).toBeNull();
+        expect(loggskyltFranPost({ ...POST, typ: 'verksamhet' }, NU)).toBeNull();
+    });
+
+    it('ingen symbol över tavlan, och kartvalet slår aldrig av den', () => {
+        expect(loggskyltHarSymbol('verksamhet')).toBe(false);
+        expect(loggskyltHarSymbol('restaurang')).toBe(true);
+        const s = loggskyltFranPost(EGEN_POST, NU) as Loggskylt;
+        const f = loggskyltGeoJson([s]).features[0];
+        expect(f.id).toBe(Number(EGEN));
+        expect(f.properties.kind).toBe(LOGGSKYLT_VERKSAMHET_KIND);
+        const filter = skyltFilterMedVal(loggskyltLayer().filter, ['restaurang', 'kafe']) as unknown[];
+        const syns = filter.findIndex(x => Array.isArray(x) && x.includes(LOGGSKYLT_VERKSAMHET_KIND));
+        expect(syns).toBeGreaterThan(0);
+        expect(filter[syns + 1]).toBe(true);
     });
 });

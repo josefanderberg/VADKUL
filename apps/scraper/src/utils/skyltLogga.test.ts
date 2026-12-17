@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { loggaSokvag, SKYLT_LEVANDE_STATUSAR, SKYLT_PRENUMERATION_COLLECTION as KONTRAKT_SAMLING } from '@vadkul/kontrakt';
+import {
+    egenSkyltId, loggaSokvag, nyEgenSkyltId, SKYLT_LEVANDE_STATUSAR, SKYLT_PRENUMERATION_COLLECTION as KONTRAKT_SAMLING, skyltNyckel,
+} from '@vadkul/kontrakt';
 import {
     arSkyltId, LEVANDE_STATUSAR, loggaFilnamn, loggaFiltyp, loggaSokvagFor, SKYLT_PRENUMERATION_COLLECTION,
 } from './skyltLogga';
@@ -16,7 +18,14 @@ describe('skyltLogga (#332)', () => {
     it('känner igen kaklens feature-id', () => {
         expect(arSkyltId(NODE)).toBe(true);
         expect(arSkyltId(WAY)).toBe(true);
-        for (const v of ['', '42', 'abc', '-1', String(2 ** 44), String(4 * 2 ** 44 + 1)]) expect(arSkyltId(v)).toBe(false);
+        for (const v of ['', '42', 'abc', '-1', String(2 ** 44), String(4 * 2 ** 44), String(5 * 2 ** 44 + 1)]) expect(arSkyltId(v)).toBe(false);
+        // En egen nål (#462): typkod 4, löpnummer upp till 2^40.
+        expect(arSkyltId(String(4 * 2 ** 44 + 1))).toBe(true);
+        expect(arSkyltId(String(4 * 2 ** 44 + 2 ** 40))).toBe(true);
+        expect(arSkyltId(String(4 * 2 ** 44 + 2 ** 40 + 1))).toBe(false);
+        // Samma svar som kontraktet, så köpets nycklar alltid kan få en logga.
+        const prov = [NODE, WAY, egenSkyltId(1)!, egenSkyltId(2 ** 40)!, nyEgenSkyltId(0.37), String(4 * 2 ** 44), String(5 * 2 ** 44 + 1), '42'];
+        for (const v of prov) expect(arSkyltId(v)).toBe(skyltNyckel(v) !== null);
     });
 
     it('godtar bara filtyper kartan kan rita', () => {

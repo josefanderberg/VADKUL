@@ -13,11 +13,15 @@
  * lagret läggs till, och läggs i igen efter varje stilbyte ('style.load'
  * bygger om lagren och tömmer bilderna), liksom källan, lagret och filtret som
  * döljer den vanliga skylten på samma ställe.
+ *
+ * En egen nål (#462, typen verksamhet) har ingen symbol: bara tavlan på
+ * stolpen. Samma ritning visar skylten på köpsidan innan man betalar
+ * (ritaLoggskyltCanvas), så det man ser där är det som hamnar på kartan.
  */
 import type * as maplibregl from 'maplibre-gl';
 import {
     doljUnderLoggskyltar, lasLoggskyltar, LOGGSKYLT_LAYER_ID, LOGGSKYLT_SOURCE_ID, loggskyltBildId, loggskyltGeoJson,
-    loggskyltIdFranBild, loggskyltLayer, LOGGSKYLTAR_PATH, type Loggskylt,
+    loggskyltHarSymbol, loggskyltIdFranBild, loggskyltLayer, LOGGSKYLTAR_PATH, type Loggskylt,
 } from '@/utils/loggskyltar';
 import { POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_LAYER_IDS } from '@/utils/mapPoiSigns';
 import { laggSkyltValPa } from './v2MapSkyltVal';
@@ -36,7 +40,8 @@ const POLE_W = 4;
 const PAD = 5; // luft för skugga och lutning
 const FOOT_PAD = 1;
 const W = BOARD_W + PAD * 2;
-const H = PAD + SYMBOL + GAP + BOARD_H + POLE_H + FOOT_PAD;
+/** Höjden med symbolen överst, eller bara tavlan (en egen nål, #462). */
+const höjd = (medSymbol: boolean) => PAD + (medSymbol ? SYMBOL + GAP : 0) + BOARD_H + POLE_H + FOOT_PAD;
 /** Samma lilla lutning som de vanliga skyltarna. */
 const TILT_RAD = -4 * Math.PI / 180;
 /** Botten för en vit logga på genomskinlig botten (skyltkortets bg-slate-800). */
@@ -82,28 +87,37 @@ function ritaNamn(ctx: CanvasRenderingContext2D, namn: string, x: number, y: num
     }
 }
 
-/** Skylten för ett ställe, med loggan när den laddats. */
-function ritaLoggskylt(s: Loggskylt, logga: HTMLImageElement | null): ImageData | null {
+/** Fälten ritningen behöver: köpsidans förhandsvisning har ingen hel skylt än. */
+export type LoggskyltRitning = Pick<Loggskylt, 'typ' | 'namn' | 'loggaLjus'>;
+
+/**
+ * Skylten för ett ställe på en ny canvas (pixelRatio gånger CSS-måtten), med
+ * loggan när den laddats. Köpsidans förhandsvisning (#462) ritar samma bild.
+ */
+export function ritaLoggskyltCanvas(s: LoggskyltRitning, logga: HTMLImageElement | null, pixelRatio = PIXEL_RATIO): HTMLCanvasElement | null {
+    const medSymbol = loggskyltHarSymbol(s.typ);
+    const H = höjd(medSymbol);
     const cv = document.createElement('canvas');
-    cv.width = W * PIXEL_RATIO;
-    cv.height = H * PIXEL_RATIO;
+    cv.width = W * pixelRatio;
+    cv.height = H * pixelRatio;
     const ctx = cv.getContext('2d');
     if (!ctx) return null;
-    ctx.scale(PIXEL_RATIO, PIXEL_RATIO);
+    ctx.scale(pixelRatio, pixelRatio);
     const cx = W / 2;
     const foot = H - FOOT_PAD;
     ctx.translate(cx, foot);
     ctx.rotate(TILT_RAD);
     ctx.translate(-cx, -foot);
     const symbolY = PAD;
-    const boardY = symbolY + SYMBOL + GAP;
+    const boardY = medSymbol ? symbolY + SYMBOL + GAP : PAD;
     const boardX = PAD;
-    // Stolpen bakom allt: från matsymbolen ner till platsen.
+    // Stolpen bakom allt: från matsymbolen (eller tavlan) ner till platsen.
+    const poleTop = medSymbol ? symbolY + SYMBOL / 2 : boardY + BOARD_H / 2;
     ctx.fillStyle = SIGN_INK;
-    signRoundRect(ctx, cx - POLE_W / 2 - 1, symbolY + SYMBOL / 2, POLE_W + 2, foot - symbolY - SYMBOL / 2 + 1, 2);
+    signRoundRect(ctx, cx - POLE_W / 2 - 1, poleTop, POLE_W + 2, foot - poleTop + 1, 2);
     ctx.fill();
     ctx.fillStyle = '#9aa4b2';
-    signRoundRect(ctx, cx - POLE_W / 2, symbolY + SYMBOL / 2, POLE_W, foot - symbolY - SYMBOL / 2, 1.5);
+    signRoundRect(ctx, cx - POLE_W / 2, poleTop, POLE_W, foot - poleTop, 1.5);
     ctx.fill();
     // Tavlan: mörk kontur med samma mjuka skugga som plattorna, vit (eller
     // mörk för en vit logga) yta.
@@ -139,7 +153,16 @@ function ritaLoggskylt(s: Loggskylt, logga: HTMLImageElement | null): ImageData 
         ritaNamn(ctx, s.namn, ix + LOGO_PAD, iy + 1, iw - LOGO_PAD * 2, ih - 2);
     }
     // Matsymbolen överst: samma vägmärke som de vanliga skyltarna, mindre.
-    drawSignPlate(ctx, cx - SYMBOL / 2, symbolY, SYMBOL, s.typ);
+    // En egen nål har ingen (#462).
+    if (s.typ !== 'verksamhet') drawSignPlate(ctx, cx - SYMBOL / 2, symbolY, SYMBOL, s.typ);
+    return cv;
+}
+
+/** Skylten som kartbild. */
+function ritaLoggskylt(s: Loggskylt, logga: HTMLImageElement | null): ImageData | null {
+    const cv = ritaLoggskyltCanvas(s, logga);
+    const ctx = cv?.getContext('2d');
+    if (!cv || !ctx) return null;
     try {
         return ctx.getImageData(0, 0, cv.width, cv.height);
     } catch {

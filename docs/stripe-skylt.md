@@ -1,11 +1,25 @@
-# Matskylten med Stripe (#330)
+# Skylten med Stripe (#330, egna nålar #462)
 
-Prenumerationen på matskylten: en restaurang eller ett kafé betalar 99 kr i
-månaden och får en större skylt med sin logga på kartan (#232, kartlagret i
+Prenumerationen på skylten: en förening, ett företag eller ett ställe betalar
+99 kr i månaden och får en större skylt med sin logga på kartan (#232, kartlagret i
 #332, granskningen av loggan i #331). Byggd 9/12 2026 på samma sätt som
 boosten (`docs/stripe-event-boost.md`): vi skapar Stripe Checkout själva med
 `managed_payments` avstängt, och vi frågar Stripe direkt i stället för att
 vänta på en webhook.
+
+## Två vägar in (#462, 17/12 2026)
+
+- **Märket:** restauranger och kaféer trycker på sitt märke på kartan
+  ("Ditt ställe?"). Nyckeln är kaklens OSM-id och skylten bär matsymbolen.
+- **Egen nål:** alla andra. Köpsidan (och stadssidans pitch) leder till
+  `/?skyltnal=1`, platsvalet med guldbrickan, och Välj här leder till
+  `/skylt?id=<egen nyckel>&typ=verksamhet&lat=…&lng=…`. Nyckeln har typkod 4
+  i feature-id:ts form (krockar aldrig med OSM), skylten har ingen symbol och
+  följer inget kartval. "Flytta skylten" går tillbaka till platsvalet med
+  samma nyckel.
+- Köpsidan visar en förhandsvisning med kartans egen ritning innan man betalar.
+- Reglerna bor i kontraktet, som functions bakar in: **functions `skylt` måste
+  deployas om** för att servern ska godta typen `verksamhet`.
 
 ## Hur det hänger ihop
 

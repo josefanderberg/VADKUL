@@ -19,7 +19,9 @@ import {
 } from '@/utils/mapPoiSigns';
 import { directionsHref } from '@/utils/directions';
 import { skyltKopHref, skyltKopSynlig } from '@/utils/skyltKop';
-import { LOGGSKYLT_HIT, LOGGSKYLT_LAYER_ID, type Loggskylt } from '@/utils/loggskyltar';
+import {
+    LOGGSKYLT_HIT, LOGGSKYLT_LAYER_ID, LOGGSKYLT_SYMBOL_HOJD, LOGGSKYLT_VERKSAMHET_KIND, loggskyltHarSymbol, type Loggskylt,
+} from '@/utils/loggskyltar';
 import { skyltUndantagNu } from './v2MapPoiSignUndantag';
 import { loggskyltFor } from './v2MapLoggskyltar';
 
@@ -30,8 +32,23 @@ export interface PoiSignPopup {
     remove(): void;
 }
 
+/**
+ * Skylten som kortet visar. key = null för en egen nål (#462): den har ingen
+ * platstyp, och typraden ("Restaurang") står tom.
+ */
+type SkyltInfo = Omit<PoiSignInfo, 'key'> & { key: PoiSignInfo['key'] | null };
+
+/** Kaklens skylt, eller en egen nål ur loggskyltlagret. */
+function skyltInfo(kind: unknown, name: unknown): SkyltInfo | null {
+    const info = poiSignInfo(kind, name);
+    if (info) return info;
+    if (kind !== LOGGSKYLT_VERKSAMHET_KIND) return null;
+    const namn = typeof name === 'string' ? name.trim() : '';
+    return { key: null, type: '', name: namn || null };
+}
+
 interface Hit {
-    info: PoiSignInfo;
+    info: SkyltInfo;
     lngLat: [number, number];
     /** Kaklens feature-id = OSM-objektet (kontraktets osmSkyltId). */
     featureId: unknown;
@@ -191,7 +208,7 @@ async function skickaAnmälan(doc: NonNullable<ReturnType<typeof skyltAnmalanDoc
     });
 }
 
-function anmälanMejl(info: PoiSignInfo, featureId: unknown, orsak: string, text: string): string {
+function anmälanMejl(info: SkyltInfo, featureId: unknown, orsak: string, text: string): string {
     const ämne = `Fel på skylten: ${info.name ?? info.type}`;
     const brödtext = `${orsak}${text ? `: ${text}` : ''}\n\n(skylt ${String(featureId)})`;
     return `mailto:hej@vadkul.se?subject=${encodeURIComponent(ämne)}&body=${encodeURIComponent(brödtext)}`;
@@ -307,11 +324,12 @@ function felPåSkylten(hit: Hit): HTMLElement {
 
 // ── Ditt ställe? (#330, del av #232) ────────────────────────────────────────
 // Restauranger och kaféer kan teckna skylten med sin logga, 99 kr/månad, på
+// (andra verksamheter sätter en egen nål, #462)
 // köpsidan /skylt. Bara på webben (apparna kräver Apples och Googles egna
 // köp) och bakom spärren SKYLT_KOP_OPPET (utils/skyltKop) tills köpet är
 // öppet; i dev-läget syns knappen ändå.
 function dittStälle(hit: Hit): HTMLElement | null {
-    if (!skyltKopSynlig()) return null;
+    if (!skyltKopSynlig() || !hit.info.key) return null;
     const href = skyltKopHref({
         featureId: hit.featureId, typ: hit.info.key, namn: hit.info.name,
         lat: hit.lngLat[1], lng: hit.lngLat[0],
@@ -353,7 +371,7 @@ function findSign(
     const feet: { x: number; y: number }[] = [];
     for (const f of features) {
         if (f.geometry.type !== 'Point') continue;
-        const info = poiSignInfo(f.properties?.kind, f.properties?.name);
+        const info = skyltInfo(f.properties?.kind, f.properties?.name);
         if (!info) continue;
         const lngLat = f.geometry.coordinates as [number, number];
         const p = map.project(lngLat);
@@ -391,7 +409,7 @@ function annonsmärke(): HTMLElement {
     const t = document.createElement('span');
     t.className = 'rounded border border-slate-200 px-1 text-[9px] font-bold uppercase tracking-wider text-slate-400';
     t.textContent = 'Annons';
-    t.title = 'Stället betalar för skylten med sin logga';
+    t.title = 'Skylten med logga är betald';
     m.appendChild(t);
     return m;
 }
@@ -402,15 +420,18 @@ function loggskyltPost(s: Loggskylt, foton: readonly SkyltBild[]): SkyltPost {
     return s.sajt ? { bilder, sajt: s.sajt } : { bilder };
 }
 
-function content(info: PoiSignInfo, lngLat: [number, number]): { el: HTMLElement; knappar: HTMLElement } {
+function content(info: SkyltInfo, lngLat: [number, number]): { el: HTMLElement; knappar: HTMLElement } {
     const el = document.createElement('div');
     el.className = 'text-center leading-tight';
-    const type = document.createElement('div');
-    type.className = info.name
-        ? 'text-[10px] font-bold uppercase tracking-wider text-slate-500'
-        : 'text-sm font-bold text-slate-900';
-    type.textContent = info.type;
-    el.appendChild(type);
+    // En egen nål (#462) har ingen typrad: bara namnet.
+    if (info.type) {
+        const type = document.createElement('div');
+        type.className = info.name
+            ? 'text-[10px] font-bold uppercase tracking-wider text-slate-500'
+            : 'text-sm font-bold text-slate-900';
+        type.textContent = info.type;
+        el.appendChild(type);
+    }
     if (info.name) {
         const name = document.createElement('div');
         name.className = 'text-sm font-bold text-slate-900';
@@ -472,8 +493,10 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         let bildblock = galleri(loggskyltPost(s, []));
         if (bildblock) el.insertBefore(bildblock, el.children[1] ?? null);
         if (s.sajt) knappar.appendChild(hemsidaknapp(s.sajt));
-        el.appendChild(felPåSkylten(hit));
-        const öppen = visa(hit, el, LOGGSKYLT_HIT.above);
+        // Fel på skylten? gäller kartans märken; en egen nål sköter ägaren.
+        if (hit.info.key) el.appendChild(felPåSkylten(hit));
+        // En egen nål saknar symbolen överst (#462): kortet står lägre.
+        const öppen = visa(hit, el, LOGGSKYLT_HIT.above - (loggskyltHarSymbol(s.typ) ? 0 : LOGGSKYLT_SYMBOL_HOJD));
         // Gratisnivåns bilder och hemsida (#329) följer med. Har stället en
         // egen godkänd logga ersätter den loggan ur skyltbildfilen, och en
         // egen hemsida går före OpenStreetMaps.

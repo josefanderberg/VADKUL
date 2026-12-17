@@ -21,10 +21,10 @@ import { SKYLT_SIDA, skyltKopSynlig } from '@/utils/skyltKop';
 // trappan Syns bra/mer/mest och 📌/⭐ är ersatt av en mörk ruta med guld och
 // tre erbjudanden, vart och ett med en egen symbol som är en kopia av det man
 // får på kartan (PitchSymbols): skapa gratis (blå bricka), boosta event och
-// erbjudanden (guldbricka med stjärna) och restaurangskylten (#232). Ingen
+// erbjudanden (guldbricka med stjärna) och loggskylten (#232, #462). Ingen
 // emoji här. Ingen Patreon här (ägarbeslut).
 //
-// Restaurangskylten är märkt Snart tills köpet är öppet (#330, spärren
+// Loggskylten är märkt Snart tills köpet är öppet (#330, spärren
 // SKYLT_KOP_OPPET i utils/skyltKop): knappen är då en
 // intresseanmälan till hej@vadkul.se. När #330 är ute byts den mot köpsidan.
 //
@@ -59,8 +59,8 @@ const BOOST_PRICE_SHORT = '99 kr/v';
 const SKYLT_PRICE_SHORT = '99 kr/mån';
 
 function skyltInterestMailto(cityName: string): string {
-    const subject = `Restaurangskylt på VADKUL i ${cityName}`;
-    const body = 'Hej!\n\nVi vill gärna veta mer om skylten med vår logga på kartan.\n\nStällets namn:\nAdress:\n';
+    const subject = `Skylt på VADKUL i ${cityName}`;
+    const body = 'Hej!\n\nVi vill gärna veta mer om skylten med vår logga på kartan.\n\nNamn (förening, företag eller ställe):\nVar skylten ska stå:\n';
     return `mailto:hej@vadkul.se?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
@@ -182,7 +182,7 @@ export default function CityCreatePitch({ cityName, createHref, mapHref, collaps
                     <MiniOffer
                         href={skyltHref}
                         symbol={<PitchLoggskylt size={26} />}
-                        label="Restaurang"
+                        label="Din skylt"
                         sub={kopOppet ? SKYLT_PRICE_SHORT : 'Snart'}
                     />
                 </div>
@@ -214,7 +214,7 @@ export default function CityCreatePitch({ cityName, createHref, mapHref, collaps
                 )}
             </div>
             <p className="mt-2 text-sm leading-relaxed text-sky-100/75 font-medium">
-                Har du ett event, ett erbjudande eller en restaurang i {cityName}? Välj hur du vill synas
+                Har du ett event, ett erbjudande eller en verksamhet i {cityName}? Välj hur du vill synas
                 på kartan och på den här sidan.
             </p>
 
@@ -272,7 +272,7 @@ export default function CityCreatePitch({ cityName, createHref, mapHref, collaps
                 </OfferCard>
             </div>
 
-            {/* Restaurangskylten (#232): bred rad under eventen. Snart, med
+            {/* Loggskylten (#232, för alla verksamheter sedan #462): bred rad under eventen. Snart, med
                 intresseanmälan, tills köpet är öppet (#330); sedan en länk
                 till köpsidan, där man väljer sitt ställe på kartan. Hela
                 raden är knappen (#441). */}
@@ -289,10 +289,10 @@ export default function CityCreatePitch({ cityName, createHref, mapHref, collaps
                                 <Tag tone="dim">{SKYLT_PRICE}</Tag>
                             </>}
                         </div>
-                        <h3 className="mt-1.5 text-base font-black text-white">Din restaurang eller ditt kafé på kartan</h3>
+                        <h3 className="mt-1.5 text-base font-black text-white">Din logga på kartan i {cityName}</h3>
                         <p className="mt-1 text-[13px] font-medium leading-snug text-sky-100/70">
-                            En större skylt med din logga som syns redan på avstånd, din egen bild när man
-                            trycker och rätt adress även när kartdatan är gammal.
+                            För föreningar, företag och ställen: en skylt med din logga där du väljer, som syns
+                            redan på avstånd, med din bild och hemsida när någon trycker.
                         </p>
                     </div>
                 </div>

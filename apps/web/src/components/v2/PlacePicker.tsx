@@ -1,18 +1,21 @@
 'use client';
 
-import { Plus } from 'lucide-react';
+import { Plus, Signpost } from 'lucide-react';
 import EventSymbol from '@/components/ui/EventSymbol';
 import { DOM_BRICKA_BODY_PX, USER_EVENT_HEX, WISH_DOT_HEX, sourceGradientCss } from './v2MapBricka';
 
 interface PlacePickerProps {
-    /** Vad som placeras: ett event (grön bricka med plus) eller en önskan
-     *  (lila bricka med önskans symbol). */
-    tone: 'event' | 'wish';
+    /** Vad som placeras: ett event (grön bricka med plus), en önskan
+     *  (lila bricka med önskans symbol) eller en egen skylt (guld, #462). */
+    tone: 'event' | 'wish' | 'skylt';
     /** Frågan i rutan under brickan. */
     title: string;
     onConfirm: () => void;
     onCancel: () => void;
 }
+
+/** Skyltens guld: samma som det betalda överallt (pitch-rutan, #434). */
+const SKYLT_HEX = '#e0a21c';
 
 /** Brickans spets står så här långt under kroppens mitt (kvadrat vriden 45°). */
 const TIP_BELOW_CENTER = (DOM_BRICKA_BODY_PX * Math.SQRT2) / 2;
@@ -33,7 +36,7 @@ const TIP_BELOW_CENTER = (DOM_BRICKA_BODY_PX * Math.SQRT2) / 2;
  * får när det skapats: grön för event, lila för en önskan.
  */
 export default function PlacePicker({ tone, title, onConfirm, onCancel }: PlacePickerProps) {
-    const hex = tone === 'wish' ? WISH_DOT_HEX : USER_EVENT_HEX;
+    const hex = tone === 'wish' ? WISH_DOT_HEX : tone === 'skylt' ? SKYLT_HEX : USER_EVENT_HEX;
     const s = DOM_BRICKA_BODY_PX;
     return (
         <>
@@ -60,7 +63,9 @@ export default function PlacePicker({ tone, title, onConfirm, onCancel }: PlaceP
                         <span className="flex h-full w-full items-center justify-center text-white" style={{ transform: 'rotate(-45deg)' }}>
                             {tone === 'wish'
                                 ? <EventSymbol emoji="✨" ink="text" size="24px" />
-                                : <Plus size={24} strokeWidth={3} />}
+                                : tone === 'skylt'
+                                    ? <Signpost size={22} strokeWidth={2.5} />
+                                    : <Plus size={24} strokeWidth={3} />}
                         </span>
                     </span>
                 </span>
@@ -78,7 +83,7 @@ export default function PlacePicker({ tone, title, onConfirm, onCancel }: PlaceP
                         <button
                             type="button"
                             onClick={onConfirm}
-                            className={`relative px-6 py-2 rounded-full text-white text-sm font-black transition-colors ${tone === 'wish' ? 'bg-violet-600 hover:bg-violet-500' : 'bg-green-600 hover:bg-green-500'}`}
+                            className={`relative px-6 py-2 rounded-full text-white text-sm font-black transition-colors ${tone === 'wish' ? 'bg-violet-600 hover:bg-violet-500' : tone === 'skylt' ? 'bg-[#c98a0c] hover:bg-[#d99a12]' : 'bg-green-600 hover:bg-green-500'}`}
                         >
                             <span className="absolute inset-0 rounded-full animate-recall-pulse pointer-events-none" />
                             Välj här

@@ -1,8 +1,15 @@
 /**
- * Prenumerationen på matskylten (#330, del av #232): en restaurang eller ett
- * kafé betalar 99 kr i månaden och får en större skylt med sin logga på kartan
- * (#332). Josef 1/12 2026: "vi behöver att folk betalar lite ... så kanske man
- * kan prenumerera på den skylten."
+ * Prenumerationen på skylten (#330, del av #232): ett ställe, en förening
+ * eller ett företag betalar 99 kr i månaden och får en större skylt med sin
+ * logga på kartan (#332). Josef 1/12 2026: "vi behöver att folk betalar lite
+ * ... så kanske man kan prenumerera på den skylten."
+ *
+ * TVÅ VÄGAR IN (#462). Restauranger och kaféer tecknar via sitt märke på
+ * kartan (nyckeln = kaklens OSM-id, matsymbolen över loggan). Alla andra
+ * sätter en egen nål (typen 'verksamhet', egen nyckel, ingen symbol). Josef
+ * 17/12 2026: "Det måste vara så ett eventföretag kan sätta dit en egen
+ * skylt. Alltså göra det mer som en reklamplats också" och "det ser konstigt
+ * ut när det står restaurang när vi inte är en matsida."
  *
  * Här bor reglerna som alla ytor delar: vad en teckning får innehålla, hur den
  * åker med i Stripes metadata och när en prenumeration räknas som aktiv.
@@ -31,9 +38,52 @@ export const SKYLT_SIDA = '/skylt';
  */
 export const SKYLT_SESSION_PARAM = 'skylt_session';
 
-/** Platstyperna som kan teckna skylten (#232: restauranger och kaféer). */
-export const SKYLT_TYPER = ['restaurang', 'kafe'] as const;
+/**
+ * Skylttyperna. restaurang och kafe sitter på ett märke i kaklen (OSM-nyckel,
+ * #232); verksamhet är en egen nål vem som helst sätter (#462).
+ */
+export const SKYLT_TYPER = ['restaurang', 'kafe', 'verksamhet'] as const;
 export type SkyltTyp = typeof SKYLT_TYPER[number];
+
+/** Typerna som sitter på ett märke i kaklen och bär vägmärkets matsymbol. */
+export const SKYLT_MARKTYPER: readonly SkyltTyp[] = ['restaurang', 'kafe'];
+/** Den egna nålens typ (#462): ingen symbol, ingen OSM-koppling. */
+export const SKYLT_EGEN_TYP = 'verksamhet' as const satisfies SkyltTyp;
+
+/**
+ * Den egna nålens nyckel (#462). Samma form som kaklens feature-id, typkod *
+ * 2^44 + löpnummer, men med typkoden 4, som OSM aldrig använder (1-3 = node,
+ * way, relation). Nyckeln krockar alltså aldrig med ett märke, och allt som
+ * läser OSM-id (skyltbilderna, undantagen) ser den som "inget OSM-objekt".
+ */
+const EGEN_KOD = 4;
+const ID_STEG = 2 ** 44;
+/** Löpnumrets tak: 2^40 räcker gott, och slumpen ryms i ett säkert heltal. */
+const EGEN_MAX = 2 ** 40;
+
+/** En egen nyckel ur ett löpnummer (1 .. 2^40), eller null. */
+export function egenSkyltId(lopnummer: number): string | null {
+    if (!Number.isSafeInteger(lopnummer) || lopnummer <= 0 || lopnummer > EGEN_MAX) return null;
+    return String(EGEN_KOD * ID_STEG + lopnummer);
+}
+
+/** Är nyckeln en egen nål (#462)? */
+export function arEgenSkyltId(v: unknown): boolean {
+    const n = typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v;
+    if (typeof n !== 'number' || !Number.isSafeInteger(n)) return false;
+    const lop = n - EGEN_KOD * ID_STEG;
+    return lop > 0 && lop <= EGEN_MAX;
+}
+
+/**
+ * En ny egen nyckel. `slump` i [0, 1), som Math.random; webben skickar
+ * crypto-slump. En krock (två lika nycklar) fångas ändå av köpet, som
+ * vägrar en nyckel som redan har en aktiv skylt.
+ */
+export function nyEgenSkyltId(slump: number): string {
+    const s = Number.isFinite(slump) ? Math.min(Math.max(slump, 0), 1 - Number.EPSILON) : 0;
+    return egenSkyltId(1 + Math.floor(s * EGEN_MAX)) as string;
+}
 
 export const SKYLT_ADRESS_MAX = 120;
 export const SKYLT_SAJT_MAX = 200;
@@ -46,16 +96,17 @@ const SVERIGE = { latMin: 55, latMax: 69.1, lngMin: 10.9, lngMax: 24.2 } as cons
 
 /**
  * Skyltens nyckel: kaklens feature-id som sträng (samma nyckel som
- * skyltbilderna och undantagen), eller null när id:t inte pekar ut ett
- * OSM-objekt.
+ * skyltbilderna och undantagen) eller en egen nåls nyckel (#462), annars
+ * null.
  */
 export function skyltNyckel(featureId: unknown): string | null {
+    if (arEgenSkyltId(featureId)) return String(Number(featureId));
     const osm = osmFranSkyltId(featureId);
     return osm ? osmSkyltId(osm.typ, osm.id) : null;
 }
 
 export interface SkyltTeckning {
-    /** skyltNyckel: kaklens feature-id. */
+    /** skyltNyckel: kaklens feature-id, eller den egna nålens nyckel. */
     skyltId: string;
     typ: SkyltTyp;
     /** Namnet på skylten. Stället anger det själv (#332: vi håller skylten rätt). */
@@ -101,16 +152,21 @@ const tal = (v: unknown): number => (typeof v === 'string' && v.trim() !== '' ? 
 export function lasSkyltTeckning(raw: unknown): SkyltTeckningSvar {
     const r = (raw ?? {}) as Record<string, unknown>;
     const skyltId = skyltNyckel(r.skyltId);
-    if (!skyltId) return { ok: false, fel: 'Skylten kunde inte hittas. Tryck på ställets skylt på kartan och försök igen.' };
+    if (!skyltId) return { ok: false, fel: 'Skylten kunde inte hittas. Välj platsen på kartan och försök igen.' };
     const typ = SKYLT_TYPER.find(t => t === r.typ);
-    if (!typ) return { ok: false, fel: 'Skylten går bara att teckna för restauranger och kaféer.' };
+    if (!typ) return { ok: false, fel: 'Skylten kunde inte hittas. Välj platsen på kartan och försök igen.' };
+    // En egen nål har alltid typen verksamhet, ett märke aldrig: annars
+    // kunde en egen nyckel få matsymbolen, eller ett märke tappa sin.
+    if (arEgenSkyltId(skyltId) !== (typ === SKYLT_EGEN_TYP)) {
+        return { ok: false, fel: 'Skylten kunde inte hittas. Välj platsen på kartan och försök igen.' };
+    }
     const namn = rensaText(r.namn, SKYLT_NAMN_MAX);
     if (!namn) return { ok: false, fel: `Skriv ställets namn (högst ${SKYLT_NAMN_MAX} tecken).` };
     const lat = tal(r.lat);
     const lng = tal(r.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)
         || lat < SVERIGE.latMin || lat > SVERIGE.latMax || lng < SVERIGE.lngMin || lng > SVERIGE.lngMax) {
-        return { ok: false, fel: 'Skylten saknar en plats i Sverige. Tryck på ställets skylt på kartan och försök igen.' };
+        return { ok: false, fel: 'Skylten saknar en plats i Sverige. Välj platsen på kartan och försök igen.' };
     }
     const teckning: SkyltTeckning = { skyltId, typ, namn, lat, lng };
     if (r.adress != null && r.adress !== '') {
@@ -191,9 +247,37 @@ export function skyltAktiv(p: SkyltPrenumerationLage, nuMs: number): boolean {
 /** Köpsidans adress för en tryckt skylt (skyltkortets knapp). */
 export function skyltKopHref(p: { featureId: unknown; typ: string; namn: string | null; lat: number; lng: number }): string | null {
     const skyltId = skyltNyckel(p.featureId);
-    if (!skyltId || !SKYLT_TYPER.includes(p.typ as SkyltTyp)) return null;
+    if (!skyltId || arEgenSkyltId(skyltId) || !SKYLT_MARKTYPER.includes(p.typ as SkyltTyp)) return null;
     if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
     const q = new URLSearchParams({ id: skyltId, typ: p.typ, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) });
     if (p.namn) q.set('namn', p.namn);
     return `${SKYLT_SIDA}?${q.toString()}`;
+}
+
+/**
+ * Kartans djuplänk som startar platsvalet för en egen nål (#462): brickan i
+ * kartans mitt, och Välj här leder till köpsidan (skyltNalKopHref).
+ */
+export const SKYLT_NAL_PARAM = 'skyltnal';
+
+/**
+ * Köpsidans adress för en egen nål på en vald punkt. Nyckeln följer med
+ * (behålls när man flyttar nålen), annars skapas en ny ur slumpen.
+ */
+export function skyltNalKopHref(p: { lat: number; lng: number; skyltId?: string | null; namn?: string | null; slump: number }): string | null {
+    if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
+    const skyltId = p.skyltId && arEgenSkyltId(p.skyltId) ? String(Number(p.skyltId)) : nyEgenSkyltId(p.slump);
+    const q = new URLSearchParams({ id: skyltId, typ: SKYLT_EGEN_TYP, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) });
+    if (p.namn) q.set('namn', p.namn);
+    return `${SKYLT_SIDA}?${q.toString()}`;
+}
+
+/**
+ * Kartans adress som flyttar en egen nål: platsvalet startar över punkten,
+ * och nyckeln och namnet följer med tillbaka till köpsidan.
+ */
+export function skyltNalFlyttHref(p: { lat: number; lng: number; skyltId: string; namn?: string | null }): string {
+    const q = new URLSearchParams({ [SKYLT_NAL_PARAM]: p.skyltId, plats: `${p.lat.toFixed(6)},${p.lng.toFixed(6)},17` });
+    if (p.namn) q.set('namn', p.namn);
+    return `/?${q.toString()}`;
 }

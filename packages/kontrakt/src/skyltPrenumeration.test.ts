@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-    lasSkyltTeckning, SKYLT_ADRESS_MAX, SKYLT_FRIST_MS, SKYLT_SAJT_MAX, SKYLT_SIDA, skyltAktiv, skyltKopHref,
+    arEgenSkyltId, egenSkyltId, lasSkyltTeckning, nyEgenSkyltId, SKYLT_NAL_PARAM, skyltNalFlyttHref, skyltNalKopHref,
+    SKYLT_ADRESS_MAX, SKYLT_FRIST_MS, SKYLT_SAJT_MAX, SKYLT_SIDA, skyltAktiv, skyltKopHref,
     skyltMetadata, skyltNyckel, skyltTeckningFranMetadata, type SkyltTeckning,
 } from './skyltPrenumeration';
 import { SKYLT_NAMN_MAX } from './skyltUndantag';
@@ -178,5 +179,61 @@ describe('skyltKopHref', () => {
         const href = skyltKopHref({ featureId: NODE, typ: 'kafe', namn: 'Kafé Ett', lat: 56.88, lng: 14.81 })!;
         const q = new URL(href, 'https://vadkul.se').searchParams;
         expect(lasSkyltTeckning({ skyltId: q.get('id'), typ: q.get('typ'), namn: q.get('namn'), lat: q.get('lat'), lng: q.get('lng') }).ok).toBe(true);
+    });
+});
+
+describe('den egna nålen (#462)', () => {
+    const EGEN = egenSkyltId(12345) as string;
+
+    it('nyckeln krockar aldrig med ett OSM-märke och går fram och tillbaka', () => {
+        expect(EGEN).toBe(String(4 * 2 ** 44 + 12345));
+        expect(arEgenSkyltId(EGEN)).toBe(true);
+        expect(arEgenSkyltId(Number(EGEN))).toBe(true);
+        expect(skyltNyckel(EGEN)).toBe(EGEN);
+        for (const osm of [NODE, WAY, String(NODE)]) expect(arEgenSkyltId(osm)).toBe(false);
+        for (const fel of [0, -1, 2 ** 40 + 1, 1.5, NaN]) expect(egenSkyltId(fel)).toBeNull();
+        expect(arEgenSkyltId(String(4 * 2 ** 44))).toBe(false);
+    });
+
+    it('slumpen ger alltid en giltig nyckel, även i kanterna', () => {
+        for (const slump of [0, 0.5, 0.999999999, 1, -3, NaN]) {
+            expect(arEgenSkyltId(nyEgenSkyltId(slump))).toBe(true);
+        }
+        expect(nyEgenSkyltId(0.1)).not.toBe(nyEgenSkyltId(0.2));
+    });
+
+    it('en egen nål tecknas som verksamhet, aldrig som matställe, och tvärtom', () => {
+        const t = ok({ ...GILTIG, skyltId: EGEN, typ: 'verksamhet', namn: 'Eventbolaget' });
+        expect(t).toMatchObject({ skyltId: EGEN, typ: 'verksamhet', namn: 'Eventbolaget' });
+        expect(lasSkyltTeckning({ ...GILTIG, skyltId: EGEN }).ok).toBe(false);
+        expect(lasSkyltTeckning({ ...GILTIG, typ: 'verksamhet' }).ok).toBe(false);
+        // Metadatan i Stripe går fram och tillbaka.
+        expect(skyltTeckningFranMetadata(skyltMetadata(t, 'u1'))).toEqual({ ok: true, teckning: t });
+    });
+
+    it('skyltkortets köpknapp gäller bara märken, inte egna nålar', () => {
+        expect(skyltKopHref({ featureId: EGEN, typ: 'verksamhet', namn: 'X', lat: 56.9, lng: 14.8 })).toBeNull();
+        expect(skyltKopHref({ featureId: NODE, typ: 'verksamhet', namn: 'X', lat: 56.9, lng: 14.8 })).toBeNull();
+    });
+
+    it('platsvalet leder till köpsidan med punkten, och nyckeln följer med när nålen flyttas', () => {
+        const ny = skyltNalKopHref({ lat: 56.87771234, lng: 14.8, slump: 0.25 }) as string;
+        const q = new URL(ny, 'https://vadkul.se').searchParams;
+        expect(ny.startsWith(`${SKYLT_SIDA}?`)).toBe(true);
+        expect(q.get('typ')).toBe('verksamhet');
+        expect(q.get('lat')).toBe('56.877712');
+        expect(arEgenSkyltId(q.get('id'))).toBe(true);
+        const kvar = skyltNalKopHref({ lat: 57, lng: 15, slump: 0.9, skyltId: EGEN, namn: 'Eventbolaget' }) as string;
+        const q2 = new URL(kvar, 'https://vadkul.se').searchParams;
+        expect(q2.get('id')).toBe(EGEN);
+        expect(q2.get('namn')).toBe('Eventbolaget');
+        // Ett OSM-id kan inte smugglas in som egen nål.
+        expect(new URL(skyltNalKopHref({ lat: 57, lng: 15, slump: 0.9, skyltId: String(NODE) }) as string, 'https://vadkul.se')
+            .searchParams.get('id')).not.toBe(String(NODE));
+        expect(skyltNalKopHref({ lat: NaN, lng: 15, slump: 0 })).toBeNull();
+        const flytt = new URL(skyltNalFlyttHref({ lat: 57, lng: 15, skyltId: EGEN, namn: 'Eventbolaget' }), 'https://vadkul.se');
+        expect(flytt.pathname).toBe('/');
+        expect(flytt.searchParams.get(SKYLT_NAL_PARAM)).toBe(EGEN);
+        expect(flytt.searchParams.get('plats')).toBe('57.000000,15.000000,17');
     });
 });

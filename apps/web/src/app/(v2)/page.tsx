@@ -9,6 +9,7 @@ import { wishService, WISH_LIFETIME_DAYS, WISH_POLL_MS } from '@/services/wishSe
 import { startEventBoostCheckout, confirmEventBoost, logBoostPurchase, applyBoostCreditDays, type BoostChoice } from '@/services/boostService';
 import FloatingNavbar, { getDayLabel } from '@/components/v2/FloatingNavbar';
 import PlacePicker from '@/components/v2/PlacePicker';
+import { arEgenSkyltId, SKYLT_NAL_PARAM, skyltNalKopHref } from '@/utils/skyltKop';
 import CreateEventButton from '@/components/v2/CreateEventButton';
 import WeeksAheadBadge from '@/components/v2/WeeksAheadBadge';
 import { weeksAheadLabel } from '@/utils/weeksAhead';
@@ -4628,6 +4629,42 @@ export default function HomePage() {
         setCreationMode('placing');
         setDeepPlacing(true);
     }, [welcomeOpen]);
+    // ?skyltnal (#462): köpsidans "Sätt din skylt på kartan". Samma platsval
+    // som skapa-flödet (PlacePicker, guldbrickan), men Välj här leder till
+    // köpsidan med punkten. Värdet är den egna nålens nyckel när man flyttar
+    // en redan vald nål (då följer nyckeln och namnet med tillbaka), annars 1.
+    // Kartan står redan över punkten via ?plats=. Väntar på welcome-rutan
+    // som ?skapa.
+    const [skyltNal, setSkyltNal] = useState<{ skyltId: string | null; namn: string | null } | null>(null);
+    const pendingSkyltNalRef = useRef<{ skyltId: string | null; namn: string | null } | null>(null);
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        if (!params.has(SKYLT_NAL_PARAM)) return;
+        const id = params.get(SKYLT_NAL_PARAM);
+        pendingSkyltNalRef.current = {
+            skyltId: id && arEgenSkyltId(id) ? id : null,
+            namn: params.get('namn')?.trim().slice(0, 80) || null,
+        };
+        params.delete(SKYLT_NAL_PARAM);
+        params.delete('namn');
+        const qs = params.toString();
+        window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
+    }, []);
+    useEffect(() => {
+        if (!pendingSkyltNalRef.current || welcomeOpen) return;
+        setSkyltNal(pendingSkyltNalRef.current);
+        pendingSkyltNalRef.current = null;
+    }, [welcomeOpen]);
+    const valjSkyltNal = useCallback(() => {
+        const c = mapCenterRef.current;
+        if (!c || !skyltNal) return;
+        const slump = crypto.getRandomValues(new Uint32Array(2));
+        const href = skyltNalKopHref({
+            lat: c.lat, lng: c.lng, skyltId: skyltNal.skyltId, namn: skyltNal.namn,
+            slump: (slump[0] * 2 ** 21 + (slump[1] >>> 11)) / 2 ** 53,
+        });
+        if (href) window.location.href = href;
+    }, [skyltNal]);
     // Lämnas placing-läget någon annan väg (Välj här, Avbryt, skapat
     // klart) ska djuplänks-UI:t inte ligga kvar och spöka.
     useEffect(() => {
@@ -7015,6 +7052,14 @@ export default function HomePage() {
                         : deepPlacing ? 'Var vill du att din aktivitet ska äga rum?' : 'Var händer det?'}
                     onConfirm={() => { setDeepPlacing(false); openCreateFormHere(); }}
                     onCancel={() => { setDeepPlacing(false); resetCreateFlow(); }}
+                />
+            )}
+            {skyltNal && creationMode === 'idle' && (
+                <PlacePicker
+                    tone="skylt"
+                    title="Var ska din skylt stå?"
+                    onConfirm={valjSkyltNal}
+                    onCancel={() => setSkyltNal(null)}
                 />
             )}
             {creationMode === 'editing' && repicking && (

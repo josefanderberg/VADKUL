@@ -1,5 +1,5 @@
 /**
- * Köpet av matskylten (#330, del av #232): spärren och kontraktets regler.
+ * Köpet av skylten (#330, del av #232; egna nålar #462): spärren och kontraktets regler.
  *
  * SPÄRREN: SKYLT_KOP_OPPET styr knapparna som leder till köpsidan (skyltkortet
  * på kartan och pitch-rutan på stadssidorna). Den står STÄNGD tills köpet
@@ -13,8 +13,9 @@
  * dess.
  */
 export {
-    lasSkyltTeckning, SKYLT_ADRESS_MAX, SKYLT_NAMN_MAX, SKYLT_PRIS_KR_MANAD, SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM,
-    SKYLT_SIDA, SKYLT_TYPER, skyltKopHref, skyltNyckel, type SkyltTeckning, type SkyltTyp,
+    arEgenSkyltId, lasSkyltTeckning, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_PRIS_KR_MANAD,
+    SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_SIDA, SKYLT_TYPER, skyltKopHref, skyltNalFlyttHref, skyltNalKopHref,
+    skyltNyckel, type SkyltTeckning, type SkyltTyp,
 } from '@vadkul/kontrakt';
 
 export const SKYLT_KOP_OPPET = false;

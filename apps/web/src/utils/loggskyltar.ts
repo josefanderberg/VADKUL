@@ -8,7 +8,7 @@ import { loggskyltFranPost, type Loggskylt, type LoggskyltPost } from '@vadkul/k
 
 export {
     doljUnderLoggskyltar, lasLoggskyltar, LOGGA_MAPP, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_ID, LOGGSKYLT_MIN_ZOOM,
-    LOGGSKYLT_SOURCE_ID, loggskyltBildId, loggskyltGeoJson, loggskyltIdFranBild, loggskyltLayer, LOGGSKYLTAR_PATH,
+    LOGGSKYLT_SOURCE_ID, LOGGSKYLT_SYMBOL_HOJD, LOGGSKYLT_VERKSAMHET_KIND, loggskyltBildId, loggskyltHarSymbol, loggskyltGeoJson, loggskyltIdFranBild, loggskyltLayer, LOGGSKYLTAR_PATH,
     SKYLT_LEVANDE_STATUSAR, SKYLT_PRENUMERATION_COLLECTION, type Loggskylt,
 } from '@vadkul/kontrakt';
 

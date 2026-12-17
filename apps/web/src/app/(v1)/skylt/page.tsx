@@ -5,7 +5,7 @@ import SkyltSida from './SkyltSida';
 export const metadata: Metadata = {
     // Root-layoutens title-template lägger själv till VADKUL efter titeln
     title: 'Din skylt på kartan',
-    description: 'Restauranger och kaféer: en större skylt med din logga på VADKUL-kartan för 99 kr i månaden.',
+    description: 'Föreningar, företag och ställen: en skylt med din logga på VADKUL-kartan, där du väljer, för 99 kr i månaden.',
     alternates: { canonical: '/skylt' },
     // Inte i Google förrän köpet är öppet (SKYLT_KOP_OPPET i utils/skyltKop).
     robots: { index: false, follow: false },
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 /**
- * Köpsidan för matskylten (#330). Statisk: allt som beror på adressen
+ * Köpsidan för skylten (#330, egna nålar #462). Statisk: allt som beror på adressen
  * (vilken skylt, Stripes retur) och på kontot sker i SkyltSida på klienten,
  * så sidan kostar inget SSR-anrop.
  */

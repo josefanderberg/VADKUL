@@ -23,12 +23,17 @@
  * CORS. Utan godkänd logga ritas skylten med ställets namn på plattan i
  * stället, så den som betalat syns från första dagen.
  *
+ * EGNA NÅLAR (#462): föreningar, företag och arrangörer sätter skylten på en
+ * egen punkt (typen verksamhet). De har ingen symbol ovanför tavlan
+ * (Josef 17/12: "Ingen symbol") och följer inget kartval: de är annonser,
+ * inte en platstyp man slår av.
+ *
  * DELAS AV WEBBEN OCH APPEN. Ren modul: inget kartbibliotek importeras.
  */
 import { POI_SIGN_HIT, type PoiSignStyleLayer } from './poiSigns';
 import { osmFranSkyltId } from './skyltbilder';
 import {
-    SKYLT_ADRESS_MAX, SKYLT_FRIST_MS, SKYLT_SAJT_MAX, SKYLT_TYPER, skyltAktiv,
+    arEgenSkyltId, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_FRIST_MS, SKYLT_SAJT_MAX, SKYLT_TYPER, skyltAktiv,
     type SkyltPrenumerationLage, type SkyltTyp,
 } from './skyltPrenumeration';
 import { SKYLT_NAMN_MAX } from './skyltUndantag';
@@ -50,8 +55,14 @@ export const LOGGSKYLT_MIN_ZOOM = 14;
  */
 export const LOGGSKYLT_HIT = { halfWidth: 30, above: 68, below: POI_SIGN_HIT.below } as const;
 
+/**
+ * Hur mycket lägre en skylt utan symbol är (#462): symbolen plus luften under
+ * den (webbens ritning: 20 + 2 px). Skyltkortet står så mycket lägre.
+ */
+export const LOGGSKYLT_SYMBOL_HOJD = 22;
+
 export interface Loggskylt {
-    /** Kaklens feature-id som sträng (skyltNyckel), samma nyckel som posten. */
+    /** Kaklens feature-id som sträng (skyltNyckel), eller den egna nålens nyckel. Samma nyckel som posten. */
     skyltId: string;
     typ: SkyltTyp;
     /** Ställets eget namn (från teckningen). */
@@ -133,9 +144,12 @@ function lasLoggskylt(raw: unknown, nuMs: number): Loggskylt | null {
     if (!raw || typeof raw !== 'object') return null;
     const r = raw as Record<string, unknown>;
     const skyltId = typeof r.skyltId === 'string' || typeof r.skyltId === 'number' ? String(r.skyltId) : '';
-    if (!/^\d+$/.test(skyltId) || !osmFranSkyltId(skyltId)) return null;
+    if (!/^\d+$/.test(skyltId)) return null;
+    const egen = arEgenSkyltId(skyltId);
+    if (!egen && !osmFranSkyltId(skyltId)) return null;
     const typ = SKYLT_TYPER.find(t => t === r.typ);
-    if (!typ) return null;
+    // Egen nål = verksamhet, märke = matställe (samma regel som teckningen).
+    if (!typ || egen !== (typ === SKYLT_EGEN_TYP)) return null;
     const namn = text(r.namn, TEXT_MAX.namn);
     if (!namn) return null;
     const { lat, lng } = r;
@@ -189,8 +203,19 @@ export function loggskyltIdFranBild(id: string): string | null {
     return /^\d+$/.test(rest) ? rest : null;
 }
 
+/**
+ * Den egna nålens kind (#462). Finns inte i kaklen: trycket känner igen den
+ * som en loggskylt, och kartvalet har ingen typ som slår av den.
+ */
+export const LOGGSKYLT_VERKSAMHET_KIND = 'vadkul-verksamhet';
+
 /** Kaklens kind för skylttypen: trycket läser skylten som en vanlig skylt. */
-const KIND: Record<SkyltTyp, string> = { restaurang: 'restaurant', kafe: 'cafe' };
+const KIND: Record<SkyltTyp, string> = { restaurang: 'restaurant', kafe: 'cafe', verksamhet: LOGGSKYLT_VERKSAMHET_KIND };
+
+/** Bär skylten vägmärkets matsymbol över tavlan? Inte en egen nål (#462). */
+export function loggskyltHarSymbol(typ: SkyltTyp): boolean {
+    return typ !== SKYLT_EGEN_TYP;
+}
 
 /**
  * Skyltarna som GeoJSON. Feature-id = kaklens feature-id, så att trycket,
@@ -240,6 +265,7 @@ export function loggskyltLayer(options: LoggskyltLayerOptions = {}): PoiSignStyl
         minzoom: from,
         // Samma typurval som de vanliga skyltlagren: kartvalet i profilen
         // (#459, kartVal.ts) slår av loggskyltarna med restaurang- och kafévalet.
+        // De egna nålarna (#462) har ingen sådan typ och syns alltid.
         filter: ['match', ['get', 'kind'], Object.values(KIND), true, false],
         layout: {
             'icon-image': ['get', 'bild'],

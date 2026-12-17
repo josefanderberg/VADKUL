@@ -1,15 +1,20 @@
 'use client';
 
 /**
- * Köpsidan för matskylten (#330, del av #232): en restaurang eller ett kafé
- * tecknar en skylt med sin logga på kartan för 99 kr i månaden.
+ * Köpsidan för skylten (#330, del av #232): en förening, ett företag eller ett
+ * ställe tecknar en skylt med sin logga på kartan för 99 kr i månaden.
  *
- * Man kommer hit från skyltkortet på kartan ("Ditt ställe?"), med skylten i
- * adressen (?id=<feature-id>&typ=&namn=&lat=&lng=, se kontraktets
- * skyltKopHref). Utan skylt visar sidan hur man hittar sin skylt. Lägena:
+ * Två vägar hit, båda med skylten i adressen (?id=&typ=&namn=&lat=&lng=):
+ *   - skyltkortet på kartan ("Ditt ställe?") för restauranger och kaféer
+ *     (kontraktets skyltKopHref, nyckeln = kaklens OSM-id)
+ *   - platsvalet för en egen nål (#462, ?skyltnal på kartan, skyltNalKopHref):
+ *     alla andra, typen verksamhet, ingen symbol över loggan
+ * Utan skylt visar sidan knappen till platsvalet. Förhandsvisningen ritar
+ * skylten precis som kartan gör (Josef 17/12: "jag har inte ens sett den
+ * testskylten för att se om det blev bra"). Lägena:
  *   ledig      formuläret och Teckna-knappen
  *   egen       skylten är den inloggades: status och kundportalen
- *   upptagen   stället har redan en skylt (någon annans)
+ *   upptagen   skylten är redan tecknad (av någon annan)
  *   klar       tillbaka från Stripe (?skylt_session=), köpet bekräftat
  * Köpet görs av functions (callablen `skylt`, services/skyltService), aldrig
  * på klientens ord. Samma mörka stil med guld som pitch-rutan på stadssidorna
@@ -17,12 +22,13 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowRight, Check, ExternalLink, Loader2, Mail, MapPin } from 'lucide-react';
+import { Check, ExternalLink, ImageUp, Loader2, Mail, MapPin, Move } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import {
-    lasSkyltTeckning, SKYLT_ADRESS_MAX, SKYLT_NAMN_MAX, SKYLT_PRIS_KR_MANAD, SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM,
-    SKYLT_TYPER, skyltNyckel, type SkyltTyp,
+    lasSkyltTeckning, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_PRIS_KR_MANAD,
+    SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_TYPER, skyltNalFlyttHref, skyltNyckel, type SkyltTyp,
 } from '@/utils/skyltKop';
+import { ritaLoggskyltCanvas } from '@/components/v2/v2MapLoggskyltar';
 import {
     bekraftaSkylt, hamtaSkyltStatus, loggaSkyltKop, oppnaSkyltPortal, skyltFeltext, tecknaSkylt,
     type SkyltStatus,
@@ -41,14 +47,101 @@ const GOLD_BUTTON = 'inline-flex items-center justify-center gap-2 rounded-full 
 const QUIET_BUTTON = 'inline-flex items-center justify-center gap-2 rounded-full bg-[#052846] px-5 py-2.5 text-sm font-black text-white hover:bg-[#083558] transition-colors disabled:opacity-60 disabled:cursor-wait';
 const FIELD = 'mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-[#f0b429] focus:outline-none focus:ring-2 focus:ring-[#f0b429]/30';
 
-const TYP_TEXT: Record<SkyltTyp, string> = { restaurang: 'Restaurang', kafe: 'Kafé' };
+const TYP_TEXT: Record<SkyltTyp, string> = { restaurang: 'Restaurang', kafe: 'Kafé', verksamhet: 'Din valda plats' };
 
 const FORDELAR = [
-    'En större skylt med din logga, som syns redan på avstånd när andra matställen fortfarande är dolda.',
-    'Din egen bild först när någon trycker på skylten.',
-    'Rätt namn, adress och hemsida även när kartdatan är gammal. Vi rättar det du ber om.',
+    'En skylt med din logga på kartan, där du väljer. Den syns redan på avstånd, innan kartans andra skyltar tänds.',
+    'Din egen bild, adress och hemsida när någon trycker på skylten.',
+    'För föreningar, företag, arrangörer och ställen: syns där folk letar efter något att göra.',
     'Säg upp när du vill. Skylten syns perioden ut.',
 ];
+
+/** Kartans platsval för en egen nål (#462). */
+const NAL_HREF = `/?${SKYLT_NAL_PARAM}=1`;
+
+/** Förstoringen i förhandsvisningen: kartans skylt är liten på en stor skärm. */
+const FORHAND_SKALA = 2.25;
+
+/**
+ * Förhandsvisningen (#462): skylten ritad med kartans egen ritning
+ * (ritaLoggskyltCanvas), på en ljus kartbotten. Namnet uppdateras medan man
+ * skriver. Utan logga står namnet på tavlan, precis som på kartan tills
+ * loggan är godkänd. "Prova med din logga" ritar en egen bildfil på tavlan
+ * direkt i webbläsaren (Josef 17/12: "hur får vi loggan då? måste jag köpa
+ * igen?"): filen skickas ingenstans, den riktiga loggan mejlas efter köpet.
+ */
+function Forhandsvisning({ typ, namn }: { typ: SkyltTyp; namn: string }) {
+    const ruta = useRef<HTMLDivElement>(null);
+    const visatNamn = namn.trim() || 'Ditt namn';
+    const [logga, setLogga] = useState<HTMLImageElement | null>(null);
+    const [ljus, setLjus] = useState(false);
+    const [loggaFel, setLoggaFel] = useState<string | null>(null);
+    useEffect(() => {
+        const el = ruta.current;
+        if (!el) return;
+        const pr = Math.max(2, Math.ceil(window.devicePixelRatio || 1)) * FORHAND_SKALA;
+        const cv = ritaLoggskyltCanvas({ typ, namn: visatNamn, ...(logga && ljus ? { loggaLjus: true as const } : {}) }, logga, pr);
+        if (!cv) return;
+        cv.style.width = `${cv.width / pr * FORHAND_SKALA}px`;
+        cv.style.height = `${cv.height / pr * FORHAND_SKALA}px`;
+        cv.setAttribute('aria-hidden', 'true');
+        el.replaceChildren(cv);
+    }, [typ, visatNamn, logga, ljus]);
+    const valjLogga = (fil: File | undefined) => {
+        setLoggaFel(null);
+        if (!fil) return;
+        if (!/^image\/(png|jpeg|webp)$/.test(fil.type)) {
+            setLoggaFel('Välj en PNG, JPG eller WebP.');
+            return;
+        }
+        const url = URL.createObjectURL(fil);
+        const img = new Image();
+        img.onload = () => { setLogga(img); URL.revokeObjectURL(url); };
+        img.onerror = () => { setLoggaFel('Bilden gick inte att läsa.'); URL.revokeObjectURL(url); };
+        img.src = url;
+    };
+    return (
+        <figure className="mt-4">
+            <div
+                className="relative flex h-44 items-end justify-center overflow-hidden rounded-2xl border border-slate-200 dark:border-zinc-700 pb-6"
+                style={{
+                    backgroundColor: '#eef1ea',
+                    backgroundImage: 'linear-gradient(90deg, transparent 47%, #ffffff 47%, #ffffff 53%, transparent 53%), linear-gradient(0deg, transparent 62%, #ffffff 62%, #ffffff 67%, transparent 67%), radial-gradient(60% 50% at 15% 20%, #d7e8cf 0 60%, transparent 61%)',
+                }}
+            >
+                <div ref={ruta} role="img" aria-label={`Förhandsvisning av skylten: ${visatNamn}`} />
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-black text-[#006AA7] dark:text-sky-400 underline">
+                    <ImageUp size={13} aria-hidden /> {logga ? 'Byt logga' : 'Prova med din logga'}
+                    <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="sr-only"
+                        onChange={e => { valjLogga(e.target.files?.[0]); e.target.value = ''; }}
+                    />
+                </label>
+                {logga && (
+                    <>
+                        <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-zinc-300">
+                            <input type="checkbox" checked={ljus} onChange={e => setLjus(e.target.checked)} />
+                            Vit logga (mörk botten)
+                        </label>
+                        <button type="button" onClick={() => { setLogga(null); setLjus(false); }} className="text-xs font-bold text-slate-500 dark:text-zinc-400 underline">
+                            Visa namnet i stället
+                        </button>
+                    </>
+                )}
+            </div>
+            {loggaFel && <p role="alert" className="mt-1 text-xs font-bold text-rose-700 dark:text-rose-400">{loggaFel}</p>}
+            <figcaption className="mt-1.5 text-xs font-medium text-slate-500 dark:text-zinc-400">
+                {logga
+                    ? 'Så här ser skylten ut med din logga. Bilden stannar i din webbläsare: efter köpet mejlar du loggan, och vi lägger upp den när vi granskat den.'
+                    : 'Så här ser skylten ut på kartan. Tills vi lagt upp din logga står namnet på tavlan.'}
+            </figcaption>
+        </figure>
+    );
+}
 
 type Vy = 'utan-skylt' | 'laddar' | 'ledig' | 'egen' | 'upptagen' | 'bekraftar' | 'klar' | 'ej-klar' | 'konflikt' | 'logga-in';
 
@@ -58,7 +151,7 @@ const datum = (isoText?: string | null) => (isoText
 
 function loggaMejl(namn: string, skyltId: string | null): string {
     const ämne = `Logga till skylten: ${namn}`;
-    const text = `Hej!\n\nHär är loggan (och gärna en bild på stället) till vår skylt.\n\n(skylt ${skyltId ?? 'okänd'})\n`;
+    const text = `Hej!\n\nHär är loggan (och gärna en bild) till vår skylt.\n\n(skylt ${skyltId ?? 'okänd'})\n`;
     return `mailto:hej@vadkul.se?subject=${encodeURIComponent(ämne)}&body=${encodeURIComponent(text)}`;
 }
 
@@ -91,7 +184,7 @@ function Erbjudandet({ rubrikNamn, typ }: { rubrikNamn: string | null; typ: Skyl
             <div className="flex items-start gap-4">
                 <PitchLoggskylt size={64} className="shrink-0 mt-1" />
                 <div className="min-w-0">
-                    <p className={`text-[11px] font-black uppercase tracking-[0.14em] ${GOLD_TEXT}`}>För restauranger och kaféer</p>
+                    <p className={`text-[11px] font-black uppercase tracking-[0.14em] ${GOLD_TEXT}`}>För föreningar, företag och ställen</p>
                     <h1 className="mt-1 text-2xl sm:text-3xl font-black tracking-tight">
                         {rubrikNamn ? <>{rubrikNamn} <span className={GOLD_TEXT}>på kartan</span></> : <>Din skylt <span className={GOLD_TEXT}>på kartan</span></>}
                     </h1>
@@ -117,7 +210,7 @@ function Erbjudandet({ rubrikNamn, typ }: { rubrikNamn: string | null; typ: Skyl
                 <span className="text-sm font-bold text-sky-100/70">i månaden</span>
             </p>
             <p className="mt-1 text-[11px] font-medium text-sky-100/55">
-                Skylten märks som annons. Bilden av stället när man trycker är gratis för alla matställen.
+                Skylten märks som annons på kartan.
             </p>
         </section>
     );
@@ -161,6 +254,12 @@ function SkyltInnehall({ search }: { search: string }) {
         : aktuelltStatus?.vy ?? 'laddar';
 
     const kartHref = harPlats ? `/?plats=${lat.toFixed(6)},${lng.toFixed(6)},17` : '/';
+    const egenNal = typ === SKYLT_EGEN_TYP;
+    // Flytta nålen: tillbaka till platsvalet över punkten, med nyckeln och
+    // namnet som man skrivit (#462).
+    const flyttHref = egenNal && harPlats && skyltId
+        ? skyltNalFlyttHref({ lat, lng, skyltId, namn: namn.trim() || null })
+        : null;
 
     // Returen från Stripe: bekräfta köpet hos functions (kräver kontot som betalade).
     useEffect(() => {
@@ -247,19 +346,18 @@ function SkyltInnehall({ search }: { search: string }) {
 
             {vy === 'utan-skylt' && (
                 <Kort>
-                    <h2 className="text-lg font-black text-slate-900 dark:text-white">Så tecknar du skylten</h2>
-                    <ol className="mt-3 flex flex-col gap-2 text-sm font-medium text-slate-600 dark:text-zinc-300 list-decimal pl-5">
-                        <li>Öppna kartan och zooma in på ditt ställe.</li>
-                        <li>Tryck på restaurang- eller kaféskylten.</li>
-                        <li>Välj &quot;Ditt ställe?&quot; i rutan som kommer upp.</li>
-                    </ol>
-                    <a href="/" className={`mt-5 ${QUIET_BUTTON}`}>
-                        Öppna kartan <ArrowRight size={16} strokeWidth={3} aria-hidden className="text-[#FECC02]" />
+                    <h2 className="text-lg font-black text-slate-900 dark:text-white">Välj var skylten ska stå</h2>
+                    <p className="mt-2 text-sm font-medium text-slate-600 dark:text-zinc-300">
+                        Flytta kartan tills brickan står där du vill ha skylten, vid din lokal, ditt kontor eller där
+                        ni brukar hålla till. Sedan ser du skylten innan du betalar.
+                    </p>
+                    <a href={NAL_HREF} className={`mt-5 ${GOLD_BUTTON}`}>
+                        <MapPin size={16} strokeWidth={2.5} aria-hidden /> Sätt din skylt på kartan
                     </a>
                     <p className="mt-4 text-xs font-medium text-slate-500 dark:text-zinc-400">
-                        Hittar du inte ditt ställe på kartan? Skriv till{' '}
-                        <a href="mailto:hej@vadkul.se" className="font-bold text-[#006AA7] dark:text-sky-400 underline">hej@vadkul.se</a>{' '}
-                        så lägger vi in det.
+                        Har du en restaurang eller ett kafé som redan står på kartan? Tryck på dess skylt och välj
+                        &quot;Ditt ställe?&quot;, så hamnar loggan på just den. Frågor? Skriv till{' '}
+                        <a href="mailto:hej@vadkul.se" className="font-bold text-[#006AA7] dark:text-sky-400 underline">hej@vadkul.se</a>.
                     </p>
                 </Kort>
             )}
@@ -286,6 +384,7 @@ function SkyltInnehall({ search }: { search: string }) {
             {vy === 'ledig' && (
                 <Kort>
                     <h2 className="text-lg font-black text-slate-900 dark:text-white">Teckna skylten</h2>
+                    {typ && <Forhandsvisning typ={typ} namn={namn} />}
                     <form
                         className="mt-4 flex flex-col gap-4"
                         onSubmit={e => { e.preventDefault(); void teckna(); }}
@@ -319,16 +418,25 @@ function SkyltInnehall({ search }: { search: string }) {
                                 value={sajt}
                                 onChange={e => setSajt(e.target.value)}
                                 maxLength={SKYLT_SAJT_MAX}
-                                placeholder="dittstalle.se"
+                                placeholder="dinsida.se"
                                 inputMode="url"
                                 autoComplete="url"
                             />
                         </label>
-                        <p className="text-xs font-medium text-slate-500 dark:text-zinc-400">
-                            Skylten står där ditt ställe står på kartan.{' '}
-                            <a href={kartHref} className="font-bold text-[#006AA7] dark:text-sky-400 underline">Se platsen</a>.
-                            Står den fel? Skriv adressen så flyttar vi den.
-                        </p>
+                        {flyttHref ? (
+                            <p className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+                                Skylten står på punkten du valde. Adressen visas bara i skyltens ruta, den flyttar inte skylten.{' '}
+                                <a href={flyttHref} className="inline-flex items-center gap-1 font-bold text-[#006AA7] dark:text-sky-400 underline">
+                                    <Move size={12} aria-hidden /> Flytta skylten
+                                </a>
+                            </p>
+                        ) : (
+                            <p className="text-xs font-medium text-slate-500 dark:text-zinc-400">
+                                Skylten står där ditt ställe står på kartan.{' '}
+                                <a href={kartHref} className="font-bold text-[#006AA7] dark:text-sky-400 underline">Se platsen</a>.
+                                Står den fel? Skriv adressen så flyttar vi den.
+                            </p>
+                        )}
                         {fel && <p role="alert" className="text-sm font-bold text-rose-700 dark:text-rose-400">{fel}</p>}
                         <div>
                             <button type="submit" disabled={upptagen} className={GOLD_BUTTON}>
@@ -362,7 +470,7 @@ function SkyltInnehall({ search }: { search: string }) {
                     <div className="mt-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/30 px-4 py-3">
                         <p className="text-sm font-black text-amber-900 dark:text-amber-200">Nästa steg: din logga</p>
                         <p className="mt-1 text-sm font-medium text-amber-900/80 dark:text-amber-100/80">
-                            Skicka loggan (helst PNG eller SVG) och gärna en bild på stället. Vi granskar dem och hör av oss när skylten är uppe.
+                            Skicka loggan (PNG, JPG eller WebP, gärna med genomskinlig botten) och gärna en bild på er eller lokalen. Vi granskar dem och hör av oss när skylten är uppe.
                         </p>
                         <a href={loggaMejl(rubrikNamn ?? namn, skyltId)} className="mt-2 inline-flex items-center gap-1.5 text-sm font-black text-amber-900 dark:text-amber-200 underline">
                             <Mail size={14} aria-hidden /> Mejla loggan till hej@vadkul.se
@@ -383,9 +491,9 @@ function SkyltInnehall({ search }: { search: string }) {
 
             {vy === 'upptagen' && (
                 <Kort>
-                    <h2 className="text-lg font-black text-slate-900 dark:text-white">Stället har redan en skylt</h2>
+                    <h2 className="text-lg font-black text-slate-900 dark:text-white">Det finns redan en skylt här</h2>
                     <p className="mt-2 text-sm font-medium text-slate-600 dark:text-zinc-300">
-                        Någon har redan tecknat skylten för det här stället. Är det ditt ställe, eller tecknade du den med ett annat konto?{' '}
+                        Någon har redan tecknat den här skylten. Är det ditt ställe, eller tecknade du den med ett annat konto?{' '}
                         <a href="mailto:hej@vadkul.se" className="font-bold text-[#006AA7] dark:text-sky-400 underline">Skriv till hej@vadkul.se</a>{' '}
                         så reder vi ut det.
                     </p>
@@ -406,7 +514,7 @@ function SkyltInnehall({ search }: { search: string }) {
                 <Kort>
                     <h2 className="text-lg font-black text-slate-900 dark:text-white">Någon hann före</h2>
                     <p className="mt-2 text-sm font-medium text-slate-600 dark:text-zinc-300">
-                        Ett annat konto tecknade skylten för det här stället precis innan dig. Vi har sett det och hör av oss om
+                        Ett annat konto tecknade samma skylt precis innan dig. Vi har sett det och hör av oss om
                         återbetalningen. Du kan också skriva till{' '}
                         <a href="mailto:hej@vadkul.se" className="font-bold text-[#006AA7] dark:text-sky-400 underline">hej@vadkul.se</a>.
                     </p>

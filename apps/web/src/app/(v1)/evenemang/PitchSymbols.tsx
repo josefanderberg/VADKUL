@@ -6,15 +6,14 @@
  *   - PitchBricka 'bla'  = ett skapat event: kartans nål-bricka i VADKUL-blått
  *   - PitchBricka 'guld' = boost: guldbrickan med stjärna vid axeln, samma
  *                          gradient och kant som kartan (v2MapBricka)
- *   - PitchLoggskylt     = restaurangskylten (#232): en loggplatta med
- *                          vägmärket H6 Restaurang litet ovanför (#332)
+ *   - PitchLoggskylt     = loggskylten (#232): en loggplatta på stolpe,
+ *                          utan matsymbol sedan #462
  *
  * Ikonerna i brickorna är kartans egna (utils/brickaIcons), vägmärkets motiv
  * är originalet (utils/poiSignPictograms). Ren SVG utan hooks: renderas även
  * på servern.
  */
 import { BRICKA_ICON_GRID, BRICKA_ICON_PATHS, BRICKA_ICON_STROKE, type BrickaIconName } from '@/utils/brickaIcons';
-import { POI_SIGN_PICTOGRAMS } from '@/utils/poiSignPictograms';
 
 /**
  * Brickans form i en ruta med sidan 20 kring origo: tre rundade hörn med
@@ -89,34 +88,11 @@ export function PitchBricka({ variant, icon, size = 44, className }: BrickaProps
     );
 }
 
-/** Vägmärket H6 Restaurang: blå platta, vit kantlinje, vitt fält, svart motiv. */
-function H6Sign({ x, y, s }: { x: number; y: number; s: number }) {
-    const { box, shapes } = POI_SIGN_PICTOGRAMS.restaurang;
-    // Fältet är lite mindre än vägmärkets 62,5 %: i den här storleken
-    // försvinner annars den blå plattan mellan kantlinjen och fältet.
-    const field = s * 0.56;
-    const fx = x + (s - field) / 2;
-    const fy = y + (s - field) / 2;
-    const k = field / box[2];
-    return (
-        <g>
-            <rect x={x} y={y} width={s} height={s} rx={s * 0.22} fill="#0b2550" />
-            <rect x={x + 0.7} y={y + 0.7} width={s - 1.4} height={s - 1.4} rx={s * 0.19} fill="#ffffff" />
-            <rect x={x + 1.3} y={y + 1.3} width={s - 2.6} height={s - 2.6} rx={s * 0.16} fill="#0c479d" />
-            <rect x={fx} y={fy} width={field} height={field} rx={1} fill="#ffffff" />
-            <g transform={`translate(${fx} ${fy}) scale(${k}) translate(${-box[0]} ${-box[1]})`}>
-                {shapes.map((sh, i) => (
-                    <path key={i} d={sh.d} fill={sh.white ? '#ffffff' : '#000000'} />
-                ))}
-            </g>
-        </g>
-    );
-}
-
 /**
- * Restaurangskylten (#232/#332): en större platta för ställets logga med
- * guldkant, vägmärket litet ovanför och en stolpe ner till platsen. Loggan är
- * en platshållare (butiksikonen) - det är stället som fyller den.
+ * Loggskylten (#232/#332): en större platta för loggan med guldkant och en
+ * stolpe ner till platsen. Loggan är en platshållare (butiksikonen) - det är
+ * köparen som fyller den. Matsymbolen ovanför togs bort 17/12 (#462): skylten
+ * är för alla verksamheter, inte bara matställen.
  */
 export function PitchLoggskylt({ size = 44, className }: { size?: number; className?: string }) {
     const iconScale = 13 / BRICKA_ICON_GRID;
@@ -145,8 +121,6 @@ export function PitchLoggskylt({ size = 44, className }: { size?: number; classN
                     strokeLinejoin="round"
                 />
             </g>
-            {/* Vägmärket litet ovanför plattan. */}
-            <H6Sign x={13.5} y={-3} s={13} />
         </svg>
     );
 }

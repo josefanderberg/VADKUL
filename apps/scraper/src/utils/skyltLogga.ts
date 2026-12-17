@@ -25,13 +25,21 @@ export const LOGGA_MAX_BYTES = 300_000;
 
 const OSM_ID_STEG = 2 ** 44;
 
-/** Kaklens feature-id (skyltens nyckel), som kontraktets osmFranSkyltId godtar. */
+/** Den egna nålens löpnummer går upp till 2^40 (kontraktets egenSkyltId, #462). */
+const EGEN_MAX = 2 ** 40;
+
+/**
+ * Skyltens nyckel, som kontraktets skyltNyckel godtar: kaklens feature-id
+ * (typkod 1-3, ett märke) eller en egen nål (typkod 4, #462).
+ */
 export function arSkyltId(v: string): boolean {
     if (!/^\d+$/.test(v)) return false;
     const n = Number(v);
     if (!Number.isSafeInteger(n) || n <= 0) return false;
     const typ = Math.floor(n / OSM_ID_STEG);
-    return typ >= 1 && typ <= 3 && n % OSM_ID_STEG > 0;
+    const lop = n % OSM_ID_STEG;
+    if (typ === 4) return lop > 0 && lop <= EGEN_MAX;
+    return typ >= 1 && typ <= 3 && lop > 0;
 }
 
 /** Filtypen ur filnamnet, eller null om kartan inte kan rita den (svg, gif ...). */
