@@ -13,3 +13,4 @@ export { eventReminders } from './reminders';
 export { weeklyWeekendDigest } from './digest';
 export { createBoostCheckout, confirmBoost, applyEventBoost } from './boost';
 export { skylt, synkaSkyltar } from './skylt';
+export { privateEventInvites } from './privateEvents';
