@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { readFile } from 'fs/promises';
 import path from 'path';
-import { CITIES, MIN_INDEXABLE_EVENTS, getCategoryCombos, getCityEvents, getOrganizerPageCounts } from './(v1)/evenemang/cityData';
+import { CITIES, MIN_INDEXABLE_EVENTS, WEEKEND_PAGE_INDEX_MIN, getCategoryCombos, getCityEvents, getOrganizerPageCounts, weekendEventsOf } from './(v1)/evenemang/cityData';
 import { ORGANIZER_PAGE_INDEX_MIN, organizerHref } from '@/utils/organizerPages';
 
 // Genereras vid build och ersätter den gamla handskrivna public/sitemap.xml.
@@ -50,6 +50,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
                 lastModified: eventsUpdatedAt,
                 changeFrequency: 'daily' as const,
                 priority: city.small ? 0.6 : 0.7,
+            };
+        }))).filter(e => e !== null),
+        // Helgsidorna (#463) - samma tröskel som noindex-vakten i
+        // [stad]/i-helgen/page.tsx. Räknas om vid varje build.
+        ...(await Promise.all(CITIES.map(async city => {
+            const { events } = await getCityEvents(city);
+            if (weekendEventsOf(events).length < WEEKEND_PAGE_INDEX_MIN) return null;
+            return {
+                url: `https://vadkul.se/evenemang/${city.slug}/i-helgen`,
+                lastModified: eventsUpdatedAt,
+                changeFrequency: 'daily' as const,
+                priority: city.small ? 0.5 : 0.6,
             };
         }))).filter(e => e !== null),
         ...(await getCategoryCombos()).map(({ city, cat }) => ({

@@ -6,6 +6,7 @@ import {
     CITIES, MIN_INDEXABLE_EVENTS, distKm,
     getCityEvents, getCityOptInEvents, getNationalUpcomingCount, getCityCategoryChips, countBySource, pickRecommended, dayLabel, cityTitle, categoryTitle, seasonalCategory,
     todayKey, weekendKeys, weekKeys, countByDayKeys, countsSentence, topVenues, exampleTitles, svList,
+    cityMetaDescription, cityLeadSentence, weekendSpanLabel, WEEKEND_PAGE_INDEX_MIN,
 } from '../cityData';
 import CategoryChips from '../CategoryChips';
 import { EventDayList, buildEventsJsonLd, buildBreadcrumbJsonLd, buildFaqJsonLd, FaqSection, type Faq } from '../EventList';
@@ -53,9 +54,16 @@ export async function generateMetadata({ params }: { params: Promise<{ stad: str
     // "kommande" är struket (20/8): siffrorna direkt efter säger idag/helgen/
     // veckan, så ordet bar ingen egen information — och de tecknen behövdes
     // för att helgtalet skulle rymmas utan att svansen kapas.
-    const description = `${events.length} evenemang i ${city.name} med omnejd.${counts} Konserter, marknader, sport och saker att göra med barn — gratis på VADKUL.`;
+    // Sedan #463 nämner beskrivningen dagens och helgens event vid namn
+    // (🔥 först) i stället för bara siffror - se cityMetaDescription.
+    // Sifferraden är kvar som reserv när dagen och helgen är tomma.
+    const description = cityMetaDescription(
+        city.name, events.length,
+        exampleTitles(events, [todayKey()]), exampleTitles(events, weekendKeys()),
+        counts,
+    );
     return {
-        title: cityTitle(city.name),
+        title: cityTitle(city.name, events.length),
         description,
         // Säsongsvakt för småorterna: tunn sida → noindex (och ur sitemapen),
         // tills utbudet kommer tillbaka. Sidan finns kvar så länkar inte 404:ar.
@@ -121,6 +129,8 @@ export default async function CityPage({ params }: { params: Promise<{ stad: str
     const venues = topVenues(events, city.name);
     const todayEx = exampleTitles(events, [tKey]);
     const weekendEx = exampleTitles(events, wkKeys);
+    // Ingressens första mening (#463): Google tar ofta utdraget härifrån.
+    const lead = cityLeadSentence(city.name, todayCount, todayEx, weekendCount, weekendEx);
 
     const faqs: Faq[] = [
         {
@@ -194,6 +204,7 @@ export default async function CityPage({ params }: { params: Promise<{ stad: str
                     recommended={recommended}
                 />
                 <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-zinc-400 font-medium">
+                    {lead && <>{lead}{' '}</>}
                     Just nu ligger <strong className="text-slate-900 dark:text-zinc-100">{events.length} kommande evenemang</strong> i
                     {' '}{city.name} med omnejd på VADKUL
                     {(todayCount > 0 || weekCount > 0) && (
@@ -204,6 +215,16 @@ export default async function CityPage({ params }: { params: Promise<{ stad: str
                     {venues.length >= 2 && <> Mest händer på {svList(venues)}.</>}
                 </p>
                 <p className="mt-1 text-xs font-bold text-slate-400 dark:text-zinc-500">Uppdaterad {dayLabel(updatedAt)}</p>
+                {/* Helgsidan (#463): egen sida för helgsökningarna, med 🔥
+                    först. Länken bara när sidan är indexerbar. */}
+                {weekendCount >= WEEKEND_PAGE_INDEX_MIN && (
+                    <Link
+                        href={`/evenemang/${city.slug}/i-helgen`}
+                        className="mt-2 inline-block text-sm font-black text-[#006AA7] dark:text-sky-400 hover:underline"
+                    >
+                        I helgen i {city.name}, {weekendSpanLabel(wkKeys)}: {weekendCount} evenemang →
+                    </Link>
+                )}
 
                 {/* Exponeringstrappans topp (Josef 4/9): boostade + VADKUL-
                     skapade event ÖVER den externa listan — eller en smal
@@ -252,7 +273,7 @@ export default async function CityPage({ params }: { params: Promise<{ stad: str
                         inPlace
                         citySlug={city.slug}
                         cityName={city.name}
-                        cityTitle={cityTitle(city.name)}
+                        cityTitle={cityTitle(city.name, events.length)}
                         allCount={events.length}
                         categories={cityCategories.map(({ cat, count, hasPage }) => ({
                             slug: cat.slug,

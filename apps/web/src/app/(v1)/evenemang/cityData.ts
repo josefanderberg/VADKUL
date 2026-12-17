@@ -557,7 +557,11 @@ export const categoryBySlug = (slug: string) => CATEGORY_PAGES.find(c => c.slug 
 
 /** Stads- och kategorisidornas <title> — EN källa, för både metadata och
  *  dokumenttiteln vid kategoribytet på plats (CategoryChips). */
-export const cityTitle = (cityName: string) => `Vad händer i ${cityName}? Evenemang & saker att göra idag`;
+// Sökfrasen ordagrant först ("vad händer i örebro idag", "... i helgen"),
+// antalet sist (#463). Folk söker "idag" och "i helgen" i ungefär lika stor
+// volym, och helgfrågorna var de som tappade mest i november 2026.
+export const cityTitle = (cityName: string, count?: number) =>
+    `Vad händer i ${cityName} idag och i helgen?${count ? ` ${count} evenemang` : ''}`;
 export const categoryTitle = (cat: CategoryPage, cityName: string) => `${cat.h1(cityName)} — idag & i helgen`;
 
 /** Marknadssidans julvariant (#364): se julmarknader.ts för varför och när.
@@ -761,7 +765,10 @@ export function topVenues(events: CityEvent[], cityName: string, n = 4): string[
 export function exampleTitles(events: CityEvent[], keys: string[], n = 3): string[] {
     const set = new Set(keys);
     const picked = events.filter(e => set.has(dayKey(e.time)));
-    const sorted = [...picked.filter(e => e.coverImage), ...picked.filter(e => !e.coverImage)];
+    // 🔥 först (pipelinens klassning, inte ett eget urval - #463), sedan
+    // bildsatta, sedan resten. Tidsordningen bevaras inom varje grupp.
+    const rank = (e: CityEvent) => (e.pop ? 0 : 2) + (e.coverImage ? 0 : 1);
+    const sorted = [...picked].sort((a, b) => rank(a) - rank(b));
     const seen = new Set<string>();
     const out: string[] = [];
     for (const e of sorted) {
@@ -779,6 +786,97 @@ export function exampleTitles(events: CityEvent[], keys: string[], n = 3): strin
 export function svList(xs: string[]): string {
     if (xs.length <= 1) return xs.join('');
     return `${xs.slice(0, -1).join(', ')} och ${xs[xs.length - 1]}`;
+}
+
+// ── Utdrag med eventnamn (#463) ───────────────────────────────────────────────
+// Google visar sällan bara siffror som utdrag ("464 evenemang ... 20 idag"):
+// konkurrenterna som gick om oss i november nämner riktiga event. Texten
+// byggs ur samma build-data som listan och är därför dagsfärsk.
+
+/** Googles utdrag kapas kring 155 tecken. */
+export const META_DESCRIPTION_MAX = 155;
+
+/** Bygger "Etikett: A, B och C." och tar med så många namn som ryms inom
+ *  `budget` tecken (minst ett namn, annars tom sträng). */
+function namedClause(label: string, names: string[], budget: number): string {
+    for (let n = names.length; n >= 1; n--) {
+        const s = ` ${label}: ${svList(names.slice(0, n))}.`;
+        if (s.length <= budget) return s;
+    }
+    return '';
+}
+
+/**
+ * Stadssidans meta description: antalet, sedan dagens och helgens event vid
+ * namn, så många som ryms. Utan några namn (tom dag och tom helg) blir det
+ * den gamla sifferraden.
+ */
+export function cityMetaDescription(
+    cityName: string, total: number, todayEx: string[], weekendEx: string[], counts: string,
+): string {
+    const head = `${total} evenemang i ${cityName}.`;
+    const tail = ' Gratis på VADKUL.';
+    let s = head;
+    // Helgens namn får inte upprepa dagens (på en lördag är idag en del av helgen).
+    const todaySet = new Set(todayEx);
+    const weekendOnly = weekendEx.filter(t => !todaySet.has(t));
+    s += namedClause('Idag', todayEx, META_DESCRIPTION_MAX - s.length);
+    s += namedClause('I helgen', weekendOnly, META_DESCRIPTION_MAX - s.length);
+    if (s === head) s = `${total} evenemang i ${cityName} med omnejd.${counts}`;
+    if (s.length + tail.length <= META_DESCRIPTION_MAX) s += tail;
+    return s;
+}
+
+/**
+ * Första meningen i stadssidans ingress. Google tar ofta utdraget härifrån
+ * snarare än ur meta description, så den ska svara på "vad händer idag" med
+ * namn. Tom dag: helgen i stället. Tom dag och tom helg: tom sträng.
+ */
+export function cityLeadSentence(
+    cityName: string, todayCount: number, todayEx: string[], weekendCount: number, weekendEx: string[],
+): string {
+    if (todayCount > 0) {
+        const ex = todayEx.length ? `, bland annat ${svList(todayEx)}` : '';
+        return `Idag händer ${todayCount} saker i ${cityName} med omnejd${ex}.`;
+    }
+    if (weekendCount > 0) {
+        const ex = weekendEx.length ? `, bland annat ${svList(weekendEx)}` : '';
+        return `I helgen händer ${weekendCount} saker i ${cityName} med omnejd${ex}.`;
+    }
+    return '';
+}
+
+// ── Helgsidan /evenemang/<stad>/i-helgen (#463) ──────────────────────────────
+
+/** Helgsidan indexeras (och står i sitemapen) först från så här många event -
+ *  en tunn helg i en småort ska inte bjudas ut till Google. */
+export const WEEKEND_PAGE_INDEX_MIN = 5;
+
+export const weekendTitle = (cityName: string, count: number) =>
+    `Vad händer i ${cityName} i helgen? ${count} evenemang`;
+
+/** Helgens event: de som infaller på någon av helgdagarna, i tidsordning. */
+export function weekendEventsOf(events: CityEvent[], keys: string[] = weekendKeys()): CityEvent[] {
+    const set = new Set(keys);
+    return events.filter(e => set.has(dayKey(e.time)));
+}
+
+const spanDayFmt = new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, day: 'numeric' });
+const spanMonthFmt = new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, month: 'long' });
+/** 'YYYY-MM-DD' -> Date mitt på dagen (svensk tid är UTC+1/+2, så 12 UTC är
+ *  alltid samma dag). */
+const keyDate = (k: string) => new Date(`${k}T12:00:00Z`);
+
+/** Helgens datum i klartext: "19-20 december", "31 januari-1 februari",
+ *  "20 december" (pågående helg, bara söndagen kvar). */
+export function weekendSpanLabel(keys: string[]): string {
+    if (!keys.length) return '';
+    const a = keyDate(keys[0]);
+    const b = keyDate(keys[keys.length - 1]);
+    const d = (x: Date) => spanDayFmt.format(x);
+    const m = (x: Date) => spanMonthFmt.format(x);
+    if (keys.length === 1) return `${d(a)} ${m(a)}`;
+    return m(a) === m(b) ? `${d(a)}-${d(b)} ${m(b)}` : `${d(a)} ${m(a)}-${d(b)} ${m(b)}`;
 }
 
 /** Sajtens totala eventantal, avrundat NEDÅT till närmaste 5 000 — för

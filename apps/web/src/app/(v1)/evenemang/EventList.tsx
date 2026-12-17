@@ -121,12 +121,14 @@ export function FaqSection({ faqs }: { faqs: Faq[] }) {
  *  importeras från klientkomponenter.
  *  (Rekommenderat-karusellen låg här tidigare — borttagen 9/8 på ägarbeslut:
  *  urvalet höll inte måttet. Lägg inte tillbaka den utan ett bättre urval.) */
-export function EventDayList({ events, cityName, children }: {
+export function EventDayList({ events, cityName, children, popFirst = false }: {
     events: CityEvent[];
     cityName: string;
     children?: ReactNode;
+    /** 🔥 Populära överst inom varje dag (helgsidan, #463). */
+    popFirst?: boolean;
 }) {
-    const { days, restCount, restByCategory } = buildListedDays(events, cityName);
+    const { days, restCount, restByCategory } = buildListedDays(events, cityName, { popFirst });
     return (
         <DayFilteredList days={days} restCount={restCount} restByCategory={restByCategory} cityName={cityName}>
             {children}
@@ -140,7 +142,7 @@ export function EventDayList({ events, cityName, children }: {
  *  De första DAYS_LISTED dagarna är listans fönster; därefter följer
  *  `beyond`-dagar med glesa kategoriers senare event (utils/listHorizon),
  *  som klienten visar bara när kategorin är vald. */
-export function buildListedDays(events: CityEvent[], cityName: string): { days: ListedDay[]; restCount: number; restByCategory: Record<string, number> } {
+export function buildListedDays(events: CityEvent[], cityName: string, opts: { popFirst?: boolean } = {}): { days: ListedDay[]; restCount: number; restByCategory: Record<string, number> } {
     const byDay = new Map<string, CityEvent[]>();
     for (const e of events) {
         const k = dayKey(e.time);
@@ -211,7 +213,11 @@ export function buildListedDays(events: CityEvent[], cityName: string): { days: 
         // bildlösa under; tidsordningen (listan kommer tidssorterad)
         // bevaras inbördes.
         const groups = groupDayDuplicates(list);
-        const shown = [...groups.filter(g => !!g.rep.coverImage), ...groups.filter(g => !g.rep.coverImage)];
+        // popFirst (helgsidan, #463): 🔥-grupperna (pipelinens klassning)
+        // överst, sedan resten. Bild-först gäller inom båda delarna.
+        const isPop = (g: (typeof groups)[number]) => !!opts.popFirst && (!!g.rep.pop || g.dups.some(d => !!d.pop));
+        const imgFirst = (gs: typeof groups) => [...gs.filter(g => !!g.rep.coverImage), ...gs.filter(g => !g.rep.coverImage)];
+        const shown = [...imgFirst(groups.filter(isPop)), ...imgFirst(groups.filter(g => !isPop(g)))];
         return {
             key: k,
             label: dayLabel(list[0].time),
