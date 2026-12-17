@@ -81,3 +81,16 @@ describe('helgsidans hjälpare', () => {
         expect(weekendSpanLabel([])).toBe('');
     });
 });
+
+describe('utdragens skiljetecken och plats för helgen', () => {
+    it('sätter ingen punkt efter en kapad titel', () => {
+        expect(cityLeadSentence('Örebro', 3, ['Sprid ljus! Med Equmeniakyrkan &…'], 0, []))
+            .toBe('Idag händer 3 saker i Örebro med omnejd, bland annat Sprid ljus! Med Equmeniakyrkan &…');
+    });
+
+    it('lämnar plats för helgen genom att ta högst två namn för idag', () => {
+        const s = cityMetaDescription('Örebro', 464,
+            ['Konsert - Jazz och pop', 'Julsaga med Tant Kerstin', 'Julmarknad i Vretstorp'], ['Megabuggdag'], '');
+        expect(s).toBe('464 evenemang i Örebro. Idag: Konsert - Jazz och pop och Julsaga med Tant Kerstin. I helgen: Megabuggdag. Gratis på VADKUL.');
+    });
+});

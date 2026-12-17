@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import {
     CITIES, getCityEvents, getNationalUpcomingCount, dayLabel, weekendKeys, topVenues, exampleTitles, svList,
-    weekendEventsOf, weekendSpanLabel, weekendTitle, distKm, WEEKEND_PAGE_INDEX_MIN, META_DESCRIPTION_MAX,
+    weekendEventsOf, weekendSpanLabel, weekendTitle, distKm, endSentence, WEEKEND_PAGE_INDEX_MIN, META_DESCRIPTION_MAX,
 } from '../../cityData';
 import { EventDayList, buildEventsJsonLd, buildBreadcrumbJsonLd, buildFaqJsonLd, FaqSection, type Faq } from '../../EventList';
 import TopNav from '../../TopNav';
@@ -45,7 +45,7 @@ async function load(stad: string) {
 function weekendDescription(cityName: string, span: string, count: number, ex: string[]): string {
     const tail = ` ${count} evenemang, populära först.`;
     for (let n = ex.length; n >= 1; n--) {
-        const s = `I helgen ${span} i ${cityName}: ${svList(ex.slice(0, n))}.${tail}`;
+        const s = `${endSentence(`I helgen ${span} i ${cityName}: ${svList(ex.slice(0, n))}`)}${tail}`;
         if (s.length <= META_DESCRIPTION_MAX) return s;
     }
     return `I helgen ${span} händer ${count} saker i ${cityName} med omnejd. Populära först, gratis på VADKUL.`;
@@ -100,7 +100,7 @@ export default async function CityWeekendPage({ params }: { params: Promise<{ st
         {
             q: `Vad händer i ${city.name} i helgen?`,
             a: events.length > 0
-                ? `I helgen ${span} finns ${events.length} evenemang i ${city.name} med omnejd${ex.length ? `, bland annat ${svList(ex)}` : ''}.`
+                ? endSentence(`I helgen ${span} finns ${events.length} evenemang i ${city.name} med omnejd${ex.length ? `, bland annat ${svList(ex)}` : ''}`)
                 : `Helgens program är inte publicerat än. Just nu ligger ${all.length} kommande evenemang i ${city.name} på VADKUL.`,
         },
         ...(venues.length >= 2 ? [{
@@ -150,7 +150,7 @@ export default async function CityWeekendPage({ params }: { params: Promise<{ st
                     {events.length > 0 ? (
                         <>
                             I helgen {span} händer <strong className="text-slate-900 dark:text-zinc-100">{events.length} saker</strong> i
-                            {' '}{city.name} med omnejd{ex.length > 0 && <>, bland annat {svList(ex)}</>}.
+                            {' '}{endSentence(`${city.name} med omnejd${ex.length > 0 ? `, bland annat ${svList(ex)}` : ''}`)}
                             {popCount > 0 && <> De {popCount} populäraste står först varje dag, resten i tidsordning.</>}
                             {venues.length >= 2 && <> Mest händer på {svList(venues)}.</>}
                         </>

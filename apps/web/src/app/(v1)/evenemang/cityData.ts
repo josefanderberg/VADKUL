@@ -796,11 +796,17 @@ export function svList(xs: string[]): string {
 /** Googles utdrag kapas kring 155 tecken. */
 export const META_DESCRIPTION_MAX = 155;
 
+/** Avslutar en mening: en kapad titel slutar redan på "…", och då blir
+ *  en punkt till "…." (sågs i helgsidans utdrag 17/12). */
+export function endSentence(s: string): string {
+    return /[….!?]$/.test(s) ? s : `${s}.`;
+}
+
 /** Bygger "Etikett: A, B och C." och tar med så många namn som ryms inom
  *  `budget` tecken (minst ett namn, annars tom sträng). */
 function namedClause(label: string, names: string[], budget: number): string {
     for (let n = names.length; n >= 1; n--) {
-        const s = ` ${label}: ${svList(names.slice(0, n))}.`;
+        const s = ` ${endSentence(`${label}: ${svList(names.slice(0, n))}`)}`;
         if (s.length <= budget) return s;
     }
     return '';
@@ -820,7 +826,8 @@ export function cityMetaDescription(
     // Helgens namn får inte upprepa dagens (på en lördag är idag en del av helgen).
     const todaySet = new Set(todayEx);
     const weekendOnly = weekendEx.filter(t => !todaySet.has(t));
-    s += namedClause('Idag', todayEx, META_DESCRIPTION_MAX - s.length);
+    // Högst två namn för idag när helgen har egna, så att helgen också ryms.
+    s += namedClause('Idag', weekendOnly.length ? todayEx.slice(0, 2) : todayEx, META_DESCRIPTION_MAX - s.length);
     s += namedClause('I helgen', weekendOnly, META_DESCRIPTION_MAX - s.length);
     if (s === head) s = `${total} evenemang i ${cityName} med omnejd.${counts}`;
     if (s.length + tail.length <= META_DESCRIPTION_MAX) s += tail;
@@ -837,11 +844,11 @@ export function cityLeadSentence(
 ): string {
     if (todayCount > 0) {
         const ex = todayEx.length ? `, bland annat ${svList(todayEx)}` : '';
-        return `Idag händer ${todayCount} saker i ${cityName} med omnejd${ex}.`;
+        return endSentence(`Idag händer ${todayCount} saker i ${cityName} med omnejd${ex}`);
     }
     if (weekendCount > 0) {
         const ex = weekendEx.length ? `, bland annat ${svList(weekendEx)}` : '';
-        return `I helgen händer ${weekendCount} saker i ${cityName} med omnejd${ex}.`;
+        return endSentence(`I helgen händer ${weekendCount} saker i ${cityName} med omnejd${ex}`);
     }
     return '';
 }
