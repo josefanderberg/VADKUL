@@ -4,8 +4,8 @@
     "allsvenskan": {
       "since": "2026-12-03",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-10",
-      "emptyRetries": 1
+      "lastRetry": "2026-12-18",
+      "emptyRetries": 2
     },
     "bjorndammens-masugn": {
       "since": "2026-10-07",
@@ -16,8 +16,8 @@
     "damallsvenskan": {
       "since": "2026-11-20",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-11",
-      "emptyRetries": 3
+      "lastRetry": "2026-12-18",
+      "emptyRetries": 4
     },
     "degerfors-kommun": {
       "since": "2026-12-08",
@@ -32,14 +32,14 @@
     "elitettan": {
       "since": "2026-11-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-10",
-      "emptyRetries": 3
+      "lastRetry": "2026-12-18",
+      "emptyRetries": 4
     },
     "engso-hembygds-och-intresseforening": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-11",
-      "emptyRetries": 16
+      "lastRetry": "2026-12-18",
+      "emptyRetries": 17
     },
     "folk-goteborg": {
       "since": "2026-08-19",
@@ -85,6 +85,10 @@
       "since": "2026-12-10",
       "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
+    "sb-bergsaker-com": {
+      "since": "2026-12-18",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "sb-drottninggatan35-se": {
       "since": "2026-12-05",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
@@ -107,6 +111,10 @@
       "lastRetry": "2026-12-12",
       "emptyRetries": 6
     },
+    "slaktkyrkan": {
+      "since": "2026-12-18",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "soderkoping-guide": {
       "since": "2026-12-12",
       "reason": "4 raka tomma körningar (found=0, inga skips)"
@@ -120,20 +128,20 @@
     "storsjoyran": {
       "since": "2026-09-18",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-11",
-      "emptyRetries": 12
+      "lastRetry": "2026-12-18",
+      "emptyRetries": 13
     },
     "superettan": {
       "since": "2026-11-11",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-10",
-      "emptyRetries": 4
+      "lastRetry": "2026-12-18",
+      "emptyRetries": 5
     },
     "tickster-ort-eskilstuna-2": {
       "since": "2026-10-23",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-11",
-      "emptyRetries": 7
+      "lastRetry": "2026-12-18",
+      "emptyRetries": 8
     },
     "tickster-ort-linkoping-2": {
       "since": "2026-11-04",
