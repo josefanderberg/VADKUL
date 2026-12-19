@@ -7,6 +7,10 @@
       "lastRetry": "2026-12-18",
       "emptyRetries": 2
     },
+    "aneby-kommun": {
+      "since": "2026-12-19",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "bjorndammens-masugn": {
       "since": "2026-10-07",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
@@ -55,13 +59,15 @@
     },
     "hembygd": {
       "since": "2026-12-12",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-19",
+      "emptyRetries": 1
     },
     "kulturen": {
       "since": "2026-11-22",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-10",
-      "emptyRetries": 2
+      "lastRetry": "2026-12-19",
+      "emptyRetries": 3
     },
     "liseberg": {
       "since": "2026-11-20",
@@ -72,14 +78,14 @@
     "ortraskbygdens-intresse-och-hembygdsfor": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-12",
-      "emptyRetries": 16
+      "lastRetry": "2026-12-19",
+      "emptyRetries": 17
     },
     "rosendals-tradgard": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-12",
-      "emptyRetries": 16
+      "lastRetry": "2026-12-19",
+      "emptyRetries": 17
     },
     "rumskulla-hembygdsforening": {
       "since": "2026-12-10",
@@ -108,8 +114,8 @@
     "skordefest": {
       "since": "2026-10-31",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-12",
-      "emptyRetries": 6
+      "lastRetry": "2026-12-19",
+      "emptyRetries": 7
     },
     "slaktkyrkan": {
       "since": "2026-12-18",
@@ -124,6 +130,10 @@
       "reason": "4 raka tomma körningar (found=0, inga skips)",
       "lastRetry": "2026-12-13",
       "emptyRetries": 13
+    },
+    "stockholms-stadsbibliotek": {
+      "since": "2026-12-19",
+      "reason": "4 raka tomma körningar (4 fel)"
     },
     "storsjoyran": {
       "since": "2026-09-18",
@@ -172,6 +182,14 @@
       "reason": "4 raka tomma körningar (found=0, inga skips)",
       "lastRetry": "2026-12-15",
       "emptyRetries": 4
+    },
+    "vastsverige-alingsas": {
+      "since": "2026-12-19",
+      "reason": "4 raka tomma körningar (4 fel)"
+    },
+    "vastsverige-mark": {
+      "since": "2026-12-19",
+      "reason": "4 raka tomma körningar (4 fel)"
     }
   }
 }
