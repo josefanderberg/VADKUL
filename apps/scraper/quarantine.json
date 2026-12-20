@@ -25,7 +25,9 @@
     },
     "degerfors-kommun": {
       "since": "2026-12-08",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-20",
+      "emptyRetries": 1
     },
     "elin-sundbergs-vanforening": {
       "since": "2026-10-13",
@@ -72,8 +74,8 @@
     "liseberg": {
       "since": "2026-11-20",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-08",
-      "emptyRetries": 2
+      "lastRetry": "2026-12-20",
+      "emptyRetries": 3
     },
     "ortraskbygdens-intresse-och-hembygdsfor": {
       "since": "2026-08-19",
@@ -128,8 +130,8 @@
     "sollero-hembygdsforening": {
       "since": "2026-09-06",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-13",
-      "emptyRetries": 13
+      "lastRetry": "2026-12-20",
+      "emptyRetries": 14
     },
     "stockholms-stadsbibliotek": {
       "since": "2026-12-19",
