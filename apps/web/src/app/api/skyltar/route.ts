@@ -4,6 +4,7 @@ import { isApiBot, BOT_REFUSAL_HEADER } from '@/utils/apiBot';
 import {
     LOGGSKYLT_POST_FALT, loggskyltarFranPoster, SKYLT_LEVANDE_STATUSAR, SKYLT_PRENUMERATION_COLLECTION, type Loggskylt,
 } from '@/utils/loggskyltar';
+import { skyltKopSynlig } from '@/utils/skyltKop';
 
 /**
  * Loggskyltarna på kartan (#332, del av #232): de restauranger och kaféer som
@@ -47,7 +48,9 @@ export async function GET(request: Request) {
             .select(...LOGGSKYLT_POST_FALT)
             .get();
         // Doc-id:t är skyltens nyckel, om fältet skulle saknas i en post.
-        const skyltar = loggskyltarFranPoster(snap.docs.map(d => ({ skyltId: d.id, ...d.data() })), nu);
+        // Husskyltarna ("Vill du synas här?", #465) leder till köpet och följer
+        // därför köpspärren (SKYLT_KOP_OPPET).
+        const skyltar = loggskyltarFranPoster(snap.docs.map(d => ({ skyltId: d.id, ...d.data() })), nu, skyltKopSynlig());
         memo = { at: nu, skyltar };
         return NextResponse.json({ skyltar }, { headers: CACHE_HEADERS });
     } catch (e) {

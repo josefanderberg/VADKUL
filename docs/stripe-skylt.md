@@ -21,6 +21,29 @@ vänta på en webhook.
 - Reglerna bor i kontraktet, som functions bakar in: **functions `skylt` måste
   deployas om** för att servern ska godta typen `verksamhet`.
 
+## Tre nivåer och husskyltar (#465, 21/12 2026)
+
+Skylten säljs i tre nivåer efter hur långt ut den syns (kontraktets `SKYLT_NIVA_INFO`):
+
+| Nivå | Pris | Tänds från (webben) | Stripe-pris i functions-miljön |
+|---|---|---|---|
+| Gatan | 99 kr/mån | zoom 14 | `STRIPE_SKYLT_PRICE_ID` |
+| Stadsdelen | 249 kr/mån | zoom 12 | `STRIPE_SKYLT_PRICE_ID_STADSDELEN` |
+| Hela staden | 499 kr/mån | zoom 10, högst 3 inom 15 km | `STRIPE_SKYLT_PRICE_ID_STADEN` |
+
+Appen tänder alla ett steg tidigare. Nivån följer med i teckningen, i Stripes metadata
+(`skyltNiva`) och på posten (`niva`). Poster utan nivå är gatuskyltar. Kartan har ett
+lager per nivå (`loggskyltLayers`), dyrast överst.
+
+**Husskyltarna** ("Vill du synas här?", `packages/kontrakt/src/husskyltar.ts`): tre per
+stad i de tio största städerna, en per nivå, med ljust gyllene tavla. Trycket öppnar köpet
+för just den platsen och nivån. De är ingen prenumeration: `api/skyltar` lägger till dem,
+och bara när köpspärren är öppen (`SKYLT_KOP_OPPET`). En husskylt viker för en tecknad
+skylt på samma nivå inom 400 m, och stadsskylten när staden har sina tre. Platserna är
+ungefärliga torg och gator: flytta en genom att ändra koordinaterna i filen.
+
+**Helbild:** `npm run skyltlogga -- <id> <bild> --fyll` låter bilden täcka hela tavlan.
+
 ## Hur det hänger ihop
 
 ```

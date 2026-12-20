@@ -20,8 +20,8 @@
  */
 import type * as maplibregl from 'maplibre-gl';
 import {
-    doljUnderLoggskyltar, lasLoggskyltar, LOGGSKYLT_LAYER_ID, LOGGSKYLT_SOURCE_ID, loggskyltBildId, loggskyltGeoJson,
-    loggskyltHarSymbol, loggskyltIdFranBild, loggskyltLayer, LOGGSKYLTAR_PATH, type Loggskylt,
+    doljUnderLoggskyltar, lasLoggskyltar, LOGGSKYLT_LAYER_ID, LOGGSKYLT_LAYER_IDS, LOGGSKYLT_SOURCE_ID, loggskyltBildId, loggskyltGeoJson,
+    loggskyltHarSymbol, loggskyltIdFranBild, loggskyltLayers, LOGGSKYLTAR_PATH, type Loggskylt,
 } from '@/utils/loggskyltar';
 import { POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_LAYER_IDS } from '@/utils/mapPoiSigns';
 import { laggSkyltValPa } from './v2MapSkyltVal';
@@ -46,6 +46,8 @@ const höjd = (medSymbol: boolean) => PAD + (medSymbol ? SYMBOL + GAP : 0) + BOA
 const TILT_RAD = -4 * Math.PI / 180;
 /** Botten för en vit logga på genomskinlig botten (skyltkortets bg-slate-800). */
 const MÖRK_BOTTEN = '#1e293b';
+/** Husskyltens tavla (#465): ljust guld, samma ton som köpsidan. */
+const HUS_BOTTEN = '#fff4d6';
 const TEXT_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 /** Längst vi väntar på loggorna innan skyltarna ritas med namnet i stället. */
 const LOGGA_TIDSGRÄNS_MS = 4000;
@@ -88,7 +90,7 @@ function ritaNamn(ctx: CanvasRenderingContext2D, namn: string, x: number, y: num
 }
 
 /** Fälten ritningen behöver: köpsidans förhandsvisning har ingen hel skylt än. */
-export type LoggskyltRitning = Pick<Loggskylt, 'typ' | 'namn' | 'loggaLjus'>;
+export type LoggskyltRitning = Pick<Loggskylt, 'typ' | 'namn' | 'loggaLjus' | 'loggaFyll' | 'hus'>;
 
 /**
  * Skylten för ett ställe på en ny canvas (pixelRatio gånger CSS-måtten), med
@@ -133,14 +135,17 @@ export function ritaLoggskyltCanvas(s: LoggskyltRitning, logga: HTMLImageElement
     const iy = boardY + BOARD_OUTLINE;
     const iw = BOARD_W - BOARD_OUTLINE * 2;
     const ih = BOARD_H - BOARD_OUTLINE * 2;
-    ctx.fillStyle = logga && s.loggaLjus ? MÖRK_BOTTEN : '#ffffff';
+    // Husskylten ("Vill du synas här?", #465) har en ljust gyllene tavla.
+    ctx.fillStyle = logga && s.loggaLjus ? MÖRK_BOTTEN : s.hus ? HUS_BOTTEN : '#ffffff';
     signRoundRect(ctx, ix, iy, iw, ih, 4.5);
     ctx.fill();
     if (logga && logga.naturalWidth > 0 && logga.naturalHeight > 0) {
-        // Hela loggan, centrerad, så stor den får plats.
-        const bw = iw - LOGO_PAD * 2;
-        const bh = ih - LOGO_PAD * 2;
-        const skala = Math.min(bw / logga.naturalWidth, bh / logga.naturalHeight);
+        // Hela loggan, centrerad, så stor den får plats. En helbild (#465,
+        // loggaFyll) täcker i stället hela tavlan och beskärs i kanterna.
+        const fyll = s.loggaFyll === true;
+        const bw = fyll ? iw : iw - LOGO_PAD * 2;
+        const bh = fyll ? ih : ih - LOGO_PAD * 2;
+        const skala = (fyll ? Math.max : Math.min)(bw / logga.naturalWidth, bh / logga.naturalHeight);
         const lw = logga.naturalWidth * skala;
         const lh = logga.naturalHeight * skala;
         ctx.save();
@@ -244,7 +249,12 @@ function läggPå(map: maplibregl.Map) {
             const font = map.getLayer(POI_SIGN_CLOSE_LAYER_ID)
                 ? map.getLayoutProperty(POI_SIGN_CLOSE_LAYER_ID, 'text-font') as string[] | undefined
                 : undefined;
-            map.addLayer(loggskyltLayer(Array.isArray(font) ? { font } : {}) as maplibregl.LayerSpecification, lagretFöre(map));
+            // Ett lager per nivå (#465), billigast först: varje läggs före
+            // samma lager, så den dyraste hamnar överst och vinner en krock.
+            const före = lagretFöre(map);
+            for (const lager of loggskyltLayers(Array.isArray(font) ? { font } : {})) {
+                map.addLayer(lager as maplibregl.LayerSpecification, före);
+            }
             // Den vanliga skylten på samma ställe döljs (en gång per stil:
             // lagret läggs bara till här när stilen är ny).
             if (map.getLayer(POI_SIGN_CLOSE_LAYER_ID)) {
@@ -253,7 +263,7 @@ function läggPå(map: maplibregl.Map) {
             }
             // Kartvalet i profilen (#459) gäller loggskyltarna också: en
             // avslagen restaurang- eller kafétyp göms även här.
-            laggSkyltValPa(map, [LOGGSKYLT_LAYER_ID]);
+            laggSkyltValPa(map, LOGGSKYLT_LAYER_IDS);
         }
     } catch {
         // Stilen laddas fortfarande: 'style.load' lägger på dem när den är klar.

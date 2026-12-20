@@ -53,10 +53,10 @@ const GOLD_TEXT = 'bg-gradient-to-r from-[#ffe9a3] via-[#f5c542] to-[#e0a21c] bg
 
 /** Priser: boosten speglar BOOST_TIERS i services/boostService, skylten #232. */
 const BOOST_PRICE = '99 kr/vecka';
-const SKYLT_PRICE = '99 kr/månad';
+const SKYLT_PRICE = 'från 99 kr/månad';
 /** Den hopfällda radens knappar är smala: priserna i kort form. */
 const BOOST_PRICE_SHORT = '99 kr/v';
-const SKYLT_PRICE_SHORT = '99 kr/mån';
+const SKYLT_PRICE_SHORT = 'från 99 kr';
 
 function skyltInterestMailto(cityName: string): string {
     const subject = `Skylt på VADKUL i ${cityName}`;

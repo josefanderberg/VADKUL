@@ -125,7 +125,7 @@ describe('skyltFilterMedVal', () => {
         const DOLD = 17594472969803;
         const LOGGA = 17592526118008;
         const undantag = { [String(DOLD)]: { dold: true as const } };
-        const loggskylt = [{ skyltId: String(LOGGA), typ: 'restaurang' as const, namn: 'X', lat: 0, lng: 0, till: null }];
+        const loggskylt = [{ skyltId: String(LOGGA), typ: 'restaurang' as const, namn: 'X', lat: 0, lng: 0, till: null, niva: 'gatan' as const }];
         const förstUndantag = skyltFilterMedVal(
             doljUnderLoggskyltar(poiSignUndantagUttryck({ filter: bas }, undantag).filter, loggskylt), ['kafe']);
         const sistUndantag = doljUnderLoggskyltar(

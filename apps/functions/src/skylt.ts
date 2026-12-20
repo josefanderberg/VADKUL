@@ -31,8 +31,8 @@ import * as admin from "firebase-admin";
 import type StripeKlient from 'stripe';
 import {
     lasSkyltTeckning, osmFranSkyltId, SKYLT_LEVANDE_STATUSAR, SKYLT_PRENUMERATION_COLLECTION, SKYLT_SESSION_PARAM,
-    SKYLT_SIDA, skyltAktiv, skyltMetadata, skyltNyckel, skyltTeckningFranMetadata,
-    type SkyltPrenumerationLage, type SkyltTeckning,
+    SKYLT_SIDA, skyltAktiv, skyltMetadata, skyltNyckel, skyltTeckningFranMetadata, SKYLT_STADEN_MAX, stadenHarPlats,
+    lasSkyltNiva, type SkyltNiva, type SkyltPrenumerationLage, type SkyltTeckning,
 } from '@vadkul/kontrakt';
 import { db, region } from './shared';
 import { skyltLageFranStripe, type StripePrenumerationDel } from './utils/skyltStripe';
@@ -73,6 +73,30 @@ function kravKonto(context: functions.https.CallableContext, text: string): stri
 
 const postRef = (skyltId: string) => db.collection(SKYLT_PRENUMERATION_COLLECTION).doc(skyltId);
 
+/**
+ * Stripes pris för nivån (#465): ett pris per nivå i functions-miljön.
+ * Gatan är det ursprungliga priset.
+ */
+const PRIS_MILJO: Record<SkyltNiva, string> = {
+    gatan: 'STRIPE_SKYLT_PRICE_ID',
+    stadsdelen: 'STRIPE_SKYLT_PRICE_ID_STADSDELEN',
+    staden: 'STRIPE_SKYLT_PRICE_ID_STADEN',
+};
+
+/**
+ * Har staden plats för en skylt till på nivån Hela staden? Läser bara
+ * stadsskyltarna (få poster), aldrig hela kollektionen.
+ */
+async function stadenLedig(t: SkyltTeckning): Promise<boolean> {
+    const snap = await db.collection(SKYLT_PRENUMERATION_COLLECTION).where('niva', '==', 'staden').get();
+    const nu = Date.now();
+    const aktiva = snap.docs
+        .filter(d => d.id !== t.skyltId && skyltAktiv(lageFranPost(d.data()), nu))
+        .map(d => ({ lat: Number(d.get('lat')), lng: Number(d.get('lng')) }))
+        .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+    return stadenHarPlats(aktiva, t);
+}
+
 const millis = (v: unknown): number | null => (v instanceof admin.firestore.Timestamp ? v.toMillis() : null);
 const tidsstämpel = (ms: number | null | undefined) => (ms == null ? null : admin.firestore.Timestamp.fromMillis(ms));
 const iso = (ms: number | null | undefined) => (ms == null ? null : new Date(ms).toISOString());
@@ -96,6 +120,7 @@ function skyltFalt(t: SkyltTeckning) {
         lng: t.lng,
         adress: t.adress ?? null,
         sajt: t.sajt ?? null,
+        niva: t.niva,
     };
 }
 
@@ -133,10 +158,13 @@ async function teckna(data: any, context: functions.https.CallableContext) {
     const svar = lasSkyltTeckning(data);
     if (!svar.ok) throw fel('invalid-argument', svar.fel);
     const t = svar.teckning;
-    const priceId = process.env.STRIPE_SKYLT_PRICE_ID || '';
+    const priceId = process.env[PRIS_MILJO[t.niva]] || '';
     if (!priceId) {
-        console.error('[skylt] STRIPE_SKYLT_PRICE_ID saknas i functions-miljön.');
-        throw fel('failed-precondition', 'Skylten går inte att teckna ännu.');
+        console.error(`[skylt] ${PRIS_MILJO[t.niva]} saknas i functions-miljön.`);
+        throw fel('failed-precondition', 'Den här nivån går inte att teckna ännu.');
+    }
+    if (t.niva === 'staden' && !(await stadenLedig(t))) {
+        throw fel('resource-exhausted', `Staden har redan ${SKYLT_STADEN_MAX} skyltar på nivån Hela staden. Välj Stadsdelen, eller skriv till hej@vadkul.se.`);
     }
 
     const befintlig = await postRef(t.skyltId).get();
@@ -179,7 +207,7 @@ async function teckna(data: any, context: functions.https.CallableContext) {
             subscription_data: { metadata },
         });
         if (!session.url) throw fel('internal', 'Fick ingen betalningslänk från Stripe.');
-        console.log(`[skylt] Checkout ${session.id} skapad för skylt ${t.skyltId} (${t.namn}, user ${uid}).`);
+        console.log(`[skylt] Checkout ${session.id} skapad för skylt ${t.skyltId} (${t.namn}, ${t.niva}, user ${uid}).`);
         return { url: session.url };
     } catch (err) {
         if (err instanceof functions.https.HttpsError) throw err;
@@ -300,6 +328,7 @@ async function status(data: any, context: functions.https.CallableContext) {
         aktiv: skyltAktiv(lage, Date.now()),
         minEgen: true,
         namn: typeof d.namn === 'string' ? d.namn : null,
+        niva: lasSkyltNiva(d.niva),
         periodSlut: iso(lage.periodSlutMs),
         avslutas: iso(lage.avslutasMs),
     };

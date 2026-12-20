@@ -9,7 +9,7 @@ import { wishService, WISH_LIFETIME_DAYS, WISH_POLL_MS } from '@/services/wishSe
 import { startEventBoostCheckout, confirmEventBoost, logBoostPurchase, applyBoostCreditDays, type BoostChoice } from '@/services/boostService';
 import FloatingNavbar, { getDayLabel } from '@/components/v2/FloatingNavbar';
 import PlacePicker from '@/components/v2/PlacePicker';
-import { arEgenSkyltId, SKYLT_NAL_PARAM, skyltNalKopHref } from '@/utils/skyltKop';
+import { arEgenSkyltId, lasSkyltNiva, SKYLT_NAL_PARAM, skyltNalKopHref, type SkyltNiva } from '@/utils/skyltKop';
 import CreateEventButton from '@/components/v2/CreateEventButton';
 import WeeksAheadBadge from '@/components/v2/WeeksAheadBadge';
 import { weeksAheadLabel } from '@/utils/weeksAhead';
@@ -4635,8 +4635,8 @@ export default function HomePage() {
     // en redan vald nål (då följer nyckeln och namnet med tillbaka), annars 1.
     // Kartan står redan över punkten via ?plats=. Väntar på welcome-rutan
     // som ?skapa.
-    const [skyltNal, setSkyltNal] = useState<{ skyltId: string | null; namn: string | null } | null>(null);
-    const pendingSkyltNalRef = useRef<{ skyltId: string | null; namn: string | null } | null>(null);
+    const [skyltNal, setSkyltNal] = useState<{ skyltId: string | null; namn: string | null; niva: SkyltNiva } | null>(null);
+    const pendingSkyltNalRef = useRef<{ skyltId: string | null; namn: string | null; niva: SkyltNiva } | null>(null);
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         if (!params.has(SKYLT_NAL_PARAM)) return;
@@ -4644,9 +4644,12 @@ export default function HomePage() {
         pendingSkyltNalRef.current = {
             skyltId: id && arEgenSkyltId(id) ? id : null,
             namn: params.get('namn')?.trim().slice(0, 80) || null,
+            // Nivån man valt på köpsidan (#465) följer med tillbaka.
+            niva: lasSkyltNiva(params.get('niva')),
         };
         params.delete(SKYLT_NAL_PARAM);
         params.delete('namn');
+        params.delete('niva');
         const qs = params.toString();
         window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
     }, []);
@@ -4660,7 +4663,7 @@ export default function HomePage() {
         if (!c || !skyltNal) return;
         const slump = crypto.getRandomValues(new Uint32Array(2));
         const href = skyltNalKopHref({
-            lat: c.lat, lng: c.lng, skyltId: skyltNal.skyltId, namn: skyltNal.namn,
+            lat: c.lat, lng: c.lng, skyltId: skyltNal.skyltId, namn: skyltNal.namn, niva: skyltNal.niva,
             slump: (slump[0] * 2 ** 21 + (slump[1] >>> 11)) / 2 ** 53,
         });
         if (href) window.location.href = href;

@@ -16,6 +16,7 @@ export {
     arEgenSkyltId, lasSkyltTeckning, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_PRIS_KR_MANAD,
     SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_SIDA, SKYLT_TYPER, skyltKopHref, skyltNalFlyttHref, skyltNalKopHref,
     skyltNyckel, type SkyltTeckning, type SkyltTyp,
+    lasSkyltNiva, SKYLT_NIVA_INFO, SKYLT_NIVAER, SKYLT_STADEN_MAX, type SkyltNiva,
 } from '@vadkul/kontrakt';
 
 export const SKYLT_KOP_OPPET = false;

@@ -76,4 +76,5 @@ export * from './placeCheck';
 export * from './starTier';
 export * from './skyltPrenumeration';
 export * from './loggskyltar';
+export * from './husskyltar';
 export * from './kartVal';

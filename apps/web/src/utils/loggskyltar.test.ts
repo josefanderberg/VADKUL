@@ -3,7 +3,7 @@ import type * as maplibregl from 'maplibre-gl';
 import { featureFilter, validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import {
     doljUnderLoggskyltar, LOGGSKYLT_POST_FALT, LOGGSKYLT_SOURCE_ID, loggskyltarFranPoster, loggskyltGeoJson,
-    loggskyltLayer, type Loggskylt,
+    loggskyltLayer, loggskyltLayers, medHusskyltar, type Loggskylt,
 } from './loggskyltar';
 import { addPoiSigns, POI_SIGN_CLOSE_LAYER_ID } from './mapPoiSigns';
 
@@ -46,7 +46,7 @@ describe('listan ur Firestore-posterna (api/skyltar)', () => {
 
 describe('loggskyltlagret i stilen', () => {
     const skyltar: Loggskylt[] = [
-        { skyltId: String(NODE), typ: 'restaurang', namn: 'Pizza Lovers', lat: 56.8777, lng: 14.8091, till: null, logga: '/skyltloggor/a.png' },
+        { skyltId: String(NODE), typ: 'restaurang', namn: 'Pizza Lovers', lat: 56.8777, lng: 14.8091, till: null, niva: 'gatan', logga: '/skyltloggor/a.png' },
     ];
     function stil(): maplibregl.StyleSpecification {
         const font = ['Montserrat SemiBold', 'Open Sans Bold'];
@@ -83,5 +83,37 @@ describe('loggskyltlagret i stilen', () => {
         const zoom = { zoom: 16 };
         expect(f.filter(zoom, { type: 1, id: NODE, properties: { kind: 'restaurant' } } as never)).toBe(false);
         expect(f.filter(zoom, { type: 1, id: WAY, properties: { kind: 'restaurant' } } as never)).toBe(true);
+    });
+});
+
+describe('nivåernas lager (#465) i MapLibre', () => {
+    const font = ['Montserrat SemiBold'];
+    const stil = (): maplibregl.StyleSpecification => ({
+        version: 8,
+        glyphs: 'https://example.invalid/{fontstack}/{range}.pbf',
+        sources: { [LOGGSKYLT_SOURCE_ID]: { type: 'geojson', data: loggskyltGeoJson(medHusskyltar([])) as GeoJSON.FeatureCollection } },
+        layers: loggskyltLayers({ font }) as maplibregl.LayerSpecification[],
+    });
+
+    it('alla tre lagren är giltiga i stilspecen', () => {
+        expect(validateStyleMin(stil())).toEqual([]);
+    });
+
+    it('varje lager tar bara sin nivå, och en skylt utan nivå hamnar på gatan', () => {
+        const geo = loggskyltGeoJson(medHusskyltar([]));
+        for (const lager of loggskyltLayers({ font })) {
+            const f = featureFilter(lager.filter as maplibregl.FilterSpecification, 'layers[0].filter');
+            const tagna = geo.features.filter(g => f.filter({ zoom: 15 }, { type: 1, properties: g.properties, id: g.id } as never));
+            expect(tagna.length).toBe(geo.features.length / 3);
+        }
+        const gatan = featureFilter(loggskyltLayers({ font })[0].filter as maplibregl.FilterSpecification, 'layers[0].filter');
+        expect(gatan.filter({ zoom: 15 }, { type: 1, properties: { kind: 'vadkul-verksamhet' } } as never)).toBe(true);
+    });
+});
+
+describe('husskyltarna i listan (#465)', () => {
+    it('följer med bara när de är påslagna', () => {
+        expect(loggskyltarFranPoster([], NU)).toEqual([]);
+        expect(loggskyltarFranPoster([], NU, true).length).toBeGreaterThan(0);
     });
 });

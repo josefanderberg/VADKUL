@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
     doljUnderLoggskyltar, lasLoggskyltar, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_ID, LOGGSKYLT_MIN_ZOOM, LOGGSKYLT_SOURCE_ID,
     loggaSokvag, loggskyltBildId, loggskyltFranPost, loggskyltGeoJson, loggskyltIdFranBild, loggskyltLayer,
-    loggskyltHarSymbol, loggskyltSlut, LOGGSKYLT_VERKSAMHET_KIND, type Loggskylt,
+    loggskyltHarSymbol, loggskyltSlut, LOGGSKYLT_VERKSAMHET_KIND, LOGGSKYLT_LAYER_IDS, loggskyltLayers, type Loggskylt,
 } from './loggskyltar';
+import { HUSSKYLT_NAMN, HUSSKYLT_PLATSER, husskyltar, husskyltText, medHusskyltar } from './husskyltar';
 import { skyltFilterMedVal } from './kartVal';
 import { pickPoiSignHit, POI_SIGN_HIT } from './poiSigns';
-import { egenSkyltId, SKYLT_FRIST_MS } from './skyltPrenumeration';
+import { arEgenSkyltId, egenSkyltId, SKYLT_FRIST_MS } from './skyltPrenumeration';
 
 // Kaklens riktiga id:n (se skyltbilder.test.ts).
 const NODE = 17592526118008; // node 340073592
@@ -40,8 +41,10 @@ describe('loggskyltFranPost (servern som bygger listan)', () => {
     it('en aktiv post blir en skylt med sin egen position, sitt namn och när den slocknar', () => {
         expect(loggskyltFranPost(POST, NU)).toEqual({
             skyltId: String(NODE), typ: 'restaurang', namn: 'Pizza Lovers', lat: 56.8777, lng: 14.8091,
-            till: NU + 20 * DAG + SKYLT_FRIST_MS,
+            till: NU + 20 * DAG + SKYLT_FRIST_MS, niva: 'gatan',
         });
+        expect(loggskyltFranPost({ ...POST, niva: 'staden' }, NU)?.niva).toBe('staden');
+        expect(loggskyltFranPost({ ...POST, niva: 'okänd' }, NU)?.niva).toBe('gatan');
     });
 
     it('en post som inte är aktiv syns inte', () => {
@@ -113,8 +116,8 @@ describe('lasLoggskyltar (kartan läser listan)', () => {
 
 describe('loggskylten i kartan', () => {
     const skyltar: Loggskylt[] = [
-        { skyltId: String(NODE), typ: 'restaurang', namn: 'Pizza Lovers', lat: 56.8777, lng: 14.8091, till: null, logga: '/skyltloggor/a.png' },
-        { skyltId: String(WAY), typ: 'kafe', namn: 'Café Ett', lat: 56.88, lng: 14.81, till: null },
+        { skyltId: String(NODE), typ: 'restaurang', namn: 'Pizza Lovers', lat: 56.8777, lng: 14.8091, till: null, niva: 'gatan', logga: '/skyltloggor/a.png' },
+        { skyltId: String(WAY), typ: 'kafe', namn: 'Café Ett', lat: 56.88, lng: 14.81, till: null, niva: 'stadsdelen' },
     ];
 
     it('bild-id:t går fram och tillbaka och krockar inte med de vanliga skyltarnas', () => {
@@ -127,7 +130,7 @@ describe('loggskylten i kartan', () => {
         const g = loggskyltGeoJson(skyltar);
         expect(g.features.map(f => f.id)).toEqual([NODE, WAY]);
         expect(g.features[0].geometry.coordinates).toEqual([14.8091, 56.8777]);
-        expect(g.features[0].properties).toEqual({ kind: 'restaurant', name: 'Pizza Lovers', bild: loggskyltBildId(String(NODE)), logga: true });
+        expect(g.features[0].properties).toEqual({ kind: 'restaurant', name: 'Pizza Lovers', bild: loggskyltBildId(String(NODE)), logga: true, niva: 'gatan' });
         expect(g.features[1].properties).toMatchObject({ kind: 'cafe', logga: false });
     });
 
@@ -181,5 +184,72 @@ describe('egna nålar på kartan (#462)', () => {
         const syns = filter.findIndex(x => Array.isArray(x) && x.includes(LOGGSKYLT_VERKSAMHET_KIND));
         expect(syns).toBeGreaterThan(0);
         expect(filter[syns + 1]).toBe(true);
+    });
+});
+
+describe('nivåerna på kartan (#465)', () => {
+    it('ett lager per nivå, dyrast överst, och gatan behåller det gamla id:t', () => {
+        const lager = loggskyltLayers();
+        expect(lager.map(l => l.id)).toEqual([...LOGGSKYLT_LAYER_IDS]);
+        expect(lager[0].id).toBe(LOGGSKYLT_LAYER_ID);
+        expect(lager.map(l => l.minzoom)).toEqual([14, 12, 10]);
+    });
+
+    it('appen flyttar alla nivåer lika mycket', () => {
+        expect(loggskyltLayers({ minZoom: 13 }).map(l => l.minzoom)).toEqual([13, 11, 9]);
+    });
+
+    it('lagret tar bara sin nivå, och en skylt utan nivå är en gatuskylt', () => {
+        const l = loggskyltLayer({ niva: 'stadsdelen' });
+        expect(l.filter).toEqual(['all', expect.anything(), ['==', ['coalesce', ['get', 'niva'], 'gatan'], 'stadsdelen']]);
+    });
+
+    it('kartvalet hittar typurvalet även inne i nivåfiltret', () => {
+        const l = loggskyltLayer({ niva: 'staden' });
+        expect(JSON.stringify(skyltFilterMedVal(l.filter, ['restaurang']))).not.toBe(JSON.stringify(l.filter));
+    });
+});
+
+describe('husskyltarna (#465)', () => {
+    it('tre per stad, en på varje nivå, med fasta och unika nycklar', () => {
+        const hus = husskyltar();
+        expect(new Set(hus.map(h => h.skyltId)).size).toBe(hus.length);
+        expect(hus.every(h => h.hus && h.namn === HUSSKYLT_NAMN && arEgenSkyltId(h.skyltId))).toBe(true);
+        const städer = new Map<string, string[]>();
+        for (const p of HUSSKYLT_PLATSER) städer.set(p.stad, [...(städer.get(p.stad) ?? []), p.niva]);
+        for (const nivaer of städer.values()) expect(nivaer.sort()).toEqual(['gatan', 'staden', 'stadsdelen']);
+    });
+
+    it('läggs till i listan och går igenom kartans läsning', () => {
+        const lista = medHusskyltar([]);
+        expect(lasLoggskyltar({ skyltar: lista }, NU)).toHaveLength(HUSSKYLT_PLATSER.length);
+        expect(lasLoggskyltar({ skyltar: lista }, NU).every(s => s.hus)).toBe(true);
+    });
+
+    it('viker för en tecknad skylt på samma nivå nära, men inte på en annan nivå', () => {
+        const växjö = HUSSKYLT_PLATSER.find(p => p.stad === 'Växjö' && p.niva === 'gatan')!;
+        const tecknad: Loggskylt = { skyltId: '70513788696391', typ: 'verksamhet', namn: 'X', lat: växjö.lat + 0.001, lng: växjö.lng, till: null, niva: 'gatan' };
+        const med = medHusskyltar([tecknad]);
+        expect(med.some(s => s.hus && s.lat === växjö.lat && s.lng === växjö.lng)).toBe(false);
+        expect(med.filter(s => s.hus)).toHaveLength(HUSSKYLT_PLATSER.length - 1);
+        expect(medHusskyltar([{ ...tecknad, niva: 'stadsdelen' }]).filter(s => s.hus)).toHaveLength(HUSSKYLT_PLATSER.length);
+    });
+
+    it('stadsskylten viker när staden har sina tre', () => {
+        const torg = HUSSKYLT_PLATSER.find(p => p.stad === 'Malmö' && p.niva === 'staden')!;
+        const tre: Loggskylt[] = [1, 2, 3].map(i => ({
+            skyltId: String(4 * 2 ** 44 + 5000 + i), typ: 'verksamhet', namn: `S${i}`, lat: torg.lat + 0.02 * i, lng: torg.lng, till: null, niva: 'staden',
+        }));
+        const med = medHusskyltar(tre);
+        expect(med.some(s => s.hus && s.lat === torg.lat && s.lng === torg.lng)).toBe(false);
+        expect(medHusskyltar(tre.slice(0, 2)).some(s => s.hus && s.lat === torg.lat)).toBe(true);
+    });
+
+    it('en husskylt i en tecknad lista räknas inte som tecknad', () => {
+        expect(medHusskyltar(medHusskyltar([])).filter(s => s.hus)).toHaveLength(HUSSKYLT_PLATSER.length);
+    });
+
+    it('kortets rad nämner nivån och priset', () => {
+        expect(husskyltText('stadsdelen')).toContain('249 kr');
     });
 });

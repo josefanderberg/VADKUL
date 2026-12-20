@@ -3,6 +3,7 @@ import {
     arEgenSkyltId, egenSkyltId, lasSkyltTeckning, nyEgenSkyltId, SKYLT_NAL_PARAM, skyltNalFlyttHref, skyltNalKopHref,
     SKYLT_ADRESS_MAX, SKYLT_FRIST_MS, SKYLT_SAJT_MAX, SKYLT_SIDA, skyltAktiv, skyltKopHref,
     skyltMetadata, skyltNyckel, skyltTeckningFranMetadata, type SkyltTeckning,
+    lasSkyltNiva, SKYLT_NIVA_INFO, SKYLT_NIVAER, stadenHarPlats,
 } from './skyltPrenumeration';
 import { SKYLT_NAMN_MAX } from './skyltUndantag';
 
@@ -33,7 +34,14 @@ describe('skyltNyckel', () => {
 
 describe('lasSkyltTeckning', () => {
     it('läser en giltig teckning', () => {
-        expect(ok(GILTIG)).toEqual({ ...GILTIG, typ: 'restaurang' });
+        expect(ok(GILTIG)).toEqual({ ...GILTIG, typ: 'restaurang', niva: 'gatan' });
+    });
+
+    it('nivån följer med, och en okänd nivå är ett fel (#465)', () => {
+        expect(ok({ ...GILTIG, niva: 'staden' }).niva).toBe('staden');
+        expect(lasSkyltTeckning({ ...GILTIG, niva: 'galaxen' }).ok).toBe(false);
+        const t = ok({ ...GILTIG, niva: 'stadsdelen' });
+        expect(skyltTeckningFranMetadata(skyltMetadata(t, 'u1'))).toEqual({ ok: true, teckning: t });
     });
 
     it('tar kafé också, men inga andra platstyper', () => {
@@ -235,5 +243,27 @@ describe('den egna nålen (#462)', () => {
         expect(flytt.pathname).toBe('/');
         expect(flytt.searchParams.get(SKYLT_NAL_PARAM)).toBe(EGEN);
         expect(flytt.searchParams.get('plats')).toBe('57.000000,15.000000,17');
+    });
+});
+
+describe('nivåerna (#465)', () => {
+    it('billigast tänds sist, och gatan är den gamla skylten', () => {
+        expect(SKYLT_NIVAER.map(n => SKYLT_NIVA_INFO[n].prisKr)).toEqual([99, 249, 499]);
+        expect(SKYLT_NIVAER.map(n => SKYLT_NIVA_INFO[n].minZoom)).toEqual([14, 12, 10]);
+        expect(lasSkyltNiva(undefined)).toBe('gatan');
+    });
+
+    it('högst tre stadsskyltar per stad', () => {
+        const torg = { lat: 56.878, lng: 14.806 };
+        const nära = [0, 1, 2].map(i => ({ lat: torg.lat + 0.01 * i, lng: torg.lng }));
+        expect(stadenHarPlats(nära.slice(0, 2), torg)).toBe(true);
+        expect(stadenHarPlats(nära, torg)).toBe(false);
+        // Tre i Malmö tar inga platser i Växjö.
+        expect(stadenHarPlats([{ lat: 55.6, lng: 13 }, { lat: 55.61, lng: 13 }, { lat: 55.62, lng: 13 }], torg)).toBe(true);
+    });
+
+    it('köplänken bär nivån, utom standardnivån', () => {
+        expect(skyltNalKopHref({ lat: 56.9, lng: 14.8, niva: 'staden', slump: 0.5 })).toContain('niva=staden');
+        expect(skyltNalKopHref({ lat: 56.9, lng: 14.8, niva: 'gatan', slump: 0.5 })).not.toContain('niva=');
     });
 });

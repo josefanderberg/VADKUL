@@ -28,6 +28,61 @@ export const SKYLT_PRENUMERATION_COLLECTION = 'skyltPrenumerationer';
 /** Priset som visas (Josef 1/12 2026). Det riktiga beloppet bor i Stripe. */
 export const SKYLT_PRIS_KR_MANAD = 99;
 
+/**
+ * Nivåerna (#465): hur långt ut skylten syns. Josef 21/12 2026: "att det finns
+ * prenumerationstjänster ifrån vilken nivå de syns på ... den som syns sist
+ * när man zoomar in är den billigaste." Gatan är den ursprungliga skylten.
+ * Ordningen är billigast först. minZoom är webbens; appen tänder alla ett
+ * steg tidigare (#251), som de vanliga skyltarna.
+ */
+export const SKYLT_NIVAER = ['gatan', 'stadsdelen', 'staden'] as const;
+export type SkyltNiva = typeof SKYLT_NIVAER[number];
+
+export interface SkyltNivaInfo {
+    namn: string;
+    /** Visat pris. Det riktiga beloppet bor i Stripe (ett pris per nivå). */
+    prisKr: number;
+    /** Webbkartans zoom där skylten tänds. */
+    minZoom: number;
+    /** En rad om var skylten syns. */
+    syns: string;
+}
+
+export const SKYLT_NIVA_INFO: Record<SkyltNiva, SkyltNivaInfo> = {
+    gatan: { namn: 'Gatan', prisKr: SKYLT_PRIS_KR_MANAD, minZoom: 14, syns: 'Syns när man tittar på kvarteren runt dig.' },
+    stadsdelen: { namn: 'Stadsdelen', prisKr: 249, minZoom: 12, syns: 'Syns över hela stadsdelen, innan kartans andra skyltar tänds.' },
+    staden: { namn: 'Hela staden', prisKr: 499, minZoom: 10, syns: 'Syns så fort man öppnar staden. Högst tre i varje stad.' },
+};
+
+/** Utan nivå (äldre poster och länkar) är skylten en gatuskylt. */
+export const SKYLT_STANDARD_NIVA: SkyltNiva = 'gatan';
+
+/** Nivån ur ett värde, eller standardnivån. */
+export function lasSkyltNiva(v: unknown): SkyltNiva {
+    return SKYLT_NIVAER.find(n => n === v) ?? SKYLT_STANDARD_NIVA;
+}
+
+/** Högst så många skyltar på nivån Hela staden inom radien (en stad). */
+export const SKYLT_STADEN_MAX = 3;
+export const SKYLT_STADEN_RADIE_KM = 15;
+
+/** Avståndet i km mellan två punkter (haversine). */
+export function skyltAvstandKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+    const rad = Math.PI / 180;
+    const dLat = (b.lat - a.lat) * rad;
+    const dLng = (b.lng - a.lng) * rad;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * Finns det plats för en till skylt på nivån Hela staden här? `befintliga` =
+ * de aktiva stadsskyltarna (utom den som tecknas, om den redan finns).
+ */
+export function stadenHarPlats(befintliga: readonly { lat: number; lng: number }[], plats: { lat: number; lng: number }): boolean {
+    return befintliga.filter(b => skyltAvstandKm(b, plats) <= SKYLT_STADEN_RADIE_KM).length < SKYLT_STADEN_MAX;
+}
+
 /** Köpsidan på vadkul.se. */
 export const SKYLT_SIDA = '/skylt';
 
@@ -117,6 +172,8 @@ export interface SkyltTeckning {
     adress?: string;
     /** Ställets egen sida, alltid http(s). */
     sajt?: string;
+    /** Hur långt ut skylten syns (#465). */
+    niva: SkyltNiva;
 }
 
 export type SkyltTeckningSvar = { ok: true; teckning: SkyltTeckning } | { ok: false; fel: string };
@@ -168,7 +225,10 @@ export function lasSkyltTeckning(raw: unknown): SkyltTeckningSvar {
         || lat < SVERIGE.latMin || lat > SVERIGE.latMax || lng < SVERIGE.lngMin || lng > SVERIGE.lngMax) {
         return { ok: false, fel: 'Skylten saknar en plats i Sverige. Välj platsen på kartan och försök igen.' };
     }
-    const teckning: SkyltTeckning = { skyltId, typ, namn, lat, lng };
+    if (r.niva != null && r.niva !== '' && !SKYLT_NIVAER.includes(r.niva as SkyltNiva)) {
+        return { ok: false, fel: 'Välj en av nivåerna.' };
+    }
+    const teckning: SkyltTeckning = { skyltId, typ, namn, lat, lng, niva: lasSkyltNiva(r.niva) };
     if (r.adress != null && r.adress !== '') {
         const adress = rensaText(r.adress, SKYLT_ADRESS_MAX);
         if (!adress) return { ok: false, fel: `Adressen får vara högst ${SKYLT_ADRESS_MAX} tecken.` };
@@ -195,6 +255,7 @@ export function skyltMetadata(t: SkyltTeckning, uid: string): Record<string, str
         skyltNamn: t.namn,
         skyltLat: String(t.lat),
         skyltLng: String(t.lng),
+        skyltNiva: t.niva,
         firebaseUID: uid,
     };
     if (t.adress) md.skyltAdress = t.adress;
@@ -207,7 +268,7 @@ export function skyltTeckningFranMetadata(md: Record<string, string> | null | un
     const m = md ?? {};
     return lasSkyltTeckning({
         skyltId: m.skyltId, typ: m.skyltTyp, namn: m.skyltNamn,
-        lat: m.skyltLat, lng: m.skyltLng, adress: m.skyltAdress, sajt: m.skyltSajt,
+        lat: m.skyltLat, lng: m.skyltLng, adress: m.skyltAdress, sajt: m.skyltSajt, niva: m.skyltNiva,
     });
 }
 
@@ -264,11 +325,12 @@ export const SKYLT_NAL_PARAM = 'skyltnal';
  * Köpsidans adress för en egen nål på en vald punkt. Nyckeln följer med
  * (behålls när man flyttar nålen), annars skapas en ny ur slumpen.
  */
-export function skyltNalKopHref(p: { lat: number; lng: number; skyltId?: string | null; namn?: string | null; slump: number }): string | null {
+export function skyltNalKopHref(p: { lat: number; lng: number; skyltId?: string | null; namn?: string | null; niva?: SkyltNiva | null; slump: number }): string | null {
     if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
     const skyltId = p.skyltId && arEgenSkyltId(p.skyltId) ? String(Number(p.skyltId)) : nyEgenSkyltId(p.slump);
     const q = new URLSearchParams({ id: skyltId, typ: SKYLT_EGEN_TYP, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) });
     if (p.namn) q.set('namn', p.namn);
+    if (p.niva && p.niva !== SKYLT_STANDARD_NIVA) q.set('niva', p.niva);
     return `${SKYLT_SIDA}?${q.toString()}`;
 }
 
@@ -276,8 +338,9 @@ export function skyltNalKopHref(p: { lat: number; lng: number; skyltId?: string 
  * Kartans adress som flyttar en egen nål: platsvalet startar över punkten,
  * och nyckeln och namnet följer med tillbaka till köpsidan.
  */
-export function skyltNalFlyttHref(p: { lat: number; lng: number; skyltId: string; namn?: string | null }): string {
+export function skyltNalFlyttHref(p: { lat: number; lng: number; skyltId: string; namn?: string | null; niva?: SkyltNiva | null }): string {
     const q = new URLSearchParams({ [SKYLT_NAL_PARAM]: p.skyltId, plats: `${p.lat.toFixed(6)},${p.lng.toFixed(6)},17` });
     if (p.namn) q.set('namn', p.namn);
+    if (p.niva && p.niva !== SKYLT_STANDARD_NIVA) q.set('niva', p.niva);
     return `/?${q.toString()}`;
 }

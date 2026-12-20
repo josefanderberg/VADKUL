@@ -7,7 +7,7 @@
  * det gäller.
  */
 import { analytics, functions } from '../lib/firebase';
-import type { SkyltTeckning } from '../utils/skyltKop';
+import type { SkyltNiva, SkyltTeckning } from '../utils/skyltKop';
 
 type Handling = 'teckna' | 'bekrafta' | 'status' | 'portal';
 
@@ -56,6 +56,8 @@ export interface SkyltStatus {
     periodSlut?: string | null;
     /** Satt när stället har sagt upp: när skylten slutar synas. */
     avslutas?: string | null;
+    /** Skyltens nivå (#465), för ägaren. */
+    niva?: SkyltNiva;
 }
 
 export function hamtaSkyltStatus(skyltId: string): Promise<SkyltStatus> {

@@ -18,9 +18,9 @@ import {
     type PoiSignInfo, type SkyltAnmalanOrsak, type SkyltBild, type SkyltPost,
 } from '@/utils/mapPoiSigns';
 import { directionsHref } from '@/utils/directions';
-import { skyltKopHref, skyltKopSynlig } from '@/utils/skyltKop';
+import { skyltKopHref, skyltKopSynlig, skyltNalKopHref } from '@/utils/skyltKop';
 import {
-    LOGGSKYLT_HIT, LOGGSKYLT_LAYER_ID, LOGGSKYLT_SYMBOL_HOJD, LOGGSKYLT_VERKSAMHET_KIND, loggskyltHarSymbol, type Loggskylt,
+    HUSSKYLT_NAMN, husskyltText, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_IDS, LOGGSKYLT_SYMBOL_HOJD, LOGGSKYLT_VERKSAMHET_KIND, loggskyltHarSymbol, type Loggskylt,
 } from '@/utils/loggskyltar';
 import { skyltUndantagNu } from './v2MapPoiSignUndantag';
 import { loggskyltFor } from './v2MapLoggskyltar';
@@ -387,7 +387,7 @@ function findSign(
  * skyltarna och är större, så den frågas först och med sin egen tryckyta.
  */
 function findLoggskylt(map: maplibregl.Map, point: { x: number; y: number }): Hit | null {
-    const träff = findSign(map, point, [LOGGSKYLT_LAYER_ID], LOGGSKYLT_HIT);
+    const träff = findSign(map, point, [...LOGGSKYLT_LAYER_IDS], LOGGSKYLT_HIT);
     const loggskylt = träff ? loggskyltFor(träff.featureId) : null;
     if (!träff || !loggskylt) return null;
     // Stället håller skylten rätt (#332): dess eget namn och position.
@@ -479,8 +479,33 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         .setLngLat(hit.lngLat)
         .setDOMContent(el)
         .addTo(map);
+    // Vår egen "Vill du synas här?"-skylt (#465): nivån, priset och köpet
+    // för just den platsen.
+    const husskyltKort = (hit: Hit): maplibregl.Popup => {
+        const s = hit.loggskylt!;
+        const el = document.createElement('div');
+        el.className = 'text-center leading-tight';
+        const titel = document.createElement('div');
+        titel.className = 'text-sm font-black text-slate-900';
+        titel.textContent = HUSSKYLT_NAMN;
+        const rad = document.createElement('div');
+        rad.className = 'mt-1 text-[11px] font-medium leading-snug text-slate-600';
+        rad.textContent = husskyltText(s.niva);
+        el.append(titel, rad);
+        const slump = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+        const href = skyltNalKopHref({ lat: s.lat, lng: s.lng, niva: s.niva, slump });
+        if (href) {
+            const köp = document.createElement('a');
+            köp.href = href;
+            köp.className = 'mt-2 inline-flex items-center justify-center rounded-full bg-[#c98a0c] px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-white hover:brightness-105';
+            köp.textContent = 'Ta den här platsen';
+            el.appendChild(köp);
+        }
+        return visa(hit, el, LOGGSKYLT_HIT.above - LOGGSKYLT_SYMBOL_HOJD);
+    };
     const loggskyltKort = (hit: Hit): maplibregl.Popup => {
         const s = hit.loggskylt!;
+        if (s.hus) return husskyltKort(hit);
         const { el, knappar } = content(hit.info, hit.lngLat);
         el.prepend(annonsmärke());
         if (s.adress) {
