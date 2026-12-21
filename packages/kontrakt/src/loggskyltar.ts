@@ -292,10 +292,11 @@ export interface LoggskyltLayerOptions {
 }
 
 /**
- * Loggskyltarnas lager. Läggs DIREKT OVANFÖR de vanliga skyltlagren: symboler
- * placeras uppifrån, så loggskylten vinner en krock mot alla andra skyltar.
- * Eventens brickor och titlar ligger ännu högre och går före som för alla
- * skyltar (#420): en loggskylt som inte får plats döljs helt.
+ * Loggskyltarnas lager. Läggs DIREKT OVANFÖR de vanliga skyltlagren och under
+ * eventens brickor och titlar. Loggskylten krockar inte (#465, Josef 21/12):
+ * den ritas alltid och tar ingen plats, så den döljs aldrig av eventen och
+ * knuffar aldrig undan dem - brickorna ritas ovanpå den. Ersätter #420 för
+ * just loggskyltarna; de vanliga skyltarna ger vika som förut.
  */
 export function loggskyltLayer(options: LoggskyltLayerOptions = {}): PoiSignStyleLayer {
     const gatan = options.minZoom ?? LOGGSKYLT_MIN_ZOOM;
@@ -324,9 +325,16 @@ export function loggskyltLayer(options: LoggskyltLayerOptions = {}): PoiSignStyl
             'icon-image': ['get', 'bild'],
             'icon-size': ['interpolate', ['linear'], ['zoom'], from, 0.85 * scale, Math.max(16, from + 1), scale],
             'icon-anchor': 'bottom',
-            'icon-allow-overlap': false,
+            // Skylten syns ALLTID (Josef 21/12: "inte är med i den prioriteringen.
+            // utan alltid synas, men med ett lägre z-index"): den ritas även där en
+            // bricka eller titel står, och tar ingen plats i krockräkningen, så
+            // eventen placeras som om den inte fanns. Lagret ligger under eventen,
+            // så en bricka ritas ovanpå skylten. Namnet under ger vika som förut.
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
             'icon-optional': false,
             'text-field': ['case', ['get', 'logga'], ['get', 'name'], ''],
+            'text-ignore-placement': true,
             'text-font': options.font ?? ['Montserrat SemiBold', 'Open Sans Bold', 'Noto Sans Regular'],
             'text-size': 11,
             'text-anchor': 'top',

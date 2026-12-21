@@ -144,7 +144,9 @@ describe('loggskylten i kartan', () => {
 
     it('titlarna går före även loggskylten, och dess namn står aldrig utan skylten (#420)', () => {
         const layout = loggskyltLayer().layout!;
-        expect(layout['icon-allow-overlap']).toBe(false);
+        expect(layout['icon-allow-overlap']).toBe(true);
+        expect(layout['icon-ignore-placement']).toBe(true);
+        expect(layout['text-allow-overlap']).toBeUndefined();
         expect(layout['icon-optional']).toBe(false);
         expect(layout['text-optional']).toBe(true);
     });
