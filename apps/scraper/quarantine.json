@@ -17,6 +17,10 @@
       "lastRetry": "2026-12-16",
       "emptyRetries": 9
     },
+    "botkyrka-kommun": {
+      "since": "2026-12-21",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "damallsvenskan": {
       "since": "2026-11-20",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
@@ -97,6 +101,14 @@
       "since": "2026-12-18",
       "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
+    "sb-chapterhouse-se": {
+      "since": "2026-12-21",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
+    "sb-cnema-se": {
+      "since": "2026-12-21",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "sb-drottninggatan35-se": {
       "since": "2026-12-05",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
@@ -125,7 +137,9 @@
     },
     "soderkoping-guide": {
       "since": "2026-12-12",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-21",
+      "emptyRetries": 1
     },
     "sollero-hembygdsforening": {
       "since": "2026-09-06",
@@ -191,6 +205,10 @@
     },
     "vastsverige-mark": {
       "since": "2026-12-19",
+      "reason": "4 raka tomma körningar (4 fel)"
+    },
+    "vastsverige-skovde": {
+      "since": "2026-12-21",
       "reason": "4 raka tomma körningar (4 fel)"
     }
   }
