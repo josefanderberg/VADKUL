@@ -16,6 +16,22 @@ function teckenBredd(c: string): number {
     return 0.6;
 }
 
+/**
+ * Orden som radbrytningen får dela mellan. Ett pris ("99 kr/mån") hålls ihop,
+ * så att husskylten aldrig bryter mellan beloppet och enheten. Används av
+ * både kartans canvas och servern.
+ */
+export function namnOrd(namn: string): string[] {
+    const ord = namn.split(' ').filter(Boolean);
+    const ut: string[] = [];
+    for (const o of ord) {
+        const förra = ut[ut.length - 1];
+        if (förra && /^\d+$/.test(förra) && /^kr\b/.test(o)) ut[ut.length - 1] = `${förra} ${o}`;
+        else ut.push(o);
+    }
+    return ut;
+}
+
 export function uppskattadBredd(text: string, storlek: number): number {
     let em = 0;
     for (const c of text) em += teckenBredd(c);
@@ -29,8 +45,8 @@ function kortaAv(text: string, w: number, storlek: number, tvinga: boolean): str
     return `${t.trimEnd()}…`;
 }
 
-export function loggskyltNamnRader(namn: string, bredd: number, storlekar: readonly number[]): { storlek: number; rader: string[] } {
-    const ord = namn.split(' ').filter(Boolean);
+export function loggskyltNamnRader(namn: string, bredd: number, storlekar: readonly number[], maxRader = 3, hojd = Infinity): { storlek: number; rader: string[] } {
+    const ord = namnOrd(namn);
     for (const storlek of storlekar) {
         const rader: string[] = [];
         let rad = '';
@@ -40,10 +56,10 @@ export function loggskyltNamnRader(namn: string, bredd: number, storlekar: reado
             else { rader.push(rad); rad = o; }
         }
         if (rad) rader.push(rad);
-        const ryms = rader.length <= 2 && rader.every(r => uppskattadBredd(r, storlek) <= bredd);
+        const ryms = rader.length <= maxRader && rader.length * storlek * 1.15 <= hojd && rader.every(r => uppskattadBredd(r, storlek) <= bredd);
         const minst = storlek === storlekar[storlekar.length - 1];
         if (!ryms && !minst) continue;
-        return { storlek, rader: rader.slice(0, 2).map((r, i) => kortaAv(r, bredd, storlek, i === 1 && rader.length > 2)) };
+        return { storlek, rader: rader.slice(0, maxRader).map((r, i) => kortaAv(r, bredd, storlek, i === maxRader - 1 && rader.length > maxRader)) };
     }
     return { storlek: storlekar[storlekar.length - 1] ?? 7, rader: [] };
 }

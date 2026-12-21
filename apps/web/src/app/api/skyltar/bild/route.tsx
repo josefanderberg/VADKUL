@@ -71,10 +71,10 @@ export async function GET(request: Request) {
         if (mime) logga = await dataUrl(path.join(pub, 'skyltloggor', fil), mime);
     }
     const platta = medSymbol ? await dataUrl(path.join(pub, 'skyltplattor', `${s.typ}.png`), 'image/png') : null;
-    const botten = logga && s.loggaLjus ? R.MÖRK_BOTTEN : s.hus ? R.HUS_BOTTEN : '#ffffff';
+    const botten = logga && s.loggaLjus ? R.MÖRK_BOTTEN : '#ffffff';
     const fyll = !!logga && s.loggaFyll === true;
     // Namnet bryts och krymper som på kartans canvas (utils/loggskyltNamn).
-    const namn = loggskyltNamnRader(s.namn, iw - R.LOGO_PAD * 2, R.NAMN_STORLEKAR);
+    const namn = loggskyltNamnRader(s.namn, iw - R.LOGO_PAD * 2, R.NAMN_STORLEKAR, R.NAMN_RADER, ih - 2);
     const font = await lasTypsnitt(pub);
     const px = (v: number) => v * S;
 

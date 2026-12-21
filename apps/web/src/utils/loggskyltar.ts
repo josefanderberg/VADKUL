@@ -9,7 +9,7 @@ import { loggskyltFranPost, medHusskyltar, type Loggskylt, type LoggskyltPost } 
 export {
     doljUnderLoggskyltar, lasLoggskyltar, LOGGA_MAPP, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_ID, LOGGSKYLT_MIN_ZOOM,
     LOGGSKYLT_SOURCE_ID, LOGGSKYLT_SYMBOL_HOJD, LOGGSKYLT_VERKSAMHET_KIND, loggskyltBildId, loggskyltHarSymbol, loggskyltGeoJson, loggskyltIdFranBild, loggskyltLayer, LOGGSKYLTAR_PATH,
-    LOGGSKYLT_LAYER_IDS, loggskyltLayers, HUSSKYLT_NAMN, husskyltText, medHusskyltar,
+    LOGGSKYLT_LAYER_IDS, loggskyltLayers, husskyltNamn, husskyltText, medHusskyltar,
     SKYLT_LEVANDE_STATUSAR, SKYLT_PRENUMERATION_COLLECTION, type Loggskylt,
 } from '@vadkul/kontrakt';
 

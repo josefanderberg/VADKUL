@@ -101,12 +101,13 @@ describe('nivåernas lager (#465) i MapLibre', () => {
 
     it('varje lager tar bara sin nivå, och en skylt utan nivå hamnar på gatan', () => {
         const geo = loggskyltGeoJson(medHusskyltar([]));
-        for (const lager of loggskyltLayers({ font })) {
+        // Husskyltarna i sina tre lager (en tredjedel var), inga i de tecknades.
+        loggskyltLayers({ font }).forEach((lager, i) => {
             const f = featureFilter(lager.filter as maplibregl.FilterSpecification, 'layers[0].filter');
             const tagna = geo.features.filter(g => f.filter({ zoom: 15 }, { type: 1, properties: g.properties, id: g.id } as never));
-            expect(tagna.length).toBe(geo.features.length / 3);
-        }
-        const gatan = featureFilter(loggskyltLayers({ font })[0].filter as maplibregl.FilterSpecification, 'layers[0].filter');
+            expect(tagna.length).toBe(i < 3 ? geo.features.length / 3 : 0);
+        });
+        const gatan = featureFilter(loggskyltLayers({ font })[3].filter as maplibregl.FilterSpecification, 'layers[0].filter');
         expect(gatan.filter({ zoom: 15 }, { type: 1, properties: { kind: 'vadkul-verksamhet' } } as never)).toBe(true);
     });
 });

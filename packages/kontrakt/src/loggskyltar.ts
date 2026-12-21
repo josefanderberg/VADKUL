@@ -55,10 +55,15 @@ export const LOGGSKYLT_MIN_ZOOM = 14;
  * skylten. Gatan behåller det gamla id:t. Dyrare nivåer ligger överst och
  * vinner en krock.
  */
-export function loggskyltLayerId(niva: SkyltNiva): string {
-    return niva === 'gatan' ? LOGGSKYLT_LAYER_ID : `${LOGGSKYLT_LAYER_ID}-${niva}`;
+export function loggskyltLayerId(niva: SkyltNiva, hus = false): string {
+    const id = niva === 'gatan' ? LOGGSKYLT_LAYER_ID : `${LOGGSKYLT_LAYER_ID}-${niva}`;
+    return hus ? `${id}-hus` : id;
 }
-export const LOGGSKYLT_LAYER_IDS: readonly string[] = SKYLT_NIVAER.map(loggskyltLayerId);
+/** Alla loggskyltlager: husskyltarnas och de tecknades, per nivå. */
+export const LOGGSKYLT_LAYER_IDS: readonly string[] = [
+    ...SKYLT_NIVAER.map(n => loggskyltLayerId(n, true)),
+    ...SKYLT_NIVAER.map(n => loggskyltLayerId(n)),
+];
 
 /**
  * Loggskyltens tryckyta kring stolpens fot, i skärmpixlar. Skylten är högre
@@ -257,6 +262,7 @@ export function loggskyltGeoJson(skyltar: readonly Loggskylt[]) {
                 // Namnet står på plattan när loggan saknas, annars under skylten.
                 logga: Boolean(s.logga),
                 niva: s.niva,
+                hus: s.hus === true,
             },
         })),
     };
@@ -273,6 +279,12 @@ export interface LoggskyltLayerOptions {
      * = alla skyltar i ett lager från minZoom (före nivåerna).
      */
     niva?: SkyltNiva;
+    /**
+     * Husskyltarnas lager (true) eller de tecknades (false). Utelämnad = båda.
+     * Husskyltarna är en serie (Josef 21/12: "bara en av dem åt gången"):
+     * varje nivå syns bara tills nästa nivå tänds, så det står en åt gången.
+     */
+    hus?: boolean;
     /** Stilens font för namnet (samma som skyltlagren). */
     font?: string[];
     /** Faktor på skyltens storlek, som addPoiSignLayers iconScale. */
@@ -294,14 +306,20 @@ export function loggskyltLayer(options: LoggskyltLayerOptions = {}): PoiSignStyl
     // (#459, kartVal.ts) slår av loggskyltarna med restaurang- och kafévalet.
     // De egna nålarna (#462) har ingen sådan typ och syns alltid.
     const typUrval = ['match', ['get', 'kind'], Object.values(KIND), true, false];
+    const hus = options.hus;
+    const delar: unknown[] = [typUrval];
+    if (niva) delar.push(['==', ['coalesce', ['get', 'niva'], SKYLT_STANDARD_NIVA], niva]);
+    if (hus !== undefined) delar.push(['==', ['coalesce', ['get', 'hus'], false], hus]);
+    // Husskylten släcks när nästa nivå i serien tänds (Gatan, den sista, står kvar).
+    const nästa = niva && hus ? SKYLT_NIVAER[SKYLT_NIVAER.indexOf(niva) - 1] : undefined;
+    const tills = nästa ? gatan + SKYLT_NIVA_INFO[nästa].minZoom - SKYLT_NIVA_INFO.gatan.minZoom : undefined;
     return {
-        id: niva ? loggskyltLayerId(niva) : LOGGSKYLT_LAYER_ID,
+        id: niva ? loggskyltLayerId(niva, hus === true) : LOGGSKYLT_LAYER_ID,
         type: 'symbol',
         source: LOGGSKYLT_SOURCE_ID,
         minzoom: from,
-        filter: niva
-            ? ['all', typUrval, ['==', ['coalesce', ['get', 'niva'], SKYLT_STANDARD_NIVA], niva]]
-            : typUrval,
+        ...(tills !== undefined ? { maxzoom: tills } : {}),
+        filter: delar.length > 1 ? ['all', ...delar] : typUrval,
         layout: {
             'icon-image': ['get', 'bild'],
             'icon-size': ['interpolate', ['linear'], ['zoom'], from, 0.85 * scale, Math.max(16, from + 1), scale],
@@ -325,8 +343,12 @@ export function loggskyltLayer(options: LoggskyltLayerOptions = {}): PoiSignStyl
 }
 
 /** Alla nivåers lager, billigast först (läggs till i den ordningen). */
-export function loggskyltLayers(options: Omit<LoggskyltLayerOptions, 'niva'> = {}): PoiSignStyleLayer[] {
-    return SKYLT_NIVAER.map(niva => loggskyltLayer({ ...options, niva }));
+export function loggskyltLayers(options: Omit<LoggskyltLayerOptions, 'niva' | 'hus'> = {}): PoiSignStyleLayer[] {
+    // Husskyltarna underst: en tecknad skylt vinner alltid en krock mot dem.
+    return [
+        ...SKYLT_NIVAER.map(niva => loggskyltLayer({ ...options, niva, hus: true })),
+        ...SKYLT_NIVAER.map(niva => loggskyltLayer({ ...options, niva, hus: false })),
+    ];
 }
 
 /**
@@ -356,7 +378,7 @@ export const LOGGSKYLT_BILD_PATH = '/api/skyltar/bild';
 /** Bildens pixeltäthet: telefonernas skärmar är 3x (lagret skalar ner lika mycket). */
 export const LOGGSKYLT_BILD_TATHET = 3;
 /** Höjs när ritningen ändras, så att gamla bilder inte står kvar i cachen. */
-export const LOGGSKYLT_BILD_VERSION = '1';
+export const LOGGSKYLT_BILD_VERSION = '2';
 
 /** Fälten bilden ritas av. */
 export type LoggskyltBild = Pick<Loggskylt, 'typ' | 'namn' | 'logga' | 'loggaLjus' | 'loggaFyll' | 'hus'>;

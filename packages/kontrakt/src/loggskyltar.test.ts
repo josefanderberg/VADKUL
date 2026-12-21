@@ -3,9 +3,9 @@ import {
     doljUnderLoggskyltar, lasLoggskyltar, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_ID, LOGGSKYLT_MIN_ZOOM, LOGGSKYLT_SOURCE_ID,
     loggaSokvag, loggskyltBildId, loggskyltFranPost, loggskyltGeoJson, loggskyltIdFranBild, loggskyltLayer,
     loggskyltHarSymbol, loggskyltSlut, LOGGSKYLT_VERKSAMHET_KIND, LOGGSKYLT_LAYER_IDS, loggskyltLayers, type Loggskylt,
-    lasLoggskyltBild, LOGGSKYLT_BILD_PATH, LOGGSKYLT_BILD_VERSION, loggskyltBildHref,
+    lasLoggskyltBild, LOGGSKYLT_BILD_PATH, LOGGSKYLT_BILD_VERSION, loggskyltBildHref, loggskyltLayerId as loggskyltLayerIdFor,
 } from './loggskyltar';
-import { HUSSKYLT_NAMN, HUSSKYLT_PLATSER, husskyltar, husskyltText, medHusskyltar } from './husskyltar';
+import { HUSSKYLT_PLATSER, husskyltar, husskyltNamn, husskyltText, medHusskyltar } from './husskyltar';
 import { skyltFilterMedVal } from './kartVal';
 import { pickPoiSignHit, POI_SIGN_HIT } from './poiSigns';
 import { arEgenSkyltId, egenSkyltId, SKYLT_FRIST_MS } from './skyltPrenumeration';
@@ -131,7 +131,7 @@ describe('loggskylten i kartan', () => {
         const g = loggskyltGeoJson(skyltar);
         expect(g.features.map(f => f.id)).toEqual([NODE, WAY]);
         expect(g.features[0].geometry.coordinates).toEqual([14.8091, 56.8777]);
-        expect(g.features[0].properties).toEqual({ kind: 'restaurant', name: 'Pizza Lovers', bild: loggskyltBildId(String(NODE)), logga: true, niva: 'gatan' });
+        expect(g.features[0].properties).toEqual({ kind: 'restaurant', name: 'Pizza Lovers', bild: loggskyltBildId(String(NODE)), logga: true, niva: 'gatan', hus: false });
         expect(g.features[1].properties).toMatchObject({ kind: 'cafe', logga: false });
     });
 
@@ -192,12 +192,13 @@ describe('nivåerna på kartan (#465)', () => {
     it('ett lager per nivå, dyrast överst, och gatan behåller det gamla id:t', () => {
         const lager = loggskyltLayers();
         expect(lager.map(l => l.id)).toEqual([...LOGGSKYLT_LAYER_IDS]);
-        expect(lager[0].id).toBe(LOGGSKYLT_LAYER_ID);
-        expect(lager.map(l => l.minzoom)).toEqual([14, 12, 10]);
+        // Husskyltarna först (underst), sedan de tecknade; gatan behåller id:t.
+        expect(lager[3].id).toBe(LOGGSKYLT_LAYER_ID);
+        expect(lager.map(l => l.minzoom)).toEqual([14, 12, 10, 14, 12, 10]);
     });
 
     it('appen flyttar alla nivåer lika mycket', () => {
-        expect(loggskyltLayers({ minZoom: 13 }).map(l => l.minzoom)).toEqual([13, 11, 9]);
+        expect(loggskyltLayers({ minZoom: 13 }).map(l => l.minzoom)).toEqual([13, 11, 9, 13, 11, 9]);
     });
 
     it('lagret tar bara sin nivå, och en skylt utan nivå är en gatuskylt', () => {
@@ -215,7 +216,7 @@ describe('husskyltarna (#465)', () => {
     it('tre per stad, en på varje nivå, med fasta och unika nycklar', () => {
         const hus = husskyltar();
         expect(new Set(hus.map(h => h.skyltId)).size).toBe(hus.length);
-        expect(hus.every(h => h.hus && h.namn === HUSSKYLT_NAMN && arEgenSkyltId(h.skyltId))).toBe(true);
+        expect(hus.every(h => h.hus && h.namn === husskyltNamn(h.niva) && arEgenSkyltId(h.skyltId))).toBe(true);
         const städer = new Map<string, string[]>();
         for (const p of HUSSKYLT_PLATSER) städer.set(p.stad, [...(städer.get(p.stad) ?? []), p.niva]);
         for (const nivaer of städer.values()) expect(nivaer.sort()).toEqual(['gatan', 'staden', 'stadsdelen']);
@@ -283,5 +284,37 @@ describe('skylten som färdig bild (appen, #333)', () => {
         expect(lasLoggskyltBild(q({ typ: 'kafe', namn: '  ' }))).toBeNull();
         expect(lasLoggskyltBild(q({ typ: 'kafe', namn: 'X', hus: '1' }))).toBeNull();
         expect(lasLoggskyltBild(q({ typ: 'verksamhet', namn: 'X', hus: '1', logga: '/skyltloggor/1.png' }))).toBeNull();
+    });
+});
+
+describe('husskyltarna som serie, en åt gången (Josef 21/12)', () => {
+    it('olika text per nivå, och priset bara på Gatan', () => {
+        expect(husskyltNamn('staden')).toBe('Vill du synas på kartan?');
+        expect(husskyltNamn('stadsdelen')).toBe('Eller kanske här?');
+        expect(husskyltNamn('gatan')).toBe('Din skylt här 99 kr/mån');
+        expect(husskyltNamn('gatan', false)).not.toMatch(/kr/);
+        expect(new Set(husskyltar().map(h => h.namn)).size).toBe(3);
+    });
+
+    it('varje husskylt syns bara tills nästa nivå tänds; de tecknade står kvar', () => {
+        const lager = loggskyltLayers();
+        const id = (niva: 'gatan' | 'stadsdelen' | 'staden', hus: boolean) => lager.find(l => l.id === loggskyltLayerIdFor(niva, hus))!;
+        expect([id('staden', true).minzoom, id('staden', true).maxzoom]).toEqual([10, 12]);
+        expect([id('stadsdelen', true).minzoom, id('stadsdelen', true).maxzoom]).toEqual([12, 14]);
+        expect(id('gatan', true).maxzoom).toBeUndefined();
+        expect(id('staden', false).maxzoom).toBeUndefined();
+        // Appen, ett steg tidigare.
+        const app = loggskyltLayers({ minZoom: 13 });
+        expect(app.find(l => l.id === loggskyltLayerIdFor('staden', true))!.maxzoom).toBe(11);
+    });
+
+    it('husskyltarnas lager ligger underst och filtrerar på hus', () => {
+        const lager = loggskyltLayers();
+        expect(lager.map(l => l.id)).toEqual([...LOGGSKYLT_LAYER_IDS]);
+        expect(lager.slice(0, 3).every(l => l.id.endsWith('-hus'))).toBe(true);
+        const geo = loggskyltGeoJson(husskyltar());
+        const tecknad = loggskyltGeoJson([{ skyltId: '17592186044539', typ: 'restaurang', namn: 'K', lat: 56.9, lng: 14.8, till: null, niva: 'gatan' }]);
+        expect(geo.features.every(f => f.properties.hus)).toBe(true);
+        expect(tecknad.features[0].properties.hus).toBe(false);
     });
 });

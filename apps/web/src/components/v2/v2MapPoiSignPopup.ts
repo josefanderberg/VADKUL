@@ -20,7 +20,7 @@ import {
 import { directionsHref } from '@/utils/directions';
 import { skyltKopHref, skyltKopSynlig, skyltNalKopHref } from '@/utils/skyltKop';
 import {
-    HUSSKYLT_NAMN, husskyltText, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_IDS, LOGGSKYLT_SYMBOL_HOJD, LOGGSKYLT_VERKSAMHET_KIND, loggskyltHarSymbol, type Loggskylt,
+    husskyltText, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_IDS, LOGGSKYLT_SYMBOL_HOJD, LOGGSKYLT_VERKSAMHET_KIND, loggskyltHarSymbol, type Loggskylt,
 } from '@/utils/loggskyltar';
 import { skyltUndantagNu } from './v2MapPoiSignUndantag';
 import { loggskyltFor } from './v2MapLoggskyltar';
@@ -487,7 +487,7 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         el.className = 'text-center leading-tight';
         const titel = document.createElement('div');
         titel.className = 'text-sm font-black text-slate-900';
-        titel.textContent = HUSSKYLT_NAMN;
+        titel.textContent = s.namn;
         const rad = document.createElement('div');
         rad.className = 'mt-1 text-[11px] font-medium leading-snug text-slate-600';
         rad.textContent = husskyltText(s.niva);

@@ -1,9 +1,15 @@
 /**
  * Våra egna "Vill du synas här?"-skyltar (#465). Josef 21/12 2026: "gör de i
  * de större städerna. typ vill du synas här?, eller kanske här? eller köp
- * denna för 99kr/m." En skylt per nivå i de största städerna, så att den som
- * zoomar ut ser alla tre nivåerna: Hela staden tänds först, Gatan sist.
- * Trycket öppnar köpet för just den platsen och nivån.
+ * denna för 99kr/m." En skylt per nivå i de största städerna. Trycket öppnar
+ * köpet för just den platsen och nivån.
+ *
+ * EN SERIE, EN ÅT GÅNGEN (Josef 21/12: "som en serie. alltså inte står samma
+ * på alla ... bara en av dem åt gången ... den sista är ett erbjudande
+ * direkt"): Hela staden frågar, Stadsdelen följer upp och Gatan, som syns
+ * sist och är billigast, bär priset. Varje husskylt syns bara tills nästa
+ * nivå tänds (loggskyltLayer, hus). Appen visar inga priser: där frågar
+ * Gatan bara (husskyltNamn med medPris = false).
  *
  * Skyltarna är ingen prenumeration: webbens lista (api/skyltar) lägger till
  * dem. En husskylt viker när någon tecknat en skylt på samma nivå nära den,
@@ -21,8 +27,16 @@ import {
     type SkyltNiva,
 } from './skyltPrenumeration';
 
-/** Namnet på tavlan. */
-export const HUSSKYLT_NAMN = 'Vill du synas här?';
+/**
+ * Texten på husskyltens tavla, nivå för nivå i serien. Utan pris (appen,
+ * som inte säljer något) frågar Gatan bara.
+ */
+export function husskyltNamn(niva: SkyltNiva, medPris = true): string {
+    if (niva === 'staden') return 'Vill du synas på kartan?';
+    if (niva === 'stadsdelen') return 'Eller kanske här?';
+    // Radbrytningen på tavlan håller ihop priset (webbens loggskyltNamn namnOrd).
+    return medPris ? `Din skylt här ${SKYLT_NIVA_INFO.gatan.prisKr} kr/mån` : 'Din skylt här?';
+}
 
 /** Så nära en tecknad skylt på samma nivå viker husskylten. */
 export const HUSSKYLT_VIK_KM = 0.4;
@@ -75,7 +89,7 @@ export function husskyltar(): Loggskylt[] {
     return HUSSKYLT_PLATSER.map(p => ({
         skyltId: egenSkyltId(p.nr) as string,
         typ: SKYLT_EGEN_TYP,
-        namn: HUSSKYLT_NAMN,
+        namn: husskyltNamn(p.niva),
         lat: p.lat,
         lng: p.lng,
         till: null,

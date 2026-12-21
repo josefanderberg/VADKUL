@@ -25,6 +25,7 @@ import {
 } from '@/utils/loggskyltar';
 import { POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_LAYER_IDS } from '@/utils/mapPoiSigns';
 import { laggSkyltValPa } from './v2MapSkyltVal';
+import { namnOrd } from '@/utils/loggskyltNamn';
 import { drawSignPlate, SIGN_INK, signRoundRect } from './v2MapPoiSignImages';
 
 const PIXEL_RATIO = 2;
@@ -46,13 +47,13 @@ const höjd = (medSymbol: boolean) => PAD + (medSymbol ? SYMBOL + GAP : 0) + BOA
 const TILT_RAD = -4 * Math.PI / 180;
 /** Botten för en vit logga på genomskinlig botten (skyltkortets bg-slate-800). */
 const MÖRK_BOTTEN = '#1e293b';
-/** Husskyltens tavla (#465): ljust guld, samma ton som köpsidan. */
-const HUS_BOTTEN = '#fff4d6';
 const TEXT_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 /** Längst vi väntar på loggorna innan skyltarna ritas med namnet i stället. */
 const LOGGA_TIDSGRÄNS_MS = 4000;
 
 const NAMN_STORLEKAR = [10, 9, 8, 7];
+/** Högst tre rader på tavlan (husskyltarnas serie, Josef 21/12: texten får inte kapas). */
+const NAMN_RADER = 3;
 
 /**
  * Måtten och färgerna, för servern som ritar samma skylt som färdig bild åt
@@ -61,7 +62,7 @@ const NAMN_STORLEKAR = [10, 9, 8, 7];
  */
 export const LOGGSKYLT_RITNING = {
     SYMBOL, GAP, BOARD_W, BOARD_H, BOARD_OUTLINE, LOGO_PAD, POLE_W, PAD, FOOT_PAD, W,
-    TILT_GRADER: -4, MÖRK_BOTTEN, HUS_BOTTEN, NAMN_STORLEKAR,
+    TILT_GRADER: -4, MÖRK_BOTTEN, NAMN_STORLEKAR, NAMN_RADER,
 } as const;
 export const loggskyltHojd = höjd;
 
@@ -73,12 +74,12 @@ function kortaAv(ctx: CanvasRenderingContext2D, text: string, w: number, tvinga:
     return `${t.trimEnd()}…`;
 }
 
-/** Namnet på tavlan: två rader högst, mindre text tills det får plats. */
+/** Namnet på tavlan: tre rader högst, mindre text tills det får plats. */
 function ritaNamn(ctx: CanvasRenderingContext2D, namn: string, x: number, y: number, w: number, h: number) {
     ctx.fillStyle = SIGN_INK;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const ord = namn.split(' ');
+    const ord = namnOrd(namn);
     for (const storlek of NAMN_STORLEKAR) {
         ctx.font = `800 ${storlek}px ${TEXT_FONT}`;
         const rader: string[] = [];
@@ -89,11 +90,12 @@ function ritaNamn(ctx: CanvasRenderingContext2D, namn: string, x: number, y: num
             else { rader.push(rad); rad = o; }
         }
         if (rad) rader.push(rad);
-        const ryms = rader.length <= 2 && rader.every(r => ctx.measureText(r).width <= w);
+        // Raderna ska rymmas på bredden OCH höjden (tre rader bara i mindre text).
+        const ryms = rader.length <= NAMN_RADER && rader.length * storlek * 1.15 <= h && rader.every(r => ctx.measureText(r).width <= w);
         const minst = storlek === NAMN_STORLEKAR[NAMN_STORLEKAR.length - 1];
         if (!ryms && !minst) continue;
         // Ryms det inte ens i minsta storleken kortas raderna av med en ellips.
-        const visas = rader.slice(0, 2).map((r, i) => kortaAv(ctx, r, w, i === 1 && rader.length > 2));
+        const visas = rader.slice(0, NAMN_RADER).map((r, i) => kortaAv(ctx, r, w, i === NAMN_RADER - 1 && rader.length > NAMN_RADER));
         const radH = storlek * 1.15;
         visas.forEach((r, i) => ctx.fillText(r, x + w / 2, y + h / 2 + (i - (visas.length - 1) / 2) * radH));
         return;
@@ -146,8 +148,8 @@ export function ritaLoggskyltCanvas(s: LoggskyltRitning, logga: HTMLImageElement
     const iy = boardY + BOARD_OUTLINE;
     const iw = BOARD_W - BOARD_OUTLINE * 2;
     const ih = BOARD_H - BOARD_OUTLINE * 2;
-    // Husskylten ("Vill du synas här?", #465) har en ljust gyllene tavla.
-    ctx.fillStyle = logga && s.loggaLjus ? MÖRK_BOTTEN : s.hus ? HUS_BOTTEN : '#ffffff';
+    // Husskyltarna (#465) är vita som de andra (Josef 21/12): texten skiljer dem.
+    ctx.fillStyle = logga && s.loggaLjus ? MÖRK_BOTTEN : '#ffffff';
     signRoundRect(ctx, ix, iy, iw, ih, 4.5);
     ctx.fill();
     if (logga && logga.naturalWidth > 0 && logga.naturalHeight > 0) {
