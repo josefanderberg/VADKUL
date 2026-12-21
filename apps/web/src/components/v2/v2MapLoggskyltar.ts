@@ -54,6 +54,17 @@ const LOGGA_TIDSGRÄNS_MS = 4000;
 
 const NAMN_STORLEKAR = [10, 9, 8, 7];
 
+/**
+ * Måtten och färgerna, för servern som ritar samma skylt som färdig bild åt
+ * appen (api/skyltar/bild, #333). Ändras ritningen här ska den följa med där
+ * (och kontraktets LOGGSKYLT_BILD_VERSION höjas).
+ */
+export const LOGGSKYLT_RITNING = {
+    SYMBOL, GAP, BOARD_W, BOARD_H, BOARD_OUTLINE, LOGO_PAD, POLE_W, PAD, FOOT_PAD, W,
+    TILT_GRADER: -4, MÖRK_BOTTEN, HUS_BOTTEN, NAMN_STORLEKAR,
+} as const;
+export const loggskyltHojd = höjd;
+
 /** Raden kortad med en ellips tills den får plats (eller alltid, med tvinga). */
 function kortaAv(ctx: CanvasRenderingContext2D, text: string, w: number, tvinga: boolean): string {
     if (!tvinga && ctx.measureText(text).width <= w) return text;

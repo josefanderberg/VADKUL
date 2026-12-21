@@ -3,6 +3,7 @@ import {
     doljUnderLoggskyltar, lasLoggskyltar, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_ID, LOGGSKYLT_MIN_ZOOM, LOGGSKYLT_SOURCE_ID,
     loggaSokvag, loggskyltBildId, loggskyltFranPost, loggskyltGeoJson, loggskyltIdFranBild, loggskyltLayer,
     loggskyltHarSymbol, loggskyltSlut, LOGGSKYLT_VERKSAMHET_KIND, LOGGSKYLT_LAYER_IDS, loggskyltLayers, type Loggskylt,
+    lasLoggskyltBild, LOGGSKYLT_BILD_PATH, LOGGSKYLT_BILD_VERSION, loggskyltBildHref,
 } from './loggskyltar';
 import { HUSSKYLT_NAMN, HUSSKYLT_PLATSER, husskyltar, husskyltText, medHusskyltar } from './husskyltar';
 import { skyltFilterMedVal } from './kartVal';
@@ -251,5 +252,36 @@ describe('husskyltarna (#465)', () => {
 
     it('kortets rad nämner nivån och priset', () => {
         expect(husskyltText('stadsdelen')).toContain('249 kr');
+    });
+});
+
+describe('skylten som färdig bild (appen, #333)', () => {
+    it('adressen bär det som ritas och läses tillbaka', () => {
+        const s = { typ: 'restaurang' as const, namn: 'Krogen & Co', logga: '/skyltloggor/123.png?v=abc', loggaLjus: true as const, loggaFyll: true as const };
+        const href = loggskyltBildHref(s);
+        expect(href.startsWith(`${LOGGSKYLT_BILD_PATH}?`)).toBe(true);
+        expect(href).toContain(`v=${LOGGSKYLT_BILD_VERSION}`);
+        expect(lasLoggskyltBild(new URL(href, 'https://vadkul.se').searchParams)).toEqual(s);
+    });
+
+    it('ljus och fyll följer bara med en logga', () => {
+        const href = loggskyltBildHref({ typ: 'kafe', namn: 'Kaféet', loggaLjus: true, loggaFyll: true });
+        expect(href).not.toContain('ljus');
+        expect(href).not.toContain('fyll');
+    });
+
+    it('husskylten', () => {
+        const href = loggskyltBildHref({ typ: 'verksamhet', namn: 'Vill du synas här?', hus: true });
+        expect(lasLoggskyltBild(new URL(href, 'https://vadkul.se').searchParams)).toEqual({ typ: 'verksamhet', namn: 'Vill du synas här?', hus: true });
+    });
+
+    it('avvisar en främmande logga, okänd typ, tomt namn och en husskylt med logga', () => {
+        const q = (o: Record<string, string>) => new URLSearchParams(o);
+        expect(lasLoggskyltBild(q({ typ: 'kafe', namn: 'X', logga: 'https://annan.se/a.png' }))).toBeNull();
+        expect(lasLoggskyltBild(q({ typ: 'kafe', namn: 'X', logga: '/skyltloggor/../hemlig.png' }))).toBeNull();
+        expect(lasLoggskyltBild(q({ typ: 'bar', namn: 'X' }))).toBeNull();
+        expect(lasLoggskyltBild(q({ typ: 'kafe', namn: '  ' }))).toBeNull();
+        expect(lasLoggskyltBild(q({ typ: 'kafe', namn: 'X', hus: '1' }))).toBeNull();
+        expect(lasLoggskyltBild(q({ typ: 'verksamhet', namn: 'X', hus: '1', logga: '/skyltloggor/1.png' }))).toBeNull();
     });
 });

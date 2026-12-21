@@ -342,3 +342,55 @@ export function doljUnderLoggskyltar(filter: unknown, skyltar: readonly Loggskyl
     // med "in" som det äldre filterformatet (se addPoiSignLayers).
     return ['all', filter, ['match', ['id'], ids, false, true]];
 }
+
+// ── Skylten som färdig bild (appen, #333) ────────────────────────────────────
+
+/**
+ * Appens karta har ingen canvas att rita loggskylten på. Webben ritar den
+ * därför färdig, med samma mått och lutning som kartans canvas, på en egen
+ * adress (LOGGSKYLT_BILD_PATH), och appen lägger bilden i kartan. Adressen
+ * bär allt som ritas, så servern läser ingen post och CDN:en cachar bilden
+ * per skylt och loggversion.
+ */
+export const LOGGSKYLT_BILD_PATH = '/api/skyltar/bild';
+/** Bildens pixeltäthet: telefonernas skärmar är 3x (lagret skalar ner lika mycket). */
+export const LOGGSKYLT_BILD_TATHET = 3;
+/** Höjs när ritningen ändras, så att gamla bilder inte står kvar i cachen. */
+export const LOGGSKYLT_BILD_VERSION = '1';
+
+/** Fälten bilden ritas av. */
+export type LoggskyltBild = Pick<Loggskylt, 'typ' | 'namn' | 'logga' | 'loggaLjus' | 'loggaFyll' | 'hus'>;
+
+/** Bildens adress (utan värd) för en skylt. */
+export function loggskyltBildHref(s: LoggskyltBild): string {
+    const q = new URLSearchParams({ typ: s.typ, namn: s.namn });
+    if (s.logga) q.set('logga', s.logga);
+    if (s.logga && s.loggaLjus) q.set('ljus', '1');
+    if (s.logga && s.loggaFyll) q.set('fyll', '1');
+    if (s.hus) q.set('hus', '1');
+    q.set('v', LOGGSKYLT_BILD_VERSION);
+    return `${LOGGSKYLT_BILD_PATH}?${q.toString()}`;
+}
+
+/** Tillbaka från adressen till det som ska ritas, eller null om den är fel. */
+export function lasLoggskyltBild(q: { get(k: string): string | null }): LoggskyltBild | null {
+    const typ = SKYLT_TYPER.find(t => t === q.get('typ'));
+    if (!typ) return null;
+    const namn = text(q.get('namn'), TEXT_MAX.namn);
+    if (!namn) return null;
+    const ut: LoggskyltBild = { typ, namn };
+    const logga = q.get('logga');
+    if (logga !== null) {
+        const sokvag = loggaSokvag(logga);
+        if (!sokvag) return null;
+        ut.logga = sokvag;
+        if (q.get('ljus') === '1') ut.loggaLjus = true;
+        if (q.get('fyll') === '1') ut.loggaFyll = true;
+    }
+    // En husskylt är alltid en egen nål utan logga.
+    if (q.get('hus') === '1') {
+        if (typ !== SKYLT_EGEN_TYP || ut.logga) return null;
+        ut.hus = true;
+    }
+    return ut;
+}

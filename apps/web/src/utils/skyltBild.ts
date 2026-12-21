@@ -18,9 +18,10 @@ const tillBlob = (cv: HTMLCanvasElement, mime: string) =>
     new Promise<Blob | null>(res => cv.toBlob(res, mime, 0.9));
 
 /**
- * Skala ner bilden till en fil som ryms. WebP när webbläsaren kan skriva
- * det (behåller genomskinligheten), annars PNG. Null om den inte går att få
- * under taket.
+ * Skala ner bilden till en fil som ryms: PNG (behåller genomskinligheten),
+ * annars JPEG för ett stort foto. Aldrig WebP: appens skyltbild ritas av en
+ * server som inte läser WebP (api/skyltar/bild, #333). Null om den inte går
+ * att få under taket.
  */
 export async function skalaSkyltBild(fil: File): Promise<{ blob: Blob; typ: SkyltBildTyp } | null> {
     const url = URL.createObjectURL(fil);
@@ -41,9 +42,9 @@ export async function skalaSkyltBild(fil: File): Promise<{ blob: Blob; typ: Skyl
             if (!ctx) return null;
             ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(img, 0, 0, bredd, hojd);
-            for (const mime of ['image/webp', 'image/png']) {
+            for (const mime of ['image/png', 'image/jpeg']) {
                 const blob = await tillBlob(cv, mime);
-                // Safari kan svara med PNG när WebP efterfrågas: typen läses ur svaret.
+                // Typen läses ur svaret, inte ur det som efterfrågades.
                 const typ = blob ? skyltBildTyp(blob.type) : null;
                 if (blob && typ && blob.size <= SKYLT_BILD_MAX_BYTES) return { blob, typ };
             }
