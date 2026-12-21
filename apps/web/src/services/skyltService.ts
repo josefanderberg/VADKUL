@@ -6,10 +6,10 @@
  * skriver posten. Klienten skickar aldrig pris eller status, bara vilken skylt
  * det gäller.
  */
-import { analytics, functions } from '../lib/firebase';
-import type { SkyltNiva, SkyltTeckning } from '../utils/skyltKop';
+import { analytics, functions, storage } from '../lib/firebase';
+import { skyltBildSokvag, type SkyltBildTyp, type SkyltNiva, type SkyltTeckning, type SkyltTyp } from '../utils/skyltKop';
 
-type Handling = 'teckna' | 'bekrafta' | 'status' | 'portal';
+type Handling = 'teckna' | 'bekrafta' | 'status' | 'portal' | 'mina' | 'andra' | 'niva' | 'sagUpp' | 'bild';
 
 async function anropa<T>(handling: Handling, data: Record<string, unknown>): Promise<T> {
     const { httpsCallable } = await import('firebase/functions');
@@ -87,4 +87,67 @@ export function loggaSkyltKop(sessionId: string, b: SkyltBekraftelse): void {
             items: [{ item_id: 'skylt_prenumeration', item_name: 'Skylt med logga (månad)' }],
         });
     }).catch(() => { /* analytics avstängt */ });
+}
+
+// ── Min skylt (#466) ────────────────────────────────────────────────────────
+
+/** Ägarens skylt som hanteringen visar den (functions minSkylt). */
+export interface MinSkylt {
+    skyltId: string;
+    typ: SkyltTyp | null;
+    namn: string;
+    adress: string | null;
+    sajt: string | null;
+    lat: number;
+    lng: number;
+    niva: SkyltNiva;
+    /** Den godkända loggan på vadkul.se, eller null (namnet står på skylten). */
+    logga: string | null;
+    loggaLjus: boolean;
+    loggaFyll: boolean;
+    /** En inskickad bild som väntar på granskningen. */
+    bildInskick: { fyll: boolean; ljus: boolean; inskickad: string | null; avvisad: string | null } | null;
+    aktiv: boolean;
+    status: string;
+    periodSlut: string | null;
+    avslutas: string | null;
+}
+
+export async function hamtaMinaSkyltar(): Promise<MinSkylt[]> {
+    const { skyltar } = await anropa<{ skyltar?: MinSkylt[] }>('mina', {});
+    return Array.isArray(skyltar) ? skyltar : [];
+}
+
+export interface SkyltAndringIn {
+    namn?: string;
+    adress?: string;
+    sajt?: string;
+    lat?: number;
+    lng?: number;
+    loggaFyll?: boolean;
+    loggaLjus?: boolean;
+}
+
+export async function andraSkylt(skyltId: string, andring: SkyltAndringIn): Promise<MinSkylt> {
+    return (await anropa<{ skylt: MinSkylt }>('andra', { skyltId, andring })).skylt;
+}
+
+export async function bytSkyltNiva(skyltId: string, niva: SkyltNiva): Promise<MinSkylt> {
+    return (await anropa<{ skylt: MinSkylt }>('niva', { skyltId, niva })).skylt;
+}
+
+/** Säg upp vid periodens slut (upp), eller ångra uppsägningen. */
+export async function sagUppSkylt(skyltId: string, upp: boolean): Promise<MinSkylt> {
+    return (await anropa<{ skylt: MinSkylt }>('sagUpp', { skyltId, upp })).skylt;
+}
+
+/**
+ * En ny bild till skylten: laddas upp under ägarens egen mapp i Storage och
+ * läggs sedan i granskningen. Den syns först när vi godkänt den.
+ */
+export async function skickaSkyltBild(uid: string, skyltId: string, fil: Blob, typ: SkyltBildTyp, val: { fyll: boolean; ljus: boolean }): Promise<MinSkylt> {
+    const { ref, uploadBytes } = await import('firebase/storage');
+    const sokvag = skyltBildSokvag(uid, skyltId, typ);
+    await uploadBytes(ref(storage, sokvag), fil, { contentType: fil.type });
+    return (await anropa<{ skylt: MinSkylt }>('bild', { skyltId, sokvag, ...val })).skylt;
 }

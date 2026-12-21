@@ -4,6 +4,14 @@
  *   npm run skyltlogga                                         # prenumeranterna och deras loggor
  *   npm run skyltlogga -- <skylt-id> <bildfil> [--ljus] [--fyll] # lägg in en godkänd logga
  *   npm run skyltlogga -- <skylt-id> bort                      # ta bort loggan (namnet står på skylten)
+ *   npm run skyltlogga -- <skylt-id> granska                   # hämta ägarens inskickade bild och öppna den
+ *   npm run skyltlogga -- <skylt-id> godkann [--ljus] [--fyll] # lägg in den inskickade bilden
+ *   npm run skyltlogga -- <skylt-id> avvisa "<anledning>"      # avvisa den (ägaren ser anledningen)
+ *
+ * Min skylt (#466): ägaren laddar själv upp en ny bild i profilen. Den ligger
+ * i Storage (users/{uid}/skyltlogga/) och posten får ett bildInskick; listan
+ * visar det överst. godkann hämtar filen och gör samma sak som en bildfil
+ * (ägarens val av helbild och vit logga följer med, flaggorna lägger till).
  *
  * Stället mejlar loggan efter köpet. Titta på den först: den syns på kartan
  * som den är. --ljus för en vit logga på genomskinlig botten (ritas då på
@@ -13,8 +21,10 @@
  * levande prenumerationerna, aldrig hela kollektionen.
  */
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
-import { admin, db } from '../config/firebase';
+import { execFileSync } from 'child_process';
+import { admin, bucket, db } from '../config/firebase';
 import {
     arSkyltId, LEVANDE_STATUSAR, LOGGA_MAX_BYTES, loggaFilnamn, loggaFiltyp, loggaSokvagFor, SKYLT_PRENUMERATION_COLLECTION,
 } from '../utils/skyltLogga';
@@ -36,7 +46,10 @@ async function lista() {
     for (const d of snap.docs) {
         const p = d.data();
         const logga = typeof p.logga === 'string' ? `${p.logga}${p.loggaLjus ? ' (ljus)' : ''}${p.loggaFyll ? ' (helbild)' : ''}` : 'INGEN LOGGA (namnet står på skylten)';
-        console.log(`${d.id}  ${p.namn} (${p.typ}, ${p.niva ?? 'gatan'}, ${p.status})${p.adress ? `, ${p.adress}` : ''}\n  logga: ${logga}\n`);
+        const inskick = p.bildInskick && typeof p.bildInskick.sokvag === 'string'
+            ? `\n  ${p.bildInskick.avvisad ? `avvisad bild: ${p.bildInskick.avvisad}` : `NY BILD ATT GRANSKA${p.bildInskick.fyll ? ' (helbild)' : ''}${p.bildInskick.ljus ? ' (ljus)' : ''}: npm run skyltlogga -- ${d.id} granska`}`
+            : '';
+        console.log(`${d.id}  ${p.namn} (${p.typ}, ${p.niva ?? 'gatan'}, ${p.status})${p.adress ? `, ${p.adress}` : ''}\n  logga: ${logga}${inskick}\n`);
     }
 }
 
@@ -77,6 +90,44 @@ async function taBort(skyltId: string) {
     console.log(`Ta bort filen ${skyltId}.* i ${MAPP} med nästa commit.`);
 }
 
+/** Ägarens inskickade bild (#466), nedladdad till en tillfällig fil. */
+async function hämtaInskick(skyltId: string) {
+    if (!bucket) throw new Error('Storage är inte uppsatt (service-account.json)');
+    const snap = await poster().doc(skyltId).get();
+    if (!snap.exists) throw new Error(`Skylt ${skyltId} har ingen prenumeration`);
+    const inskick = snap.get('bildInskick') as { sokvag?: string; fyll?: boolean; ljus?: boolean; avvisad?: string } | undefined;
+    if (!inskick?.sokvag || inskick.avvisad) throw new Error(`Skylt ${skyltId} har ingen bild som väntar på granskning`);
+    const typ = loggaFiltyp(inskick.sokvag);
+    if (!typ) throw new Error(`Okänd filtyp: ${inskick.sokvag}`);
+    const fil = path.join(os.tmpdir(), `skyltgranskning-${skyltId}.${typ}`);
+    await bucket.file(inskick.sokvag).download({ destination: fil });
+    return { fil, inskick, namn: snap.get('namn') as string };
+}
+
+async function granska(skyltId: string) {
+    const { fil, inskick, namn } = await hämtaInskick(skyltId);
+    console.log(`${namn}: ${fil} (${Math.round(fs.statSync(fil).size / 1000)} kB)${inskick.fyll ? ', helbild' : ''}${inskick.ljus ? ', vit logga' : ''}.`);
+    console.log(`Godkänn: npm run skyltlogga -- ${skyltId} godkann   Avvisa: npm run skyltlogga -- ${skyltId} avvisa "<anledning>"`);
+    try { execFileSync('open', [fil]); } catch { /* inte på en Mac: öppna filen själv */ }
+}
+
+async function godkänn(skyltId: string, ljus: boolean, fyll: boolean) {
+    const { fil, inskick } = await hämtaInskick(skyltId);
+    await läggIn(skyltId, fil, ljus || inskick.ljus === true, fyll || inskick.fyll === true);
+    await poster().doc(skyltId).update({ bildInskick: admin.firestore.FieldValue.delete() });
+    fs.unlinkSync(fil);
+}
+
+async function avvisa(skyltId: string, anledning: string) {
+    const text = anledning.trim();
+    if (!text) throw new Error('Skriv en anledning som ägaren ser, t.ex. "Bilden är för suddig."');
+    const ref = poster().doc(skyltId);
+    const snap = await ref.get();
+    if (!snap.get('bildInskick')?.sokvag) throw new Error(`Skylt ${skyltId} har ingen bild som väntar på granskning`);
+    await ref.update({ 'bildInskick.avvisad': text.slice(0, 300), uppdaterad: admin.firestore.FieldValue.serverTimestamp() });
+    console.log(`Skylt ${skyltId}: bilden avvisad. Ägaren ser "${text}" under Min skylt.`);
+}
+
 async function main() {
     const args = process.argv.slice(2);
     const ljus = args.includes('--ljus');
@@ -85,7 +136,10 @@ async function main() {
     if (!skyltId) return lista();
     if (!arSkyltId(skyltId)) throw new Error(`${skyltId} är ingen skylt-id. Kör utan argument för att se prenumeranterna.`);
     if (vad === 'bort') return taBort(skyltId);
-    if (!vad) throw new Error('Använd: <skylt-id> <bildfil> [--ljus] [--fyll], eller <skylt-id> bort');
+    if (vad === 'granska') return granska(skyltId);
+    if (vad === 'godkann') return godkänn(skyltId, ljus, fyll);
+    if (vad === 'avvisa') return avvisa(skyltId, args.filter(a => !a.startsWith('--')).slice(2).join(' '));
+    if (!vad) throw new Error('Använd: <skylt-id> <bildfil> [--ljus] [--fyll], <skylt-id> granska|godkann|avvisa, eller <skylt-id> bort');
     return läggIn(skyltId, vad, ljus, fyll);
 }
 

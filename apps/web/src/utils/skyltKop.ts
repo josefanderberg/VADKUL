@@ -17,6 +17,8 @@ export {
     SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_SIDA, SKYLT_TYPER, skyltKopHref, skyltNalFlyttHref, skyltNalKopHref,
     skyltNyckel, type SkyltTeckning, type SkyltTyp,
     lasSkyltNiva, SKYLT_NIVA_INFO, SKYLT_NIVAER, SKYLT_STADEN_MAX, type SkyltNiva,
+    lasSkyltAndring, SKYLT_AGARE_FALT, SKYLT_BILD_MAX_BYTES, SKYLT_BILD_MAX_PX, SKYLT_HANTERA_PARAM, skyltBildSokvag,
+    skyltBildTyp, skyltHanteraHref, type SkyltBildTyp,
 } from '@vadkul/kontrakt';
 
 // Öppnad 21/12 2026 (#330): nivåerna och husskyltarna är ute (#465).

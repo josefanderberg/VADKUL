@@ -180,3 +180,36 @@ universella länkar undantar `/skylt` (`public/.well-known/apple-app-site-associ
 annars hade Stripes retur öppnat appen och bekräftelsen aldrig körts (samma
 läxa som boosten i #254). Android-appen fångar bara `/e/`, `/evenemang/` och
 `/arrangor/`.
+
+## Min skylt (#466, 21/12 2026)
+
+Ägaren hanterar skylten själv på `/skylt?hantera=1`. Profilen visar raden
+"Min skylt" när kontot har fältet `skyltAgare` (skrivs av functions vid köpet,
+statusen och `mina`). Reglerna bor i kontraktets `skyltHantering.ts`.
+
+- **Texten** (namn, adress, hemsida) ändras direkt (`andra`). Kartan visar
+  det inom tio minuter (api/skyltar cachar).
+- **Platsen**: bara en egen nål flyttas, via kartans platsval
+  (`skyltNalFlyttHref` med `hantera`), som leder tillbaka till hanteringen
+  där ägaren sparar punkten. Hela staden-taket kontrolleras vid flytten.
+- **Nivån** byts hos Stripe (`niva`): prenumerationens rad får nivåns pris,
+  `proration_behavior: create_prorations`, alltså mellanskillnaden på nästa
+  faktura.
+- **Uppsägningen** (`sagUpp`) sätter `cancel_at_period_end` och går att
+  ångra. Kort och kvitton finns kvar i kundportalen.
+- **Bilden**: webbläsaren skalar ner den (högst 512 px, 300 kB) och laddar
+  upp den till `users/{uid}/skyltlogga/{skyltId}.{typ}` (Storage-reglernas
+  ägarmapp). `bild` lägger ett `bildInskick` på posten. Den gamla loggan
+  står kvar tills granskningen:
+  ```bash
+  cd apps/scraper
+  npm run skyltlogga                        # listan visar NY BILD ATT GRANSKA
+  npm run skyltlogga -- <id> granska        # hämtar och öppnar bilden
+  npm run skyltlogga -- <id> godkann        # lägger in den (committa filen sedan)
+  npm run skyltlogga -- <id> avvisa "Bilden är för suddig."
+  ```
+  Ägarens val av helbild och vit logga följer med. Utan ny bild kan ägaren
+  slå på helbild eller vit logga för den godkända loggan direkt.
+
+Deploy: functions `skylt` (lokalt, som förut) FÖRE webben, annars svarar
+de nya handlingarna "Okänd handling".

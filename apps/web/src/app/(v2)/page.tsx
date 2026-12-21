@@ -9,7 +9,7 @@ import { wishService, WISH_LIFETIME_DAYS, WISH_POLL_MS } from '@/services/wishSe
 import { startEventBoostCheckout, confirmEventBoost, logBoostPurchase, applyBoostCreditDays, type BoostChoice } from '@/services/boostService';
 import FloatingNavbar, { getDayLabel } from '@/components/v2/FloatingNavbar';
 import PlacePicker from '@/components/v2/PlacePicker';
-import { arEgenSkyltId, lasSkyltNiva, SKYLT_NAL_PARAM, skyltNalKopHref, type SkyltNiva } from '@/utils/skyltKop';
+import { arEgenSkyltId, lasSkyltNiva, SKYLT_NAL_PARAM, skyltHanteraHref, skyltNalKopHref, type SkyltNiva } from '@/utils/skyltKop';
 import CreateEventButton from '@/components/v2/CreateEventButton';
 import WeeksAheadBadge from '@/components/v2/WeeksAheadBadge';
 import { weeksAheadLabel } from '@/utils/weeksAhead';
@@ -4635,8 +4635,8 @@ export default function HomePage() {
     // en redan vald nål (då följer nyckeln och namnet med tillbaka), annars 1.
     // Kartan står redan över punkten via ?plats=. Väntar på welcome-rutan
     // som ?skapa.
-    const [skyltNal, setSkyltNal] = useState<{ skyltId: string | null; namn: string | null; niva: SkyltNiva } | null>(null);
-    const pendingSkyltNalRef = useRef<{ skyltId: string | null; namn: string | null; niva: SkyltNiva } | null>(null);
+    const [skyltNal, setSkyltNal] = useState<{ skyltId: string | null; namn: string | null; niva: SkyltNiva; hantera: boolean } | null>(null);
+    const pendingSkyltNalRef = useRef<{ skyltId: string | null; namn: string | null; niva: SkyltNiva; hantera: boolean } | null>(null);
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         if (!params.has(SKYLT_NAL_PARAM)) return;
@@ -4646,10 +4646,13 @@ export default function HomePage() {
             namn: params.get('namn')?.trim().slice(0, 80) || null,
             // Nivån man valt på köpsidan (#465) följer med tillbaka.
             niva: lasSkyltNiva(params.get('niva')),
+            // En skylt man redan har (#466): Välj här leder tillbaka till Min skylt.
+            hantera: params.get('hantera') === '1',
         };
         params.delete(SKYLT_NAL_PARAM);
         params.delete('namn');
         params.delete('niva');
+        params.delete('hantera');
         const qs = params.toString();
         window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
     }, []);
@@ -4663,7 +4666,7 @@ export default function HomePage() {
         if (!c || !skyltNal) return;
         const slump = crypto.getRandomValues(new Uint32Array(2));
         const href = skyltNalKopHref({
-            lat: c.lat, lng: c.lng, skyltId: skyltNal.skyltId, namn: skyltNal.namn, niva: skyltNal.niva,
+            lat: c.lat, lng: c.lng, skyltId: skyltNal.skyltId, namn: skyltNal.namn, niva: skyltNal.niva, hantera: skyltNal.hantera,
             slump: (slump[0] * 2 ** 21 + (slump[1] >>> 11)) / 2 ** 53,
         });
         if (href) window.location.href = href;
@@ -7060,9 +7063,13 @@ export default function HomePage() {
             {skyltNal && creationMode === 'idle' && (
                 <PlacePicker
                     tone="skylt"
-                    title="Var ska din skylt stå?"
+                    title={skyltNal.hantera ? 'Var ska skylten stå nu?' : 'Var ska din skylt stå?'}
                     onConfirm={valjSkyltNal}
-                    onCancel={() => setSkyltNal(null)}
+                    onCancel={() => {
+                        // Avbryter man flytten av en skylt man har (#466) går man tillbaka till Min skylt.
+                        if (skyltNal.hantera) window.location.href = skyltHanteraHref();
+                        else setSkyltNal(null);
+                    }}
                 />
             )}
             {creationMode === 'editing' && repicking && (

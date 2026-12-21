@@ -27,16 +27,17 @@
  * in det kort och snyggt"): ljus sida, en enda accentfärg (skyltens guld),
  * samma kort överallt och korta texter.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
-import { ExternalLink, ImageUp, Loader2, Mail, MapPin, Move } from 'lucide-react';
+import { ExternalLink, ImageUp, Loader2, MapPin, Move } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import {
     lasSkyltNiva, lasSkyltTeckning, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_NIVA_INFO,
-    SKYLT_NIVAER, SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_TYPER, skyltNalFlyttHref, skyltNyckel,
+    SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_TYPER, skyltNalFlyttHref, skyltNyckel, SKYLT_HANTERA_PARAM, skyltHanteraHref,
     type SkyltNiva, type SkyltTyp,
 } from '@/utils/skyltKop';
-import { ritaLoggskyltCanvas } from '@/components/v2/v2MapLoggskyltar';
+import MinaSkyltar, { type Flytt } from './MinSkylt';
+import { ACCENT_BUTTON, BODY, datum, FIELD, Forhandsvisning, H2, Kort, LABEL, LINK, NivaVal, QUIET_BUTTON, SMALL } from './skyltDelar';
 import {
     bekraftaSkylt, hamtaSkyltStatus, loggaSkyltKop, oppnaSkyltPortal, skyltFeltext, tecknaSkylt,
     type SkyltStatus,
@@ -44,80 +45,14 @@ import {
 
 const AuthModal = dynamic(() => import('@/components/v2/AuthModal'), { ssr: false });
 
-// En accentfärg (skyltens guld) och samma kort överallt.
-const ACCENT_BUTTON = 'inline-flex items-center justify-center gap-2 rounded-full bg-[#c98a0c] px-6 py-3 text-sm font-black text-white shadow-sm hover:bg-[#b57b08] transition-colors disabled:opacity-60 disabled:cursor-wait';
-const QUIET_BUTTON = 'inline-flex items-center justify-center gap-2 rounded-full bg-slate-100 dark:bg-zinc-800 px-5 py-2.5 text-sm font-black text-slate-800 dark:text-zinc-100 hover:bg-slate-200 dark:hover:bg-zinc-700 transition-colors disabled:opacity-60 disabled:cursor-wait';
-const LINK = 'font-bold text-[#a8730a] dark:text-amber-400 underline underline-offset-2';
-const FIELD = 'mt-1 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2.5 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#c98a0c] focus:outline-none focus:ring-2 focus:ring-[#c98a0c]/25';
-const LABEL = 'block text-xs font-bold text-slate-600 dark:text-zinc-300';
-const H2 = 'text-lg font-black tracking-tight text-slate-900 dark:text-white';
-const BODY = 'text-sm font-medium leading-relaxed text-slate-600 dark:text-zinc-300';
-const SMALL = 'text-xs font-medium leading-relaxed text-slate-500 dark:text-zinc-400';
 
 const TYP_TEXT: Record<SkyltTyp, string> = { restaurang: 'Restaurang', kafe: 'Kafé', verksamhet: 'Din valda plats' };
 
-const STEG = ['Välj nivå och plats', 'Se skylten innan du betalar', 'Mejla loggan, vi lägger upp den'];
+const STEG = ['Välj nivå och plats', 'Se skylten innan du betalar', 'Ladda upp loggan, vi granskar den'];
 
 /** Kartans platsval för en egen nål (#462), med nivån (#465). */
 const nalHref = (niva: SkyltNiva) => `/?${SKYLT_NAL_PARAM}=1${niva === 'gatan' ? '' : `&niva=${niva}`}`;
 
-/** Ringarna i nivåkortet: hur långt ut skylten syns. */
-function Rackvidd({ niva, vald }: { niva: SkyltNiva; vald: boolean }) {
-    const steg = SKYLT_NIVAER.indexOf(niva) + 1;
-    return (
-        <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden className="shrink-0">
-            {[20, 14, 8].map((r, i) => {
-                const fylld = 3 - i <= steg;
-                return (
-                    <circle
-                        key={r} cx="22" cy="22" r={r}
-                        fill={fylld ? (vald ? '#c98a0c' : '#e9c46a') : 'transparent'}
-                        fillOpacity={fylld ? 0.22 + i * 0.26 : 0}
-                        stroke={fylld ? '#c98a0c' : '#cbd5e1'}
-                        strokeOpacity={fylld ? 0.7 : 1}
-                        strokeWidth="1.25"
-                        strokeDasharray={fylld ? undefined : '2 2'}
-                    />
-                );
-            })}
-            <circle cx="22" cy="22" r="2.5" fill="#12384f" />
-        </svg>
-    );
-}
-
-/** De tre nivåerna som valbara kort (#465). */
-function NivaVal({ valt, onVal }: { valt: SkyltNiva | null; onVal?: (n: SkyltNiva) => void }) {
-    return (
-        <div role="radiogroup" aria-label="Välj nivå" className="grid gap-2.5 sm:grid-cols-3">
-            {SKYLT_NIVAER.map(n => {
-                const info = SKYLT_NIVA_INFO[n];
-                const vald = valt === n;
-                return (
-                    <button
-                        key={n}
-                        type="button"
-                        role="radio"
-                        aria-checked={vald}
-                        disabled={!onVal}
-                        onClick={() => onVal?.(n)}
-                        className={`flex sm:flex-col items-center sm:items-start gap-3 rounded-2xl px-4 py-3.5 text-left transition ${vald
-                            ? 'bg-amber-50 dark:bg-amber-500/10 ring-2 ring-[#c98a0c]'
-                            : 'bg-white dark:bg-zinc-900 ring-1 ring-slate-200 dark:ring-zinc-800 hover:ring-slate-300 dark:hover:ring-zinc-600'} disabled:cursor-default`}
-                    >
-                        <Rackvidd niva={n} vald={vald} />
-                        <span className="min-w-0">
-                            <span className="flex items-baseline gap-2">
-                                <span className="text-sm font-black text-slate-900 dark:text-white">{info.namn}</span>
-                                <span className="text-sm font-black text-[#a8730a] dark:text-amber-400">{info.prisKr} kr<span className="text-xs font-bold text-slate-500 dark:text-zinc-400">/mån</span></span>
-                            </span>
-                            <span className="mt-0.5 block text-xs font-medium leading-snug text-slate-500 dark:text-zinc-400">{info.syns}</span>
-                        </span>
-                    </button>
-                );
-            })}
-        </div>
-    );
-}
 
 /** Rubriken och nivåerna: sidans säljdel. */
 function Erbjudandet({ rubrikNamn, typ, niva, onNiva }: {
@@ -153,114 +88,7 @@ function Erbjudandet({ rubrikNamn, typ, niva, onNiva }: {
     );
 }
 
-/** Förstoringen i förhandsvisningen: kartans skylt är liten på en stor skärm. */
-const FORHAND_SKALA = 2.25;
-
-/**
- * Förhandsvisningen (#462): skylten ritad med kartans egen ritning
- * (ritaLoggskyltCanvas), på en ljus kartbotten. Namnet uppdateras medan man
- * skriver. Utan logga står namnet på tavlan, precis som på kartan tills
- * loggan är godkänd. "Prova med din logga" ritar en egen bildfil på tavlan
- * direkt i webbläsaren (Josef 17/12: "hur får vi loggan då? måste jag köpa
- * igen?"): filen skickas ingenstans, den riktiga loggan mejlas efter köpet.
- */
-function Forhandsvisning({ typ, namn }: { typ: SkyltTyp; namn: string }) {
-    const [fyll, setFyll] = useState(false);
-    const ruta = useRef<HTMLDivElement>(null);
-    const visatNamn = namn.trim() || 'Ditt namn';
-    const [logga, setLogga] = useState<HTMLImageElement | null>(null);
-    const [ljus, setLjus] = useState(false);
-    const [loggaFel, setLoggaFel] = useState<string | null>(null);
-    useEffect(() => {
-        const el = ruta.current;
-        if (!el) return;
-        const pr = Math.max(2, Math.ceil(window.devicePixelRatio || 1)) * FORHAND_SKALA;
-        const cv = ritaLoggskyltCanvas({
-            typ, namn: visatNamn,
-            ...(logga && ljus ? { loggaLjus: true as const } : {}),
-            ...(logga && fyll ? { loggaFyll: true as const } : {}),
-        }, logga, pr);
-        if (!cv) return;
-        cv.style.width = `${cv.width / pr * FORHAND_SKALA}px`;
-        cv.style.height = `${cv.height / pr * FORHAND_SKALA}px`;
-        cv.setAttribute('aria-hidden', 'true');
-        el.replaceChildren(cv);
-    }, [typ, visatNamn, logga, ljus, fyll]);
-    const valjLogga = (fil: File | undefined) => {
-        setLoggaFel(null);
-        if (!fil) return;
-        if (!/^image\/(png|jpeg|webp)$/.test(fil.type)) {
-            setLoggaFel('Välj en PNG, JPG eller WebP.');
-            return;
-        }
-        const url = URL.createObjectURL(fil);
-        const img = new Image();
-        img.onload = () => { setLogga(img); URL.revokeObjectURL(url); };
-        img.onerror = () => { setLoggaFel('Bilden gick inte att läsa.'); URL.revokeObjectURL(url); };
-        img.src = url;
-    };
-    return (
-        <figure className="mt-4">
-            <div
-                className="relative flex h-44 items-end justify-center overflow-hidden rounded-2xl ring-1 ring-slate-200 dark:ring-zinc-700 pb-6"
-                style={{
-                    backgroundColor: '#eef1ea',
-                    backgroundImage: 'linear-gradient(90deg, transparent 47%, #ffffff 47%, #ffffff 53%, transparent 53%), linear-gradient(0deg, transparent 62%, #ffffff 62%, #ffffff 67%, transparent 67%), radial-gradient(60% 50% at 15% 20%, #d7e8cf 0 60%, transparent 61%)',
-                }}
-            >
-                <div ref={ruta} role="img" aria-label={`Förhandsvisning av skylten: ${visatNamn}`} />
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                <label className={`inline-flex cursor-pointer items-center gap-1.5 text-xs ${LINK}`}>
-                    <ImageUp size={13} aria-hidden /> {logga ? 'Byt logga' : 'Prova med din logga'}
-                    <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        className="sr-only"
-                        onChange={e => { valjLogga(e.target.files?.[0]); e.target.value = ''; }}
-                    />
-                </label>
-                {logga && (
-                    <>
-                        <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-zinc-300">
-                            <input type="checkbox" checked={fyll} onChange={e => setFyll(e.target.checked)} className="accent-[#c98a0c]" />
-                            Fyll hela skylten
-                        </label>
-                        <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-zinc-300">
-                            <input type="checkbox" checked={ljus} onChange={e => setLjus(e.target.checked)} className="accent-[#c98a0c]" />
-                            Vit logga (mörk botten)
-                        </label>
-                        <button type="button" onClick={() => { setLogga(null); setLjus(false); setFyll(false); }} className="text-xs font-bold text-slate-500 dark:text-zinc-400 underline">
-                            Visa namnet i stället
-                        </button>
-                    </>
-                )}
-            </div>
-            {loggaFel && <p role="alert" className="mt-1 text-xs font-bold text-rose-700 dark:text-rose-400">{loggaFel}</p>}
-            <figcaption className="mt-1.5 text-xs font-medium text-slate-500 dark:text-zinc-400">
-                {logga
-                    ? 'Så här blir skylten. Bilden stannar i din webbläsare: efter köpet mejlar du den, och vi lägger upp den när vi granskat den.'
-                    : 'Så här ser skylten ut på kartan. Tills din logga är uppe står namnet på skylten.'}
-            </figcaption>
-        </figure>
-    );
-}
-
 type Vy = 'utan-skylt' | 'laddar' | 'ledig' | 'egen' | 'upptagen' | 'bekraftar' | 'klar' | 'ej-klar' | 'konflikt' | 'logga-in';
-
-const datum = (isoText?: string | null) => (isoText
-    ? new Date(isoText).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' })
-    : null);
-
-function loggaMejl(namn: string, skyltId: string | null): string {
-    const ämne = `Logga till skylten: ${namn}`;
-    const text = `Hej!\n\nHär är loggan (och gärna en bild) till vår skylt.\n\n(skylt ${skyltId ?? 'okänd'})\n`;
-    return `mailto:hej@vadkul.se?subject=${encodeURIComponent(ämne)}&body=${encodeURIComponent(text)}`;
-}
-
-function Kort({ children }: { children: ReactNode }) {
-    return <section className="mt-6 rounded-3xl bg-white dark:bg-zinc-900 ring-1 ring-slate-200 dark:ring-zinc-800 px-5 py-6 sm:px-6">{children}</section>;
-}
 
 const ingenPrenumeration = () => () => {};
 
@@ -278,7 +106,34 @@ export default function SkyltSida() {
             </div>
         );
     }
+    if (new URLSearchParams(search).get(SKYLT_HANTERA_PARAM) === '1') return <HanteraSida search={search} />;
     return <SkyltInnehall search={search} />;
+}
+
+/**
+ * Min skylt (#466): /skylt?hantera=1, från profilen. Med ?id=&lat=&lng=
+ * kommer man tillbaka från kartans platsval och får spara den nya platsen.
+ */
+function HanteraSida({ search }: { search: string }) {
+    const [flytt] = useState<Flytt | null>(() => {
+        const p = new URLSearchParams(search);
+        const skyltId = skyltNyckel(p.get('id'));
+        const lat = Number(p.get('lat'));
+        const lng = Number(p.get('lng'));
+        return skyltId && p.get('lat') !== null && p.get('lng') !== null && Number.isFinite(lat) && Number.isFinite(lng)
+            ? { skyltId, lat, lng }
+            : null;
+    });
+    const [authOpen, setAuthOpen] = useState(false);
+    return (
+        <div className="max-w-3xl mx-auto px-5 pt-8 pb-14">
+            <p className="text-xs font-black uppercase tracking-[0.14em] text-[#a8730a] dark:text-amber-400">Din skylt på kartan</p>
+            <h1 className="mt-1.5 text-2xl sm:text-[2rem] font-black leading-tight tracking-tight text-slate-900 dark:text-white">Min skylt</h1>
+            <p className={`mt-2 max-w-xl ${BODY}`}>Ändra texten, byt bild eller nivå, flytta skylten eller säg upp den.</p>
+            <MinaSkyltar flytt={flytt} onLoggaIn={() => setAuthOpen(true)} />
+            {authOpen && <AuthModal open reason="Logga in med kontot du tecknade skylten med" onClose={() => setAuthOpen(false)} />}
+        </div>
+    );
 }
 
 function SkyltInnehall({ search }: { search: string }) {
@@ -548,11 +403,12 @@ function SkyltInnehall({ search }: { search: string }) {
                     <div className="mt-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 px-4 py-3.5">
                         <p className="text-sm font-black text-slate-900 dark:text-white">Nästa steg: din logga</p>
                         <p className={`mt-1 ${BODY}`}>
-                            Skicka loggan (PNG, JPG eller WebP) eller en bild som får fylla hela skylten. Vi granskar den och hör av oss när den är uppe.
+                            Ladda upp loggan (PNG, JPG eller WebP) eller en bild som får fylla hela skylten. Vi granskar den innan den syns.
                         </p>
-                        <a href={loggaMejl(rubrikNamn ?? namn, skyltId)} className={`mt-2 inline-flex items-center gap-1.5 text-sm ${LINK}`}>
-                            <Mail size={14} aria-hidden /> Mejla loggan till hej@vadkul.se
+                        <a href={skyltHanteraHref()} className={`mt-3 ${ACCENT_BUTTON}`}>
+                            <ImageUp size={16} aria-hidden /> Ladda upp loggan
                         </a>
+                        <p className={`mt-2 ${SMALL}`}>Där ändrar du också texten, nivån och platsen. Du hittar dit från profilen, under Min skylt.</p>
                     </div>
                     {fel && <p role="alert" className="mt-3 text-sm font-bold text-rose-700 dark:text-rose-400">{fel}</p>}
                     <div className="mt-5 flex flex-wrap items-center gap-3">

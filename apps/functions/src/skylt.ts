@@ -12,6 +12,12 @@
  *   - 'status'   vad köpsidan ska visa; för ägaren hämtas prenumerationen hos
  *                Stripe först (täcker returen från kundportalen)
  *   - 'portal'   Stripes kundportal, där stället byter kort och säger upp
+ * Och ägarens hantering, Min skylt (#466, kontraktets skyltHantering.ts):
+ *   - 'mina'     ägarens skyltar med allt hanteringen visar
+ *   - 'andra'    namn, adress, hemsida, en egen nåls plats och helbilden
+ *   - 'niva'     byter nivå hos Stripe (mellanskillnaden på nästa faktura)
+ *   - 'sagUpp'   säger upp vid periodens slut, eller ångrar uppsägningen
+ *   - 'bild'     en uppladdad bild läggs i granskningen (npm run skyltlogga)
  * Plus `synkaSkyltar`, som varje natt följer de levande prenumerationerna hos
  * Stripe. Ingen webhook: extensionens webhook har aldrig avfyrats i projektet
  * (docs/stripe-event-boost.md), så vi frågar Stripe direkt, som confirmBoost.
@@ -33,11 +39,15 @@ import {
     lasSkyltTeckning, osmFranSkyltId, SKYLT_LEVANDE_STATUSAR, SKYLT_PRENUMERATION_COLLECTION, SKYLT_SESSION_PARAM,
     SKYLT_SIDA, skyltAktiv, skyltMetadata, skyltNyckel, skyltTeckningFranMetadata, SKYLT_STADEN_MAX, stadenHarPlats,
     lasSkyltNiva, type SkyltNiva, type SkyltPrenumerationLage, type SkyltTeckning,
+    lasSkyltAndring, lasSkyltBildSokvag, SKYLT_AGARE_FALT, SKYLT_NIVA_INFO, SKYLT_NIVAER, skyltAndradeFalt,
+    skyltPostTillTeckning,
 } from '@vadkul/kontrakt';
 import { db, region } from './shared';
 import { skyltLageFranStripe, type StripePrenumerationDel } from './utils/skyltStripe';
 
 const STRIPE_API_VERSION = '2026-07-29.dahlia';
+/** Projektets Storage-hink, där ägarens inskickade bild ligger (#466). */
+const BILD_BUCKET = 'vadkul-f2cb2.firebasestorage.app';
 
 async function nyStripe(): Promise<StripeKlient> {
     const { default: Stripe } = await import('stripe');
@@ -87,7 +97,7 @@ const PRIS_MILJO: Record<SkyltNiva, string> = {
  * Har staden plats för en skylt till på nivån Hela staden? Läser bara
  * stadsskyltarna (få poster), aldrig hela kollektionen.
  */
-async function stadenLedig(t: SkyltTeckning): Promise<boolean> {
+async function stadenLedig(t: Pick<SkyltTeckning, 'skyltId' | 'lat' | 'lng'>): Promise<boolean> {
     const snap = await db.collection(SKYLT_PRENUMERATION_COLLECTION).where('niva', '==', 'staden').get();
     const nu = Date.now();
     const aktiva = snap.docs
@@ -281,6 +291,7 @@ async function bekrafta(data: any, context: functions.https.CallableContext) {
         return 'skriven' as const;
     });
 
+    if (utfall === 'skriven') await markeraAgare(uid);
     if (utfall === 'konflikt') {
         console.error(`[skylt] KONFLIKT: ${uid} betalade för skylt ${t.skyltId} (${t.namn}), som redan är aktiv för ett annat konto. `
             + `Prenumeration ${sub.id}, session ${sessionId}. Återbetala eller lös för hand i Stripe.`);
@@ -311,18 +322,8 @@ async function status(data: any, context: functions.https.CallableContext) {
         // Andra får bara veta om stället redan har en skylt (det syns ändå på kartan).
         return { finns: true, aktiv: skyltAktiv(lageFranPost(d), Date.now()), minEgen: false };
     }
-    let lage = lageFranPost(d);
-    if (typeof d.prenumeration === 'string' && d.prenumeration) {
-        try {
-            const stripe = await nyStripe();
-            const sub = await stripe.subscriptions.retrieve(d.prenumeration);
-            lage = skyltLageFranStripe(sub as unknown as StripePrenumerationDel);
-            await ref.update({ ...lageFalt(lage), uppdaterad: admin.firestore.FieldValue.serverTimestamp() });
-        } catch (err) {
-            // Stripe nere: svara med det vi har, synken rättar till det i natt.
-            console.warn(`[skylt] Kunde inte hämta prenumeration ${d.prenumeration}:`, err);
-        }
-    }
+    const lage = await färsktLage(ref, d);
+    await markeraAgare(uid);
     return {
         finns: true,
         aktiv: skyltAktiv(lage, Date.now()),
@@ -332,6 +333,224 @@ async function status(data: any, context: functions.https.CallableContext) {
         periodSlut: iso(lage.periodSlutMs),
         avslutas: iso(lage.avslutasMs),
     };
+}
+
+/**
+ * Läget hämtat hos Stripe och skrivet på posten (täcker returen från
+ * kundportalen). Stripe nere: det posten har, synken rättar till det i natt.
+ */
+async function färsktLage(ref: admin.firestore.DocumentReference, d: admin.firestore.DocumentData, stripe?: StripeKlient): Promise<SkyltPrenumerationLage> {
+    let lage = lageFranPost(d);
+    if (typeof d.prenumeration !== 'string' || !d.prenumeration) return lage;
+    try {
+        const s = stripe ?? await nyStripe();
+        const sub = await s.subscriptions.retrieve(d.prenumeration);
+        lage = skyltLageFranStripe(sub as unknown as StripePrenumerationDel);
+        await ref.update({ ...lageFalt(lage), uppdaterad: admin.firestore.FieldValue.serverTimestamp() });
+    } catch (err) {
+        console.warn(`[skylt] Kunde inte hämta prenumeration ${d.prenumeration}:`, err);
+    }
+    return lage;
+}
+
+/** Profilens rad "Min skylt" (#466): ett fält på kontot, så profilen slipper fråga. */
+async function markeraAgare(uid: string): Promise<void> {
+    try {
+        await db.collection('users').doc(uid).set({ [SKYLT_AGARE_FALT]: true }, { merge: true });
+    } catch (err) {
+        console.warn(`[skylt] Kunde inte markera ${uid} som skyltägare:`, err);
+    }
+}
+
+// ── Min skylt (#466) ────────────────────────────────────────────────────────
+
+/** Ägarens egen post, annars ett fel. */
+async function egenPost(data: any, context: functions.https.CallableContext) {
+    const uid = kravKonto(context, 'Logga in för att hantera skylten.');
+    const skyltId = skyltNyckel(data?.skyltId);
+    if (!skyltId) throw fel('invalid-argument', 'Skylten kunde inte hittas.');
+    const ref = postRef(skyltId);
+    const snap = await ref.get();
+    const d = snap.data();
+    if (!d || d.uid !== uid) throw fel('permission-denied', 'Skylten tillhör ett annat konto.');
+    const svar = skyltPostTillTeckning(skyltId, d);
+    if (!svar.ok) {
+        console.error(`[skylt] Posten ${skyltId} går inte att läsa: ${svar.fel}`);
+        throw fel('failed-precondition', 'Skylten går inte att ändra just nu. Skriv till hej@vadkul.se.');
+    }
+    return { uid, skyltId, ref, d, t: svar.teckning };
+}
+
+const tidIso = (v: unknown) => iso(millis(v));
+
+/** Skylten som hanteringen visar den. */
+function minSkylt(skyltId: string, d: admin.firestore.DocumentData, lage: SkyltPrenumerationLage) {
+    const inskick = d.bildInskick && typeof d.bildInskick === 'object' ? d.bildInskick : null;
+    return {
+        skyltId,
+        typ: typeof d.typ === 'string' ? d.typ : null,
+        namn: typeof d.namn === 'string' ? d.namn : '',
+        adress: typeof d.adress === 'string' ? d.adress : null,
+        sajt: typeof d.sajt === 'string' ? d.sajt : null,
+        lat: Number(d.lat),
+        lng: Number(d.lng),
+        niva: lasSkyltNiva(d.niva),
+        logga: typeof d.logga === 'string' ? d.logga : null,
+        loggaLjus: d.loggaLjus === true,
+        loggaFyll: d.loggaFyll === true,
+        bildInskick: inskick ? {
+            fyll: inskick.fyll === true,
+            ljus: inskick.ljus === true,
+            inskickad: tidIso(inskick.inskickad),
+            avvisad: typeof inskick.avvisad === 'string' ? inskick.avvisad : null,
+        } : null,
+        aktiv: skyltAktiv(lage, Date.now()),
+        status: lage.status,
+        periodSlut: iso(lage.periodSlutMs),
+        avslutas: iso(lage.avslutasMs),
+    };
+}
+
+async function mina(_data: any, context: functions.https.CallableContext) {
+    const uid = kravKonto(context, 'Logga in för att se dina skyltar.');
+    // Bara ägarens poster (oftast en), aldrig hela kollektionen.
+    const snap = await db.collection(SKYLT_PRENUMERATION_COLLECTION).where('uid', '==', uid).get();
+    const stripe = snap.empty ? null : await nyStripe();
+    const skyltar = [];
+    for (const doc of snap.docs) {
+        const d = doc.data();
+        // En avslutad prenumeration behöver ingen fråga till Stripe.
+        const lage = SKYLT_LEVANDE_STATUSAR.includes(String(d.status)) && stripe ? await färsktLage(doc.ref, d, stripe) : lageFranPost(d);
+        skyltar.push(minSkylt(doc.id, d, lage));
+    }
+    if (skyltar.length) await markeraAgare(uid);
+    // De som syns först, sedan de senast ändrade.
+    skyltar.sort((a, b) => Number(b.aktiv) - Number(a.aktiv));
+    return { skyltar };
+}
+
+async function andra(data: any, context: functions.https.CallableContext) {
+    const { uid, skyltId, ref, d, t } = await egenPost(data, context);
+    const svar = lasSkyltAndring(t, data?.andring);
+    if (!svar.ok) throw fel('invalid-argument', svar.fel);
+    const ny = svar.teckning;
+    if (svar.flyttad && ny.niva === 'staden' && !(await stadenLedig(ny))) {
+        throw fel('resource-exhausted', `Det finns redan ${SKYLT_STADEN_MAX} skyltar på nivån Hela staden där. Välj en annan plats, eller byt nivå först.`);
+    }
+    const ändrat = skyltAndradeFalt(t, ny);
+    // Hur den godkända loggan ritas (helbild, vit logga på mörk botten):
+    // ingen ny bild, så ingen granskning.
+    const harLogga = typeof d.logga === 'string';
+    const bool = (k: string) => (typeof data?.andring?.[k] === 'boolean' ? data.andring[k] as boolean : null);
+    const fyll = bool('loggaFyll');
+    const ljus = bool('loggaLjus');
+    const fyllÄndrad = harLogga && fyll !== null && fyll !== (d.loggaFyll === true);
+    const ljusÄndrad = harLogga && ljus !== null && ljus !== (d.loggaLjus === true);
+    if (!ändrat.length && !fyllÄndrad && !ljusÄndrad) return { skylt: minSkylt(skyltId, d, lageFranPost(d)) };
+    const ut: Record<string, unknown> = {
+        namn: ny.namn,
+        adress: ny.adress ?? null,
+        sajt: ny.sajt ?? null,
+        lat: ny.lat,
+        lng: ny.lng,
+        uppdaterad: admin.firestore.FieldValue.serverTimestamp(),
+    };
+    if (fyllÄndrad) ut.loggaFyll = fyll;
+    if (ljusÄndrad) ut.loggaLjus = ljus;
+    await ref.update(ut);
+    console.log(`[skylt] ${skyltId} (${ny.namn}) ändrad av ${uid}: ${[...ändrat, ...(fyllÄndrad ? ['loggaFyll'] : []), ...(ljusÄndrad ? ['loggaLjus'] : [])].join(', ')}.`);
+    // Stripes metadata följer med, så att en uppslagning där visar rätt ställe.
+    if (ändrat.length && typeof d.prenumeration === 'string' && d.prenumeration) {
+        try {
+            const stripe = await nyStripe();
+            await stripe.subscriptions.update(d.prenumeration, {
+                metadata: {
+                    skyltNamn: ny.namn, skyltLat: String(ny.lat), skyltLng: String(ny.lng),
+                    skyltAdress: ny.adress ?? '', skyltSajt: ny.sajt ?? '',
+                },
+            });
+        } catch (err) {
+            console.warn(`[skylt] Kunde inte uppdatera metadatan på ${d.prenumeration}:`, err);
+        }
+    }
+    const efter = (await ref.get()).data() || {};
+    return { skylt: minSkylt(skyltId, efter, lageFranPost(efter)) };
+}
+
+async function niva(data: any, context: functions.https.CallableContext) {
+    const { uid, skyltId, ref, d, t } = await egenPost(data, context);
+    if (!SKYLT_NIVAER.includes(data?.niva)) throw fel('invalid-argument', 'Välj en av nivåerna.');
+    const ny = data.niva as SkyltNiva;
+    if (ny === t.niva) return { skylt: minSkylt(skyltId, d, lageFranPost(d)) };
+    if (!skyltAktiv(lageFranPost(d), Date.now())) throw fel('failed-precondition', 'Skylten är inte aktiv. Teckna den igen för att välja nivå.');
+    const priceId = process.env[PRIS_MILJO[ny]] || '';
+    if (!priceId) throw fel('failed-precondition', 'Den här nivån går inte att välja ännu.');
+    if (ny === 'staden' && !(await stadenLedig(t))) {
+        throw fel('resource-exhausted', `Staden har redan ${SKYLT_STADEN_MAX} skyltar på nivån Hela staden. Skriv till hej@vadkul.se om du vill stå i kö.`);
+    }
+    if (typeof d.prenumeration !== 'string' || !d.prenumeration) throw fel('failed-precondition', 'Skylten saknar betalningsuppgifter. Skriv till hej@vadkul.se.');
+    const stripe = await nyStripe();
+    let lage: SkyltPrenumerationLage;
+    try {
+        const sub = await stripe.subscriptions.retrieve(d.prenumeration);
+        const rad = sub.items.data[0];
+        if (!rad) throw new Error('prenumerationen saknar rader');
+        // Mellanskillnaden för resten av perioden kommer på nästa faktura.
+        const uppdaterad = await stripe.subscriptions.update(sub.id, {
+            items: [{ id: rad.id, price: priceId }],
+            proration_behavior: 'create_prorations',
+            metadata: { skyltNiva: ny },
+        });
+        lage = skyltLageFranStripe(uppdaterad as unknown as StripePrenumerationDel);
+    } catch (err) {
+        console.error(`[skylt] Kunde inte byta nivå på ${d.prenumeration}:`, err);
+        throw fel('internal', 'Det gick inte att byta nivå just nu. Försök igen om en stund.');
+    }
+    await ref.update({ niva: ny, ...lageFalt(lage), uppdaterad: admin.firestore.FieldValue.serverTimestamp() });
+    console.log(`[skylt] ${skyltId} (${t.namn}) bytte nivå ${t.niva} -> ${ny} (${SKYLT_NIVA_INFO[ny].prisKr} kr), user ${uid}.`);
+    const efter = (await ref.get()).data() || {};
+    return { skylt: minSkylt(skyltId, efter, lage) };
+}
+
+async function sagUpp(data: any, context: functions.https.CallableContext) {
+    const { uid, skyltId, ref, d, t } = await egenPost(data, context);
+    const upp = data?.upp !== false;
+    if (typeof d.prenumeration !== 'string' || !d.prenumeration) throw fel('failed-precondition', 'Skylten saknar betalningsuppgifter. Skriv till hej@vadkul.se.');
+    const stripe = await nyStripe();
+    let lage: SkyltPrenumerationLage;
+    try {
+        // Skylten syns perioden ut: ingen återbetalning, ingen ny dragning.
+        const sub = await stripe.subscriptions.update(d.prenumeration, { cancel_at_period_end: upp });
+        lage = skyltLageFranStripe(sub as unknown as StripePrenumerationDel);
+    } catch (err) {
+        console.error(`[skylt] Kunde inte ${upp ? 'säga upp' : 'återuppta'} ${d.prenumeration}:`, err);
+        throw fel('internal', 'Det gick inte just nu. Försök igen om en stund, eller skriv till hej@vadkul.se.');
+    }
+    await ref.update({ ...lageFalt(lage), uppdaterad: admin.firestore.FieldValue.serverTimestamp() });
+    console.log(`[skylt] ${skyltId} (${t.namn}) ${upp ? 'uppsagd' : 'återupptagen'} av ${uid}, syns till ${iso(lage.avslutasMs ?? lage.periodSlutMs)}.`);
+    const efter = (await ref.get()).data() || {};
+    return { skylt: minSkylt(skyltId, efter, lage) };
+}
+
+async function bild(data: any, context: functions.https.CallableContext) {
+    const { uid, skyltId, ref, t } = await egenPost(data, context);
+    const typ = lasSkyltBildSokvag(uid, skyltId, data?.sokvag);
+    if (!typ) throw fel('invalid-argument', 'Bilden hittades inte. Ladda upp den igen.');
+    const [finns] = await admin.storage().bucket(BILD_BUCKET).file(data.sokvag).exists();
+    if (!finns) throw fel('not-found', 'Bilden hittades inte. Ladda upp den igen.');
+    // Den nuvarande loggan står kvar tills granskningen godkänt den nya.
+    await ref.update({
+        bildInskick: {
+            sokvag: data.sokvag,
+            fyll: data?.fyll === true,
+            ljus: data?.ljus === true,
+            inskickad: admin.firestore.FieldValue.serverTimestamp(),
+        },
+        uppdaterad: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    console.log(`[skylt] NY BILD ATT GRANSKA: ${skyltId} (${t.namn}), ${data.sokvag}. Kör npm run skyltlogga i apps/scraper.`);
+    const efter = (await ref.get()).data() || {};
+    return { skylt: minSkylt(skyltId, efter, lageFranPost(efter)) };
 }
 
 async function portal(data: any, context: functions.https.CallableContext) {
@@ -366,6 +585,11 @@ export const skylt = functions
             case 'bekrafta': return bekrafta(data, context);
             case 'status': return status(data, context);
             case 'portal': return portal(data, context);
+            case 'mina': return mina(data, context);
+            case 'andra': return andra(data, context);
+            case 'niva': return niva(data, context);
+            case 'sagUpp': return sagUpp(data, context);
+            case 'bild': return bild(data, context);
             default: throw fel('invalid-argument', 'Okänd handling.');
         }
     });
