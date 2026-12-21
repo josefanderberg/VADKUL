@@ -79,8 +79,8 @@ export const HUSSKYLT_PLATSER: readonly HusPlats[] = [
     { nr: 25, stad: 'Jönköping', niva: 'staden', lat: 57.78200, lng: 14.16100 },
     { nr: 26, stad: 'Jönköping', niva: 'stadsdelen', lat: 57.78300, lng: 14.18400 },
     { nr: 27, stad: 'Jönköping', niva: 'gatan', lat: 57.78350, lng: 14.17200 },
-    { nr: 28, stad: 'Växjö', niva: 'staden', lat: 56.87800, lng: 14.80590 },
-    { nr: 29, stad: 'Växjö', niva: 'stadsdelen', lat: 56.87000, lng: 14.81000 },
+    { nr: 28, stad: 'Växjö', niva: 'staden', lat: 56.87260, lng: 14.81562 },
+    { nr: 29, stad: 'Växjö', niva: 'stadsdelen', lat: 56.87440, lng: 14.80374 },
     { nr: 30, stad: 'Växjö', niva: 'gatan', lat: 56.87700, lng: 14.80200 },
 ];
 
