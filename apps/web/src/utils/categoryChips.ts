@@ -11,6 +11,15 @@
  *     CATEGORY_PAGE_MIN_SMALL i småorterna (räknat 2/9: ≥10 ger 117 sidor
  *     med substans, ≥5 hade gett 205 varav många på 6–9 event — tunt).
  *
+ * INDEXERING är ett tredje steg (#467, 21/12 2026): en undersida får finnas
+ * men ha noindex (och ligga utanför sitemapen) tills kategorin når
+ * CATEGORY_INDEX_MIN_BIG / CATEGORY_INDEX_MIN_SMALL. Efter Googles
+ * core-uppdatering i november hade Google hittat ~100 kategorisidor som den
+ * inte brydde sig om att indexera, och tunna mallsidor drar ner hela sajten.
+ * Sidorna under index-gränsen bar 21/12 ~6 % av kategorisidornas klick.
+ * Undersidetröskeln (hasPage) rörs inte: sidan ska inte bli en redirect bara
+ * för att den inte bjuds ut till Google.
+ *
  * Chips utan undersida filtrerar på plats och bär stadssidans adress med
  * ?kategori=<slug> (CategoryChips) — ingen ny indexerbar sida uppstår.
  * Trösklarna räknas om vid varje build (nattliga deployen), så en kategori
@@ -20,11 +29,19 @@
 export const CATEGORY_CHIP_MIN = 3;
 export const CATEGORY_PAGE_MIN_BIG = 5;
 export const CATEGORY_PAGE_MIN_SMALL = 10;
+/** Från så här många kommande event bjuds undersidan ut till Google (#467). */
+export const CATEGORY_INDEX_MIN_BIG = 10;
+export const CATEGORY_INDEX_MIN_SMALL = 15;
 
 /** Tröskeln för en egen undersida i den här staden. */
 export const categoryPageMin = (small: boolean | undefined) => (small ? CATEGORY_PAGE_MIN_SMALL : CATEGORY_PAGE_MIN_BIG);
 
-export type CategoryChipPlan = { dataKey: string; count: number; hasPage: boolean };
+/** Gränsen för att undersidan ska indexeras (index + sitemap) i den här staden. */
+export const categoryIndexMin = (small: boolean | undefined) => (small ? CATEGORY_INDEX_MIN_SMALL : CATEGORY_INDEX_MIN_BIG);
+
+/** hasPage = undersidan finns, indexable = den bjuds ut till Google.
+ *  indexable är alltid false när hasPage är false. */
+export type CategoryChipPlan = { dataKey: string; count: number; hasPage: boolean; indexable: boolean };
 
 /**
  * Vilka chips staden får, i kategoriordningen (`dataKeys`), och vilka av dem
@@ -37,11 +54,12 @@ export function planCategoryChips(
 ): CategoryChipPlan[] {
     const get = (k: string) => (counts instanceof Map ? counts.get(k) : (counts as Record<string, number>)[k]) ?? 0;
     const pageMin = categoryPageMin(small);
+    const indexMin = Math.max(pageMin, categoryIndexMin(small));
     const out: CategoryChipPlan[] = [];
     for (const dataKey of dataKeys) {
         const count = get(dataKey);
         if (count < CATEGORY_CHIP_MIN) continue;
-        out.push({ dataKey, count, hasPage: count >= pageMin });
+        out.push({ dataKey, count, hasPage: count >= pageMin, indexable: count >= indexMin });
     }
     return out;
 }

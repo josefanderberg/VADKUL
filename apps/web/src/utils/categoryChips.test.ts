@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { planCategoryChips, categoryChipHref, activeCategorySlug, categoryPageMin, planMapCategoryChips, visibleSourceKeys } from './categoryChips';
+import { planCategoryChips, categoryChipHref, activeCategorySlug, categoryPageMin, categoryIndexMin, planMapCategoryChips, visibleSourceKeys } from './categoryChips';
 
 const KEYS = ['music', 'family', 'sport', 'market', 'food'];
 
@@ -7,16 +7,16 @@ describe('planCategoryChips', () => {
     it('chips för kategorier med ≥3 event, undersida vid ≥5 i storstad', () => {
         const plan = planCategoryChips(KEYS, { music: 12, family: 5, sport: 4, market: 2, food: 0 }, false);
         expect(plan).toEqual([
-            { dataKey: 'music', count: 12, hasPage: true },
-            { dataKey: 'family', count: 5, hasPage: true },
-            { dataKey: 'sport', count: 4, hasPage: false },
+            { dataKey: 'music', count: 12, hasPage: true, indexable: true },
+            { dataKey: 'family', count: 5, hasPage: true, indexable: false },
+            { dataKey: 'sport', count: 4, hasPage: false, indexable: false },
         ]);
     });
 
     it('småort: chippen finns från 3, undersidan först vid 10 (Borgholm-fallet)', () => {
         const plan = planCategoryChips(KEYS, { market: 6, food: 9, family: 2, music: 3 }, true);
         expect(plan.map(p => `${p.dataKey}:${p.hasPage}`)).toEqual(['music:false', 'market:false', 'food:false']);
-        expect(planCategoryChips(KEYS, { family: 132 }, true)).toEqual([{ dataKey: 'family', count: 132, hasPage: true }]);
+        expect(planCategoryChips(KEYS, { family: 132 }, true)).toEqual([{ dataKey: 'family', count: 132, hasPage: true, indexable: true }]);
     });
 
     it('behåller kategoriordningen och tar Map lika gärna som objekt', () => {
@@ -28,6 +28,23 @@ describe('planCategoryChips', () => {
         expect(categoryPageMin(false)).toBe(5);
         expect(categoryPageMin(true)).toBe(10);
         expect(categoryPageMin(undefined)).toBe(5);
+        expect(categoryIndexMin(false)).toBe(10);
+        expect(categoryIndexMin(true)).toBe(15);
+    });
+
+    it('index-gränsen (#467): sidan finns men indexeras först vid 10 i storstad, 15 i småort', () => {
+        const big = planCategoryChips(KEYS, { music: 9, family: 10 }, false);
+        expect(big.map(p => `${p.dataKey}:${p.hasPage}:${p.indexable}`)).toEqual(['music:true:false', 'family:true:true']);
+        const small = planCategoryChips(KEYS, { music: 14, family: 15 }, true);
+        expect(small.map(p => `${p.dataKey}:${p.hasPage}:${p.indexable}`)).toEqual(['music:true:false', 'family:true:true']);
+    });
+
+    it('ingen undersida = aldrig indexerbar', () => {
+        for (const small of [false, true]) {
+            for (const p of planCategoryChips(KEYS, { music: 3, family: 4, sport: 9, market: 14, food: 40 }, small)) {
+                if (!p.hasPage) expect(p.indexable).toBe(false);
+            }
+        }
     });
 });
 

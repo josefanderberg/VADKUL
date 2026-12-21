@@ -15,7 +15,11 @@ export { organizerPageSlug };
  *  10 sedan 8/12 2026 (#368, Josef om Bio Roy: "så vi får in fler av dem"):
  *  villkoret var uppfyllt - 281 arrangörsadresser hade exponeringar i Search
  *  Console 8/11-5/12, fler än de 218 som låg över 20. Gränsen 10 ger 442
- *  sidor. Sökningar som "<ställe> program" klickas 3-25 % på dem. */
+ *  sidor. Sökningar som "<ställe> program" klickas 3-25 % på dem.
+ *  Prövat och lämnat orört 21/12 2026 (#467): en höjning till 15 hade tagit
+ *  bort 74 sidor som bar ungefär en femtedel av arrangörssidornas klick
+ *  (Kulturhuset Kåken, Visit Umeå, Visit Karlskrona m.fl. ligger på 10-14).
+ *  Det är kategorisidorna som fick en egen index-gräns. */
 export const ORGANIZER_PAGE_INDEX_MIN = 10;
 
 /** Stadssidans "Arrangörer i X"-chips: arrangörer med minst så här många

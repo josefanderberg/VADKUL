@@ -626,25 +626,26 @@ export async function getCityCategoryEvents(city: City, dataKey: string) {
 /** Stadens kategorichips (filter) + vilka som har en egen undersida — EN
  *  regel för stads- och kategorisidan (utils/categoryChips: chip från 3
  *  event, undersida från 5 i storstad / 10 i småort). */
-export function getCityCategoryChips(city: City, events: CityEvent[]): { cat: CategoryPage; count: number; hasPage: boolean }[] {
+export function getCityCategoryChips(city: City, events: CityEvent[]): { cat: CategoryPage; count: number; hasPage: boolean; indexable: boolean }[] {
     const perKey = new Map<string, number>();
     for (const e of events) perKey.set(e.category, (perKey.get(e.category) ?? 0) + 1);
     const byKey = new Map(CATEGORY_PAGES.map(c => [c.dataKey, c]));
     return planCategoryChips(CATEGORY_PAGES.map(c => c.dataKey), perKey, city.small)
-        .map(p => ({ cat: byKey.get(p.dataKey)!, count: p.count, hasPage: p.hasPage }));
+        .map(p => ({ cat: byKey.get(p.dataKey)!, count: p.count, hasPage: p.hasPage, indexable: p.indexable }));
 }
 
 /** Alla (stad, kategori)-kombinationer värda en egen sida. Småorterna är MED
  *  sedan 3/9 (ägarbeslut, river 1/9-regeln "inga kategorisidor på småorter")
  *  — men med den högre tröskeln (CATEGORY_PAGE_MIN_SMALL), så bara kategorier
  *  med substans får en indexerbar sida; resten är chips som filtrerar på
- *  plats (getCityCategoryChips). */
-export async function getCategoryCombos(): Promise<{ city: City; cat: CategoryPage; count: number }[]> {
-    const combos: { city: City; cat: CategoryPage; count: number }[] = [];
+ *  plats (getCityCategoryChips). indexable = över index-gränsen (#467);
+ *  sitemapen tar bara dem, sidan själv sätter noindex på resten. */
+export async function getCategoryCombos(): Promise<{ city: City; cat: CategoryPage; count: number; indexable: boolean }[]> {
+    const combos: { city: City; cat: CategoryPage; count: number; indexable: boolean }[] = [];
     for (const city of CITIES) {
         const { events } = await getCityEvents(city);
-        for (const { cat, count, hasPage } of getCityCategoryChips(city, events)) {
-            if (hasPage) combos.push({ city, cat, count });
+        for (const { cat, count, hasPage, indexable } of getCityCategoryChips(city, events)) {
+            if (hasPage) combos.push({ city, cat, count, indexable });
         }
     }
     return combos;

@@ -42,8 +42,8 @@ async function resolveCombo(stad: string, kategori: string) {
     const cat = categoryBySlug(kategori);
     if (!city || !cat) return null;
     const { events } = await getCityEvents(city);
-    const hasPage = getCityCategoryChips(city, events).some(c => c.cat.slug === cat.slug && c.hasPage);
-    return { city, cat, hasPage };
+    const chip = getCityCategoryChips(city, events).find(c => c.cat.slug === cat.slug);
+    return { city, cat, hasPage: !!chip?.hasPage, indexable: !!chip?.indexable };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ stad: string; kategori: string }> }): Promise<Metadata> {
@@ -67,6 +67,9 @@ export async function generateMetadata({ params }: { params: Promise<{ stad: str
     return {
         title: categoryTitle(cat, city.name),
         description,
+        // Under index-gränsen (#467): sidan finns för besökarna och chipsen,
+        // men bjuds inte ut till Google (samma gräns som sitemapen).
+        ...(combo.indexable ? {} : { robots: { index: false, follow: true } }),
         alternates: { canonical: `/evenemang/${city.slug}/${cat.slug}` },
         openGraph: {
             title: `${cat.h1(city.name)} — ${events.length} evenemang på kartan`,

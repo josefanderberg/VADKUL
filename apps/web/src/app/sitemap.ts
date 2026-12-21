@@ -64,7 +64,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
                 priority: city.small ? 0.5 : 0.6,
             };
         }))).filter(e => e !== null),
-        ...(await getCategoryCombos()).map(({ city, cat }) => ({
+        // Kategorisidorna över index-gränsen (#467) - samma gräns som
+        // noindex-vakten i [stad]/[kategori]/page.tsx.
+        ...(await getCategoryCombos()).filter(c => c.indexable).map(({ city, cat }) => ({
             url: `https://vadkul.se/evenemang/${city.slug}/${cat.slug}`,
             lastModified: eventsUpdatedAt,
             changeFrequency: 'daily' as const,
