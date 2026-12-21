@@ -7,8 +7,6 @@ export const metadata: Metadata = {
     title: 'Din skylt på kartan',
     description: 'Föreningar, företag och ställen: en skylt med din logga på VADKUL-kartan, där du väljer. Tre nivåer från 99 kr i månaden.',
     alternates: { canonical: '/skylt' },
-    // Inte i Google förrän köpet är öppet (SKYLT_KOP_OPPET i utils/skyltKop).
-    robots: { index: false, follow: false },
     // Köpet finns bara på webben: ingen Hämta-appen-rad.
     itunes: null,
 };

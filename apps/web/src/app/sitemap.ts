@@ -83,6 +83,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
                 priority: 0.5,
             })),
         {
+            url: 'https://vadkul.se/skylt',
+            lastModified: new Date('2026-12-21'),
+            changeFrequency: 'monthly',
+            priority: 0.5,
+        },
+        {
             url: 'https://vadkul.se/integritet',
             lastModified: new Date('2026-10-17'),
             changeFrequency: 'monthly',

@@ -9,8 +9,8 @@
  * deployade. I dev-läget (npm run dev) syns knapparna ändå, för att kunna
  * prova flödet mot functions-emulatorn eller testläget.
  *
- * Köpsidan (/skylt) finns oavsett spärren men är noindex och olänkad tills
- * dess.
+ * Köpsidan (/skylt) finns oavsett spärren. Den är indexerad och står i
+ * sitemapen sedan spärren öppnades.
  */
 export {
     arEgenSkyltId, lasSkyltTeckning, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_PRIS_KR_MANAD,
@@ -19,7 +19,8 @@ export {
     lasSkyltNiva, SKYLT_NIVA_INFO, SKYLT_NIVAER, SKYLT_STADEN_MAX, type SkyltNiva,
 } from '@vadkul/kontrakt';
 
-export const SKYLT_KOP_OPPET = false;
+// Öppnad 21/12 2026 (#330): nivåerna och husskyltarna är ute (#465).
+export const SKYLT_KOP_OPPET = true;
 
 /** Ska köpknapparna synas? Öppen spärr, eller dev-läget. */
 export function skyltKopSynlig(oppet: boolean = SKYLT_KOP_OPPET, miljo: string | undefined = process.env.NODE_ENV): boolean {
