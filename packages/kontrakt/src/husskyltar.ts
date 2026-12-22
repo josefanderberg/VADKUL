@@ -15,14 +15,14 @@
  * dem. En husskylt viker när någon tecknat en skylt på samma nivå nära den,
  * och stadsskylten när staden redan har sina tre (SKYLT_STADEN_MAX).
  *
- * PLATSERNA står där eventen inte står (Josef 21/12: "Vi får vara mer längre
- * ifrån där inga event förekommer"). Eventens brickor vinner krocken mot alla
- * skyltar (#420), och krocken räknas i skärmpixlar: vid zoom 10 är 1 km bara
- * ~12 px, så en stadsskylt 1 km från torget doldes ändå. Varje plats har minst
- * 90 px till närmaste event (alla dagar i events-destinations) mitt i sin nivå
- * (zoom 11, 13, 15 på webben), ligger på land enligt Cartos vektorkakel med en
- * gata inom 40 m och så nära stadens mitt det går. Hela staden hamnar därför
- * 5-10 km ut, Stadsdelen 1-3 km och Gatan några hundra meter. Flytta en genom
+ * PLATSERNA står där eventen är få (Josef 21/12) men så att skylten syns när
+ * man har staden i bild (Josef 22/12: "man ser den typ inte när man är över
+ * göteborg"). Kartans kakel är 512 px: vid zoom 11 på Göteborgs breddgrad är
+ * 1 km ungefär 49 px, och en telefon visar bara ~195 px åt sidan från mitten.
+ * Beräkningen 21/12 räknade med 256 px, så dess 90 px till närmaste event är
+ * 180 på skärmen och stadsskyltarna hamnade längre ut än tänkt. Göteborgs står
+ * därför i Änggårdsbergen, rakt söder om centrum. Skyltarna döljs inte av
+ * eventen (loggskyltLayer), så de behöver inte stå helt fritt. Flytta en genom
  * att ändra koordinaterna här. Nycklarna (löpnummer 1..999 bland de egna nålarna)
  * ändras aldrig: skyltkortet och statistiken känner igen skylten på dem.
  *
@@ -62,7 +62,7 @@ export const HUSSKYLT_PLATSER: readonly HusPlats[] = [
     { nr: 1, stad: 'Stockholm', niva: 'staden', lat: 59.40214, lng: 18.17048 },
     { nr: 2, stad: 'Stockholm', niva: 'stadsdelen', lat: 59.35726, lng: 18.05940 },
     { nr: 3, stad: 'Stockholm', niva: 'gatan', lat: 59.32823, lng: 18.05858 },
-    { nr: 4, stad: 'Göteborg', niva: 'staden', lat: 57.69740, lng: 11.83662 },
+    { nr: 4, stad: 'Göteborg', niva: 'staden', lat: 57.67180, lng: 11.97000 },
     { nr: 5, stad: 'Göteborg', niva: 'stadsdelen', lat: 57.72795, lng: 11.95760 },
     { nr: 6, stad: 'Göteborg', niva: 'gatan', lat: 57.71033, lng: 11.97162 },
     { nr: 7, stad: 'Malmö', niva: 'staden', lat: 55.63665, lng: 13.00459 },
