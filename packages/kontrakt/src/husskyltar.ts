@@ -19,9 +19,10 @@
  * man har staden i bild (Josef 22/12: "man ser den typ inte när man är över
  * göteborg"). Kartans kakel är 512 px: vid zoom 11 på Göteborgs breddgrad är
  * 1 km ungefär 49 px, och en telefon visar bara ~195 px åt sidan från mitten.
- * Beräkningen 21/12 räknade med 256 px, så dess 90 px till närmaste event är
- * 180 på skärmen och stadsskyltarna hamnade längre ut än tänkt. Göteborgs står
- * därför i Änggårdsbergen, rakt söder om centrum. Skyltarna döljs inte av
+ * Stadsskyltarna står därför i en park eller skog högst 130 px åt sidan och
+ * 200 px uppåt eller nedåt från centrum vid zoom 11 (1,6-3,9 km), med minst
+ * 50 px till närmaste event. Stadsdelen och Gatan räknades 21/12 med 256 px-
+ * kakel, så deras 90 px till event är 180 på skärmen. Skyltarna döljs inte av
  * eventen (loggskyltLayer), så de behöver inte stå helt fritt. Flytta en genom
  * att ändra koordinaterna här. Nycklarna (löpnummer 1..999 bland de egna nålarna)
  * ändras aldrig: skyltkortet och statistiken känner igen skylten på dem.
@@ -59,34 +60,34 @@ interface HusPlats {
 
 /** Tre per stad, en per nivå (se PLATSERNA ovan). */
 export const HUSSKYLT_PLATSER: readonly HusPlats[] = [
-    { nr: 1, stad: 'Stockholm', niva: 'staden', lat: 59.40214, lng: 18.17048 },
+    { nr: 1, stad: 'Stockholm', niva: 'staden', lat: 59.35852, lng: 18.06559 },
     { nr: 2, stad: 'Stockholm', niva: 'stadsdelen', lat: 59.35726, lng: 18.05940 },
     { nr: 3, stad: 'Stockholm', niva: 'gatan', lat: 59.32823, lng: 18.05858 },
     { nr: 4, stad: 'Göteborg', niva: 'staden', lat: 57.67180, lng: 11.97000 },
     { nr: 5, stad: 'Göteborg', niva: 'stadsdelen', lat: 57.72795, lng: 11.95760 },
     { nr: 6, stad: 'Göteborg', niva: 'gatan', lat: 57.71033, lng: 11.97162 },
-    { nr: 7, stad: 'Malmö', niva: 'staden', lat: 55.63665, lng: 13.00459 },
+    { nr: 7, stad: 'Malmö', niva: 'staden', lat: 55.58920, lng: 12.96633 },
     { nr: 8, stad: 'Malmö', niva: 'stadsdelen', lat: 55.61988, lng: 12.99933 },
     { nr: 9, stad: 'Malmö', niva: 'gatan', lat: 55.60910, lng: 12.99726 },
-    { nr: 10, stad: 'Uppsala', niva: 'staden', lat: 59.90692, lng: 17.70214 },
+    { nr: 10, stad: 'Uppsala', niva: 'staden', lat: 59.86136, lng: 17.60247 },
     { nr: 11, stad: 'Uppsala', niva: 'stadsdelen', lat: 59.86983, lng: 17.63987 },
     { nr: 12, stad: 'Uppsala', niva: 'gatan', lat: 59.86400, lng: 17.63600 },
-    { nr: 13, stad: 'Linköping', niva: 'staden', lat: 58.45545, lng: 15.62965 },
+    { nr: 13, stad: 'Linköping', niva: 'staden', lat: 58.42664, lng: 15.64065 },
     { nr: 14, stad: 'Linköping', niva: 'stadsdelen', lat: 58.42232, lng: 15.60009 },
     { nr: 15, stad: 'Linköping', niva: 'gatan', lat: 58.40864, lng: 15.61951 },
-    { nr: 16, stad: 'Örebro', niva: 'staden', lat: 59.26036, lng: 15.10892 },
+    { nr: 16, stad: 'Örebro', niva: 'staden', lat: 59.28319, lng: 15.17903 },
     { nr: 17, stad: 'Örebro', niva: 'stadsdelen', lat: 59.28810, lng: 15.20928 },
     { nr: 18, stad: 'Örebro', niva: 'gatan', lat: 59.27414, lng: 15.21959 },
-    { nr: 19, stad: 'Västerås', niva: 'staden', lat: 59.65372, lng: 16.60254 },
+    { nr: 19, stad: 'Västerås', niva: 'staden', lat: 59.62068, lng: 16.57023 },
     { nr: 20, stad: 'Västerås', niva: 'stadsdelen', lat: 59.61721, lng: 16.52624 },
     { nr: 21, stad: 'Västerås', niva: 'gatan', lat: 59.61008, lng: 16.54085 },
-    { nr: 22, stad: 'Helsingborg', niva: 'staden', lat: 56.04609, lng: 12.77810 },
+    { nr: 22, stad: 'Helsingborg', niva: 'staden', lat: 56.06420, lng: 12.68075 },
     { nr: 23, stad: 'Helsingborg', niva: 'stadsdelen', lat: 56.03271, lng: 12.69038 },
     { nr: 24, stad: 'Helsingborg', niva: 'gatan', lat: 56.04279, lng: 12.69089 },
-    { nr: 25, stad: 'Jönköping', niva: 'staden', lat: 57.77614, lng: 14.07027 },
+    { nr: 25, stad: 'Jönköping', niva: 'staden', lat: 57.77614, lng: 14.13694 },
     { nr: 26, stad: 'Jönköping', niva: 'stadsdelen', lat: 57.77650, lng: 14.14038 },
     { nr: 27, stad: 'Jönköping', niva: 'gatan', lat: 57.78350, lng: 14.17200 },
-    { nr: 28, stad: 'Växjö', niva: 'staden', lat: 56.84465, lng: 14.75136 },
+    { nr: 28, stad: 'Växjö', niva: 'staden', lat: 56.86861, lng: 14.78390 },
     { nr: 29, stad: 'Växjö', niva: 'stadsdelen', lat: 56.86981, lng: 14.78779 },
     { nr: 30, stad: 'Växjö', niva: 'gatan', lat: 56.87667, lng: 14.80291 },
 ];
