@@ -36,8 +36,8 @@
     "elin-sundbergs-vanforening": {
       "since": "2026-10-13",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-15",
-      "emptyRetries": 8
+      "lastRetry": "2026-12-22",
+      "emptyRetries": 9
     },
     "elitettan": {
       "since": "2026-11-19",
@@ -118,8 +118,8 @@
     "sb-gamlalinkoping-info": {
       "since": "2026-11-16",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-13",
-      "emptyRetries": 3
+      "lastRetry": "2026-12-22",
+      "emptyRetries": 4
     },
     "sb-gavlekonserthus-se": {
       "since": "2026-12-14",
@@ -175,12 +175,6 @@
       "lastRetry": "2026-12-16",
       "emptyRetries": 5
     },
-    "tickster-ort-lund-4": {
-      "since": "2026-11-24",
-      "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-15",
-      "emptyRetries": 3
-    },
     "tickster-ort-orebro-4": {
       "since": "2026-11-26",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
@@ -196,8 +190,8 @@
     "tickster-ort-uppsala-4": {
       "since": "2026-11-10",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-15",
-      "emptyRetries": 4
+      "lastRetry": "2026-12-22",
+      "emptyRetries": 5
     },
     "vastsverige-alingsas": {
       "since": "2026-12-19",
