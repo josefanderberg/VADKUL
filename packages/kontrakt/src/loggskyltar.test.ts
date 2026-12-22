@@ -305,9 +305,14 @@ describe('husskyltarna som serie, en åt gången (Josef 21/12)', () => {
         expect([id('stadsdelen', true).minzoom, id('stadsdelen', true).maxzoom]).toEqual([12, 14]);
         expect(id('gatan', true).maxzoom).toBeUndefined();
         expect(id('staden', false).maxzoom).toBeUndefined();
-        // Appen, ett steg tidigare.
         const app = loggskyltLayers({ minZoom: 13 });
         expect(app.find(l => l.id === loggskyltLayerIdFor('staden', true))!.maxzoom).toBe(11);
+    });
+
+    it('husMinZoom flyttar bara husskyltarna, inte de tecknade', () => {
+        const app = loggskyltLayers({ minZoom: 13, husMinZoom: 14 });
+        expect(app.map(l => l.minzoom)).toEqual([14, 12, 10, 13, 11, 9]);
+        expect(app.map(l => l.maxzoom)).toEqual([undefined, 14, 12, undefined, undefined, undefined]);
     });
 
     it('husskyltarnas lager ligger underst och filtrerar på hus', () => {

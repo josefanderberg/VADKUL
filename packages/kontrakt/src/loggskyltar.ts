@@ -275,6 +275,12 @@ export interface LoggskyltLayerOptions {
      */
     minZoom?: number;
     /**
+     * Gatunivåns startzoom för just husskyltarna. Utelämnad = minZoom. Appen
+     * öppnar på zoom 11 och ska då visa seriens första skylt (Josef 22/12),
+     * så där följer husskyltarna webbens steg fast de tecknade tänds tidigare.
+     */
+    husMinZoom?: number;
+    /**
      * Lagrets nivå (#465): bara skyltarna på nivån, från nivåns zoom. Utelämnad
      * = alla skyltar i ett lager från minZoom (före nivåerna).
      */
@@ -299,7 +305,7 @@ export interface LoggskyltLayerOptions {
  * just loggskyltarna; de vanliga skyltarna ger vika som förut.
  */
 export function loggskyltLayer(options: LoggskyltLayerOptions = {}): PoiSignStyleLayer {
-    const gatan = options.minZoom ?? LOGGSKYLT_MIN_ZOOM;
+    const gatan = (options.hus ? options.husMinZoom : undefined) ?? options.minZoom ?? LOGGSKYLT_MIN_ZOOM;
     const niva = options.niva;
     const from = niva ? gatan + SKYLT_NIVA_INFO[niva].minZoom - SKYLT_NIVA_INFO.gatan.minZoom : gatan;
     const scale = options.iconScale ?? 1;
