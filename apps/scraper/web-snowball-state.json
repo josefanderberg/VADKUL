@@ -1293,6 +1293,12 @@
       "verdict": "PASS",
       "date": "2026-11-10"
     },
+    "bebopaluba.com": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
+    },
     "beerditch.com": {
       "verdict": "FAIL",
       "date": "2026-11-15",
@@ -2015,6 +2021,12 @@
       "verdict": "FAIL",
       "date": "2026-08-25",
       "note": "bulk-probe"
+    },
+    "borlangedance.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
     },
     "boruramenhouse.se": {
       "verdict": "FAIL",
@@ -3105,6 +3117,12 @@
       "date": "2026-11-15",
       "probe": 2
     },
+    "cirkussyd.com": {
+      "verdict": "SMOKE-FAIL",
+      "date": "2026-12-22",
+      "note": "bara 0 framtida event (kräver ≥3)",
+      "probe": 2
+    },
     "citatvinochmat.se": {
       "verdict": "FAIL",
       "date": "2026-11-15",
@@ -3299,6 +3317,12 @@
       "note": "bulk-probe",
       "probe": 2
     },
+    "crimewalks.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
+    },
     "crosskitchen.se": {
       "verdict": "FAIL",
       "date": "2026-11-15",
@@ -3438,6 +3462,12 @@
       "date": "2026-08-23",
       "note": "bulk-probe",
       "verdict": "FAIL"
+    },
+    "danderydsfotoklubb.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "program på en sida: inte ett utpekat ställe",
+      "probe": 2
     },
     "danielkane.se": {
       "verdict": "FAIL",
@@ -5170,6 +5200,12 @@
       "note": "bulk-probe",
       "probe": 2
     },
+    "dromfabriken.net": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "program på en sida: inte ett utpekat ställe",
+      "probe": 2
+    },
     "dromfabriken.se": {
       "verdict": "PASS",
       "date": "2026-11-15",
@@ -5452,6 +5488,12 @@
       "date": "2026-10-27",
       "note": "bulk-probe"
     },
+    "elyrasystem.com": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
+    },
     "emanuelsrestaurang.se": {
       "verdict": "FAIL",
       "date": "2026-11-15",
@@ -5473,6 +5515,12 @@
       "verdict": "FAIL",
       "date": "2026-11-15",
       "note": "bulk-probe",
+      "probe": 2
+    },
+    "engelholmsrevyn.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "program på en sida: inte ett utpekat ställe",
       "probe": 2
     },
     "engelskapuben.se": {
@@ -6139,6 +6187,12 @@
       "verdict": "FAIL",
       "date": "2026-10-06",
       "note": "bulk-probe"
+    },
+    "folkyou.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
     },
     "followmeguide.se": {
       "verdict": "PASS",
@@ -7727,6 +7781,11 @@
       "note": "bulk-probe",
       "probe": 2
     },
+    "hipemusic.se": {
+      "verdict": "PASS",
+      "date": "2026-12-22",
+      "probe": 2
+    },
     "hitract.se": {
       "verdict": "FAIL",
       "date": "2026-08-25",
@@ -7763,6 +7822,12 @@
     "hmjf.se": {
       "verdict": "FAIL",
       "date": "2026-11-17",
+      "note": "bulk-probe",
+      "probe": 2
+    },
+    "hnattklubb.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
       "note": "bulk-probe",
       "probe": 2
     },
@@ -8319,6 +8384,12 @@
       "note": "bulk-probe",
       "probe": 2
     },
+    "hydestockholm.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
+    },
     "hylliebryggeri.se": {
       "verdict": "FAIL",
       "date": "2026-11-15",
@@ -8541,6 +8612,12 @@
       "note": "bulk-probe",
       "probe": 2
     },
+    "inflowstudio.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
+    },
     "ingeborgsiorebro.se": {
       "verdict": "FAIL",
       "date": "2026-11-15",
@@ -8562,6 +8639,12 @@
       "verdict": "FAIL",
       "date": "2026-10-20",
       "note": "bulk-probe"
+    },
+    "insiktsdagen.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
     },
     "institutfrancais-suede.com": {
       "verdict": "FAIL",
@@ -9425,6 +9508,11 @@
       "date": "2026-09-08",
       "note": "bulk-probe"
     },
+    "klostermuseum.se": {
+      "verdict": "PASS",
+      "date": "2026-12-22",
+      "probe": 2
+    },
     "klovsjostenugnsbageri.se": {
       "verdict": "FAIL",
       "date": "2026-09-08",
@@ -9490,6 +9578,12 @@
     "koknystrom.se": {
       "verdict": "FAIL",
       "date": "2026-11-15",
+      "note": "bulk-probe",
+      "probe": 2
+    },
+    "kokomokings.com": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
       "note": "bulk-probe",
       "probe": 2
     },
@@ -9925,6 +10019,12 @@
     "kvinnohistoriskt.se": {
       "verdict": "PASS",
       "date": "2026-10-20"
+    },
+    "kwikk.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
     },
     "kyrkogatanfem.se": {
       "verdict": "FAIL",
@@ -10440,9 +10540,21 @@
       "date": "2026-09-01",
       "note": "bulk-probe"
     },
+    "livironu.com": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "program på en sida: inte ett utpekat ställe",
+      "probe": 2
+    },
     "ljungbergmuseet.se": {
       "verdict": "FAIL",
       "date": "2026-11-17",
+      "note": "bulk-probe",
+      "probe": 2
+    },
+    "ljungens-villaagare.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
       "note": "bulk-probe",
       "probe": 2
     },
@@ -10592,6 +10704,12 @@
       "verdict": "SMOKE-FAIL",
       "date": "2026-11-15",
       "note": "bara 1 framtida event (kräver ≥3)",
+      "probe": 2
+    },
+    "luleaolfestival.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
       "probe": 2
     },
     "lulespexet.se": {
@@ -11371,6 +11489,12 @@
       "date": "2026-09-22",
       "note": "bulk-probe"
     },
+    "minridskola.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
+    },
     "minvardagslyx.se": {
       "verdict": "FAIL",
       "date": "2026-11-15",
@@ -11475,6 +11599,12 @@
     "mollersbryggeri.se": {
       "verdict": "FAIL",
       "date": "2026-11-17",
+      "note": "bulk-probe",
+      "probe": 2
+    },
+    "molndalsrevyn.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
       "note": "bulk-probe",
       "probe": 2
     },
@@ -11721,8 +11851,9 @@
     },
     "musikidalarna.se": {
       "verdict": "FAIL",
-      "date": "2026-09-15",
-      "note": "bulk-probe"
+      "date": "2026-12-22",
+      "note": "program på en sida: inte ett utpekat ställe",
+      "probe": 2
     },
     "musikiuppland.se": {
       "verdict": "SMOKE-FAIL",
@@ -12222,12 +12353,19 @@
     },
     "nyanzen.se": {
       "verdict": "FAIL",
-      "date": "2026-08-25",
-      "note": "bulk-probe"
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
     },
     "nyaparkenovik.se": {
       "verdict": "FAIL",
       "date": "2026-11-15",
+      "note": "bulk-probe",
+      "probe": 2
+    },
+    "nyarstockholm.com": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
       "note": "bulk-probe",
       "probe": 2
     },
@@ -12512,6 +12650,12 @@
       "verdict": "FAIL",
       "date": "2026-10-20",
       "note": "bulk-probe"
+    },
+    "operalight.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
     },
     "opopoppa.se": {
       "verdict": "FAIL",
@@ -12925,6 +13069,12 @@
       "verdict": "FAIL",
       "date": "2026-11-15",
       "note": "bulk-probe",
+      "probe": 2
+    },
+    "petrasholistiskarum.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "program på en sida: inte ett utpekat ställe",
       "probe": 2
     },
     "petrina.se": {
@@ -13358,6 +13508,12 @@
     "poco-locos.se": {
       "verdict": "FAIL",
       "date": "2026-11-17",
+      "note": "bulk-probe",
+      "probe": 2
+    },
+    "policinginthedigital.org": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
       "note": "bulk-probe",
       "probe": 2
     },
@@ -14728,6 +14884,12 @@
       "note": "bulk-probe",
       "probe": 2
     },
+    "scenit.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
+    },
     "scenknuten.se": {
       "verdict": "FAIL",
       "date": "2026-12-15",
@@ -15017,6 +15179,12 @@
       "note": "bulk-probe",
       "probe": 2
     },
+    "skebuss.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
+    },
     "skellefteamuseum.se": {
       "verdict": "PASS",
       "date": "2026-11-15",
@@ -15107,6 +15275,12 @@
     "skolsimmarna.se": {
       "verdict": "FAIL",
       "date": "2026-12-01",
+      "note": "bulk-probe",
+      "probe": 2
+    },
+    "skonagronatradgard.nu": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
       "note": "bulk-probe",
       "probe": 2
     },
@@ -15667,6 +15841,12 @@
       "note": "bulk-probe",
       "verdict": "FAIL"
     },
+    "sthoor.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
+    },
     "stigasportsarena.se": {
       "date": "2026-08-19",
       "note": "bulk-probe",
@@ -15919,6 +16099,12 @@
       "note": "bulk-probe",
       "probe": 2
     },
+    "supersaas.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
+    },
     "surahammar.se": {
       "date": "2026-08-23",
       "verdict": "PASS"
@@ -16092,8 +16278,9 @@
     },
     "svenskaturistforeningen.se": {
       "verdict": "FAIL",
-      "date": "2026-09-08",
-      "note": "bulk-probe"
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
     },
     "sverigesfangelsemuseum.se": {
       "verdict": "PASS",
@@ -17039,6 +17226,12 @@
       "verdict": "FAIL",
       "date": "2026-11-14",
       "note": "bulk-probe"
+    },
+    "umeabasket.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
     },
     "umeadansimperium.com": {
       "verdict": "FAIL",
@@ -18624,6 +18817,18 @@
       "note": "bulk-probe",
       "probe": 2
     },
+    "uppsalavokalensemble.se": {
+      "verdict": "SMOKE-FAIL",
+      "date": "2026-12-22",
+      "note": "bara 2 framtida event (kräver ≥3)",
+      "probe": 2
+    },
+    "upptackardan.se": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
+    },
     "urbanpref.com": {
       "verdict": "FAIL",
       "date": "2026-10-13",
@@ -18966,6 +19171,12 @@
       "date": "2026-11-15",
       "probe": 2
     },
+    "viewgpx.com": {
+      "verdict": "FAIL",
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
+    },
     "vikentomater.se": {
       "verdict": "FAIL",
       "date": "2026-11-17",
@@ -19064,6 +19275,11 @@
       "verdict": "FAIL",
       "date": "2026-12-08",
       "note": "bulk-probe",
+      "probe": 2
+    },
+    "vinterspa.se": {
+      "verdict": "PASS",
+      "date": "2026-12-22",
       "probe": 2
     },
     "vinylhalmstad.se": {
@@ -22287,8 +22503,9 @@
     },
     "yogatribe.nu": {
       "verdict": "FAIL",
-      "date": "2026-09-08",
-      "note": "bulk-probe"
+      "date": "2026-12-22",
+      "note": "bulk-probe",
+      "probe": 2
     },
     "yogazon.se": {
       "verdict": "FAIL",
