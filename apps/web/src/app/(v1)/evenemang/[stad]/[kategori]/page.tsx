@@ -14,6 +14,7 @@ import ForFunTips from '../../ForFunTips';
 import CategoryChips from '../../CategoryChips';
 import { EventDayList, buildEventsJsonLd, buildBreadcrumbJsonLd, buildFaqJsonLd, FaqSection, type Faq } from '../../EventList';
 import TopNav from '../../TopNav';
+import IntegritetsRad from '../../IntegritetsRad';
 import CityMapHero, { cityMapHref } from '../../CityMapHero';
 import { DayFilterProvider } from '../../dayFilter';
 import CityVisitBeacon from '@/components/analytics/CityVisitBeacon';
@@ -279,6 +280,7 @@ export default async function CityCategoryPage({ params }: { params: Promise<{ s
                     </div>
                 )}
 
+                <IntegritetsRad />
             </div>
         </main>
     );

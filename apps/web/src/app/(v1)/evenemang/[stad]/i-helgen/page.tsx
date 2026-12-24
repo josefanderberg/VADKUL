@@ -8,6 +8,7 @@ import {
 } from '../../cityData';
 import { EventDayList, buildEventsJsonLd, buildBreadcrumbJsonLd, buildFaqJsonLd, FaqSection, type Faq } from '../../EventList';
 import TopNav from '../../TopNav';
+import IntegritetsRad from '../../IntegritetsRad';
 import { cityMapHref } from '../../CityMapHero';
 import { DayFilterProvider } from '../../dayFilter';
 import CityVisitBeacon from '@/components/analytics/CityVisitBeacon';
@@ -188,6 +189,8 @@ export default async function CityWeekendPage({ params }: { params: Promise<{ st
                         </Link>
                     </div>
                 </div>
+
+                <IntegritetsRad />
             </div>
         </main>
     );
