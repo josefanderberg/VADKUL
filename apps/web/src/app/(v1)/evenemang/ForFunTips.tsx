@@ -2,7 +2,7 @@
 
 import EventSymbol from '@/components/ui/EventSymbol';
 import { forFunHref } from '@/utils/partnerLinks';
-import { analytics } from '@/lib/firebase';
+import { hamtaAnalytics } from '@/lib/firebase';
 import { logEvent } from 'firebase/analytics';
 
 /** Partnerrutan till ForFun — bakgrund och placeringsregler i
@@ -16,7 +16,7 @@ import { logEvent } from 'firebase/analytics';
  *  hinner iväg och mittenklick/långtryck funkar som vanligt. */
 export default function ForFunTips({ cityName, citySlug }: { cityName: string; citySlug: string }) {
     const logClick = () => {
-        analytics
+        hamtaAnalytics()
             .then(a => { if (a) logEvent(a, 'partner_outbound', { partner: 'forfun', stad: citySlug }); })
             .catch(() => { /* statistik får aldrig stoppa klicket */ });
     };

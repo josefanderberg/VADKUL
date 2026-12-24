@@ -5,7 +5,7 @@ import { Flamma } from '@/components/ui/LevandeIkoner';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, LocateFixed, MapPin, Play, Search, X } from 'lucide-react';
 import { logEvent } from 'firebase/analytics';
-import { analytics } from '@/lib/firebase';
+import { hamtaAnalytics } from '@/lib/firebase';
 import { searchCities, type CityPoint } from '@/utils/cityPoints';
 import { popularStartCities, startCityChips, START_CITY_COUNT, type StartCityChip } from '@/utils/startChoice';
 import { focusedTile, scrollLeftFor, stepTile, tileFocus } from '@/utils/cityCarousel';
@@ -58,7 +58,7 @@ const WHEEL_STEP_MS = 220;
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 function track(name: string) {
-    analytics.then(a => { if (a) logEvent(a, name); }).catch(() => { /* analytics avstängt */ });
+    hamtaAnalytics().then(a => { if (a) logEvent(a, name); }).catch(() => { /* analytics avstängt */ });
 }
 
 /**

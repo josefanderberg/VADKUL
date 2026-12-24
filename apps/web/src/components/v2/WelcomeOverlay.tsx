@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, CalendarPlus, Hand, Mail, MapPin } from 'lucide-react';
 import { logEvent } from 'firebase/analytics';
-import { analytics } from '@/lib/firebase';
+import { hamtaAnalytics } from '@/lib/firebase';
 import { ärJulsäsong } from '@/utils/julsasong';
 
 interface WelcomeOverlayProps {
@@ -86,7 +86,7 @@ function Tomteluva({ className }: { className?: string }) {
 }
 
 function track(name: string) {
-    analytics.then(a => { if (a) logEvent(a, name); }).catch(() => { /* analytics avstängt */ });
+    hamtaAnalytics().then(a => { if (a) logEvent(a, name); }).catch(() => { /* analytics avstängt */ });
 }
 
 /**

@@ -4,7 +4,8 @@ import { getAuth, connectAuthEmulator } from "firebase/auth";
 import { getFirestore, connectFirestoreEmulator } from "firebase/firestore";
 import { getStorage, connectStorageEmulator } from "firebase/storage";
 import { getFunctions, connectFunctionsEmulator } from "firebase/functions";
-import { getAnalytics, isSupported } from "firebase/analytics";
+import { getAnalytics, isSupported, type Analytics } from "firebase/analytics";
+import { lasSamtycke } from "../utils/samtycke";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "demo-key",
@@ -80,6 +81,14 @@ if (useEmulator) {
 const isLocalhost = typeof window !== 'undefined'
   && /^(localhost|127\.0\.0\.1|\[::1\])$|\.localhost$/.test(window.location.hostname);
 const useAnalytics = typeof window !== 'undefined' && !isLocalhost && !useEmulator && !firebaseConfig.projectId?.startsWith('demo-');
-export const analytics = useAnalytics ? 
-  isSupported().then(yes => yes ? getAnalytics(app) : null) : 
-  Promise.resolve(null);
+let analyticsStart: Promise<Analytics | null> | null = null;
+/**
+ * Google Analytics, eller null när det inte får eller kan köras. Startas
+ * FÖRST när besökaren sagt ja till statistik (#474, utils/samtycke): redan
+ * getAnalytics() sätter kakor. Händelser före ett ja kastas, de köas aldrig.
+ */
+export function hamtaAnalytics(): Promise<Analytics | null> {
+  if (!useAnalytics || lasSamtycke() !== 'ja') return Promise.resolve(null);
+  analyticsStart ??= isSupported().then(yes => yes ? getAnalytics(app) : null);
+  return analyticsStart;
+}
