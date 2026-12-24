@@ -51,7 +51,7 @@ import { shouldOfferPopularWeek } from '@/utils/popularWeekPrompt';
 import { emptyPromptAllowedAt } from '@/utils/emptyPrompt';
 import { zoomInCenter } from '@/utils/zoomInCenter';
 import { isFromOrganizer, organizerHref, organizerNameFromSlug, organizerPageSlug } from '@/utils/organizerPages';
-import { markActive, readShouldAutoShowWelcome } from '@/utils/welcomeGate';
+import { markWelcomeSeen, readShouldAutoShowWelcome } from '@/utils/welcomeGate';
 import { startVisiblePoll } from '@/utils/visiblePoll';
 import { familyIsOptIn } from '@/utils/familyFilter';
 import { defaultSpecialCategories, specialDefaultsKey } from '@/utils/categoryDefaults';
@@ -969,12 +969,11 @@ export default function HomePage() {
     // 1/12 (#317) - se plattan.)
 
     // Onboarding-rutan. Startar STÄNGD i servern/HTML:n.
-    const [welcomeOpen, setWelcomeOpen] = useState(false);    // Onboarding vid start IGEN (Josef 11/8, ersätter 9/8-beslutet): utloggade
-    // möts av intron vid sidladdning, inloggade slipper den. Vi väntar in
+    const [welcomeOpen, setWelcomeOpen] = useState(false);
+    // Utloggade möts av den EN gång per webbläsare (24/12), inloggade aldrig. Vi väntar in
     // auth-svaret innan vi öppnar — annars blinkar rutan förbi för inloggade
-    // medan sessionen återställs. Auto-öppnas EN gång per sidladdning; efter
-    // stängning finns ingen väg tillbaka till den (info-knappen som kunde
-    // öppna den igen är borttagen 31/8 — ägarbeslut, behövdes inte längre).
+    // medan sessionen återställs. Om VADKUL i
+    // profilen och inloggningsrutan öppnar den igen.
     //
     // welcomeDone = grinden framför LANDNINGSPULSEN (dag→vecka-blinken): den
     // får inte gå av bakom modalen, för då missar man den. Öppnas när rutan
@@ -1024,7 +1023,6 @@ export default function HomePage() {
     // chromeLeft räknas under sökarkets state längre ner.
     const sidePanelMode = useSidePanelMode();
     const welcomeAutoShownRef = useRef(false);
-    const welcomeNewVisitRef = useRef<boolean | null>(null);
     useEffect(() => {
         if (authLoading || welcomeAutoShownRef.current) return;
         welcomeAutoShownRef.current = true;
@@ -1046,31 +1044,14 @@ export default function HomePage() {
                 return;
             }
         } catch { /* ingen läsbar URL — visa rutan som vanligt */ }
-        // Omladdning MITT I ett besök (iOS slängde fliken, tillbaka från
-        // arrangörssidan …) hoppar över rutan — annars ser det ut som att
-        // sidan hoppar till startsidan (användarmejl 8/10, utils/welcomeGate).
-        if (!(welcomeNewVisitRef.current ?? readShouldAutoShowWelcome())) {
+        // EN GÅNG per webbläsare (ägarbeslut 24/12, utils/welcomeGate).
+        if (!readShouldAutoShowWelcome()) {
             setWelcomeDone(true);
             return;
         }
+        markWelcomeSeen();
         setWelcomeOpen(true);
     }, [authLoading, user]);
-    // "Senast aktiv"-stämpeln som grinden ovan läser: vid mount och varje gång
-    // sidan döljs/lämnas (sista chansen innan iOS kan slänga fliken). Beslutet
-    // läses FÖRE mount-stämpeln och parkeras i en ref — welcome-effekten väntar
-    // på auth och skulle annars läsa vår egen färska stämpel.
-    useEffect(() => {
-        welcomeNewVisitRef.current = readShouldAutoShowWelcome();
-        markActive();
-        const onHide = () => { if (document.visibilityState === 'hidden') markActive(); };
-        const onPageHide = () => markActive();
-        document.addEventListener('visibilitychange', onHide);
-        window.addEventListener('pagehide', onPageHide);
-        return () => {
-            document.removeEventListener('visibilitychange', onHide);
-            window.removeEventListener('pagehide', onPageHide);
-        };
-    }, []);
 
     // Zoom-knappen i Nästa-pillen bumpar denna → V2Map zoomar in på det valda
     // eventet (klicket gör samtidigt "Nästa" i EventCard, så man landar inzoomad
