@@ -17,8 +17,8 @@ if (process.argv[2] === 'regler') {
     const bas = `https://firestore.googleapis.com/v1/projects/${PROJEKT}/databases/(default)/collectionGroups/-`;
     const filter = encodeURIComponent('indexConfig.usesAncestorConfig:false');
     for (let forsok = 0; ; forsok++) {
-        const { indexes = [] } = await hamta(`${bas}/indexes?pageSize=300`);
-        const { fields = [] } = await hamta(`${bas}/fields?pageSize=300&filter=${filter}`);
+        const { indexes = [] } = await hamta(`${bas}/indexes`);
+        const { fields = [] } = await hamta(`${bas}/fields?filter=${filter}`);
         const kvar = [...indexes, ...fields.flatMap(f => f.indexConfig?.indexes ?? [])].filter(i => i.state && i.state !== 'READY');
         console.log(`${kvar.length} index byggs`);
         if (!kvar.length) break;
