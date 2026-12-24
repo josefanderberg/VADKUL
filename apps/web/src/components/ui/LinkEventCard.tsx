@@ -224,7 +224,7 @@ export default function LinkEventCard({ linkEvent, isAdmin = false, distance, on
             } else {
                 await linkEventService.rsvp(linkEvent.id, {
                     uid: user.uid,
-                    name: user.displayName || user.email || 'VADKUL-användare',
+                    name: user.displayName || 'VADKUL-användare',
                     photoURL: user.photoURL,
                 });
             }

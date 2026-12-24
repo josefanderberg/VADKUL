@@ -320,7 +320,7 @@ export default function EventChatPanel({ eventId, eventTitle, userCreated, invit
         if (!user) return;
         await linkEventChatService.sendMessage(eventId, {
             senderId: user.uid,
-            senderName: user.displayName || user.email || 'Anonym',
+            senderName: user.displayName || 'Anonym',
             senderImage: user.photoURL || null,
             text,
         }, eventTitle);
@@ -330,7 +330,7 @@ export default function EventChatPanel({ eventId, eventTitle, userCreated, invit
         if (!user || !activeThreadId) return;
         await sendPrivateMessage(eventId, userCreated, activeThreadId, {
             senderId: user.uid,
-            senderName: user.displayName || user.email || 'Anonym',
+            senderName: user.displayName || 'Anonym',
             senderImage: user.photoURL || null,
             text,
         });
