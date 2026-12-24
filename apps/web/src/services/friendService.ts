@@ -10,7 +10,7 @@ import {
     type FriendDocStatus, type FriendPerson, type FriendRow, type FriendWrite,
 } from '../utils/friendStatus';
 import { friendRsvpVisible, pickFriendEventIds, type FriendRsvpPick } from '../utils/friendEvents';
-import { readTrophies, type TrophyMirror } from '@vadkul/kontrakt';
+import { FRIEND_PROFILES, PUBLIC_PROFILES, readTrophies, type TrophyMirror } from '@vadkul/kontrakt';
 
 /**
  * Vänner (spår 3, 7/10 kväll). Datamodell + övergångar bor i utils/
@@ -45,7 +45,8 @@ async function commitWrites(writes: FriendWrite[]): Promise<void> {
     await batch.commit();
 }
 
-// Sessionscache för andras namn/bild (users är publikt läsbar) - en läsning
+// Sessionscache för andras namn/bild (publicProfiles, #477: users läser bara
+// ägaren) - en läsning
 // per person och besök. Delas av inbjudningsbannern och vänförfrågan.
 export interface UserLite {
     uid: string;
@@ -57,7 +58,7 @@ const userLiteCache = new Map<string, Promise<UserLite>>();
 export function fetchUserLite(uid: string): Promise<UserLite> {
     let p = userLiteCache.get(uid);
     if (!p) {
-        p = getDoc(doc(db, 'users', uid))
+        p = getDoc(doc(db, PUBLIC_PROFILES, uid))
             .then(snap => {
                 const d = snap.exists() ? snap.data() as { displayName?: unknown; photoURL?: unknown } : null;
                 return {
@@ -169,7 +170,7 @@ export async function fetchMyFriendship(myUid: string, otherUid: string): Promis
 }
 
 /** Vännens profilunderlag: namn/bild + eventurvalet (om hen visar det).
- *  EN users-läsning - eventen slås upp av anroparen (laddade datan eller
+ *  Två läsningar (publika spegeln + vänspegeln, #477) - eventen slås upp av anroparen (laddade datan eller
  *  /api/event, aldrig Firestore per event). */
 export interface FriendProfileData {
     name: string | null;
@@ -183,14 +184,19 @@ export interface FriendProfileData {
 
 export async function fetchFriendProfile(uid: string): Promise<FriendProfileData> {
     try {
-        const snap = await getDoc(doc(db, 'users', uid));
+        const [snap, vanSnap] = await Promise.all([
+            getDoc(doc(db, PUBLIC_PROFILES, uid)),
+            // Nekas om vänskapen tagits bort - namn och bild visas ändå.
+            getDoc(doc(db, FRIEND_PROFILES, uid)).catch(() => null),
+        ]);
         const d = snap.exists() ? snap.data() as Record<string, unknown> : null;
-        const visible = friendRsvpVisible(d);
+        const svar = vanSnap?.exists() ? vanSnap.data() as Record<string, unknown> : null;
+        const visible = friendRsvpVisible(svar);
         return {
             name: typeof d?.displayName === 'string' && (d.displayName as string).trim() ? (d.displayName as string).trim() : null,
             photoURL: typeof d?.photoURL === 'string' && d.photoURL ? d.photoURL as string : null,
             visible,
-            picks: visible ? pickFriendEventIds(d?.goingEventIds, d?.interestedEventIds) : [],
+            picks: visible ? pickFriendEventIds(svar?.goingEventIds, svar?.interestedEventIds) : [],
             trophies: readTrophies(d?.trophies),
         };
     } catch {
