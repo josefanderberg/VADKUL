@@ -64,14 +64,18 @@
     "gotska-sandons-hembygdsforening": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-10",
-      "emptyRetries": 16
+      "lastRetry": "2026-12-24",
+      "emptyRetries": 17
     },
     "hembygd": {
       "since": "2026-12-12",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
       "lastRetry": "2026-12-19",
       "emptyRetries": 1
+    },
+    "kinnekulle-hembygdsforening": {
+      "since": "2026-12-24",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "kulturen": {
       "since": "2026-11-22",
@@ -111,7 +115,9 @@
     },
     "rumskulla-hembygdsforening": {
       "since": "2026-12-10",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-24",
+      "emptyRetries": 1
     },
     "sb-bergsaker-com": {
       "since": "2026-12-18",
@@ -142,6 +148,18 @@
       "reason": "4 raka tomma körningar (found=0, inga skips)",
       "lastRetry": "2026-12-23",
       "emptyRetries": 1
+    },
+    "sb-lundsspelfestival-se": {
+      "since": "2026-12-24",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
+    "sb-naturumgetteron-se": {
+      "since": "2026-12-24",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
+    "sb-slottsstallarna-com": {
+      "since": "2026-12-24",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "skordefest": {
       "since": "2026-10-31",
@@ -196,14 +214,14 @@
     "tickster-ort-orebro-4": {
       "since": "2026-11-26",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-10",
-      "emptyRetries": 2
+      "lastRetry": "2026-12-24",
+      "emptyRetries": 3
     },
     "tickster-ort-ostersund-2": {
       "since": "2026-11-05",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-10",
-      "emptyRetries": 5
+      "lastRetry": "2026-12-24",
+      "emptyRetries": 6
     },
     "tickster-ort-uppsala-4": {
       "since": "2026-11-10",
