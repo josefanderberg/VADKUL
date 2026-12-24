@@ -19,7 +19,7 @@
     "dashboard": "ts-node src/scripts/dashboard.ts",
     "dashboard:local": "DB_TARGET=2 ts-node src/scripts/dashboard.ts",
     "dashboard:test": "DB_TARGET=3 ts-node src/scripts/dashboard.ts",
-    "integritet-engang": "ts-node src/scripts/integritet-engang.ts",
+    "integritet-engang": "esbuild src/scripts/integritet-engang.ts --bundle --platform=node --packages=external --alias:@vadkul/kontrakt=../../packages/kontrakt/src/index.ts --log-level=warning --outfile=dist/scripts/integritet-engang.js && node dist/scripts/integritet-engang.js",
     "inbjudningar": "ts-node src/scripts/inbjudningar.ts",
     "create": "ts-node src/scripts/create-event.ts",
     "publish-fb": "ts-node src/scripts/publish-fb.ts",
