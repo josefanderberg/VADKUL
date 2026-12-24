@@ -18,7 +18,7 @@
  * Pris och eventId/boostDays-metadata ägs numera av backend — klienten skickar
  * bara vilket event det gäller och vilken nivå (tier) man valt.
  */
-import { analytics, functions } from '../lib/firebase';
+import { hamtaAnalytics, functions } from '../lib/firebase';
 import { getAuthHeaders } from '../lib/authHeaders';
 
 /** Boost-nivåerna: hur länge eventet lyfts fram. Backend mappar tier → pris. */
@@ -177,7 +177,7 @@ export async function confirmEventBoost(sessionId: string): Promise<BoostConfirm
  * köpet räknas ändå, bara utan intäktssiffra.
  */
 export function logBoostPurchase(sessionId: string, confirmation: BoostConfirmation): void {
-    analytics.then(async instance => {
+    hamtaAnalytics().then(async instance => {
         if (!instance) return;
         const { logEvent } = await import('firebase/analytics');
         logEvent(instance, 'purchase', {

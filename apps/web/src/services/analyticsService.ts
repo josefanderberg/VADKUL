@@ -1,5 +1,5 @@
 // src/services/analyticsService.ts
-import { analytics } from '../lib/firebase';
+import { hamtaAnalytics } from '../lib/firebase';
 
 /**
  * GA4-händelser (18/10, "fixa analytics"): EN väg för alla intressanta
@@ -14,7 +14,7 @@ import { analytics } from '../lib/firebase';
  */
 export function track(name: string, params?: Record<string, string | number | boolean>): void {
     try {
-        void analytics
+        void hamtaAnalytics()
             .then(async a => {
                 if (!a) return;
                 const { logEvent } = await import('firebase/analytics');

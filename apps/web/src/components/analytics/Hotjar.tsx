@@ -1,10 +1,15 @@
 'use client';
 
 import Script from 'next/script';
+import { useSamtycke } from './useSamtycke';
 
+/** Hotjar laddas först när besökaren sagt ja till statistik (#474). */
 export default function Hotjar() {
+    const samtycke = useSamtycke();
     const hotjarId = process.env.NEXT_PUBLIC_HOTJAR_ID || '6640410';
     const hotjarVersion = 6;
+
+    if (samtycke !== 'ja') return null;
 
     if (!hotjarId) {
         console.warn('Hotjar ID not found.');

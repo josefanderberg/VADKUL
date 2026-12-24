@@ -342,10 +342,13 @@ html:has([data-app="v2"]) body {
 /* Utan ruta lyser allt som ligger på kartan rakt igenom texten. App-bannern
    (components/pwa/InstallPrompt) väntar därför tills startskärmen är stängd;
    kartans egna bannrar tystas i page.tsx (popularWeekQuiet). */
-[data-install-prompt] {
+/* Frågan om statistikkakor (SamtyckeRuta, #474) väntar på samma sätt, och
+   app-bannern väntar på den: aldrig två rutor i samma hörn. */
+[data-install-prompt], [data-samtycke] {
   transition: opacity 300ms ease, visibility 0s linear 0s;
 }
-body:has([data-start-screen]) [data-install-prompt] {
+body:has([data-start-screen]) :is([data-install-prompt], [data-samtycke]),
+body:has([data-samtycke]) [data-install-prompt] {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;

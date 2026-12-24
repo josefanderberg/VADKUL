@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { Fredoka } from 'next/font/google';
 import './globals.css';
 import { Providers } from '@/components/Providers';
+import SamtyckeRuta from '@/components/analytics/SamtyckeRuta';
 import Hotjar from '@/components/analytics/Hotjar';
 import FirebaseAnalytics from '@/components/analytics/FirebaseAnalytics';
 import SiteVisitBeacon from '@/components/analytics/SiteVisitBeacon';
@@ -154,6 +155,7 @@ export default async function RootLayout({
                 />
                 <Providers>
                     {children}
+                    <SamtyckeRuta />
                     <Hotjar />
                     <SiteVisitBeacon />
                     {/* useSearchParams() i FirebaseAnalytics kräver en Suspense-gräns —

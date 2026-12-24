@@ -6,7 +6,7 @@
  * skriver posten. Klienten skickar aldrig pris eller status, bara vilken skylt
  * det gäller.
  */
-import { analytics, functions, storage } from '../lib/firebase';
+import { hamtaAnalytics, functions, storage } from '../lib/firebase';
 import { skyltBildSokvag, type SkyltBildTyp, type SkyltNiva, type SkyltTeckning, type SkyltTyp } from '../utils/skyltKop';
 
 type Handling = 'teckna' | 'bekrafta' | 'status' | 'portal' | 'mina' | 'andra' | 'niva' | 'sagUpp' | 'bild';
@@ -77,7 +77,7 @@ export async function oppnaSkyltPortal(skyltId: string): Promise<void> {
  * omladdning.
  */
 export function loggaSkyltKop(sessionId: string, b: SkyltBekraftelse): void {
-    analytics.then(async instance => {
+    hamtaAnalytics().then(async instance => {
         if (!instance) return;
         const { logEvent } = await import('firebase/analytics');
         logEvent(instance, 'purchase', {
