@@ -462,6 +462,8 @@ export default function WelcomeOverlay({ onCreateAccount, todayEventCount, weekE
                         <Mail size={12} aria-hidden />
                     </a>
                     <span aria-hidden>·</span>
+                    <a href="/integritet" target="_blank" rel="noopener" className="underline hover:text-white transition-colors">Integritet och ansvarig</a>
+                    <span aria-hidden>·</span>
                     <span>
                         Kartdata ©{' '}
                         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" className="underline hover:text-white">OpenStreetMap</a>

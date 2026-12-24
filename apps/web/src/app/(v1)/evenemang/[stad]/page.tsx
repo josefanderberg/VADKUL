@@ -11,6 +11,7 @@ import {
 import CategoryChips from '../CategoryChips';
 import { EventDayList, buildEventsJsonLd, buildBreadcrumbJsonLd, buildFaqJsonLd, FaqSection, type Faq } from '../EventList';
 import TopNav from '../TopNav';
+import IntegritetsRad from '../IntegritetsRad';
 import CityMapHero, { cityMapHref } from '../CityMapHero';
 import CityVadkulSpotlight from '../CityVadkulSpotlight';
 import CityCreatePitch from '../CityCreatePitch';
@@ -355,6 +356,8 @@ export default async function CityPage({ params }: { params: Promise<{ stad: str
                         <Link href="/" className="text-[#006AA7] dark:text-sky-400">kartan</Link>.
                     </p>
                 </div>
+
+                <IntegritetsRad />
             </div>
         </main>
     );

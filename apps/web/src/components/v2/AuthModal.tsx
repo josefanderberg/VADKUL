@@ -517,6 +517,13 @@ export default function AuthModal({ open, onClose, reason, onOpenAbout, startCit
                     </p>
                 )}
 
+                {/* Även när man loggar in, inte bara när man skapar konto (#481) */}
+                {mode !== 'register' && (
+                    <a href="/integritet" target="_blank" rel="noopener" className="text-xs font-semibold text-white/50 hover:text-white transition-colors self-center">
+                        Integritet och ansvarig
+                    </a>
+                )}
+
                 {/* Om VADKUL (15/9) — utloggades väg tillbaka till välkomstrutan
                     sedan den flytande info-knappen revs. */}
                 {onOpenAbout && (

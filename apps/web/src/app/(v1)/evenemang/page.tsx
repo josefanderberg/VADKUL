@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getCityDayCounts } from './cityData';
 import CityLeaderboard from './CityLeaderboard';
 import TopNav from './TopNav';
+import IntegritetsRad from './IntegritetsRad';
 
 // Indexsida för stadssidorna — intern länknav som hjälper Google att hitta
 // alla städer, och en naturlig landningssida för breda sök ("evenemang sverige").
@@ -34,6 +35,8 @@ export default async function CityIndexPage() {
                 </p>
 
                 <CityLeaderboard cities={cities} />
+
+                <IntegritetsRad />
             </div>
         </main>
     );
