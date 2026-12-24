@@ -80,3 +80,4 @@ export * from './loggskyltar';
 export * from './husskyltar';
 export * from './skyltHantering';
 export * from './kartVal';
+export * from './profilspegel';

@@ -45,7 +45,10 @@ service cloud.firestore {
 
     // 1. USERS
     match /users/{userId} {
-      allow read: if true; // Behövs för att se andras profiler/bilder (även om man inte är inloggad)
+      // Kontots EGET dokument (#477): e-post, ålder, stad m.m. Det andra får se
+      // speglas av functions till publicProfiles/friendProfiles nedan. Öppna
+      // ALDRIG läsningen här igen - lägg nya publika fält i spegeln.
+      allow read: if isOwner(userId) || isAdmin();
       // Man får skapa sin egen profil - men aldrig med troféer i (23/10:
       // users.trophies är en SERVERSKRIVEN spegel av trophies/{id}, se
       // packages/kontrakt/src/trophies.ts).
@@ -165,6 +168,22 @@ service cloud.firestore {
               || request.resource.data.createdAt is timestamp);
         allow delete: if isOwner(userId);
       }
+    }
+
+    // 1b. PROFILSPEGLARNA (#477) - skrivs ENBART av functions (speglaProfil).
+    // Fälten bestäms i packages/kontrakt/src/profilspegel.ts.
+    // Namn och bild: alla får slå upp EN person, ingen får lista medlemmarna.
+    match /publicProfiles/{userId} {
+      allow get: if true;
+      allow list, write: if false;
+    }
+    // Svaren Kommer/Intresserad: ägaren och accepterade vänner. Raden läses hos
+    // ÄGAREN, och 'accepted' kan ingen part sätta på egen hand (friends ovan).
+    match /friendProfiles/{userId} {
+      allow get: if isOwner(userId)
+        || (isAuthenticated()
+            && get(/databases/$(database)/documents/users/$(userId)/friends/$(request.auth.uid)).data.status == 'accepted');
+      allow list, write: if false;
     }
 
     // 2. EVENTS

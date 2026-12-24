@@ -70,7 +70,8 @@ export default function IntegritetPage() {
                 inbjudningar. Slår du på notiser sparas en teknisk adress till din enhet. Köper du
                 något sparas köpet, men kortuppgifterna hanteras bara av Stripe. Event du skapar,
                 meddelanden i eventens öppna chattar, bilder och svaren Kommer och Intresserad visas
-                publikt med ditt visningsnamn.</>
+                publikt med ditt visningsnamn och din profilbild. Dina vänner ser dessutom en lista
+                över event du svarat på, om du inte stänger av det i profilen.</>
             ),
         },
         {
@@ -136,8 +137,9 @@ export default function IntegritetPage() {
                 laddas bara om du sagt ja. Säger du nej fungerar allt ändå. Du ändrar ditt val här,
                 när du vill. Det som sajten behöver för att fungera, som inloggningen, ditt tema och
                 dina sparade event, ligger i webbläsaren utan att vi frågar. Vi räknar också antalet
-                besök och öppnade event, utan att spara vem som gjorde vad. Mobilappen använder Google
-                Analytics för Firebase: vilka skärmar och funktioner som används, knutet till ett
+                besök och öppnade event, utan att spara vem som gjorde vad. Mobilappen använder
+                Google Analytics för Firebase om du sagt ja där, och du ändrar det i appens
+                inställningar: vilka skärmar och funktioner som används, knutet till ett
                 slumpat app-id, inte till ditt namn eller din e-post.
                 <SamtyckeVal /></>
             ),

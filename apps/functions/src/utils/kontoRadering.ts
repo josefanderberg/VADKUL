@@ -16,7 +16,7 @@
  * (anmält innehåll, modereringen) och trophies (numrerade objekt med uid).
  */
 import { FieldValue, type DocumentReference, type Firestore, type Query } from 'firebase-admin/firestore';
-import { eventShareSlug } from '@vadkul/kontrakt';
+import { FRIEND_PROFILES, PUBLIC_PROFILES, eventShareSlug } from '@vadkul/kontrakt';
 
 /** Dokument som raderas helt: [kollektion, fältet som bär uid]. */
 export const RADERA_DAR: readonly (readonly [string, string])[] = [
@@ -41,6 +41,7 @@ export const RADERA_DAR: readonly (readonly [string, string])[] = [
 /** Dokument vars id ÄR uid (raderas med sina undersamlingar). */
 export const RADERA_MED_ID = [
     'fcmTokens', 'presence', 'friendInvites', 'friendInviters', 'friendInviteStats', 'boostCredits',
+    PUBLIC_PROFILES, FRIEND_PROFILES,
 ] as const;
 
 /** Undersamlingar som frågas över alla föräldrar. Kräver collection group-

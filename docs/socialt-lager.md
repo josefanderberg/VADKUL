@@ -87,7 +87,9 @@ UI:t visar dessutom bara listan för ACCEPTERADE vänner.
    först när man öppnar profilpanelens Vänner-mapp (siffer-badge på raden).
    Vill vi ha en prick på profilknappen eller en push (functions-jobb) krävs
    mer bygge.
-2. **Integritetsgrindens hårdhet.** `goingEventIds/interestedEventIds` ligger
+2. **Integritetsgrindens hårdhet. LÖST 24/12 (#477):** users läser bara ägaren,
+   svaren speglas till `friendProfiles` som bara vänner läser. Så var det förut:
+   `goingEventIds/interestedEventIds` ligger
    i users-dokumentet som är PUBLIKT LÄSBART på regelnivå - grinden
    (rsvpVisibleToFriends + bara-vänner) upprätthålls i klienten. Riktig
    serversidig integritet kräver att spegeln flyttas till en skyddad
