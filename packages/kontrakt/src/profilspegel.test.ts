@@ -22,6 +22,7 @@ describe('profilspeglarna', () => {
     it('en e-postadress blir aldrig ett publikt namn', () => {
         expect(publicProfileOf({ displayName: 'a@b.se' })).toEqual({});
         expect(publicProfileOf({ displayName: 'Anna @ Falun' })).toEqual({ displayName: 'Anna @ Falun' });
+        expect(publicProfileOf({ displayName: '@anna' })).toEqual({ displayName: '@anna' });
     });
     it('tål tomma och trasiga dokument', () => {
         expect(publicProfileOf({ displayName: 1, photoURL: null, trophies: 'x' })).toEqual({});

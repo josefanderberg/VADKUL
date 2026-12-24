@@ -31,13 +31,17 @@ export interface FriendProfile {
 
 type UserDoc = Record<string, unknown>;
 
+/** Ett @ mitt i ett ord utan mellanslag. Inget regex med upprepningar: namnet
+ *  väljs av användaren och kan vara hur långt som helst. */
+const serUtSomEpost = (namn: string) => namn.indexOf('@') > 0 && !/\s/.test(namn);
+
 export function publicProfileOf(user: UserDoc): PublicProfile {
     const namn = typeof user.displayName === 'string' ? user.displayName.trim() : '';
     const bild = typeof user.photoURL === 'string' ? user.photoURL : '';
     const trofeer = readTrophies(user.trophies);
     return {
         // En e-postadress är aldrig ett visningsnamn, även om någon sparat den så.
-        ...(namn && !/^\S+@\S+\.\S+$/.test(namn) ? { displayName: namn } : {}),
+        ...(namn && !serUtSomEpost(namn) ? { displayName: namn } : {}),
         ...(bild ? { photoURL: bild } : {}),
         ...(trofeer.length ? { trophies: trofeer } : {}),
     };
