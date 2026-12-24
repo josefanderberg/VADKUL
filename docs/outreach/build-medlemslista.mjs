@@ -6,6 +6,9 @@
 //   node docs/outreach/build-medlemslista.mjs /tmp/raw.json
 //   rm /tmp/raw.json
 //
+// Den som raderat sitt konto ligger kvar i Zoho: kör medlemmar-att-ta-bort.mjs
+// före varje utskick (#479).
+//
 // Förnamnet härleds ur displayName: första ordet, avslutande siffror bort
 // ("Malin81" → "Malin"), versal begynnelsebokstav. Det som inte går att lita
 // på (mejladresser, initialer på 1–2 tecken, tomt) lämnas BLANKT — Zohos
