@@ -58,5 +58,9 @@ Före push:
 **`deploy-functions.yml`** (workflow_dispatch — Actions-fliken eller API:t):
 samma servicekonto (`secrets.FIREBASE_SERVICE_ACCOUNT`) och firebase-tools-
 version som hosting-deployen. En cloud-session utan lokala credentials
-deployar functions genom att trigga den. Rules deployas FORTFARANDE bara
-för hand, med diffgranskningen ovan.
+deployar functions genom att trigga den (steg `functions`).
+
+Samma workflow har stegen `kolla`, `indexes` och `rules` (ägarbeslut 24/12
+2026, när Josef var utan dator). Rules kräver fortfarande Josefs ok och
+diffgranskningen ovan: kör `kolla`, läs skillnaden mot live i loggen, och kör
+`rules` bara när varje rad går att förklara.

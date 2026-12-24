@@ -3,13 +3,24 @@
 # API:t, eller från Actions-fliken). Samma servicekonto och firebase-tools-
 # version som hosting-deployen i deploy.yml.
 #
-# BARA functions — hosting ägs av deploy.yml, och firestore-regler deployas
-# fortsatt medvetet för hand (deploy-skillens varning: rules-filen bär ofta
-# ändringar för ännu inte deployade features).
+# Steget "functions" är det vanliga. De andra (#477, ägarbeslut 24/12) finns för
+# släpp när Josef är på mobilen: "kolla" ändrar inget och skriver ut skillnaden
+# mellan reglerna som är live och repots. Kör ALLTID den före "rules", och
+# deploya inte regler vars skillnad du inte kan förklara. Hosting ägs av
+# deploy.yml. Loggen är PUBLIK: skriv aldrig ut personuppgifter här.
 name: Deploya functions
 
 on:
   workflow_dispatch:
+    inputs:
+      steg:
+        description: Vad som ska köras
+        type: choice
+        default: functions
+        options: [functions, kolla, indexes, rules, integritet-prov, integritet-skarpt]
+
+permissions:
+  contents: read
 
 concurrency:
   group: deploy-functions
@@ -17,7 +28,7 @@ concurrency:
 
 jobs:
   deploy-functions:
-    name: Functions (firebase deploy)
+    name: ${{ inputs.steg }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,13 +40,37 @@ jobs:
       # Root-lockfilen täcker functions beroenden (workspaces) — samma
       # mönster som typecheck-jobbet Kontrakt + Functions.
       - run: npm ci
-      # Bygg = tsc --noEmit + esbuild-bundling (kontraktet bakas in i lib/).
-      # Körs explicit här; firebase.json:s predeploy kör om det — idempotent.
-      - run: npm --prefix apps/functions run build
-      - name: Deploya
+      - name: Servicekontot
         run: |
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
-          npx firebase-tools@15.22.4 deploy --only functions --project vadkul-f2cb2 --force
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+      # Bygg = tsc --noEmit + esbuild-bundling (kontraktet bakas in i lib/).
+      # Körs explicit här; firebase.json:s predeploy kör om det — idempotent.
+      - name: Functions
+        if: inputs.steg == 'functions'
+        run: |
+          npm --prefix apps/functions run build
+          npx firebase-tools@15.22.4 deploy --only functions --project vadkul-f2cb2 --force
+      - name: Jämför med det som är live
+        if: inputs.steg == 'kolla' || inputs.steg == 'rules'
+        run: |
+          node infra/firebase/live.mjs regler > "$RUNNER_TEMP/live.rules"
+          diff -u "$RUNNER_TEMP/live.rules" infra/firebase/firestore.rules || true
+          npx firebase-tools@15.22.4 deploy --only firestore:rules --project vadkul-f2cb2 --dry-run
+      # Utan --force: index som bara finns live tas aldrig bort.
+      - name: Index
+        if: inputs.steg == 'indexes'
+        run: |
+          npx firebase-tools@15.22.4 deploy --only firestore:indexes --project vadkul-f2cb2 --non-interactive
+          node infra/firebase/live.mjs vanta-index
+      - name: Regler
+        if: inputs.steg == 'rules'
+        run: npx firebase-tools@15.22.4 deploy --only firestore:rules --project vadkul-f2cb2 --non-interactive
+      - name: Engångsskriptet (#477)
+        if: startsWith(inputs.steg, 'integritet-')
+        working-directory: apps/scraper
+        run: |
+          cp "$RUNNER_TEMP/sa.json" service-account.json
+          npm run integritet-engang -- ${{ inputs.steg == 'integritet-skarpt' && '--skarpt' || '' }}
