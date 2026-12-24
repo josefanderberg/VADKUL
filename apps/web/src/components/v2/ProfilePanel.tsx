@@ -15,6 +15,7 @@ import FriendsSection from './FriendsSection';
 import SavedSection from './SavedSection';
 import { X, Pencil, Check, KeyRound, LogOut, Trash2, ChevronRight, ChevronDown, Settings, ShieldCheck, Camera, MessageSquare, Send, Bell, BellOff, MapPin, Baby, Info, LocateFixed, UserPlus, ScrollText, Star, Ticket, Signpost } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { inloggningFarsk } from '@/utils/kontoRadering';
 import { getNotisStatus, enableEventReminders, disableEventReminders, NotisStatus } from '@/utils/fcm';
 import { doc, getDoc, setDoc, deleteField, serverTimestamp, collection, getDocs, query, where, limit, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -502,10 +503,18 @@ export default function ProfilePanel({ open, onClose, myEvents, allEvents = NO_E
     const handleDeleteAccount = async () => {
         setDeleting(true);
         try {
-            // Dokumentet först (kräver inloggning) — best effort, Auth-raderingen
-            // är det viktiga. Sen försvinner sessionen av sig själv.
-            await userService.deleteUserDoc(user.uid).catch(err =>
-                console.warn('Kunde inte radera users-dokumentet:', err));
+            // Firebase raderar bara konton med färsk inloggning. Kolla det
+            // FÖRE profildokumentet, annars försvinner profilen och kontot
+            // står kvar (#475).
+            const { authTime } = await user.getIdTokenResult();
+            if (!inloggningFarsk(authTime, Date.now())) {
+                toast.error('Av säkerhetsskäl: logga ut, logga in igen och radera kontot direkt efteråt.');
+                return;
+            }
+            // Dokumentet före kontot (kräver inloggning). Går det inte att
+            // radera avbryter vi, så att beskedet nedan alltid stämmer.
+            // Resten av kontots data städas av functions (kontoRadering).
+            await userService.deleteUserDoc(user.uid);
             await deleteAccount();
             onClose();
             toast.success('Ditt konto är raderat.');
@@ -1081,7 +1090,7 @@ export default function ProfilePanel({ open, onClose, myEvents, allEvents = NO_E
                                     {confirmingDelete ? (
                                         <div className="px-4 py-3 bg-red-50 dark:bg-red-500/10 flex flex-col gap-2">
                                             <p className="text-xs font-bold text-red-600">
-                                                Säker? Kontot och din profil raderas permanent.
+                                                Säker? Kontot raderas permanent, med profilen, dina event, bilder och meddelanden. Har du en betald skylt: säg upp den först.
                                             </p>
                                             <div className="flex gap-2">
                                                 <button

@@ -48,6 +48,7 @@ Före push:
 ## Functions och rules
 
 - `firebase deploy --only functions` respektive `--only firestore:rules` — körs separat och manuellt.
+- **Index:** `infra/firebase/firestore.indexes.json` går ut med `firebase deploy --only firestore:indexes`. Kontoraderingen (#475) kräver dem: deploya indexen före functions.
 - **VARNING innan rules-deploy:** `firestore.rules` i repot bär ofta ändringar för features som ännu inte är deployade (flera features har historiskt väntat på rules-deploy). Läs igenom diffen mot vad som är live och bekräfta med Josef att allt i filen får gå ut.
 - Functions har en egen KOPIA av `eventShareSlug`-logiken — om slug-logiken ändrats i webben måste kopian i functions synkas före functions-deploy.
 
