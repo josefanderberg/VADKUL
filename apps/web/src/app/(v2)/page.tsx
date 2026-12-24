@@ -2073,7 +2073,7 @@ export default function HomePage() {
             const hostName = isTip
                 ? (newEventHost.trim()
                     || (tipUrl ? new URL(tipUrl).hostname.replace(/^www\./, '') : 'Okänd arrangör'))
-                : (user!.displayName || user!.email || 'VADKUL-användare');
+                : (user!.displayName || 'VADKUL-användare');
             // Ladda upp ev. eventbild först så URL:en kan sparas på eventet.
             let coverImage = '';
             if (newEventImage) {
@@ -2283,7 +2283,7 @@ export default function HomePage() {
                 lat: pickedLocation.lat,
                 lng: pickedLocation.lng,
                 uid: user.uid,
-                hostName: user.displayName || user.email || 'VADKUL-användare',
+                hostName: user.displayName || 'VADKUL-användare',
             });
             myWishesRef.current = [...myWishesRef.current, created];
             setWishes(prev => [...prev, created]);
@@ -3812,7 +3812,7 @@ export default function HomePage() {
             if (action === 'register') {
                 linkEventService.rsvp(evt.id, {
                     uid: user.uid,
-                    name: user.displayName || user.email || 'VADKUL-användare',
+                    name: user.displayName || 'VADKUL-användare',
                     photoURL: user.photoURL,
                 }).catch(err => console.warn('Kunde inte anmäla:', err));
             } else if (action === 'cancel') {

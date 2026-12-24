@@ -111,7 +111,7 @@ export default function EventExpanded({ e, isDup, dayLabel, onClose, onMapClick,
         if (action === 'cancel') await linkEventService.cancelRsvp(e.id, user.uid);
         else await linkEventService.rsvp(e.id, {
             uid: user.uid,
-            name: user.displayName || user.email || 'VADKUL-användare',
+            name: user.displayName || 'VADKUL-användare',
             photoURL: user.photoURL,
         });
     };
@@ -129,7 +129,7 @@ export default function EventExpanded({ e, isDup, dayLabel, onClose, onMapClick,
             } else {
                 await linkEventService.rsvp(e.id, {
                     uid: user.uid,
-                    name: user.displayName || user.email || 'VADKUL-användare',
+                    name: user.displayName || 'VADKUL-användare',
                     photoURL: user.photoURL,
                 });
             }

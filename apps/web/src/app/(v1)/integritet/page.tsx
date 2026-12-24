@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { SamtyckeVal } from '@/components/analytics/SamtyckeRuta';
 
 export const metadata: Metadata = {
     // Root-layoutens title-template lägger själv till "– VADKUL"
     title: 'Integritet',
-    description: 'Så hanterar VADKUL dina uppgifter: vad som lagras, var, och hur du raderar det.',
+    description: 'Så hanterar VADKUL dina uppgifter: vem som är ansvarig, vad som lagras, var, och hur du raderar det.',
     alternates: { canonical: '/integritet' },
     // Appen öppnar sidan själv - ingen Hämta-rad (isInAppOpenedPage).
     itunes: null,
@@ -18,6 +19,18 @@ export const metadata: Metadata = {
 export default function IntegritetPage() {
     const sections: { id?: string; title: string; body: React.ReactNode }[] = [
         {
+            id: 'ansvarig',
+            title: 'Vem som är ansvarig',
+            body: (
+                <>Josef Anderberg, privatperson, driver VADKUL och är personuppgiftsansvarig för
+                vadkul.se och mobilappen. Du når mig på{' '}
+                <a href="mailto:hej@vadkul.se" className="underline hover:text-slate-900 transition-colors">
+                    hej@vadkul.se
+                </a>{' '}
+                i alla frågor om dina uppgifter.</>
+            ),
+        },
+        {
             title: 'Vad VADKUL är',
             body: (
                 <>VADKUL visar publika evenemang i Sverige på en karta. Eventen samlas in från
@@ -28,9 +41,12 @@ export default function IntegritetPage() {
         {
             title: 'Utan konto',
             body: (
-                <>Du kan använda hela kartan utan konto, och då lagrar vi inga personuppgifter om dig.
-                Event du sparar (hjärtan) ligger bara lokalt i din webbläsare. Kraschar mobilappen
-                skickas en anonym teknisk rapport (se ”Kraschrapporter i mobilappen” nedan).</>
+                <>Du kan använda hela kartan utan konto. Event du sparar (hjärtan) ligger då bara
+                lokalt i din webbläsare. Tipsar du om ett event eller svarar att du kommer får du ett
+                slumpat id som svaret eller tipset knyts till, utan namn och e-post. Skickar du
+                feedback eller en felrapport sparar vi texten, vilken webbläsare du använder och de
+                kontaktuppgifter du själv fyller i. Servrarna som levererar sidan och kartbilderna
+                får din IP-adress, som all trafik på nätet.</>
             ),
         },
         {
@@ -47,18 +63,55 @@ export default function IntegritetPage() {
         {
             title: 'Med konto',
             body: (
-                <>Skapar du ett konto lagrar vi din e-postadress och ditt visningsnamn, samt det du
-                gör inloggad: sparade event, event du skapar och meddelanden du skriver i eventchattar.
-                Event du skapar visas publikt på kartan med ditt visningsnamn som värd.</>
+                <>Skapar du ett konto lagrar vi din e-postadress och ditt visningsnamn. Om du själv
+                fyller i det sparar vi också ålder, kön, om du har barn, din ort och en profilbild.
+                Därtill sparas det du gör inloggad: sparade event, svar på event, event, önskningar
+                och bilder du lägger upp, meddelanden, vänner, blockerade användare, påminnelser och
+                inbjudningar. Slår du på notiser sparas en teknisk adress till din enhet. Köper du
+                något sparas köpet, men kortuppgifterna hanteras bara av Stripe. Event du skapar,
+                meddelanden i eventens öppna chattar, bilder och svaren Kommer och Intresserad visas
+                publikt med ditt visningsnamn.</>
+            ),
+        },
+        {
+            title: 'Varför vi får använda uppgifterna',
+            body: (
+                <>Kontot, det du gör med det och dina köp: för att uppfylla avtalet med dig, alltså
+                användarvillkoren. Statistik med kakor, din plats och notiser: ditt samtycke, som du
+                kan ta tillbaka när som helst. Ålder, kön och barn: ditt samtycke, du lämnar dem
+                frivilligt för att vi ska förstå vilka som använder VADKUL. Moderering, kraschrapporter,
+                felrapporter och skydd mot missbruk: vårt berättigade intresse av en säker och
+                fungerande tjänst. Uppgifter om arrangörer i publika event och kontakt med
+                arrangörer: vårt berättigade intresse av att visa vad som händer. Kvitton: skyldigheter
+                enligt bokföringslagen, när den gäller.</>
+            ),
+        },
+        {
+            title: 'Vilka som behandlar uppgifterna åt oss',
+            body: (
+                <>Google (Firebase: konton, databas, bilder, notiser, kraschrapporter och drift, samt
+                Google Analytics om du sagt ja), Hotjar (om du sagt ja), Stripe (betalningar) och Zoho
+                (mejl). Kartbilderna hämtas från CARTO, OpenFreeMap och OpenStreetMap, som då ser din
+                IP-adress. Vi säljer inte personuppgifter.</>
             ),
         },
         {
             title: 'Var datan lagras',
             body: (
-                <>All kontodata lagras i Google Firebase i EU (regionerna europe-north1/north2,
-                norra Europa). Undantaget är kraschrapporterna från mobilappen (nästa avsnitt) -
-                de hanteras av Crashlytics, en global Firebase-tjänst där Google kan behandla
-                datan utanför EU.</>
+                <>Databasen med kontodata ligger i Google Firebase i EU (europe-north2, norra Europa).
+                Inloggning, notiser, kraschrapporter och statistik är globala tjänster hos Google,
+                och även andra leverantörer kan behandla uppgifter utanför EU. Då skyddas de av EU:s
+                standardavtalsklausuler eller av att mottagaren är ansluten till EU:s och USA:s
+                dataskyddsramverk.</>
+            ),
+        },
+        {
+            title: 'Hur länge vi sparar',
+            body: (
+                <>Kontot och det du gjort med det sparas tills du raderar kontot. Kraschrapporter
+                raderas efter 90 dagar. Kvitton sparas i sju år när bokföringslagen kräver det. Anmält
+                innehåll sparas så länge det behövs för modereringen. Ditt val om kakor gäller i ett
+                år, sedan frågar vi igen.</>
             ),
         },
         {
@@ -75,22 +128,35 @@ export default function IntegritetPage() {
             ),
         },
         {
+            id: 'kakor',
             title: 'Analys och kakor',
             body: (
-                <>Vi använder Google Analytics och Hotjar för att förstå hur vadkul.se används
-                (t.ex. vilka funktioner som används och var det skaver). Dessa verktyg använder
-                kakor/lokal lagring och samlar inte in ditt namn eller din e-post. Mobilappen
-                använder Google Analytics för Firebase på samma sätt: vilka skärmar och
-                funktioner som används, knutet till ett slumpat app-id - aldrig till ditt
-                namn, din e-post eller något annons-id.</>
+                <>På vadkul.se använder vi Google Analytics och Hotjar för att förstå hur sajten
+                används (t.ex. vilka funktioner som används och var det skaver). De sätter kakor och
+                laddas bara om du sagt ja. Säger du nej fungerar allt ändå. Du ändrar ditt val här,
+                när du vill. Det som sajten behöver för att fungera, som inloggningen, ditt tema och
+                dina sparade event, ligger i webbläsaren utan att vi frågar. Vi räknar också antalet
+                besök och öppnade event, utan att spara vem som gjorde vad. Mobilappen använder Google
+                Analytics för Firebase: vilka skärmar och funktioner som används, knutet till ett
+                slumpat app-id, inte till ditt namn eller din e-post.
+                <SamtyckeVal /></>
             ),
         },
         {
+            id: 'rattigheter',
             title: 'Dina rättigheter',
             body: (
-                <>Du ser och ändrar ditt namn i profilen på kartan. Du kan när som helst radera
-                ditt konto själv (profilen → Radera konto) — då tas kontot och din profildata bort.
-                Sparade event utan konto rensar du genom att rensa webbplatsdata i din webbläsare.</>
+                <>Du har rätt att få veta vilka uppgifter vi har om dig och få en kopia, att få fel
+                rättade, att få uppgifter raderade, att begränsa eller invända mot hur de används, att
+                få ut dem i ett format du kan ta med dig och att ta tillbaka ett samtycke. Mycket gör
+                du själv i profilen. Annars mejlar du{' '}
+                <a href="mailto:hej@vadkul.se" className="underline hover:text-slate-900 transition-colors">
+                    hej@vadkul.se
+                </a>{' '}
+                så får du svar inom en månad. Är du inte nöjd kan du klaga hos{' '}
+                <a href="https://www.imy.se" target="_blank" rel="noopener" className="underline hover:text-slate-900 transition-colors">
+                    Integritetsskyddsmyndigheten (IMY)
+                </a>.</>
             ),
         },
         {
@@ -100,7 +166,11 @@ export default function IntegritetPage() {
             title: 'Radera ditt konto',
             body: (
                 <>Du raderar kontot själv, i appen och på vadkul.se: öppna profilen och välj Radera
-                konto. Då tas kontot och din profil bort direkt, och det går inte att ångra. Kommer
+                konto. Kontot och profilen tas bort direkt, och det går inte att ångra. Därefter
+                raderas dina event, bilder, meddelanden, svar, vänner och notisinställningar
+                automatiskt. Tips om andras event ligger kvar utan koppling till dig. Kvitton och anmält
+                innehåll sparas enligt ”Hur länge vi sparar”. Har du en betald skylt säger du upp den
+                innan du raderar kontot. Kommer
                 du inte åt appen kan du i stället mejla{' '}
                 <a href="mailto:hej@vadkul.se" className="underline hover:text-slate-900 transition-colors">
                     hej@vadkul.se
@@ -112,15 +182,23 @@ export default function IntegritetPage() {
         {
             title: 'Eventdata och arrangörer',
             body: (
-                <>Eventen på kartan är publik information: titel, tid, plats och arrangör, hämtade
-                från öppna källor. Är något fel, eller vill du som arrangör att ett event tas bort,
-                använd ”Rapportera event” längst ner på eventkortet — rapporterna läses löpande.</>
+                <>Eventen på kartan är publik information: titel, tid, plats, beskrivning, bild och
+                arrangör, hämtade från arrangörernas webbplatser, biljettplattformar, sociala medier och
+                kalendrar. Där kan namn på personer förekomma, t.ex. en artist eller föreläsare. Vi
+                sparar också kontaktuppgifter till arrangörer och kommuner som de själva lagt ut, för
+                att kunna höra av oss. Är något fel, eller vill du som arrangör att ett event tas bort,
+                använd ”Rapportera event” längst ner på eventkortet eller mejla. Detsamma gäller om du
+                vill att uppgifter om dig ska bort.</>
             ),
         },
         {
             title: 'Kontakt',
             body: (
-                <>Snabbaste vägen är rapport-/feedbackfunktionen i appen — den når oss direkt.</>
+                <>Mejla{' '}
+                <a href="mailto:hej@vadkul.se" className="underline hover:text-slate-900 transition-colors">
+                    hej@vadkul.se
+                </a>{' '}
+                eller använd feedbackfunktionen i appen.</>
             ),
         },
     ];
@@ -136,7 +214,7 @@ export default function IntegritetPage() {
                 </Link>
 
                 <h1 className="mt-5 text-3xl font-black text-[#006AA7] tracking-tight">Integritet på VADKUL</h1>
-                <p className="mt-1 text-xs font-bold text-slate-400">Senast uppdaterad 23 oktober 2026</p>
+                <p className="mt-1 text-xs font-bold text-slate-400">Senast uppdaterad 24 december 2026</p>
 
                 <div className="mt-8 flex flex-col gap-7">
                     {sections.map(s => (
