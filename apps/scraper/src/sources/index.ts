@@ -38,6 +38,7 @@ import { medborgarskolanEngine } from '../scrapers/medborgarskolan';
 import { svVuxenskolanEngine } from '../scrapers/sv';
 import { abfEngine } from '../scrapers/abf';
 import { slagthusetEngine } from '../scrapers/slagthuset';
+import { malmoStadsteaterEngine } from '../scrapers/malmostadsteater';
 import { norticEngine } from '../scrapers/nortic';
 import { cbisEngine } from '../scrapers/cbis';
 import { fhpEngine } from '../scrapers/fhp';
@@ -120,6 +121,7 @@ export const ENGINES: Record<string, Engine> = {
     'sv-vuxenskolan': svVuxenskolanEngine,
     'abf': abfEngine,
     'slagthuset': slagthusetEngine,
+    'malmostadsteater': malmoStadsteaterEngine,
     'nortic': norticEngine,
     'cbis': cbisEngine,
     'skordefest': skordefestEngine,
