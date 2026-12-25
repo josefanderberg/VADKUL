@@ -2111,6 +2111,9 @@ export const SOURCES: Source[] = [
                 pageId: '4.50574bcf196ed960a55408d',
                 portletId: '12.50574bcf196ed960a55409f',
             },
+            // Kalendern ger bara teaterns spelperiod, så föreställningarna låg på varje
+            // dag. Källan malmo-stadsteater läser speldagarna ur teaterns egen kalender (#483).
+            excludeUrlPattern: /^https?:\/\/(?:www\.)?malmostadsteater\.se\//i,
         },
         updateFrequency: 'daily',
         notes: 'SiteVision se.soleil.eventListingLocal + items-API (18→357 event 2026-07-09). Pågående utställningar (dates.date i det förflutna) klipps av fönstret — medveten begränsning.',
@@ -5233,6 +5236,22 @@ export const SOURCES: Source[] = [
         status: 'experimental',
         notes: 'Recon 2026-06-22: Next.js-sajt med rent JSON-API /api/events (~73 framtida event, redan kommande-filtrerade). Bespoke-motor pga acf.startdatum=YYYYMMDD. Scen/konsert/klubb (Saluhallen m.fl.) — musik dominerar.',
         lastVerified: '2026-06-22',
+    },
+    {
+        id: 'malmo-stadsteater',
+        hostName: 'Malmö Stadsteater',
+        region: 'malmo',
+        engine: 'malmostadsteater',
+        config: { defaultCity: 'Malmö' },
+        updateFrequency: 'daily',
+        notes: '25/12 2026 (#483): teaterns egen kalender, ett event per speltillfälle med klockslag. Hela spelåret på en sida (199 tillfällen). Ersätter posterna ur Malmö stads kalender, som bara bar spelperioden och därför låg på varje dag.',
+        lastVerified: '2026-12-25',
+        discovery: {
+            method: 'manual',
+            probeUrl: 'https://www.malmostadsteater.se/kalender',
+            date: '2026-12-25',
+            rawEventCount: 199,
+        },
     },
     {
         id: 'mejeriet',
