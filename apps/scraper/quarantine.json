@@ -4,8 +4,8 @@
     "allsvenskan": {
       "since": "2026-12-03",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-18",
-      "emptyRetries": 2
+      "lastRetry": "2026-12-25",
+      "emptyRetries": 3
     },
     "aneby-kommun": {
       "since": "2026-12-19",
@@ -25,11 +25,15 @@
       "since": "2026-12-21",
       "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
+    "dalhalla": {
+      "since": "2026-12-25",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "damallsvenskan": {
       "since": "2026-11-20",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-18",
-      "emptyRetries": 4
+      "lastRetry": "2026-12-25",
+      "emptyRetries": 5
     },
     "degerfors-kommun": {
       "since": "2026-12-08",
@@ -46,14 +50,14 @@
     "elitettan": {
       "since": "2026-11-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-18",
-      "emptyRetries": 4
+      "lastRetry": "2026-12-25",
+      "emptyRetries": 5
     },
     "engso-hembygds-och-intresseforening": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-18",
-      "emptyRetries": 17
+      "lastRetry": "2026-12-25",
+      "emptyRetries": 18
     },
     "folk-goteborg": {
       "since": "2026-08-19",
@@ -190,20 +194,20 @@
     "storsjoyran": {
       "since": "2026-09-18",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-18",
-      "emptyRetries": 13
+      "lastRetry": "2026-12-25",
+      "emptyRetries": 14
     },
     "superettan": {
       "since": "2026-11-11",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-18",
-      "emptyRetries": 5
+      "lastRetry": "2026-12-25",
+      "emptyRetries": 6
     },
     "tickster-ort-eskilstuna-2": {
       "since": "2026-10-23",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-18",
-      "emptyRetries": 8
+      "lastRetry": "2026-12-25",
+      "emptyRetries": 9
     },
     "tickster-ort-linkoping-2": {
       "since": "2026-11-04",
