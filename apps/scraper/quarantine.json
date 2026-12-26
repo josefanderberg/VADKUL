@@ -17,6 +17,10 @@
       "lastRetry": "2026-12-23",
       "emptyRetries": 10
     },
+    "bohuslansmuseum": {
+      "since": "2026-12-26",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "bollebygd-kommun": {
       "since": "2026-12-23",
       "reason": "4 raka tomma körningar (found=0, inga skips)"
@@ -74,8 +78,8 @@
     "hembygd": {
       "since": "2026-12-12",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-19",
-      "emptyRetries": 1
+      "lastRetry": "2026-12-26",
+      "emptyRetries": 2
     },
     "kinnekulle-hembygdsforening": {
       "since": "2026-12-24",
@@ -108,14 +112,14 @@
     "ortraskbygdens-intresse-och-hembygdsfor": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-19",
-      "emptyRetries": 17
+      "lastRetry": "2026-12-26",
+      "emptyRetries": 18
     },
     "rosendals-tradgard": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-19",
-      "emptyRetries": 17
+      "lastRetry": "2026-12-26",
+      "emptyRetries": 18
     },
     "rumskulla-hembygdsforening": {
       "since": "2026-12-10",
@@ -168,8 +172,8 @@
     "skordefest": {
       "since": "2026-10-31",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-19",
-      "emptyRetries": 7
+      "lastRetry": "2026-12-26",
+      "emptyRetries": 8
     },
     "slaktkyrkan": {
       "since": "2026-12-18",
@@ -232,6 +236,10 @@
       "reason": "4 raka tomma körningar (found=0, inga skips)",
       "lastRetry": "2026-12-22",
       "emptyRetries": 5
+    },
+    "trelleborg": {
+      "since": "2026-12-26",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "turteatern": {
       "since": "2026-12-23",
