@@ -129,7 +129,9 @@
     },
     "sb-bergsaker-com": {
       "since": "2026-12-18",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-27",
+      "emptyRetries": 1
     },
     "sb-chapterhouse-se": {
       "since": "2026-12-21",
@@ -177,7 +179,9 @@
     },
     "slaktkyrkan": {
       "since": "2026-12-18",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-27",
+      "emptyRetries": 1
     },
     "soderkoping-guide": {
       "since": "2026-12-12",
@@ -188,8 +192,8 @@
     "sollero-hembygdsforening": {
       "since": "2026-09-06",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-20",
-      "emptyRetries": 14
+      "lastRetry": "2026-12-27",
+      "emptyRetries": 15
     },
     "stockholms-stadsbibliotek": {
       "since": "2026-12-19",
@@ -212,6 +216,10 @@
       "reason": "4 raka tomma körningar (found=0, inga skips)",
       "lastRetry": "2026-12-25",
       "emptyRetries": 9
+    },
+    "tickster-ort-jonkoping-3": {
+      "since": "2026-12-27",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "tickster-ort-linkoping-2": {
       "since": "2026-11-04",
