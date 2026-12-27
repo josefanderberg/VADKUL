@@ -496,6 +496,23 @@ export function stripPublishTimes(html: string): string {
 }
 
 /**
+ * Kommunens öppettidsruta bort ur sidan: SiteVision-modulen `lp-openhours`
+ * ("Servicecenter stängt, öppnar 28 dec kl 08.00") och dess data i
+ * registerInitialState. Rutan ligger i sidfoten på varje sida, och nästa
+ * öppning lästes som eventets datum: Älmhults Midsommar och Nationaldagen
+ * hamnade på 28/12 2026 (#485). Exporterad för test.
+ */
+export function stripOpeningHours(html: string): string {
+    if (!/openhours/i.test(html)) return html;
+    const $ = cheerio.load(html);
+    $('[class*="lp-openhours"]').remove();
+    $('script').each((_i, el) => {
+        if (/"openhours"\s*:/i.test($(el).html() || '')) $(el).remove();
+    });
+    return $.html();
+}
+
+/**
  * POST-kroppen för en katalog (SitemapConfig.catalogPost): `{{today}}` →
  * dagens LOKALA YYYY-MM-DD. Exporterad för test.
  */
@@ -1484,6 +1501,7 @@ export function startInsteadOfEnd(html: string, picked: Date): Date {
 }
 
 export function cheerioFallback(html: string, url: string, defaultCity?: string, fallbackDate?: Date): RawEvent | null {
+    html = stripOpeningHours(html);
     const $ = cheerio.load(html);
     // FÖRE allt annat: bort med "Rekommenderade evenemang"-listan. Korten där
     // bär egen microdata (startDate/location) och vinner annars varje .first().

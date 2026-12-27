@@ -4,7 +4,7 @@
  * ur riktiga Tickster-detaljsidor (probade 2026-07-02).
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement, pickStartClock, rangeClocks, venueIsJustCity, labeledSingleDate, isCancelledPage, isPlaceless, withLeadText, redirectedToParent } from './sitemap';
+import { backfillPlaceFromHtml, extractCatalogDates, cheerioFallback, extractFromHtml, isVendorFooterAddress, dateFromDetailSelector, startInsteadOfEnd, applyTitlePlaces, extractJsonCatalogUrls, descFromDetailSelector, applyDetailPlace, dateFromDetailRegex, applyDetailPlaceRegex, catalogPostBody, priceFromDetailSelector, isPlaceholderCoord, isRememberedGone, nextGoneMemory, rememberedOutside, nextDateMemory, localDay, utcPartsAsLocal, stripPublishTimes, stripSiteNameTail, meetsDetailRequirement, pickStartClock, rangeClocks, venueIsJustCity, labeledSingleDate, isCancelledPage, isPlaceless, withLeadText, redirectedToParent, stripOpeningHours } from './sitemap';
 import { pickBetterDescription } from '../../utils/contentRefresh';
 import type { RawEvent } from '../types';
 import { SOURCES } from '../registry';
@@ -1640,5 +1640,35 @@ describe('Billetto: inställda sidor och reservplatsen', () => {
         expect(isPlaceless(ev({ venueName: 'Vasaaulan' }), '')).toBe(false);
         expect(isPlaceless(ev({ coords: [57.6987, 11.971] }), '')).toBe(false);
         expect(isPlaceless(ev({ city: 'Göteborg' }), '')).toBe(false);
+    });
+});
+
+// Älmhults kommun 27/12 2026 (#485): sidfotens öppettidsruta, avkortad.
+const ALMHULT_PAGE = `<html><head><title>Midsommar | Älmhults kommun</title></head><body>
+<h1>Midsommar</h1><p>Här hittar du platser där det arrangeras firanden.</p>
+<time class="lp-pubdate small" datetime="2026-06-16T11:48:34+02:00">Uppdaterades: <span>16 juni 2026</span></time>
+<div class="lp-openhours-today"><span class="lp-openhours-today__next-state">Öppnar 28 dec kl 08.00</span></div>
+<script>AppRegistry.registerInitialState('12.825d',{"nextState":{"type":"OPENS","openhours":[{"opens":"2026-12-28T07:00:00.202Z","closes":"2026-12-28T15:00:00.202Z"}]}});</script>
+</body></html>`;
+
+describe('stripOpeningHours — Servicecenters öppettider är inget eventdatum', () => {
+    const URL = 'https://www.almhult.se/upplevgora/evenemang/midsommar.6478.html';
+    beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 27, 11, 0)); });
+    afterAll(() => { vi.useRealTimers(); });
+
+    it('nästa öppning blir inte eventets datum', () => {
+        const ev = cheerioFallback(ALMHULT_PAGE, URL, 'Älmhult');
+        // Kvar är sidans uppdateringsdag i juni, som faller på fönsterfiltret.
+        expect(ev!.startDate.getMonth()).toBe(5);
+    });
+
+    it('eventets eget datum på samma sida läses', () => {
+        const ev = cheerioFallback(ALMHULT_PAGE.replace('Här hittar', '30 december 2026 kl 18.00. Här hittar'), URL, 'Älmhult')!;
+        expect([ev.startDate.getMonth(), ev.startDate.getDate(), ev.startDate.getHours()]).toEqual([11, 30, 18]);
+    });
+
+    it('sidor utan öppettidsruta lämnas orörda', () => {
+        const html = '<h1>Konsert</h1><p>Öppet 28 dec</p>';
+        expect(stripOpeningHours(html)).toBe(html);
     });
 });
