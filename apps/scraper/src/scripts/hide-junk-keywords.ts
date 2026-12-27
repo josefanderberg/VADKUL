@@ -5,6 +5,8 @@
  * Idag: vaccinations-events (Vaccin.nu, Fästingambulansen mfl). De är legitima
  * men inte vad användarna kommer till VADKUL för.
  *
+ * Döljer också kända icke-eventsidor på adress (utils/junkUrls.ts).
+ *
  * Designval:
  *   - DETERMINISTISK (regex), inte LLM. Vi vet exakt vad vi vill bort.
  *   - Skriver hidden=1 i BÅDE SQLite OCH Firestore. Annars syns det på webben
@@ -23,6 +25,7 @@ import path from 'path';
 import { db } from '../config/firebase';
 import { setHidden } from '../utils/sqliteHelper';
 import { stamped } from '../utils/firestoreStamp';
+import { junkUrlRule } from '../utils/junkUrls';
 
 const APPLY = process.argv.includes('--apply');
 
@@ -78,8 +81,8 @@ async function main() {
     const matches: Match[] = [];
     for (const r of rows) {
         const haystack = `${r.title ?? ''}\n${r.description ?? ''}`;
-        const hit = JUNK_PATTERNS.find(p => p.re.test(haystack));
-        if (hit) matches.push({ row: r, matched: hit.name });
+        const hit = JUNK_PATTERNS.find(p => p.re.test(haystack))?.name ?? junkUrlRule(r.url);
+        if (hit) matches.push({ row: r, matched: hit });
     }
 
     console.log(`\nMatchade junk-events: ${matches.length} / ${rows.length} aktiva`);

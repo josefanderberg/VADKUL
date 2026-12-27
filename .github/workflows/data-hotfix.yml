@@ -11,6 +11,11 @@ name: Data-hotfix (aggregat)
 on:
   workflow_dispatch:
     inputs:
+      jobb:
+        description: "platser = venue-fixar, skrapsidor = dölj sidor i utils/junkUrls.ts (#485)"
+        type: choice
+        options: [platser, skrapsidor]
+        default: platser
       apply:
         description: "Kör skarpt (avbockad = dry-run)"
         type: boolean
@@ -39,4 +44,4 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
       - name: Patcha aggregatet
-        run: npm run hotfix-aggregate -- ${{ inputs.apply == true && '--apply' || '' }}
+        run: npm run ${{ inputs.jobb == 'skrapsidor' && 'hotfix-hide-junk' || 'hotfix-aggregate' }} -- ${{ inputs.apply == true && '--apply' || '' }}
