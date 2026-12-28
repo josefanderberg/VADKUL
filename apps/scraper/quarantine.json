@@ -9,7 +9,9 @@
     },
     "aneby-kommun": {
       "since": "2026-12-19",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-28",
+      "emptyRetries": 1
     },
     "bjorndammens-masugn": {
       "since": "2026-10-07",
@@ -63,6 +65,10 @@
       "lastRetry": "2026-12-25",
       "emptyRetries": 18
     },
+    "floda-hembygdsforening": {
+      "since": "2026-12-28",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "folk-goteborg": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
@@ -88,8 +94,8 @@
     "kulturen": {
       "since": "2026-11-22",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-19",
-      "emptyRetries": 3
+      "lastRetry": "2026-12-28",
+      "emptyRetries": 4
     },
     "liseberg": {
       "since": "2026-11-20",
@@ -163,6 +169,10 @@
       "since": "2026-12-24",
       "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
+    "sb-meetlyrestauranger-se": {
+      "since": "2026-12-28",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "sb-naturumgetteron-se": {
       "since": "2026-12-24",
       "reason": "4 raka tomma körningar (found=0, inga skips)"
@@ -197,7 +207,9 @@
     },
     "stockholms-stadsbibliotek": {
       "since": "2026-12-19",
-      "reason": "4 raka tomma körningar (4 fel)"
+      "reason": "4 raka tomma körningar (4 fel)",
+      "lastRetry": "2026-12-28",
+      "emptyRetries": 1
     },
     "storsjoyran": {
       "since": "2026-09-18",
@@ -255,11 +267,15 @@
     },
     "vastsverige-alingsas": {
       "since": "2026-12-19",
-      "reason": "4 raka tomma körningar (4 fel)"
+      "reason": "4 raka tomma körningar (4 fel)",
+      "lastRetry": "2026-12-28",
+      "emptyRetries": 1
     },
     "vastsverige-mark": {
       "since": "2026-12-19",
-      "reason": "4 raka tomma körningar (4 fel)"
+      "reason": "4 raka tomma körningar (4 fel)",
+      "lastRetry": "2026-12-28",
+      "emptyRetries": 1
     },
     "vastsverige-skovde": {
       "since": "2026-12-21",
