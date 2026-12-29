@@ -44,14 +44,14 @@
     "degerfors-kommun": {
       "since": "2026-12-08",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-20",
-      "emptyRetries": 1
+      "lastRetry": "2026-12-29",
+      "emptyRetries": 2
     },
     "elin-sundbergs-vanforening": {
       "since": "2026-10-13",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-22",
-      "emptyRetries": 9
+      "lastRetry": "2026-12-29",
+      "emptyRetries": 10
     },
     "elitettan": {
       "since": "2026-11-19",
@@ -100,8 +100,8 @@
     "liseberg": {
       "since": "2026-11-20",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-20",
-      "emptyRetries": 3
+      "lastRetry": "2026-12-29",
+      "emptyRetries": 4
     },
     "mark-kommun": {
       "since": "2026-12-23",
@@ -251,11 +251,15 @@
       "lastRetry": "2026-12-24",
       "emptyRetries": 6
     },
+    "tickster-ort-umea-3": {
+      "since": "2026-12-29",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "tickster-ort-uppsala-4": {
       "since": "2026-11-10",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-22",
-      "emptyRetries": 5
+      "lastRetry": "2026-12-29",
+      "emptyRetries": 6
     },
     "trelleborg": {
       "since": "2026-12-26",
