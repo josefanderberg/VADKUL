@@ -65,6 +65,7 @@ import { attachPoiSignImages } from './v2MapPoiSignImages';
 import { createPoiSignPopup, type PoiSignPopup } from './v2MapPoiSignPopup';
 import { attachPoiSignUndantag } from './v2MapPoiSignUndantag';
 import { attachLoggskyltar } from './v2MapLoggskyltar';
+import { prickRadie, prickRing } from '@vadkul/kontrakt';
 import { attachSkyltVal, type SkyltVal } from './v2MapSkyltVal';
 import type { PoiSignKey } from '@/utils/mapPoiSigns';
 import {
@@ -710,8 +711,9 @@ const START_ZOOM_MAX = 7.4;
 // plats (31/8), nål-tvånget, intro-glöden och de fetare intro-prickarna —
 // finns i git-historiken. Bygg inte tillbaka något av det.
 // Nål-prickens storlek:
-const DOT_RADIUS_EXPR: maplibregl.ExpressionSpecification =
-    ['interpolate', ['linear'], ['zoom'], 4, 2.5, 10, 3.5, 14, 4.5];
+// (#487, kontraktets prickar.ts: mindre på avstånd, samma i appen)
+const DOT_RADIUS_EXPR = prickRadie() as maplibregl.ExpressionSpecification;
+const DOT_RING_EXPR = prickRing() as maplibregl.ExpressionSpecification;
 // Hur brett fältet ska vara efter första event-klicket: 10 mil tvärs över
 // skärmen. Anges i meter i stället för som zoom-nivå eftersom samma zoom täcker
 // helt olika många kilometer beroende på skärmbredd (zoom 11 ≈ 25 km på desktop
@@ -2725,7 +2727,7 @@ export default function V2Map({
                         // Nål-pricken får eventets KATEGORIFÄRG (mörk standard för stora källor).
                         'circle-color': ['coalesce', ['get', 'color'], '#1e293b'],
                         'circle-stroke-color': '#ffffff',
-                        'circle-stroke-width': 1.5,
+                        'circle-stroke-width': DOT_RING_EXPR,
                         // ALLA prickar synliga (oberoende av reveal-state) under zoom,
                         // men i vila (när vi inte zoomar) döljs de som är avslöjade (har
                         // bricka). Passerade grupper är ALLTID prick (dämpad till 50 %).

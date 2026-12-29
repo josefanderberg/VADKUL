@@ -81,3 +81,4 @@ export * from './husskyltar';
 export * from './skyltHantering';
 export * from './kartVal';
 export * from './profilspegel';
+export * from './prickar';
