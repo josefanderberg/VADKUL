@@ -13,8 +13,9 @@ import type * as maplibregl from 'maplibre-gl';
 import { POI_SIGN_LAYER_IDS, type PoiSignKey } from '@/utils/mapPoiSigns';
 import { LOGGSKYLT_LAYER_IDS } from '@/utils/loggskyltar';
 import { skyltFilterMedVal } from '@/utils/kartVal';
+import { HYRDA_HUS_LAYER_ID } from '@vadkul/kontrakt';
 
-const LAGREN: readonly string[] = [...POI_SIGN_LAYER_IDS, ...LOGGSKYLT_LAYER_IDS];
+const LAGREN: readonly string[] = [...POI_SIGN_LAYER_IDS, ...LOGGSKYLT_LAYER_IDS, HYRDA_HUS_LAYER_ID];
 
 let dolda: readonly PoiSignKey[] = [];
 

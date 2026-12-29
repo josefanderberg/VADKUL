@@ -7,9 +7,10 @@
  * det gäller.
  */
 import { hamtaAnalytics, functions, storage } from '../lib/firebase';
+import { varuBildSokvag, type HyrtHus, type Vara } from '@vadkul/kontrakt';
 import { skyltBildSokvag, type SkyltBildTyp, type SkyltNiva, type SkyltTeckning, type SkyltTyp } from '../utils/skyltKop';
 
-type Handling = 'teckna' | 'bekrafta' | 'status' | 'portal' | 'mina' | 'andra' | 'niva' | 'sagUpp' | 'bild';
+type Handling = 'teckna' | 'bekrafta' | 'status' | 'portal' | 'mina' | 'andra' | 'niva' | 'sagUpp' | 'bild' | 'hus' | 'varubild';
 
 async function anropa<T>(handling: Handling, data: Record<string, unknown>): Promise<T> {
     const { httpsCallable } = await import('firebase/functions');
@@ -107,6 +108,12 @@ export interface MinSkylt {
     loggaFyll: boolean;
     /** En inskickad bild som väntar på granskningen. */
     bildInskick: { fyll: boolean; ljus: boolean; inskickad: string | null; avvisad: string | null } | null;
+    /** Huset och varorna (#488). Saknas i svaret från äldre functions. */
+    husTillagg?: boolean;
+    hyrtHus?: HyrtHus | null;
+    varor?: Vara[];
+    /** Varubilder som väntar på granskning, eller avvisats. */
+    varuInskick?: Record<string, { avvisad: string | null }>;
     aktiv: boolean;
     status: string;
     periodSlut: string | null;
@@ -150,4 +157,21 @@ export async function skickaSkyltBild(uid: string, skyltId: string, fil: Blob, t
     const sokvag = skyltBildSokvag(uid, skyltId, typ);
     await uploadBytes(ref(storage, sokvag), fil, { contentType: fil.type });
     return (await anropa<{ skylt: MinSkylt }>('bild', { skyltId, sokvag, ...val })).skylt;
+}
+
+// ── Mitt hus (#488) ─────────────────────────────────────────────────────────
+
+/** Spara huset (null = inget hus) och varorna. */
+export async function sparaHus(skyltId: string, hus: HyrtHus | null, varor: readonly Vara[]): Promise<MinSkylt> {
+    // Bilden hör till granskningen och skickas aldrig härifrån.
+    const rena = varor.map(({ id, namn, prisKr, lank }) => ({ id, namn, prisKr: prisKr ?? null, lank: lank ?? null }));
+    return (await anropa<{ skylt: MinSkylt }>('hus', { skyltId, hus, varor: rena })).skylt;
+}
+
+/** En bild till en sparad vara. Syns när vi godkänt den. */
+export async function skickaVaruBild(uid: string, skyltId: string, varuId: string, fil: Blob, typ: SkyltBildTyp): Promise<MinSkylt> {
+    const { ref, uploadBytes } = await import('firebase/storage');
+    const sokvag = varuBildSokvag(uid, skyltId, varuId, typ);
+    await uploadBytes(ref(storage, sokvag), fil, { contentType: fil.type });
+    return (await anropa<{ skylt: MinSkylt }>('varubild', { skyltId, varuId, sokvag })).skylt;
 }

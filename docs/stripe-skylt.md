@@ -213,3 +213,19 @@ statusen och `mina`). Reglerna bor i kontraktets `skyltHantering.ts`.
 
 Deploy: functions `skylt` (lokalt, som förut) FÖRE webben, annars svarar
 de nya handlingarna "Okänd handling".
+
+## Eget hus och varor (#488)
+
+Tillägget slås på för hand och har inget pris än. Kontrollera först att
+företaget verkligen finns i huset skylten står vid.
+
+```
+npm run skyltlogga -- <id> hus-pa                  # ägaren får Mitt hus under Min skylt
+npm run skyltlogga -- <id> hus-av                  # huset och varorna försvinner från kartan
+npm run skyltlogga -- <id> vara <vara> granska     # hämtar och öppnar varans bild
+npm run skyltlogga -- <id> vara <vara> godkann     # lägger in den (committa filen sedan)
+npm run skyltlogga -- <id> vara <vara> avvisa "Bilden är för suddig."
+```
+
+Fälten på posten: `husTillagg`, `hyrtHus`, `varor`, `varuBilder` (godkända) och
+`varuInskick` (väntar). Functions måste vara deployade före webben.

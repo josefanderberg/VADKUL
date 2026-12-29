@@ -26,6 +26,7 @@ import {
 import { POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_LAYER_IDS } from '@/utils/mapPoiSigns';
 import { laggSkyltValPa } from './v2MapSkyltVal';
 import { namnOrd } from '@/utils/loggskyltNamn';
+import { PROVHUS, villHaProvhus } from '@vadkul/kontrakt';
 import { drawSignPlate, SIGN_INK, signRoundRect } from './v2MapPoiSignImages';
 
 const PIXEL_RATIO = 2;
@@ -202,6 +203,8 @@ function laddaLogga(src: string): Promise<HTMLImageElement | null> {
 // ── Listan och bilderna, en gång per sidladdning ────────────────────────────
 
 let skyltar: Loggskylt[] = [];
+/** Läses när kartans kod laddas, innan adressen hinner städas. */
+const PROVHUS_BEGART = typeof window !== 'undefined' && villHaProvhus(window.location.search);
 const bilder = new Map<string, ImageData>();
 let laddning: Promise<void> | null = null;
 
@@ -210,6 +213,12 @@ export function loggskyltFor(featureId: unknown): Loggskylt | null {
     if (featureId == null) return null;
     const id = String(featureId);
     return skyltar.find(s => s.skyltId === id) ?? null;
+}
+
+/** Skyltarna när listan är laddad (husen, #488, ritas ur samma lista). */
+export async function laddadeLoggskyltar(): Promise<readonly Loggskylt[]> {
+    await laddaLoggskyltar();
+    return skyltar;
 }
 
 function laddaLoggskyltar(): Promise<void> {
@@ -222,6 +231,8 @@ function laddaLoggskyltar(): Promise<void> {
             json = null;
         }
         const lista = lasLoggskyltar(json, Date.now());
+        // Provhuset (#488) syns bara via sin länk (?provhus=1).
+        if (PROVHUS_BEGART) lista.push(PROVHUS);
         if (json === null) laddning = null; // provas igen vid nästa karta
         const loggor = await Promise.race([
             Promise.all(lista.map(s => (s.logga ? laddaLogga(s.logga) : Promise.resolve(null)))),

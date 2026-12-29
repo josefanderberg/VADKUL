@@ -11,6 +11,7 @@
  *   mapp i Storage (users/{uid}/skyltlogga/), och posten får ett inskick som
  *   granskningen (npm run skyltlogga) godkänner eller avvisar.
  */
+import { arVaruId } from './hyrdaHus';
 import {
     arEgenSkyltId, lasSkyltTeckning, SKYLT_SIDA, type SkyltTeckning, type SkyltTeckningSvar,
 } from './skyltPrenumeration';
@@ -111,4 +112,13 @@ export function lasSkyltBildSokvag(uid: string, skyltId: string, sokvag: unknown
         if (sokvag === skyltBildSokvag(uid, skyltId, typ)) return typ;
     }
     return null;
+}
+
+/** Var ägaren laddar upp en varas bild (#488), i samma mapp som loggan. */
+export function varuBildSokvag(uid: string, skyltId: string, varuId: string, typ: SkyltBildTyp): string {
+    return skyltBildSokvag(uid, `${skyltId}-${varuId}`, typ);
+}
+/** Är sökvägen ett inskick för just den här ägarens vara? */
+export function lasVaruBildSokvag(uid: string, skyltId: string, varuId: unknown, sokvag: unknown): SkyltBildTyp | null {
+    return arVaruId(varuId) ? lasSkyltBildSokvag(uid, `${skyltId}-${varuId}`, sokvag) : null;
 }

@@ -7,6 +7,11 @@
  *   npm run skyltlogga -- <skylt-id> granska                   # hämta ägarens inskickade bild och öppna den
  *   npm run skyltlogga -- <skylt-id> godkann [--ljus] [--fyll] # lägg in den inskickade bilden
  *   npm run skyltlogga -- <skylt-id> avvisa "<anledning>"      # avvisa den (ägaren ser anledningen)
+ *   npm run skyltlogga -- <skylt-id> hus-pa | hus-av           # tillägget med eget hus och varor (#488)
+ *   npm run skyltlogga -- <skylt-id> vara <vara> granska|godkann|avvisa "<anledning>"  # en varas bild
+ *
+ * hus-pa: kontrollera först att företaget finns i huset skylten står vid.
+ * Tillägget har inget pris än, så det slås bara på för hand.
  *
  * Min skylt (#466): ägaren laddar själv upp en ny bild i profilen. Den ligger
  * i Storage (users/{uid}/skyltlogga/) och posten får ett bildInskick; listan
@@ -26,7 +31,7 @@ import * as path from 'path';
 import { execFileSync } from 'child_process';
 import { admin, bucket, db } from '../config/firebase';
 import {
-    arSkyltId, LEVANDE_STATUSAR, LOGGA_MAX_BYTES, loggaFilnamn, loggaFiltyp, loggaSokvagFor, SKYLT_PRENUMERATION_COLLECTION,
+    arSkyltId, arVaruId, varubildFilnamn, LEVANDE_STATUSAR, LOGGA_MAX_BYTES, loggaFilnamn, loggaFiltyp, loggaSokvagFor, SKYLT_PRENUMERATION_COLLECTION,
 } from '../utils/skyltLogga';
 
 const MAPP = path.resolve(__dirname, '../../../web/public/skyltloggor');
@@ -34,6 +39,63 @@ const MAPP = path.resolve(__dirname, '../../../web/public/skyltloggor');
 function poster() {
     if (!db) throw new Error('Firestore är inte uppsatt (service-account.json, DB_TARGET)');
     return db.collection(SKYLT_PRENUMERATION_COLLECTION);
+}
+
+/** Huset och varubilderna som väntar (#488). */
+function husrad(id: string, p: FirebaseFirestore.DocumentData): string {
+    if (p.husTillagg !== true) return '';
+    const varor: { id: string; namn: string }[] = Array.isArray(p.varor) ? p.varor : [];
+    const väntar = Object.entries((p.varuInskick ?? {}) as Record<string, { avvisad?: string }>).filter(([, i]) => !i.avvisad);
+    return `\n  hus: ${p.hyrtHus?.farg ?? 'inte valt än'}, ${varor.length} varor`
+        + väntar.map(([v]) => `\n  NY VARUBILD ATT GRANSKA (${varor.find(x => x.id === v)?.namn ?? v}): npm run skyltlogga -- ${id} vara ${v} granska`).join('');
+}
+
+async function husTillägg(skyltId: string, på: boolean) {
+    const ref = poster().doc(skyltId);
+    const snap = await ref.get();
+    if (!snap.exists) throw new Error(`Skylt ${skyltId} har ingen prenumeration`);
+    await ref.update({ husTillagg: på, uppdaterad: admin.firestore.FieldValue.serverTimestamp() });
+    console.log(`Skylt ${skyltId} (${snap.get('namn')}): huset är ${på ? 'påslaget. Ägaren väljer byggnad, färg och varor under Min skylt' : 'avslaget och försvinner från kartan inom tio minuter'}.`);
+}
+
+async function varubild(skyltId: string, varuId: string, vad: string, anledning: string) {
+    if (!arVaruId(varuId)) throw new Error(`${varuId} är ingen vara. Kör utan argument för att se vad som väntar.`);
+    const ref = poster().doc(skyltId);
+    const snap = await ref.get();
+    const inskick = snap.get(`varuInskick.${varuId}`) as { sokvag?: string; avvisad?: string } | undefined;
+    if (!inskick?.sokvag || inskick.avvisad) throw new Error(`Varan ${varuId} har ingen bild som väntar på granskning`);
+    if (vad === 'avvisa') {
+        const text = anledning.trim();
+        if (!text) throw new Error('Skriv en anledning som ägaren ser, t.ex. "Bilden är för suddig."');
+        await ref.update({ [`varuInskick.${varuId}.avvisad`]: text.slice(0, 300), uppdaterad: admin.firestore.FieldValue.serverTimestamp() });
+        console.log(`Varan ${varuId}: bilden avvisad. Ägaren ser "${text}".`);
+        return;
+    }
+    if (!bucket) throw new Error('Storage är inte uppsatt (service-account.json)');
+    const typ = loggaFiltyp(inskick.sokvag);
+    if (!typ) throw new Error(`Okänd filtyp: ${inskick.sokvag}`);
+    const fil = path.join(os.tmpdir(), `skyltgranskning-${skyltId}-${varuId}.${typ}`);
+    await bucket.file(inskick.sokvag).download({ destination: fil });
+    if (vad === 'granska') {
+        console.log(`${snap.get('namn')}: ${fil} (${Math.round(fs.statSync(fil).size / 1000)} kB).`);
+        console.log(`Godkänn: npm run skyltlogga -- ${skyltId} vara ${varuId} godkann   Avvisa: npm run skyltlogga -- ${skyltId} vara ${varuId} avvisa "<anledning>"`);
+        try { execFileSync('open', [fil]); } catch { /* inte på en Mac: öppna filen själv */ }
+        return;
+    }
+    if (fs.statSync(fil).size > LOGGA_MAX_BYTES) throw new Error(`Bilden är större än ${LOGGA_MAX_BYTES / 1000} kB. Avvisa den.`);
+    const filnamn = varubildFilnamn(skyltId, varuId, typ);
+    fs.mkdirSync(MAPP, { recursive: true });
+    for (const gammal of fs.readdirSync(MAPP)) {
+        if (gammal.startsWith(`${skyltId}-${varuId}.`) && gammal !== filnamn) fs.unlinkSync(path.join(MAPP, gammal));
+    }
+    fs.copyFileSync(fil, path.join(MAPP, filnamn));
+    fs.unlinkSync(fil);
+    await ref.update({
+        [`varuBilder.${varuId}`]: loggaSokvagFor(filnamn, Date.now()),
+        [`varuInskick.${varuId}`]: admin.firestore.FieldValue.delete(),
+        uppdaterad: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    console.log(`Varan ${varuId}: bilden godkänd. Committa ${path.join(MAPP, filnamn)}: den syns efter nästa deploy (push till main).`);
 }
 
 async function lista() {
@@ -49,7 +111,7 @@ async function lista() {
         const inskick = p.bildInskick && typeof p.bildInskick.sokvag === 'string'
             ? `\n  ${p.bildInskick.avvisad ? `avvisad bild: ${p.bildInskick.avvisad}` : `NY BILD ATT GRANSKA${p.bildInskick.fyll ? ' (helbild)' : ''}${p.bildInskick.ljus ? ' (ljus)' : ''}: npm run skyltlogga -- ${d.id} granska`}`
             : '';
-        console.log(`${d.id}  ${p.namn} (${p.typ}, ${p.niva ?? 'gatan'}, ${p.status})${p.adress ? `, ${p.adress}` : ''}\n  logga: ${logga}${inskick}\n`);
+        console.log(`${d.id}  ${p.namn} (${p.typ}, ${p.niva ?? 'gatan'}, ${p.status})${p.adress ? `, ${p.adress}` : ''}\n  logga: ${logga}${inskick}${husrad(d.id, p)}\n`);
     }
 }
 
@@ -136,6 +198,12 @@ async function main() {
     if (!skyltId) return lista();
     if (!arSkyltId(skyltId)) throw new Error(`${skyltId} är ingen skylt-id. Kör utan argument för att se prenumeranterna.`);
     if (vad === 'bort') return taBort(skyltId);
+    if (vad === 'hus-pa' || vad === 'hus-av') return husTillägg(skyltId, vad === 'hus-pa');
+    if (vad === 'vara') {
+        const [, , varuId, handling, ...rest] = args.filter(a => !a.startsWith('--'));
+        if (!varuId || !['granska', 'godkann', 'avvisa'].includes(handling)) throw new Error('Använd: <skylt-id> vara <vara> granska|godkann|avvisa "<anledning>"');
+        return varubild(skyltId, varuId, handling, rest.join(' '));
+    }
     if (vad === 'granska') return granska(skyltId);
     if (vad === 'godkann') return godkänn(skyltId, ljus, fyll);
     if (vad === 'avvisa') return avvisa(skyltId, args.filter(a => !a.startsWith('--')).slice(2).join(' '));

@@ -25,6 +25,7 @@ import {
     andraSkylt, bytSkyltNiva, hamtaMinaSkyltar, oppnaSkyltPortal, sagUppSkylt, skickaSkyltBild, skyltFeltext,
     type MinSkylt,
 } from '@/services/skyltService';
+import MittHus from './MittHus';
 import {
     ACCENT_BUTTON, BODY, datum, FIELD, Forhandsvisning, H2, Kort, LABEL, LINK, NivaVal, QUIET_BUTTON, SMALL, type ValdBild,
 } from './skyltDelar';
@@ -328,6 +329,9 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
                     </p>
                 )}
             </div>
+
+            {/* Huset och skyltfönstret (#488), när tillägget är påslaget */}
+            {skylt.husTillagg && skylt.aktiv && <MittHus skylt={skylt} uid={uid} onSkylt={onSkylt} />}
 
             {/* Nivån */}
             {kanBetala && (

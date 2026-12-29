@@ -58,3 +58,15 @@ export function loggaFilnamn(skyltId: string, typ: typeof LOGGA_FILTYPER[number]
 export function loggaSokvagFor(filnamn: string, nuMs: number): string {
     return `/skyltloggor/${filnamn}?v=${Math.floor(nuMs).toString(36)}`;
 }
+
+/** En varas nyckel (#488), som kontraktets arVaruId. */
+export function arVaruId(v: string): boolean {
+    return /^[a-z0-9]{4,16}$/.test(v);
+}
+
+/** Varubildens filnamn i public/skyltloggor/: skyltens nyckel, varan och filtypen. */
+export function varubildFilnamn(skyltId: string, varuId: string, typ: typeof LOGGA_FILTYPER[number]): string {
+    if (!arSkyltId(skyltId)) throw new Error(`${skyltId} är ingen skylt-id (kaklens feature-id)`);
+    if (!arVaruId(varuId)) throw new Error(`${varuId} är ingen vara`);
+    return `${skyltId}-${varuId}.${typ}`;
+}

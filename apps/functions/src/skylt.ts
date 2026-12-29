@@ -18,6 +18,8 @@
  *   - 'niva'     byter nivå hos Stripe (mellanskillnaden på nästa faktura)
  *   - 'sagUpp'   säger upp vid periodens slut, eller ångrar uppsägningen
  *   - 'bild'     en uppladdad bild läggs i granskningen (npm run skyltlogga)
+ *   - 'hus'      ägarens hus och varor (#488), när tillägget är påslaget
+ *   - 'varubild' en varas bild läggs i granskningen
  * Plus `synkaSkyltar`, som varje natt följer de levande prenumerationerna hos
  * Stripe. Ingen webhook: extensionens webhook har aldrig avfyrats i projektet
  * (docs/stripe-event-boost.md), så vi frågar Stripe direkt, som confirmBoost.
@@ -41,6 +43,7 @@ import {
     lasSkyltNiva, type SkyltNiva, type SkyltPrenumerationLage, type SkyltTeckning,
     lasSkyltAndring, lasSkyltBildSokvag, SKYLT_AGARE_FALT, SKYLT_NIVA_INFO, SKYLT_NIVAER, skyltAndradeFalt,
     skyltPostTillTeckning,
+    lasHyrtHus, lasVaror, lasVaruBildSokvag, loggaSokvag, medVarubilder,
 } from '@vadkul/kontrakt';
 import { db, region } from './shared';
 import { skyltLageFranStripe, type StripePrenumerationDel } from './utils/skyltStripe';
@@ -383,6 +386,24 @@ async function egenPost(data: any, context: functions.https.CallableContext) {
 
 const tidIso = (v: unknown) => iso(millis(v));
 
+/** Huset och varorna (#488) som hanteringen visar dem. */
+function minHus(d: admin.firestore.DocumentData) {
+    if (d.husTillagg !== true) return { husTillagg: false, hyrtHus: null, varor: [], varuInskick: {} };
+    // Har skylten flyttats bort från huset finns inget hus att visa.
+    const hus = d.hyrtHus ? lasHyrtHus(d.hyrtHus, { lat: Number(d.lat), lng: Number(d.lng) }) : null;
+    const varor = lasVaror(d.varor ?? []);
+    const inskick: Record<string, { avvisad: string | null }> = {};
+    for (const [id, i] of Object.entries((d.varuInskick ?? {}) as Record<string, { avvisad?: unknown }>)) {
+        inskick[id] = { avvisad: typeof i?.avvisad === 'string' ? i.avvisad : null };
+    }
+    return {
+        husTillagg: true,
+        hyrtHus: hus?.ok ? hus.hus : null,
+        varor: varor.ok ? medVarubilder(varor.varor, d.varuBilder, loggaSokvag) : [],
+        varuInskick: inskick,
+    };
+}
+
 /** Skylten som hanteringen visar den. */
 function minSkylt(skyltId: string, d: admin.firestore.DocumentData, lage: SkyltPrenumerationLage) {
     const inskick = d.bildInskick && typeof d.bildInskick === 'object' ? d.bildInskick : null;
@@ -404,6 +425,7 @@ function minSkylt(skyltId: string, d: admin.firestore.DocumentData, lage: SkyltP
             inskickad: tidIso(inskick.inskickad),
             avvisad: typeof inskick.avvisad === 'string' ? inskick.avvisad : null,
         } : null,
+        ...minHus(d),
         aktiv: skyltAktiv(lage, Date.now()),
         status: lage.status,
         periodSlut: iso(lage.periodSlutMs),
@@ -553,6 +575,61 @@ async function bild(data: any, context: functions.https.CallableContext) {
     return { skylt: minSkylt(skyltId, efter, lageFranPost(efter)) };
 }
 
+/** Tillägget måste vara påslaget av oss, och skylten aktiv. */
+function kravHusTillagg(d: admin.firestore.DocumentData) {
+    if (d.husTillagg !== true) throw fel('failed-precondition', 'Huset är inte påslaget för den här skylten. Skriv till hej@vadkul.se.');
+    if (!skyltAktiv(lageFranPost(d), Date.now())) throw fel('failed-precondition', 'Skylten är inte aktiv. Teckna den igen för att ändra huset.');
+}
+
+async function hus(data: any, context: functions.https.CallableContext) {
+    const { uid, skyltId, ref, d, t } = await egenPost(data, context);
+    kravHusTillagg(d);
+    const varor = lasVaror(data?.varor ?? []);
+    if (!varor.ok) throw fel('invalid-argument', varor.fel);
+    let nytt = null;
+    if (data?.hus) {
+        const svar = lasHyrtHus(data.hus, t);
+        if (!svar.ok) throw fel('invalid-argument', svar.fel);
+        nytt = svar.hus;
+    }
+    // Bilderna till borttagna varor följer med ut, godkända som inskickade.
+    const kvar = (karta: unknown) => Object.fromEntries(
+        Object.entries((karta ?? {}) as Record<string, unknown>).filter(([id]) => varor.varor.some(v => v.id === id)),
+    );
+    await db.runTransaction(async (tx) => {
+        const nu = (await tx.get(ref)).data() || {};
+        if (nu.uid !== uid) throw fel('permission-denied', 'Skylten tillhör ett annat konto.');
+        tx.update(ref, {
+            hyrtHus: nytt,
+            varor: varor.varor,
+            varuBilder: kvar(nu.varuBilder),
+            varuInskick: kvar(nu.varuInskick),
+            uppdaterad: admin.firestore.FieldValue.serverTimestamp(),
+        });
+    });
+    console.log(`[skylt] ${skyltId} (${t.namn}) hus ${nytt ? nytt.farg : 'av'}, ${varor.varor.length} varor, user ${uid}.`);
+    const efter = (await ref.get()).data() || {};
+    return { skylt: minSkylt(skyltId, efter, lageFranPost(efter)) };
+}
+
+async function varubild(data: any, context: functions.https.CallableContext) {
+    const { uid, skyltId, ref, d, t } = await egenPost(data, context);
+    kravHusTillagg(d);
+    const varor = lasVaror(d.varor ?? []);
+    const vara = varor.ok ? varor.varor.find(v => v.id === data?.varuId) : undefined;
+    if (!vara) throw fel('not-found', 'Spara varan först, och lägg till bilden sedan.');
+    if (!lasVaruBildSokvag(uid, skyltId, vara.id, data?.sokvag)) throw fel('invalid-argument', 'Bilden hittades inte. Ladda upp den igen.');
+    const [finns] = await admin.storage().bucket(BILD_BUCKET).file(data.sokvag).exists();
+    if (!finns) throw fel('not-found', 'Bilden hittades inte. Ladda upp den igen.');
+    await ref.update({
+        [`varuInskick.${vara.id}`]: { sokvag: data.sokvag, inskickad: admin.firestore.FieldValue.serverTimestamp() },
+        uppdaterad: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    console.log(`[skylt] NY VARUBILD ATT GRANSKA: ${skyltId} (${t.namn}), ${vara.namn}. Kör npm run skyltlogga i apps/scraper.`);
+    const efter = (await ref.get()).data() || {};
+    return { skylt: minSkylt(skyltId, efter, lageFranPost(efter)) };
+}
+
 async function portal(data: any, context: functions.https.CallableContext) {
     const uid = kravKonto(context, 'Logga in för att hantera skylten.');
     const skyltId = skyltNyckel(data?.skyltId);
@@ -590,6 +667,8 @@ export const skylt = functions
             case 'niva': return niva(data, context);
             case 'sagUpp': return sagUpp(data, context);
             case 'bild': return bild(data, context);
+            case 'hus': return hus(data, context);
+            case 'varubild': return varubild(data, context);
             default: throw fel('invalid-argument', 'Okänd handling.');
         }
     });

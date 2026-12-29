@@ -24,6 +24,8 @@ import {
 } from '@/utils/loggskyltar';
 import { skyltUndantagNu } from './v2MapPoiSignUndantag';
 import { loggskyltFor } from './v2MapLoggskyltar';
+import { hyrtHusVid } from './v2MapHyrdaHus';
+import { HUS_FARGER, loggskyltKind, PROVHUS, varuPris, type Vara } from '@vadkul/kontrakt';
 
 export interface PoiSignPopup {
     /** Ett tryck på kartan som inte tog en eventbricka. true = en skylt träffades. */
@@ -414,6 +416,75 @@ function annonsmärke(): HTMLElement {
     return m;
 }
 
+/** Skylten bakom ett tryck på företagets hus (#488): samma kort som skylten. */
+function findHus(map: maplibregl.Map, point: { x: number; y: number }): Hit | null {
+    const s = hyrtHusVid(map, point);
+    const info = s ? skyltInfo(loggskyltKind(s.typ), s.namn) : null;
+    if (!s || !info) return null;
+    return { info: { ...info, name: s.namn }, lngLat: [s.lng, s.lat], featureId: Number(s.skyltId), loggskylt: s };
+}
+
+/**
+ * Skyltfönstret (#488): varorna i en rad man drar i sidled, så kortet inte
+ * växer över kartan. En vara med länk öppnar företagets egen sida; köpet
+ * sker alltid där. Utan bild står varans första bokstav på husets färg.
+ */
+function skyltfonster(varor: readonly Vara[], s: Loggskylt): HTMLElement {
+    const block = document.createElement('div');
+    block.className = 'mt-2 -mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-1 text-left';
+    block.setAttribute('role', 'list');
+    block.setAttribute('aria-label', `Varor hos ${s.namn}`);
+    const farg = s.hyrtHus ? HUS_FARGER[s.hyrtHus.farg] : null;
+    for (const v of varor) {
+        const rad = document.createElement('div');
+        rad.setAttribute('role', 'listitem');
+        rad.className = 'w-[88px] shrink-0 snap-start';
+        const kort = document.createElement(v.lank ? 'a' : 'div');
+        kort.className = `block h-full overflow-hidden rounded-lg border border-slate-200 bg-white${v.lank ? ' hover:border-slate-400' : ''}`;
+        if (kort instanceof HTMLAnchorElement && v.lank) {
+            kort.href = v.lank;
+            kort.target = '_blank';
+            // sponsored: betalda länkar ska märkas för sökmotorerna.
+            kort.rel = 'noopener noreferrer sponsored';
+        }
+        const ruta = document.createElement('div');
+        ruta.className = 'flex h-[60px] w-full items-center justify-center text-2xl font-black';
+        const bokstav = () => {
+            ruta.replaceChildren(document.createTextNode((v.namn[0] ?? '').toUpperCase()));
+            ruta.style.backgroundColor = farg?.tak ?? '#12384f';
+            ruta.style.color = '#ffffff';
+        };
+        if (v.bild) {
+            const img = document.createElement('img');
+            img.src = v.bild;
+            img.alt = '';
+            img.decoding = 'async';
+            img.className = 'h-full w-full object-cover';
+            img.onerror = bokstav;
+            ruta.appendChild(img);
+        } else {
+            bokstav();
+        }
+        const text = document.createElement('div');
+        text.className = 'px-1.5 py-1';
+        const namn = document.createElement('div');
+        namn.className = 'line-clamp-2 text-[11px] font-bold leading-tight text-slate-800';
+        namn.textContent = v.namn;
+        text.appendChild(namn);
+        const pris = varuPris(v);
+        if (pris) {
+            const p = document.createElement('div');
+            p.className = 'mt-0.5 text-[11px] font-black text-slate-900';
+            p.textContent = pris;
+            text.appendChild(p);
+        }
+        kort.append(ruta, text);
+        rad.appendChild(kort);
+        block.appendChild(rad);
+    }
+    return block;
+}
+
 function loggskyltPost(s: Loggskylt, foton: readonly SkyltBild[]): SkyltPost {
     const bilder: SkyltBild[] = s.logga ? [{ url: s.logga, typ: 'logga', ...(s.loggaLjus ? { ljus: true } : {}) }] : [];
     bilder.push(...foton);
@@ -467,13 +538,13 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         popup?.remove();
         popup = null;
     };
-    const visa = (hit: Hit, el: HTMLElement, offset: number) => new maplibregl.Popup({
+    const visa = (hit: Hit, el: HTMLElement, offset: number, bredd = 220) => new maplibregl.Popup({
         closeButton: false,
         // Vi stänger själva: nästa kartklick går genom handleClick.
         closeOnClick: false,
         anchor: 'bottom',
         offset,
-        maxWidth: '220px',
+        maxWidth: `${bredd}px`,
         className: 'vadkul-skylt-popup',
     })
         .setLngLat(hit.lngLat)
@@ -507,7 +578,9 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         const s = hit.loggskylt!;
         if (s.hus) return husskyltKort(hit);
         const { el, knappar } = content(hit.info, hit.lngLat);
-        el.prepend(annonsmärke());
+        const märke = annonsmärke();
+        if (s.skyltId === PROVHUS.skyltId) märke.firstElementChild!.textContent = 'Exempel';
+        el.prepend(märke);
         if (s.adress) {
             const adress = document.createElement('div');
             adress.className = 'text-[11px] font-medium text-slate-500';
@@ -517,11 +590,12 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         }
         let bildblock = galleri(loggskyltPost(s, []));
         if (bildblock) el.insertBefore(bildblock, el.children[1] ?? null);
+        if (s.varor?.length) el.insertBefore(skyltfonster(s.varor, s), knappar);
         if (s.sajt) knappar.appendChild(hemsidaknapp(s.sajt));
         // Fel på skylten? gäller kartans märken; en egen nål sköter ägaren.
         if (hit.info.key) el.appendChild(felPåSkylten(hit));
         // En egen nål saknar symbolen överst (#462): kortet står lägre.
-        const öppen = visa(hit, el, LOGGSKYLT_HIT.above - (loggskyltHarSymbol(s.typ) ? 0 : LOGGSKYLT_SYMBOL_HOJD));
+        const öppen = visa(hit, el, LOGGSKYLT_HIT.above - (loggskyltHarSymbol(s.typ) ? 0 : LOGGSKYLT_SYMBOL_HOJD), s.varor?.length ? 270 : undefined);
         // Gratisnivåns bilder och hemsida (#329) följer med. Har stället en
         // egen godkänd logga ersätter den loggan ur skyltbildfilen, och en
         // egen hemsida går före OpenStreetMaps.
@@ -551,7 +625,12 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
             }
             const träff = findSign(map, point);
             close();
-            if (!träff) return false;
+            if (!träff) {
+                // Husen sist: en skylt framför huset vinner trycket.
+                const huset = findHus(map, point);
+                if (huset) popup = loggskyltKort(huset);
+                return huset !== null;
+            }
             // Undantagen (#339): ett nytt namn gäller kortet också. En dold
             // skylt ritas inte och kan därför inte träffas.
             const undantag = skyltUndantagFor(skyltUndantagNu(), träff.featureId);

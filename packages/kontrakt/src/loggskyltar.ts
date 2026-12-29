@@ -30,6 +30,7 @@
  *
  * DELAS AV WEBBEN OCH APPEN. Ren modul: inget kartbibliotek importeras.
  */
+import { lasHyrtHus, lasVaror, medVarubilder, type HyrtHus, type Vara } from './hyrdaHus';
 import { POI_SIGN_HIT, type PoiSignStyleLayer } from './poiSigns';
 import { osmFranSkyltId } from './skyltbilder';
 import {
@@ -99,6 +100,10 @@ export interface Loggskylt {
     niva: SkyltNiva;
     /** Vår egen "Vill du synas här?"-skylt (#465): leder till köpet. */
     hus?: true;
+    /** Företagets eget hus i sin färg (#488). */
+    hyrtHus?: HyrtHus;
+    /** Varorna i skyltfönstret (#488). */
+    varor?: Vara[];
 }
 
 const TEXT_MAX = { namn: SKYLT_NAMN_MAX, adress: SKYLT_ADRESS_MAX, sajt: SKYLT_SAJT_MAX } as const;
@@ -152,6 +157,12 @@ export interface LoggskyltPost extends SkyltPrenumerationLage {
     loggaLjus?: unknown;
     loggaFyll?: unknown;
     niva?: unknown;
+    /** Tillägget med hus och varor är påslaget (#488). Bara vi sätter det. */
+    husTillagg?: unknown;
+    hyrtHus?: unknown;
+    varor?: unknown;
+    /** Godkända varubilder: { varans id: sökväg }. */
+    varuBilder?: unknown;
 }
 
 /**
@@ -160,7 +171,16 @@ export interface LoggskyltPost extends SkyltPrenumerationLage {
  */
 export function loggskyltFranPost(post: LoggskyltPost, nuMs: number): Loggskylt | null {
     if (!skyltAktiv(post, nuMs)) return null;
-    return lasLoggskylt({ ...post, till: loggskyltSlut(post) }, nuMs);
+    // Hus och varor följer bara med när tillägget är påslaget, och en varas
+    // bild kommer bara ur de godkända (varuBilder).
+    const med = post.husTillagg === true;
+    const varor = med ? lasVaror(post.varor) : null;
+    return lasLoggskylt({
+        ...post,
+        till: loggskyltSlut(post),
+        hyrtHus: med ? post.hyrtHus : undefined,
+        varor: varor?.ok ? medVarubilder(varor.varor, post.varuBilder, loggaSokvag) : undefined,
+    }, nuMs);
 }
 
 /** En rad ur listan, kontrollerad. Okända fält faller bort tyst. */
@@ -192,6 +212,19 @@ function lasLoggskylt(raw: unknown, nuMs: number): Loggskylt | null {
         skylt.logga = logga;
         if (r.loggaLjus === true) skylt.loggaLjus = true;
         if (r.loggaFyll === true) skylt.loggaFyll = true;
+    }
+    // Huset prövas mot skyltens plats även här: har skylten flyttats bort
+    // från det faller huset bort, skylten står kvar (#488).
+    if (r.hyrtHus) {
+        const hus = lasHyrtHus(r.hyrtHus, { lat, lng });
+        if (hus.ok) skylt.hyrtHus = hus.hus;
+    }
+    if (Array.isArray(r.varor) && r.varor.length) {
+        const varor = lasVaror(r.varor);
+        if (varor.ok) {
+            const bilder = Object.fromEntries((r.varor as Record<string, unknown>[]).map(v => [String(v.id), v.bild]));
+            skylt.varor = medVarubilder(varor.varor, bilder, loggaSokvag);
+        }
     }
     return skylt;
 }
@@ -237,6 +270,11 @@ export const LOGGSKYLT_VERKSAMHET_KIND = 'vadkul-verksamhet';
 
 /** Kaklens kind för skylttypen: trycket läser skylten som en vanlig skylt. */
 const KIND: Record<SkyltTyp, string> = { restaurang: 'restaurant', kafe: 'cafe', verksamhet: LOGGSKYLT_VERKSAMHET_KIND };
+
+/** Skyltens kind på kartan (kartvalet i profilen går på den). */
+export function loggskyltKind(typ: SkyltTyp): string {
+    return KIND[typ];
+}
 
 /** Bär skylten vägmärkets matsymbol över tavlan? Inte en egen nål (#462). */
 export function loggskyltHarSymbol(typ: SkyltTyp): boolean {

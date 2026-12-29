@@ -82,3 +82,5 @@ export * from './skyltHantering';
 export * from './kartVal';
 export * from './profilspegel';
 export * from './prickar';
+export * from './hyrdaHus';
+export * from './provhus';
