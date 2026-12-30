@@ -52,7 +52,7 @@ import { LIST_ZOOM_OUT_FLOOR, nearestOutsideBounds } from '@/utils/listZoomRings
 import { shouldOfferPopularWeek } from '@/utils/popularWeekPrompt';
 import { emptyPromptAllowedAt } from '@/utils/emptyPrompt';
 import { zoomInCenter } from '@/utils/zoomInCenter';
-import { isFromOrganizer, organizerHref, organizerNameFromSlug, organizerPageSlug } from '@/utils/organizerPages';
+import { hasOrganizerPage, isFromOrganizer, organizerHref, organizerNameFromSlug, organizerPageSlug } from '@/utils/organizerPages';
 import { markWelcomeSeen, readShouldAutoShowWelcome } from '@/utils/welcomeGate';
 import { startVisiblePoll } from '@/utils/visiblePoll';
 import { familyIsOptIn } from '@/utils/familyFilter';
@@ -2528,9 +2528,11 @@ export default function HomePage() {
             .slice(0, 12);
         // Med arrangörssida visas sektionen ÄVEN utan fler laddade event
         // (7/10 kväll: "jag måste ju kunna gå till alla som är på
-        // arrangörssidan ifrån eventkortet" - knappen dit ska alltid finnas).
-        if (rows.length === 0 && !slug) return null;
-        return { slug, name: name || organizerNameFromSlug(slug ?? '') || 'arrangören', rows };
+        // arrangörssidan ifrån eventkortet"). Men bara när sidan FINNS: har
+        // allt varit eller saknar plats svarar den 404 (#514).
+        const pageSlug = slug && hasOrganizerPage([selectedEvent, ...rows]) ? slug : null;
+        if (rows.length === 0 && !pageSlug) return null;
+        return { slug: pageSlug, name: name || organizerNameFromSlug(slug ?? '') || 'arrangören', rows };
     }, [selectedEvent, events]);
     // Ligger eventet i perioden som börjar `offset` dagar fram och är `days`
     // dagar lång? Samma dygnsgränser som periodSlice (lokal midnatt).
@@ -5778,7 +5780,7 @@ export default function HomePage() {
                         Visar bara event från
                     </span>
                     <span className="mt-1 flex items-baseline gap-1.5 min-w-0">
-                        {organizerTotal > 0 ? (
+                        {organizerEvents && hasOrganizerPage(organizerEvents) ? (
                             <a
                                 href={organizerHref(mapOrganizer.slug)}
                                 onClick={e => e.stopPropagation()}

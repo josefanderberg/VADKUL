@@ -91,6 +91,21 @@ export function isFromOrganizer(hostName: string | null | undefined, eventId: st
     return organizerPageSlug(hostName, eventId) === slug;
 }
 
+const pageDayFmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' });
+
+/**
+ * Finns arrangörssidan? Sidan (organizerData.getOrganizer) svarar 404 utan
+ * minst ett event med koordinat som är idag eller senare. Samma krav här, så
+ * en länk aldrig leder till 404 (#514). `events` = arrangörens kända event.
+ */
+export function hasOrganizerPage(
+    events: readonly { time?: Date | null; lat?: number | null; lng?: number | null }[],
+    now: Date = new Date(),
+): boolean {
+    const today = pageDayFmt.format(now);
+    return events.some(e => !!e.lat && !!e.lng && !!e.time && !isNaN(e.time.getTime()) && pageDayFmt.format(e.time) >= today);
+}
+
 /** Läsbart namn ur en slug ("visit-linkoping" -> "Visit linkoping") - bara
  *  reserv på kartans filterbricka tills arrangörens riktiga namn laddats. */
 export function organizerNameFromSlug(slug: string): string {

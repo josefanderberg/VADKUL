@@ -8,7 +8,7 @@ import { hostedRegisterAction } from '../../utils/rsvpTransition';
 import { formatEventDateSpan } from '../../utils/dateUtils';
 import { normalizePriceLabel } from '../../utils/priceLabel';
 import { hostLabelFor } from '../../utils/hostLabel';
-import { organizerHref, organizerPageSlug } from '../../utils/organizerPages';
+import { hasOrganizerPage, organizerHref, organizerPageSlug } from '../../utils/organizerPages';
 import HScrollRow from './HScrollRow';
 import DirectionsLink from './DirectionsLink';
 import { hasExactPosition } from '@/utils/directions';
@@ -775,7 +775,7 @@ export default function LinkEventCard({ linkEvent, isAdmin = false, distance, on
                                     >
                                         {hostLabel}
                                     </button>
-                                ) : hostSlug ? (
+                                ) : hostSlug && hasOrganizerPage([linkEvent]) ? (
                                     <a
                                         href={organizerHref(hostSlug)}
                                         className="text-xs font-black text-black dark:text-white whitespace-nowrap underline decoration-slate-300 dark:decoration-zinc-600 underline-offset-2 hover:text-primary hover:decoration-current"

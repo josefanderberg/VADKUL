@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isOptInSourceUrl } from '@vadkul/kontrakt';
-import { isFromOrganizer, organizerHref, organizerNameFromSlug, organizerPageSlug, topOrganizers, withOrganizerFilter } from './organizerPages';
+import { hasOrganizerPage, isFromOrganizer, organizerHref, organizerNameFromSlug, organizerPageSlug, topOrganizers, withOrganizerFilter } from './organizerPages';
 import { classifySource } from './sources';
 
 describe('organizerPageSlug', () => {
@@ -115,5 +115,23 @@ describe('withOrganizerFilter', () => {
     it('utan slug är länken orörd (stadssidornas karta)', () => {
         expect(withOrganizerFilter('/?plats=1,2,3', null)).toBe('/?plats=1,2,3');
         expect(withOrganizerFilter('/?plats=1,2,3', undefined)).toBe('/?plats=1,2,3');
+    });
+});
+
+describe('hasOrganizerPage (länken leder aldrig till 404, #514)', () => {
+    const now = new Date('2026-12-30T20:00:00Z');
+    const ev = (time: string, lat = 56.88, lng = 14.8) => ({ time: new Date(time), lat, lng });
+
+    it('sant när något event är idag eller senare, även om det har varit idag', () => {
+        expect(hasOrganizerPage([ev('2026-12-17T18:00:00Z'), ev('2027-01-27T18:30:00Z')], now)).toBe(true);
+        expect(hasOrganizerPage([ev('2026-12-30T09:00:00Z')], now)).toBe(true);
+    });
+    it('falskt när alla event har passerat, saknar koordinat eller saknas', () => {
+        expect(hasOrganizerPage([ev('2026-12-29T18:00:00Z')], now)).toBe(false);
+        expect(hasOrganizerPage([ev('2027-01-27T18:30:00Z', 0, 0)], now)).toBe(false);
+        expect(hasOrganizerPage([], now)).toBe(false);
+    });
+    it('räknar dygnet i svensk tid', () => {
+        expect(hasOrganizerPage([ev('2026-12-29T23:30:00Z')], now)).toBe(true);
     });
 });
