@@ -24,6 +24,7 @@ import { skalaSkyltBild } from '@/utils/skyltBild';
 import { bekraftaSkylt, kopHus, loggaSkyltKop, skickaVaruBild, skyltFeltext, sparaHus, type SkyltBekraftelse } from '@/services/skyltService';
 import { ACCENT_BUTTON, BODY, datum, FIELD, H2, HusPaketVal, Kort, LABEL, LINK, QUIET_BUTTON, SMALL } from './skyltDelar';
 import Erbjudanden, { Bildruta } from './Erbjudanden';
+import HusKarta from './HusKarta';
 import { Spelhus } from './Spelhus';
 import { useSok } from './useSok';
 
@@ -261,10 +262,7 @@ function HusKop({ search }: { search: string }) {
                 </Kort>
             ) : (
                 <Kort>
-                    <div className="flex h-40 flex-col items-center justify-end rounded-2xl bg-[#e4ecda] pb-5 ring-1 ring-slate-200 dark:ring-zinc-700">
-                        <Spelhus farg={val.farg} className="h-24" />
-                        <span className="mt-1 max-w-[16rem] truncate text-xs font-black text-slate-900">{val.namn.trim() || 'Ditt namn'}</span>
-                    </div>
+                    <HusKarta farg={val.farg} namn={val.namn} plats={harPlats ? { lat, lng } : null} />
                     <div role="radiogroup" aria-label="Husets färg" className="mt-3 flex flex-wrap gap-1.5">
                         {HUS_FARG_NYCKLAR.map(f => (
                             <button
