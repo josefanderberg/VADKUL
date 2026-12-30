@@ -2,7 +2,7 @@
  * Erbjudandena som de skrivs i formuläret (#489, #494): pris och antal är text
  * tills de sparas. Ren modul, delad av köpsidan och Mitt hus.
  */
-import { nyttVaruId, type Vara, type VaraKnapp } from '@vadkul/kontrakt';
+import { lasVaror, nyttVaruId, type Vara, type VaraKnapp } from '@vadkul/kontrakt';
 
 export interface Rad { id: string; namn: string; text: string; pris: string; kvar: string; lank: string; knapp: VaraKnapp }
 
@@ -30,6 +30,40 @@ export const tillVaror = (rader: readonly Rad[]) => rader.map(r => ({
 
 /** Utan de rader där inget är skrivet eller bifogat: köpsidan börjar med en tom. */
 export const ifyllda = (rader: readonly Rad[], bilder: Readonly<Record<string, unknown>> = {}) => rader.filter(r => r.id in bilder || [r.namn, r.text, r.pris, r.kvar, r.lank].some(v => v.trim()));
+
+/** Länken som servern läser den, eller null när den inte går att använda. */
+export function lasLank(lank: string): string | null {
+    const svar = lasVaror([{ id: 'abcd', namn: 'x', lank: lank.trim() || null }]);
+    return svar.ok ? svar.varor[0].lank ?? null : null;
+}
+
+/**
+ * Raderna som kortet visar dem innan de är sparade (#520). Ett fält som inte
+ * går att läsa än (halvskrivet pris) utelämnas, så att kortet alltid går att se.
+ */
+export function forhandsVaror(rader: readonly Rad[], filer: (id: string) => { bild?: string | null; film?: string | null }): Vara[] {
+    return rader.map(r => {
+        const [{ prisKr, kvar }] = tillVaror([r]);
+        const vara: Vara = { id: r.id, namn: r.namn.trim() || 'Vad erbjuder du?' };
+        const text = r.text.trim();
+        if (text) vara.text = text;
+        if (r.knapp === 'boka') vara.knapp = 'boka';
+        for (const falt of [{ prisKr }, { kvar }, { lank: r.lank.trim() || null }]) {
+            const svar = lasVaror([{ id: 'abcd', namn: 'x', ...falt }]);
+            if (svar.ok) Object.assign(vara, { ...svar.varor[0], id: vara.id, namn: vara.namn });
+        }
+        const { bild, film } = filer(r.id);
+        if (bild) vara.bild = bild;
+        if (film) vara.film = film;
+        return vara;
+    });
+}
+
+/** Raderna som kortet visar: de ifyllda, eller den tomma medan man står på erbjudandesteget (#520). */
+export function kortRader(rader: readonly Rad[], filer: Readonly<Record<string, unknown>>, paSteget: boolean): readonly Rad[] {
+    const klara = ifyllda(rader, filer);
+    return klara.length || !paSteget ? klara : rader.slice(0, 1);
+}
 
 /** Raderna ur ett sparat utkast. Trasiga faller bort. */
 export function lasRader(raw: unknown): Rad[] {

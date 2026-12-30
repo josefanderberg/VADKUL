@@ -498,7 +498,10 @@ function filmruta(src: string, still: string | undefined, vidFel: () => void): H
     return hölje;
 }
 
-function erbjudandekort(s: Loggskylt, varor: readonly Vara[], farg: HusFarg, exempel: boolean): HTMLElement {
+/** Förhandsvisningen (#520) ritar om kortet medan man skriver: den står kvar på samma erbjudande. */
+interface Kortlage { start: number; onByt: (i: number) => void }
+
+function erbjudandekort(s: Loggskylt, varor: readonly Vara[], farg: HusFarg, exempel: boolean, lage?: Kortlage): HTMLElement {
     const f = HUS_FARGER[farg];
     const el = document.createElement('div');
     el.className = 'text-center leading-tight';
@@ -518,8 +521,9 @@ function erbjudandekort(s: Loggskylt, varor: readonly Vara[], farg: HusFarg, exe
     slide.setAttribute('aria-live', 'polite');
     el.append(band, slide);
 
-    let i = 0;
+    let i = Math.min(lage?.start ?? 0, varor.length - 1);
     const rita = (riktning: number) => {
+        lage?.onByt(i);
         const v = varor[i];
         slide.replaceChildren();
         const yta = document.createElement('div');
@@ -716,6 +720,44 @@ function content(info: SkyltInfo, lngLat: [number, number]): { el: HTMLElement; 
     return { el, knappar };
 }
 
+/** Hus och skyltar visar erbjudandena likadant (#500). */
+function huskortInnehall(s: Loggskylt, varor: readonly Vara[], info: SkyltInfo, lngLat: [number, number], lage?: Kortlage) {
+    const el = erbjudandekort(s, varor, s.hyrtHus?.farg ?? HUS_FARG_SKYLT, s.skyltId === PROVHUS.skyltId, lage);
+    const { knappar } = content(info, lngLat);
+    if (s.sajt) knappar.appendChild(hemsidaknapp(s.sajt));
+    el.appendChild(knappar);
+    return { el, knappar };
+}
+
+/** Kortet för en skylt utan erbjudanden, med loggan överst. */
+function skyltkortInnehall(s: Loggskylt, info: SkyltInfo, lngLat: [number, number]) {
+    const { el, knappar } = content(info, lngLat);
+    el.prepend(annonsmärke());
+    if (s.adress) {
+        const adress = document.createElement('div');
+        adress.className = 'text-[11px] font-medium text-slate-500';
+        adress.textContent = s.adress;
+        // Under namnet, före knapparna.
+        el.insertBefore(adress, knappar);
+    }
+    const bildblock = galleri(loggskyltPost(s, []));
+    if (bildblock) el.insertBefore(bildblock, el.children[1] ?? null);
+    if (s.sajt) knappar.appendChild(hemsidaknapp(s.sajt));
+    return { el, knappar, bildblock };
+}
+
+/**
+ * Kortet före köpet och före Spara (#520), Josef 30/12: "om man klickar på sitt
+ * hus på kartan så kan det ju öppnas precis som det ska göra efter man
+ * publicerat". Samma innehåll som kartans kort, utan statistik och ägarknappar.
+ */
+export function forhandskort(s: Loggskylt, lage: Kortlage): HTMLElement {
+    const kind = { restaurang: 'restaurant', kafe: 'cafe', verksamhet: LOGGSKYLT_VERKSAMHET_KIND }[s.typ];
+    const info = skyltInfo(kind, s.namn) ?? { key: null, type: '', name: s.namn };
+    const lngLat: [number, number] = [s.lng, s.lat];
+    return s.varor?.length ? huskortInnehall(s, s.varor, info, lngLat, lage).el : skyltkortInnehall(s, info, lngLat).el;
+}
+
 export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
     sattStorKarta(map);
     let popup: maplibregl.Popup | null = null;
@@ -788,12 +830,9 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
     };
     // Spelhusets kort är högre än de andra: MapLibre får lägga det under eller
     // bredvid huset när det inte ryms ovanför.
-    const huskort = (hit: Hit, varor: readonly Vara[], farg: HusFarg): maplibregl.Popup => {
+    const huskort = (hit: Hit, varor: readonly Vara[]): maplibregl.Popup => {
         const s = hit.loggskylt!;
-        const el = erbjudandekort(s, varor, farg, s.skyltId === PROVHUS.skyltId);
-        const { knappar } = content(hit.info, hit.lngLat);
-        if (s.sajt) knappar.appendChild(hemsidaknapp(s.sajt));
-        el.appendChild(knappar);
+        const { el, knappar } = huskortInnehall(s, varor, hit.info, hit.lngLat);
         if (s.skyltId !== PROVHUS.skyltId) visaRedigera(s, knappar);
         const höjd = korthöjd(s);
         const [över, sida, mitt] = [-höjd, SPELHUS.bredd / 2, -höjd / 2];
@@ -814,20 +853,9 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
     const loggskyltKort = (hit: Hit): maplibregl.Popup => {
         const s = hit.loggskylt!;
         if (s.hus) return husskyltKort(hit);
-        // Hus och skyltar visar erbjudandena likadant (#500).
-        if (s.varor?.length) return huskort(hit, s.varor, s.hyrtHus?.farg ?? HUS_FARG_SKYLT);
-        const { el, knappar } = content(hit.info, hit.lngLat);
-        el.prepend(annonsmärke());
-        if (s.adress) {
-            const adress = document.createElement('div');
-            adress.className = 'text-[11px] font-medium text-slate-500';
-            adress.textContent = s.adress;
-            // Under namnet, före knapparna.
-            el.insertBefore(adress, knappar);
-        }
-        let bildblock = galleri(loggskyltPost(s, []));
-        if (bildblock) el.insertBefore(bildblock, el.children[1] ?? null);
-        if (s.sajt) knappar.appendChild(hemsidaknapp(s.sajt));
+        if (s.varor?.length) return huskort(hit, s.varor);
+        const { el, knappar, bildblock: första } = skyltkortInnehall(s, hit.info, hit.lngLat);
+        let bildblock = första;
         // Fel på skylten? gäller kartans märken; en egen nål sköter ägaren.
         if (hit.info.key) el.appendChild(felPåSkylten(hit));
         // Utan symbolen överst (#462) står kortet lägre.

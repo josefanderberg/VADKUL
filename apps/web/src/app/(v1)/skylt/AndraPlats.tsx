@@ -17,7 +17,7 @@ import {
 } from '@/utils/skyltKop';
 import { tillDataUrl } from '@/utils/husBilder';
 import { arFilm, lasFilmfil } from '@/utils/husFilmer';
-import { ifyllda, nyRad, tillVaror, type Rad } from '@/utils/husRader';
+import { forhandsVaror, ifyllda, kortRader, lasLank, nyRad, tillVaror, type Rad } from '@/utils/husRader';
 import { andringAv, husAndrat, valAv, type PlatsVal } from '@/utils/platsAndring';
 import { skalaSkyltBild } from '@/utils/skyltBild';
 import { visadLogga, visadSymbol } from '@/utils/skyltUtkast';
@@ -233,15 +233,20 @@ function Andra({ skylt, uid, flytt: nyPunkt, start, onSkylt }: {
         setProvade(prev => Object.fromEntries(Object.entries(prev).filter(([id]) => rader.some(r => r.id === id))));
         ändra({ rader });
     };
+    /** Det provade går före det sparade. */
+    const filerFor = (id: string) => {
+        const sparad = skylt.varor?.find(v => v.id === id);
+        const provad = provade[id];
+        return provad ? { bild: provad.film ? null : provad.url, film: provad.film ? provad.url : null } : { bild: sparad?.bild ?? null, film: sparad?.film ?? null };
+    };
     const bildruta = (rad: Rad) => {
-        const sparad = skylt.varor?.find(v => v.id === rad.id);
         const inskick = skylt.varuInskick?.[rad.id];
         const provad = provade[rad.id];
+        const { bild, film } = filerFor(rad.id);
         return (
             <>
                 <Bildruta
-                    farg={val.farg ?? HUS_FARG_SKYLT} src={provad ? (provad.film ? null : provad.url) : sparad?.bild ?? null}
-                    film={provad ? (provad.film ? provad.url : null) : sparad?.film ?? null}
+                    farg={val.farg ?? HUS_FARG_SKYLT} src={bild} film={film}
                     text={provad?.fil ? 'Skickas när du sparar' : inskick && !inskick.avvisad ? (inskick.film ? 'Filmen granskas' : 'Bilden granskas') : null}
                     låst={!!upptagen} onFil={fil => void provaFil(rad.id, fil)}
                 />
@@ -310,6 +315,8 @@ function Andra({ skylt, uid, flytt: nyPunkt, start, onSkylt }: {
                         farg={val.farg} typ={typ} namn={val.namn} symbol={visadSymbol(val)} niva={skylt.niva} plats={punkt}
                         logga={visadLogga(logga, val.farg, val.fri, exempel.url)}
                         onPlats={kanFlyttas && !upptagen ? p => { setFlytt(p); setBesked(null); } : undefined} flyttar={flyttar} onFlyttar={setFlyttar}
+                        kort={{ varor: kanHus ? forhandsVaror(kortRader(val.rader, provade, del === 'erbjudanden'), filerFor) : [], adress: val.adress, sajt: lasLank(val.sajt) }}
+                        visaKort={del === 'erbjudanden'}
                     />
                     {skylt.aktiv && <div className="mt-5 hidden lg:block">{panel}</div>}
                 </div>
@@ -329,7 +336,7 @@ function Andra({ skylt, uid, flytt: nyPunkt, start, onSkylt }: {
                     {del === 'erbjudanden' && (
                         <section>
                             <h2 className={H2}>Dina erbjudanden</h2>
-                            <p className={`mt-1 ${BODY}`}>Den som trycker på {Den.toLowerCase()} ser det här kortet.</p>
+                            <p className={`mt-1 ${BODY}`}>Den som trycker på {Den.toLowerCase()} ser det här kortet. Det visas på kartan medan du fyller i, innan du har sparat.</p>
                             <Erbjudanden namn={val.namn} farg={val.farg ?? HUS_FARG_SKYLT} sajt={val.sajt || null} rader={val.rader} onRader={ändraRader} låst={!!upptagen} bild={bildruta} />
                             {bildFel && <p role="alert" className={`mt-2 ${FEL}`}>{bildFel}</p>}
                             <p className={`mt-3 ${SMALL}`}>Högst {VAROR_MAX} erbjudanden. En film får vara upp till 15 sekunder och spelas utan ljud. Kunden köper på din egen sida, så antalet kvar ändrar du själv.</p>

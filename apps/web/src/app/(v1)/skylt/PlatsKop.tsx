@@ -22,7 +22,7 @@ import {
 } from '@/utils/skyltKop';
 import { franDataUrl, lasBilder, sparaBild, taBortBild, tillDataUrl } from '@/utils/husBilder';
 import { arFilm, lasFilmer, lasFilmfil, sparaFilm, taBortFilm } from '@/utils/husFilmer';
-import { ifyllda, lasRader, nyRad, tillVaror, type Rad } from '@/utils/husRader';
+import { forhandsVaror, ifyllda, kortRader, lasLank, lasRader, nyRad, tillVaror, type Rad } from '@/utils/husRader';
 import { skalaSkyltBild } from '@/utils/skyltBild';
 import {
     bekraftaSkylt, hamtaSkyltStatus, kopPlats, loggaSkyltKop, skickaSkyltBild, skickaVaruBild, skyltFeltext, sparaHus,
@@ -439,7 +439,10 @@ function PlatsKop({ search }: { search: string }) {
                 <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-start lg:gap-10">
                     {/* Huset och priset ligger kvar i bild medan man väljer. */}
                     <div className="lg:sticky lg:top-16">
-                        <PlatsKarta farg={val.farg} typ={typ} namn={val.namn} symbol={visadSymbol(val)} logga={visadLogga(logga, val.farg, val.fri, exempel.url)} plats={harPlats ? { lat, lng } : null} niva={val.niva} onPlats={egenNal && !upptagen ? valjPunkt : undefined} flyttar={flyttar} onFlyttar={setFlyttar} forslag />
+                        <PlatsKarta farg={val.farg} typ={typ} namn={val.namn} symbol={visadSymbol(val)} logga={visadLogga(logga, val.farg, val.fri, exempel.url)} plats={harPlats ? { lat, lng } : null} niva={val.niva} onPlats={egenNal && !upptagen ? valjPunkt : undefined} flyttar={flyttar} onFlyttar={setFlyttar} forslag
+                            kort={{ varor: forhandsVaror(kortRader(val.rader, { ...bilder, ...filmer }, val.steg === 1), id => ({ bild: bilder[id], film: filmer[id] })), adress: val.adress, sajt: lasLank(val.sajt) }}
+                            visaKort={val.steg === 1}
+                        />
                         <div className="mt-5 hidden lg:block">{panel}</div>
                     </div>
                     <div className="mt-6 flex flex-col gap-9 lg:mt-0">
@@ -454,7 +457,7 @@ function PlatsKop({ search }: { search: string }) {
                         {val.steg === 1 && (
                             <section>
                                 <h2 className={H2}>Vill du visa erbjudanden?</h2>
-                                <p className={`mt-1 ${BODY}`}>Den som trycker på {Den.toLowerCase()} ser det här kortet. Fyll i nu, eller hoppa över och gör det efter köpet.</p>
+                                <p className={`mt-1 ${BODY}`}>Den som trycker på {Den.toLowerCase()} ser det här kortet. Det visas på kartan medan du fyller i. Fyll i nu, eller hoppa över och gör det efter köpet.</p>
                                 <Erbjudanden
                                     namn={val.namn} farg={val.farg ?? HUS_FARG_SKYLT} sajt={val.sajt || null} rader={val.rader} onRader={ändraRader} låst={upptagen}
                                     bild={rad => <Bildruta farg={val.farg ?? HUS_FARG_SKYLT} src={bilder[rad.id] ?? null} film={filmer[rad.id] ?? null} låst={upptagen} onFil={fil => void provaFil(rad.id, fil)} />}
