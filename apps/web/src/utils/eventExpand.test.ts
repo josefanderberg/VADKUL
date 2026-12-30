@@ -30,6 +30,14 @@ describe('eventOutlink', () => {
         expect(eventOutlink('https://example.com/e', 'mailto:x@y.se')).toBe('https://example.com/e');
         expect(eventOutlink('https://example.com/e', 'inte en url')).toBe('https://example.com/e');
     });
+    it('Svenska kyrkans gamla ?event= blir ?eventId=, som öppnar händelsen (#493)', () => {
+        const id = 'https://www.svenskakyrkan.se/kalender?event=83e9b749337049fcba79928de3675e10';
+        const ny = 'https://www.svenskakyrkan.se/kalender?eventId=83e9b749337049fcba79928de3675e10';
+        expect(eventOutlink(id, undefined)).toBe(ny);
+        expect(eventOutlink(id, id)).toBe(ny);
+        expect(eventOutlink(ny)).toBe(ny);
+        expect(eventOutlink('https://example.com/kalender?event=1')).toBe('https://example.com/kalender?event=1');
+    });
     it('användarskapade id:n (inga url:er) ger null', () => {
         expect(eventOutlink('abc123DocId', undefined)).toBeNull();
         expect(eventOutlink('abc123DocId', '')).toBeNull();

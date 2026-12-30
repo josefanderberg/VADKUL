@@ -21,8 +21,9 @@
  * ("S:t Nikolai kyrka") lät Nominatim returnera namnen i FEL stad (Örebro-buggen).
  * city sätts på RawEvent så runnern kan nearCity-validera Nominatim-svaren.
  *
- * URL: www.svenskakyrkan.se/kalender?event=<id> (unik per event, klickbar — SPA:n
- * öppnar eventet via query-paramet). Används som dedup-nyckel.
+ * URL: www.svenskakyrkan.se/kalender?event=<id> är dedup-nyckeln och får inte
+ * ändras (primärnyckel + delningslänkar). Kyrkans sida har bytt till
+ * ?eventId=<id>, så klienterna översätter vid klick (eventOutlink, #493).
  *
  * Körs via registryt: `npm run sources -- --ids=svenska-kyrkan [--dry-run]`
  */

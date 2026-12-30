@@ -32,6 +32,16 @@ const isHttpUrl = (s: unknown): s is string => {
 };
 
 /**
+ * Svenska kyrkans kalender bytte parameter: ?event=<id> visar numera bara den
+ * allmänna kalendern, ?eventId=<id> öppnar händelsen (#493). Översätts HÄR och
+ * inte i pipelinen: den lagrade url:en är primärnyckel och styr
+ * /e/-delningslänkarna, så den får inte ändras. Appen har en
+ * kopia (vadkul-app/src/lib/eventDetalj.ts).
+ */
+const SVK_OLD_EVENT_LINK = /^(https?:\/\/(?:www\.)?svenskakyrkan\.se\/kalender\/?\?(?:[^#]*&)?)event=/i;
+const currentOutlink = (url: string): string => url.replace(SVK_OLD_EVENT_LINK, '$1eventId=');
+
+/**
  * Utlänken bakom ANMÄL/BOKA: kortets `url` ur /api/event när den finns (för
  * Ticketmaster är det vår affiliate-redirect — den får INTE tappas bort till
  * förmån för den rena ticketmaster.se-adressen i id:t), annars id:t självt —
@@ -39,8 +49,8 @@ const isHttpUrl = (s: unknown): s is string => {
  * användarskapade id:n är inga URL:er och ger null (ingen knapp).
  */
 export function eventOutlink(id: string, url?: string | null): string | null {
-    if (isHttpUrl(url)) return url;
-    if (isHttpUrl(id)) return id;
+    if (isHttpUrl(url)) return currentOutlink(url);
+    if (isHttpUrl(id)) return currentOutlink(id);
     return null;
 }
 
