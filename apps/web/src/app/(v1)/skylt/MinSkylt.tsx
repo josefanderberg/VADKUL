@@ -3,7 +3,7 @@
 /**
  * Min skylt (#466, Josef 21/12: "kan jag hantera min skylt på min profil
  * sen? ... man kanske vill ha bilden så den täcker hela bakgrunden med.
- * alltså redigera eller byta typ"): /skylt?hantera=1, dit profilens rad "Min
+ * alltså redigera eller byta typ"): /skylt/min, dit profilens rad "Min
  * skylt" leder. Ägaren
  *   - ändrar namn, adress och hemsida (syns på kartan inom tio minuter)
  *   - skickar in en ny logga eller en helbild, som vi granskar innan den syns
@@ -15,10 +15,10 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Loader2, MapPin, Move } from 'lucide-react';
-import { husKopHref, type HusPaket } from '@vadkul/kontrakt';
+import { type HusPaket } from '@vadkul/kontrakt';
 import { useAuth } from '@/context/AuthContext';
 import {
-    SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAMN_MAX, SKYLT_NIVA_INFO, SKYLT_SAJT_MAX, SKYLT_SIDA, skyltNalFlyttHref,
+    SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAMN_MAX, SKYLT_NIVA_INFO, SKYLT_SAJT_MAX, SKYLT_KOP_SIDA, SKYLT_SIDA, skyltNalFlyttHref,
     type SkyltNiva,
 } from '@/utils/skyltKop';
 import { skalaSkyltBild } from '@/utils/skyltBild';
@@ -74,8 +74,8 @@ export default function MinaSkyltar({ flytt, onLoggaIn }: { flytt: Flytt | null;
     if (!loading && !uid) {
         return (
             <Kort>
-                <h2 className={H2}>Logga in för att se din skylt</h2>
-                <p className={`mt-1.5 ${BODY}`}>Använd kontot du tecknade skylten med.</p>
+                <h2 className={H2}>Logga in för att se dina hus och skyltar</h2>
+                <p className={`mt-1.5 ${BODY}`}>Använd kontot du köpte med.</p>
                 <button type="button" onClick={onLoggaIn} className={`mt-4 ${QUIET_BUTTON}`}>Logga in</button>
             </Kort>
         );
@@ -85,7 +85,7 @@ export default function MinaSkyltar({ flytt, onLoggaIn }: { flytt: Flytt | null;
         return (
             <Kort>
                 <p className="flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-zinc-300">
-                    <Loader2 size={16} className="animate-spin" aria-hidden /> Hämtar din skylt...
+                    <Loader2 size={16} className="animate-spin" aria-hidden /> Hämtar...
                 </p>
             </Kort>
         );
@@ -93,7 +93,7 @@ export default function MinaSkyltar({ flytt, onLoggaIn }: { flytt: Flytt | null;
     if (aktuellt.fel || !aktuellt.skyltar) {
         return (
             <Kort>
-                <h2 className={H2}>Skylten gick inte att hämta</h2>
+                <h2 className={H2}>Sidan gick inte att hämta</h2>
                 <p className={`mt-1.5 ${BODY}`}>{aktuellt.fel} Ladda om sidan om en stund.</p>
             </Kort>
         );
@@ -101,10 +101,9 @@ export default function MinaSkyltar({ flytt, onLoggaIn }: { flytt: Flytt | null;
     if (!aktuellt.skyltar.length) {
         return (
             <Kort>
-                <h2 className={H2}>Du har ingen skylt än</h2>
-                <p className={`mt-1.5 ${BODY}`}>Tecknade du den med ett annat konto? Logga in med det, eller skriv till <a href="mailto:hej@vadkul.se" className={LINK}>hej@vadkul.se</a>.</p>
-                <a href={SKYLT_SIDA} className={`mt-4 ${ACCENT_BUTTON}`}>Skaffa en skylt</a>
-                <p className={`mt-3 ${BODY}`}>Eller <a href={husKopHref()} className={LINK}>ett eget hus med erbjudanden</a>.</p>
+                <h2 className={H2}>Du har inget hus och ingen skylt än</h2>
+                <p className={`mt-1.5 ${BODY}`}>Köpte du med ett annat konto? Logga in med det, eller skriv till <a href="mailto:hej@vadkul.se" className={LINK}>hej@vadkul.se</a>.</p>
+                <a href={SKYLT_SIDA} className={`mt-4 ${ACCENT_BUTTON}`}>Se vad du kan köpa</a>
             </Kort>
         );
     }
@@ -256,7 +255,7 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
             <h2 className={`mt-1 ${H2}`}>{skylt.namn}</h2>
             <p className={`mt-1 ${BODY}`}>{statusText(skylt)}</p>
             {!skylt.aktiv && !arHus && (
-                <a href={SKYLT_SIDA} className={`mt-3 ${ACCENT_BUTTON}`}>Teckna en ny skylt</a>
+                <a href={SKYLT_KOP_SIDA} className={`mt-3 ${ACCENT_BUTTON}`}>Teckna en ny skylt</a>
             )}
 
             {visaFlytt && flytt && (

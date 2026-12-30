@@ -9,7 +9,7 @@
  */
 import { lasHyrtHus, type HusFarg } from './hyrdaHus';
 import {
-    arEgenSkyltId, lasSkyltTeckning, SKYLT_EGEN_TYP, SKYLT_LEVANDE_STATUSAR, SKYLT_SIDA, SKYLT_STANDARD_NIVA, skyltAktiv,
+    arEgenSkyltId, lasSkyltTeckning, SKYLT_EGEN_TYP, HUS_KOP_SIDA, SKYLT_LEVANDE_STATUSAR, SKYLT_STANDARD_NIVA, skyltAktiv,
     skyltMetadata, skyltTeckningFranMetadata, type SkyltPrenumerationLage, type SkyltTeckning,
 } from './skyltPrenumeration';
 
@@ -25,10 +25,10 @@ export function lasHusPaket(v: unknown): HusPaket | null {
     return HUS_PAKET_NYCKLAR.find(p => p === v) ?? null;
 }
 
-/** Adressens parameter för huset, på köpsidan och i kartans platsval. */
+/** Kartans platsval är för ett hus. */
 export const HUS_KOP_PARAM = 'hus';
 export function husKopHref(): string {
-    return `${SKYLT_SIDA}?${HUS_KOP_PARAM}=1`;
+    return HUS_KOP_SIDA;
 }
 
 export interface HusKop {

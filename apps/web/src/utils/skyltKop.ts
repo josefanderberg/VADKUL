@@ -9,12 +9,12 @@
  * deployade. I dev-läget (npm run dev) syns knapparna ändå, för att kunna
  * prova flödet mot functions-emulatorn eller testläget.
  *
- * Köpsidan (/skylt) finns oavsett spärren. Den är indexerad och står i
+ * Köpsidorna (/skylt) finns oavsett spärren. Den är indexerad och står i
  * sitemapen sedan spärren öppnades.
  */
 export {
     arEgenSkyltId, lasSkyltTeckning, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_PRIS_KR_MANAD,
-    SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_SIDA, SKYLT_TYPER, skyltKopHref, skyltNalFlyttHref, skyltNalKopHref,
+    SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_SIDA, SKYLT_KOP_SIDA, SKYLT_TYPER, skyltKopHref, skyltNalFlyttHref, skyltNalKopHref,
     skyltNyckel, type SkyltTeckning, type SkyltTyp,
     lasSkyltNiva, SKYLT_NIVA_INFO, SKYLT_NIVAER, SKYLT_STADEN_MAX, type SkyltNiva,
     lasSkyltAndring, SKYLT_AGARE_FALT, SKYLT_BILD_MAX_BYTES, SKYLT_BILD_MAX_PX, SKYLT_HANTERA_PARAM, skyltBildSokvag,

@@ -50,7 +50,7 @@ describe('husköpet (#490)', () => {
         const flytt = skyltNalFlyttHref({ lat: 56.88, lng: 14.8, skyltId: id, hus: true });
         expect(new URLSearchParams(flytt.slice(1)).get('hus')).toBe('1');
         const kop = skyltNalKopHref({ lat: 56.88, lng: 14.8, skyltId: id, slump: 0, hus: true })!;
-        expect(new URLSearchParams(kop.split('?')[1]).get('hus')).toBe('1');
-        expect(skyltNalKopHref({ lat: 56.88, lng: 14.8, slump: 0 })).not.toContain('hus=');
+        expect(kop.startsWith('/skylt/hus?id=')).toBe(true);
+        expect(skyltNalKopHref({ lat: 56.88, lng: 14.8, slump: 0 })).toContain('/skylt/kop?');
     });
 });

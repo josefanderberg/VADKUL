@@ -13,7 +13,7 @@ import { feedbackService } from '@/services/feedbackService';
 import EventListRow from './EventListRow';
 import FriendsSection from './FriendsSection';
 import SavedSection from './SavedSection';
-import { X, Pencil, Check, KeyRound, LogOut, Trash2, ChevronRight, ChevronDown, Settings, ShieldCheck, Camera, MessageSquare, Send, Bell, BellOff, MapPin, Baby, Info, LocateFixed, UserPlus, ScrollText, Star, Ticket, Signpost } from 'lucide-react';
+import { X, Pencil, Check, KeyRound, LogOut, Trash2, ChevronRight, ChevronDown, Settings, ShieldCheck, Camera, MessageSquare, Send, Bell, BellOff, MapPin, Baby, Info, LocateFixed, UserPlus, ScrollText, Star, Ticket, Signpost, Store } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { inloggningFarsk } from '@/utils/kontoRadering';
 import { getNotisStatus, enableEventReminders, disableEventReminders, NotisStatus } from '@/utils/fcm';
@@ -29,7 +29,7 @@ import { fetchBoostCredit } from '@/services/boostService';
 import { readTrophies, type TrophyMirror } from '@vadkul/kontrakt';
 import TrophyLines from './TrophyLines';
 import KartValSection from './KartValSection';
-import { SKYLT_AGARE_FALT, skyltHanteraHref } from '@/utils/skyltKop';
+import { SKYLT_AGARE_FALT, SKYLT_SIDA, skyltHanteraHref } from '@/utils/skyltKop';
 import type { KartVal } from '@/utils/kartVal';
 
 /** "Visa även på kartan"-raderna: opt-in-källorna + 🧸 (samma ordning som
@@ -680,8 +680,8 @@ export default function ProfilePanel({ open, onClose, myEvents, allEvents = NO_E
                             />
                         )}
 
-                        {/* Min skylt (#466): bara för den som har en skylt på
-                            kartan. Hanteringen bor på /skylt?hantera=1. */}
+                        {/* Köpsidan (#492) för alla, och hanteringen (#466) för den
+                            som har ett hus eller en skylt på kartan. */}
                         {harSkylt && (
                             <div className="border-t border-slate-100 dark:border-slate-800">
                                 <a
@@ -689,12 +689,24 @@ export default function ProfilePanel({ open, onClose, myEvents, allEvents = NO_E
                                     className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-white dark:hover:bg-slate-800/60 transition-colors"
                                 >
                                     <Signpost size={16} className="text-[#c98a0c] shrink-0" />
-                                    <span className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-200">Min skylt</span>
-                                    <span className="text-[10px] font-bold text-slate-400">text, bild, nivå</span>
+                                    <span className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-200">Mina hus och skyltar</span>
+                                    <span className="text-[10px] font-bold text-slate-400">ändra</span>
                                     <ChevronRight size={14} className="text-slate-400 shrink-0" />
                                 </a>
                             </div>
                         )}
+
+                        <div className="border-t border-slate-100 dark:border-slate-800">
+                            <a
+                                href={SKYLT_SIDA}
+                                className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-white dark:hover:bg-slate-800/60 transition-colors"
+                            >
+                                <Store size={16} className="text-[#c98a0c] shrink-0" />
+                                <span className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-200">Syns på kartan</span>
+                                <span className="text-[10px] font-bold text-slate-400">hus, skylt, boost</span>
+                                <ChevronRight size={14} className="text-slate-400 shrink-0" />
+                            </a>
+                        </div>
 
                         {/* Bjud in en vän (8/10): den personliga ?fran=-länken.
                             Vänner som skapar konto via den ger förtur till appen. */}

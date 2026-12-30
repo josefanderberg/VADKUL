@@ -83,8 +83,17 @@ export function stadenHarPlats(befintliga: readonly { lat: number; lng: number }
     return befintliga.filter(b => skyltAvstandKm(b, plats) <= SKYLT_STADEN_RADIE_KM).length < SKYLT_STADEN_MAX;
 }
 
-/** Köpsidan på vadkul.se. */
+/**
+ * Köpsidorna på vadkul.se (#492). /skylt visar allt man kan köpa, och varje
+ * köp har en egen adress: då ritar servern rätt sida från början och ingen
+ * annan blinkar förbi. Allt ligger under /skylt, som iOS-appens universella
+ * länkar undantar. Äldre adresser (/skylt?id=, ?hus=1, ?hantera=1) skickas
+ * vidare av /skylt själv.
+ */
 export const SKYLT_SIDA = '/skylt';
+export const SKYLT_KOP_SIDA = '/skylt/kop';
+export const HUS_KOP_SIDA = '/skylt/hus';
+export const SKYLT_MIN_SIDA = '/skylt/min';
 
 /**
  * Parametern Stripe skickar tillbaka sessionen i efter köpet. iOS-appens
@@ -312,7 +321,7 @@ export function skyltKopHref(p: { featureId: unknown; typ: string; namn: string 
     if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
     const q = new URLSearchParams({ id: skyltId, typ: p.typ, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) });
     if (p.namn) q.set('namn', p.namn);
-    return `${SKYLT_SIDA}?${q.toString()}`;
+    return `${SKYLT_KOP_SIDA}?${q.toString()}`;
 }
 
 /**
@@ -331,15 +340,14 @@ export function skyltNalKopHref(p: { lat: number; lng: number; skyltId?: string 
     // Flyttar ägaren en skylt den redan har (#466) går vägen tillbaka till
     // hanteringen, med den nya punkten.
     if (p.hantera && p.skyltId && arEgenSkyltId(p.skyltId)) {
-        const h = new URLSearchParams({ hantera: '1', id: skyltId, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) });
-        return `${SKYLT_SIDA}?${h.toString()}`;
+        const h = new URLSearchParams({ id: skyltId, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) });
+        return `${SKYLT_MIN_SIDA}?${h.toString()}`;
     }
     const q = new URLSearchParams({ id: skyltId, typ: SKYLT_EGEN_TYP, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) });
     if (p.namn) q.set('namn', p.namn);
     if (p.niva && p.niva !== SKYLT_STANDARD_NIVA) q.set('niva', p.niva);
     // Spelhuset (#490) har en egen köpsida.
-    if (p.hus) q.set('hus', '1');
-    return `${SKYLT_SIDA}?${q.toString()}`;
+    return `${p.hus ? HUS_KOP_SIDA : SKYLT_KOP_SIDA}?${q.toString()}`;
 }
 
 /**

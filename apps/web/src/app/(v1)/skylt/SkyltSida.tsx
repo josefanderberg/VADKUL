@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Köpsidan för skylten (#330, del av #232): en förening, ett företag eller ett
+ * Köpsidan för skylten, /skylt/kop (#330, del av #232): en förening, ett företag eller ett
  * ställe tecknar en skylt med sin logga på kartan.
  *
  * NIVÅERNA (#465): Gatan, Stadsdelen och Hela staden, efter hur långt ut
@@ -27,18 +27,17 @@
  * in det kort och snyggt"): ljus sida, en enda accentfärg (skyltens guld),
  * samma kort överallt och korta texter.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ExternalLink, ImageUp, Loader2, MapPin, Move } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import {
     lasSkyltNiva, lasSkyltTeckning, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_NIVA_INFO,
-    SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_TYPER, skyltNalFlyttHref, skyltNyckel, SKYLT_HANTERA_PARAM, skyltHanteraHref,
+    SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_TYPER, skyltNalFlyttHref, skyltNyckel, skyltHanteraHref,
     type SkyltNiva, type SkyltTyp,
 } from '@/utils/skyltKop';
-import { HUS_KOP_PARAM, husKopHref } from '@vadkul/kontrakt';
-import HusKop from './HusKop';
-import MinaSkyltar, { type Flytt } from './MinSkylt';
+import { husKopHref } from '@vadkul/kontrakt';
+import { useSok } from './useSok';
 import { ACCENT_BUTTON, BODY, datum, FIELD, Forhandsvisning, H2, Kort, LABEL, LINK, NivaVal, QUIET_BUTTON, SMALL } from './skyltDelar';
 import {
     bekraftaSkylt, hamtaSkyltStatus, loggaSkyltKop, oppnaSkyltPortal, skyltFeltext, tecknaSkylt,
@@ -92,15 +91,13 @@ function Erbjudandet({ rubrikNamn, typ, niva, onNiva }: {
 
 type Vy = 'utan-skylt' | 'laddar' | 'ledig' | 'egen' | 'upptagen' | 'bekraftar' | 'klar' | 'ej-klar' | 'konflikt' | 'logga-in';
 
-const ingenPrenumeration = () => () => {};
-
 /**
  * Sidan är statisk: servern känner inte adressens parametrar. Innehållet
  * monteras därför först efter hydreringen (serverns ögonblicksbild är null),
  * annars skulle klientens första rendering inte matcha serverns HTML.
  */
 export default function SkyltSida() {
-    const search = useSyncExternalStore(ingenPrenumeration, () => window.location.search, () => null);
+    const search = useSok();
     if (search === null) {
         return (
             <div className="max-w-3xl mx-auto px-5 pt-8 pb-14">
@@ -108,36 +105,7 @@ export default function SkyltSida() {
             </div>
         );
     }
-    const p = new URLSearchParams(search);
-    if (p.get(SKYLT_HANTERA_PARAM) === '1') return <HanteraSida search={search} />;
-    if (p.get(HUS_KOP_PARAM) === '1') return <HusKop search={search} />;
     return <SkyltInnehall search={search} />;
-}
-
-/**
- * Min skylt (#466): /skylt?hantera=1, från profilen. Med ?id=&lat=&lng=
- * kommer man tillbaka från kartans platsval och får spara den nya platsen.
- */
-function HanteraSida({ search }: { search: string }) {
-    const [flytt] = useState<Flytt | null>(() => {
-        const p = new URLSearchParams(search);
-        const skyltId = skyltNyckel(p.get('id'));
-        const lat = Number(p.get('lat'));
-        const lng = Number(p.get('lng'));
-        return skyltId && p.get('lat') !== null && p.get('lng') !== null && Number.isFinite(lat) && Number.isFinite(lng)
-            ? { skyltId, lat, lng }
-            : null;
-    });
-    const [authOpen, setAuthOpen] = useState(false);
-    return (
-        <div className="max-w-3xl mx-auto px-5 pt-8 pb-14">
-            <p className="text-xs font-black uppercase tracking-[0.14em] text-[#a8730a] dark:text-amber-400">Din skylt på kartan</p>
-            <h1 className="mt-1.5 text-2xl sm:text-[2rem] font-black leading-tight tracking-tight text-slate-900 dark:text-white">Min skylt</h1>
-            <p className={`mt-2 max-w-xl ${BODY}`}>Ändra texten, byt bild eller nivå, flytta skylten eller säg upp den.</p>
-            <MinaSkyltar flytt={flytt} onLoggaIn={() => setAuthOpen(true)} />
-            {authOpen && <AuthModal open reason="Logga in med kontot du tecknade skylten med" onClose={() => setAuthOpen(false)} />}
-        </div>
-    );
 }
 
 function SkyltInnehall({ search }: { search: string }) {
@@ -415,7 +383,7 @@ function SkyltInnehall({ search }: { search: string }) {
                         <a href={skyltHanteraHref()} className={`mt-3 ${ACCENT_BUTTON}`}>
                             <ImageUp size={16} aria-hidden /> Ladda upp loggan
                         </a>
-                        <p className={`mt-2 ${SMALL}`}>Där ändrar du också texten, nivån och platsen. Du hittar dit från profilen, under Min skylt.</p>
+                        <p className={`mt-2 ${SMALL}`}>Där ändrar du också texten, nivån och platsen. Du hittar dit från profilen, under Mina hus och skyltar.</p>
                     </div>
                     {fel && <p role="alert" className="mt-3 text-sm font-bold text-rose-700 dark:text-rose-400">{fel}</p>}
                     <div className="mt-5 flex flex-wrap items-center gap-3">

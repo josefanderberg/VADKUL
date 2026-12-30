@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     arEgenSkyltId, egenSkyltId, lasSkyltTeckning, nyEgenSkyltId, SKYLT_NAL_PARAM, skyltNalFlyttHref, skyltNalKopHref,
-    SKYLT_ADRESS_MAX, SKYLT_FRIST_MS, SKYLT_SAJT_MAX, SKYLT_SIDA, skyltAktiv, skyltKopHref,
+    SKYLT_ADRESS_MAX, SKYLT_FRIST_MS, SKYLT_KOP_SIDA, SKYLT_SAJT_MAX, skyltAktiv, skyltKopHref,
     skyltMetadata, skyltNyckel, skyltTeckningFranMetadata, type SkyltTeckning,
     lasSkyltNiva, SKYLT_NIVA_INFO, SKYLT_NIVAER, stadenHarPlats,
 } from './skyltPrenumeration';
@@ -166,7 +166,7 @@ describe('skyltKopHref', () => {
         const href = skyltKopHref({ featureId: NODE, typ: 'restaurang', namn: 'Pizza & Co', lat: 56.87771234, lng: 14.8091 });
         expect(href).not.toBeNull();
         const url = new URL(href!, 'https://vadkul.se');
-        expect(url.pathname).toBe(SKYLT_SIDA);
+        expect(url.pathname).toBe(SKYLT_KOP_SIDA);
         expect(Object.fromEntries(url.searchParams)).toEqual({
             id: String(NODE), typ: 'restaurang', lat: '56.877712', lng: '14.809100', namn: 'Pizza & Co',
         });
@@ -227,7 +227,7 @@ describe('den egna nålen (#462)', () => {
     it('platsvalet leder till köpsidan med punkten, och nyckeln följer med när nålen flyttas', () => {
         const ny = skyltNalKopHref({ lat: 56.87771234, lng: 14.8, slump: 0.25 }) as string;
         const q = new URL(ny, 'https://vadkul.se').searchParams;
-        expect(ny.startsWith(`${SKYLT_SIDA}?`)).toBe(true);
+        expect(ny.startsWith(`${SKYLT_KOP_SIDA}?`)).toBe(true);
         expect(q.get('typ')).toBe('verksamhet');
         expect(q.get('lat')).toBe('56.877712');
         expect(arEgenSkyltId(q.get('id'))).toBe(true);

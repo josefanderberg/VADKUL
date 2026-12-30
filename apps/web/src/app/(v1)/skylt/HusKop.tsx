@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Köpet av spelhuset (#490): /skylt?hus=1. Företaget väljer plats på kartan,
+ * Köpet av spelhuset (#490): /skylt/hus. Företaget väljer plats på kartan,
  * färg och paket (100 kr för en månad eller 1000 kr för ett år) och betalar en
  * gång hos Stripe. Efteråt fyller man i sina erbjudanden under Min skylt.
  * Reglerna och priserna bor i kontraktets husKop.ts, köpet i functions.
@@ -19,7 +19,8 @@ import {
 } from '@/utils/skyltKop';
 import { bekraftaSkylt, kopHus, loggaSkyltKop, skyltFeltext, type SkyltBekraftelse } from '@/services/skyltService';
 import { ACCENT_BUTTON, BODY, datum, FIELD, H2, HusPaketVal, Kort, LABEL, LINK, QUIET_BUTTON, SMALL } from './skyltDelar';
-import { Spelhus } from './MittHus';
+import { Spelhus } from './Spelhus';
+import { useSok } from './useSok';
 
 const AuthModal = dynamic(() => import('@/components/v2/AuthModal'), { ssr: false });
 
@@ -42,7 +43,31 @@ function lasUtkast(namn: string | null): Utkast {
     };
 }
 
-export default function HusKop({ search }: { search: string }) {
+/** Rubriken: densamma innan och efter att sidan läst adressen. */
+function Rubrik() {
+    return (
+        <>
+            <p className="text-xs font-black uppercase tracking-[0.14em] text-[#a8730a] dark:text-amber-400">Hus på kartan</p>
+            <h1 className="mt-1.5 text-2xl sm:text-[2rem] font-black leading-tight tracking-tight text-slate-900 dark:text-white">Ditt eget hus på kartan</h1>
+            <p className={`mt-2 max-w-xl ${BODY}`}>
+                Den som trycker på huset ser dina erbjudanden, ett i taget, och går vidare till din sida för att köpa eller boka.{' '}
+                <a href={provhusHref()} className={LINK}>Se ett exempel</a>
+            </p>
+        </>
+    );
+}
+
+export default function HusKopSida() {
+    const search = useSok();
+    return (
+        <div className="max-w-3xl mx-auto px-5 pt-8 pb-14">
+            <Rubrik />
+            {search === null ? <div className="min-h-[28rem]" /> : <HusKop search={search} />}
+        </div>
+    );
+}
+
+function HusKop({ search }: { search: string }) {
     const { user, loading } = useAuth();
     const uid = user && !user.isAnonymous ? user.uid : null;
     // Adressen läses en gång: sessionen tas bort ur den efter bekräftelsen.
@@ -113,14 +138,7 @@ export default function HusKop({ search }: { search: string }) {
     const flyttHref = harPlats ? skyltNalFlyttHref({ lat, lng, skyltId, namn: val.namn.trim() || null, hus: true }) : PLATS_HREF;
     const info = HUS_PAKET[val.paket];
     return (
-        <div className="max-w-3xl mx-auto px-5 pt-8 pb-14">
-            <p className="text-xs font-black uppercase tracking-[0.14em] text-[#a8730a] dark:text-amber-400">Annonsera på kartan</p>
-            <h1 className="mt-1.5 text-2xl sm:text-[2rem] font-black leading-tight tracking-tight text-slate-900 dark:text-white">Ditt eget hus på kartan</h1>
-            <p className={`mt-2 max-w-xl ${BODY}`}>
-                Den som trycker på huset ser dina erbjudanden, ett i taget, och går vidare till din sida för att köpa eller boka.{' '}
-                <a href={provhusHref()} className={LINK}>Se ett exempel</a>
-            </p>
-
+        <>
             {sessionId ? (
                 <Kort>
                     {!svar && !fel && (loading || uid) && (
@@ -142,7 +160,7 @@ export default function HusKop({ search }: { search: string }) {
                                 Det syns på kartan inom tio minuter{svar.periodSlut ? `, till och med ${datum(svar.periodSlut)}` : ''}. Fyll i dina erbjudanden nu.
                             </p>
                             <a href={skyltHanteraHref()} className={`mt-4 ${ACCENT_BUTTON}`}>Fyll i erbjudanden</a>
-                            <p className={`mt-3 ${SMALL}`}>Du hittar tillbaka från din profil, under Min skylt.</p>
+                            <p className={`mt-3 ${SMALL}`}>Du hittar tillbaka från din profil, under Mina hus och skyltar.</p>
                         </>
                     )}
                     {svar?.status === 'konflikt' && (
@@ -219,6 +237,6 @@ export default function HusKop({ search }: { search: string }) {
             {authOpen && (
                 <AuthModal open reason={sessionId ? 'Logga in med kontot du betalade med' : 'Logga in för att köpa huset'} onClose={() => setAuthOpen(false)} />
             )}
-        </div>
+        </>
     );
 }

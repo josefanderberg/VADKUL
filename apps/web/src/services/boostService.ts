@@ -18,7 +18,8 @@
  * Pris och eventId/boostDays-metadata ägs numera av backend — klienten skickar
  * bara vilket event det gäller och vilken nivå (tier) man valt.
  */
-import { hamtaAnalytics, functions } from '../lib/firebase';
+import { hamtaAnalytics, functions, db } from '../lib/firebase';
+import { boostbaraEvent, type BoostbartEvent } from '../utils/boostbaraEvent';
 import { getAuthHeaders } from '../lib/authHeaders';
 
 /** Boost-nivåerna: hur länge eventet lyfts fram. Backend mappar tier → pris. */
@@ -155,6 +156,13 @@ export interface BoostCreditResult {
  *  ingen Stripe-redirect. Kastar med läsbart fel (visa via toast). */
 export async function applyBoostCreditDays(eventId: string): Promise<BoostCreditResult> {
     return creditFetch<BoostCreditResult>('/api/boost/credit/apply', { eventId });
+}
+
+/** Kontots egna kommande event, för boostsidan (#492). Bara de egna läses. */
+export async function hamtaMinaBoostbaraEvent(uid: string): Promise<BoostbartEvent[]> {
+    const { collection, getDocs, limit, query, where } = await import('firebase/firestore');
+    const snap = await getDocs(query(collection(db, 'linkEvents'), where('hostUid', '==', uid), limit(100)));
+    return boostbaraEvent(snap.docs.map(d => ({ ...d.data(), id: d.id })), new Date());
 }
 
 export async function confirmEventBoost(sessionId: string): Promise<BoostConfirmation> {

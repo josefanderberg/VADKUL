@@ -44,10 +44,20 @@ ungefärliga torg och gator: flytta en genom att ändra koordinaterna i filen.
 
 **Helbild:** `npm run skyltlogga -- <id> <bild> --fyll` låter bilden täcka hela tavlan.
 
+## Köpsidorna (#492, 30/12 2026)
+
+`/skylt` visar allt man kan köpa (hus, skylt, boost) och är portalen från
+stadssidorna, profilen och kartan. Varje köp har en egen adress, så att servern
+ritar rätt sida direkt: `/skylt/kop` (skylten), `/skylt/hus`, `/skylt/boost`
+(egna event) och `/skylt/min` (ändra det man har). De äldre adresserna med
+parametrar (`?id=`, `?hus=1`, `?hantera=1`, `?skylt_session=`) skickas vidare av
+ett skript först i `/skylt` (`gamlaAdresser.ts`). Lägg nya köp under `/skylt/`:
+iOS-appens universella länkar undantar hela mappen.
+
 ## Köpa ett spelhus (#490, 30/12 2026)
 
 Företaget betalar en gång: **100 kr för en månad eller 1 000 kr för ett år** (Josef 30/12).
-Ingen prenumeration, huset slocknar av sig självt. Köpsidan är `/skylt?hus=1`.
+Ingen prenumeration, huset slocknar av sig självt. Köpsidan är `/skylt/hus`.
 
 - Priserna bor i kontraktets `HUS_PAKET` och skickas med till Stripe Checkout
   (`price_data`, mode payment). Det finns **inget pris att lägga upp i Stripe**.

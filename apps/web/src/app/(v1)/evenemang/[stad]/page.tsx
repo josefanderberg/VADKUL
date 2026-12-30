@@ -257,7 +257,7 @@ export default async function CityPage({ params }: { params: Promise<{ stad: str
                 {/* Samma pitch som i botten men HOPFÄLLD (Josef 4/9: "i
                     Stockholm tar det aslång tid att scrolla ner") — nyttan av
                     att skapa/boosta ska synas även i storstäder. */}
-                <CityCreatePitch cityName={city.name} createHref={`${cityMapHref(city)}&skapa=1`} mapHref={cityMapHref(city)} collapsible />
+                <CityCreatePitch cityName={city.name} createHref={`${cityMapHref(city)}&skapa=1`} collapsible />
 
                 {/* Filterraden (Idag/Imorgon/I helgen + timstaplar) ligger överst
                     i sektionen och styr allt under: kategorichipsen (children)
@@ -296,7 +296,7 @@ export default async function CityPage({ params }: { params: Promise<{ stad: str
                     (Josef 4/9): den som scrollat hit ska mötas av "du är
                     nästa". Samma block ligger HOPFÄLLT under spotlighten
                     överst — i Stockholm scrollar ingen hit. */}
-                <CityCreatePitch cityName={city.name} createHref={`${cityMapHref(city)}&skapa=1`} mapHref={cityMapHref(city)} />
+                <CityCreatePitch cityName={city.name} createHref={`${cityMapHref(city)}&skapa=1`} />
 
                 <FaqSection faqs={faqs} />
 

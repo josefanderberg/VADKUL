@@ -92,18 +92,18 @@ describe('bildinskicket (#466)', () => {
 
 describe('vägarna till hanteringen (#466)', () => {
     it('profilens länk', () => {
-        expect(skyltHanteraHref()).toBe('/skylt?hantera=1');
+        expect(skyltHanteraHref()).toBe('/skylt/min');
     });
 
     it('flytten går via kartan och tillbaka till hanteringen', () => {
         const flytt = skyltNalFlyttHref({ lat: 56.877, lng: 14.806, skyltId: egen, hantera: true });
         expect(new URL(flytt, 'https://vadkul.se').searchParams.get('hantera')).toBe('1');
         const tillbaka = skyltNalKopHref({ lat: 56.88, lng: 14.81, skyltId: egen, slump: 0.5, hantera: true });
-        expect(tillbaka).toBe(`/skylt?hantera=1&id=${egen}&lat=56.880000&lng=14.810000`);
+        expect(tillbaka).toBe(`/skylt/min?id=${egen}&lat=56.880000&lng=14.810000`);
     });
 
     it('utan hantera är vägen köpets, som förut', () => {
-        expect(skyltNalKopHref({ lat: 56.88, lng: 14.81, skyltId: egen, slump: 0.5 })).toBe(`/skylt?id=${egen}&typ=verksamhet&lat=56.880000&lng=14.810000`);
+        expect(skyltNalKopHref({ lat: 56.88, lng: 14.81, skyltId: egen, slump: 0.5 })).toBe(`/skylt/kop?id=${egen}&typ=verksamhet&lat=56.880000&lng=14.810000`);
         expect(skyltNalFlyttHref({ lat: 56.877, lng: 14.806, skyltId: egen })).not.toContain('hantera');
     });
 });

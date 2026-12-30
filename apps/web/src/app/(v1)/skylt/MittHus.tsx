@@ -9,11 +9,12 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, ImageUp, Loader2, Plus, Trash2 } from 'lucide-react';
 import {
-    HUS_FARG_NYCKLAR, HUS_FARGER, lasVaror, nyttVaruId, SPELHUS, spelhusYtor, VARA_KNAPPAR, VARA_LANK_MAX, VARA_NAMN_MAX,
+    HUS_FARG_NYCKLAR, HUS_FARGER, lasVaror, nyttVaruId, VARA_KNAPPAR, VARA_LANK_MAX, VARA_NAMN_MAX,
     VARA_TEXT_MAX, VAROR_MAX, type HusFarg, type Vara, type VaraKnapp,
 } from '@vadkul/kontrakt';
 import { skalaSkyltBild } from '@/utils/skyltBild';
 import { skickaVaruBild, skyltFeltext, sparaHus, type MinSkylt } from '@/services/skyltService';
+import { Spelhus } from './Spelhus';
 import { ACCENT_BUTTON, BODY, QUIET_BUTTON, SMALL } from './skyltDelar';
 
 const FEL = 'text-sm font-bold text-rose-700 dark:text-rose-400';
@@ -33,16 +34,6 @@ const tillVaror = (rader: readonly Rad[]) => rader.map(r => {
     const pris = r.pris.replace(/\s|kr/gi, '');
     return { id: r.id, namn: r.namn, text: r.text, knapp: r.knapp, prisKr: pris === '' ? null : Number(pris), lank: r.lank.trim() || null };
 });
-
-export function Spelhus({ farg, className }: { farg: HusFarg; className?: string }) {
-    return (
-        <svg viewBox={`0 0 ${SPELHUS.bredd} ${SPELHUS.hojd}`} className={className} role="img" aria-label={`Hus i färgen ${HUS_FARGER[farg].namn}`}>
-            {spelhusYtor(farg).map((y, i) => (
-                <polygon key={i} points={y.punkter.map(p => p.join(',')).join(' ')} fill={y.farg} stroke={y.farg} strokeWidth={0.5} strokeLinejoin="round" />
-            ))}
-        </svg>
-    );
-}
 
 export default function MittHus({ skylt, uid, onSkylt }: { skylt: MinSkylt; uid: string; onSkylt: (s: MinSkylt) => void }) {
     const sparade = useMemo(() => skylt.varor ?? [], [skylt.varor]);

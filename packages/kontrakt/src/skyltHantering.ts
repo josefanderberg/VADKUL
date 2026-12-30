@@ -2,7 +2,7 @@
  * Min skylt (#466, Josef 21/12: "kan jag hantera min skylt på min profil sen?
  * ... redigera eller byta typ"): ägaren ändrar texten, flyttar en egen nål,
  * byter nivå, säger upp och skickar in en ny bild. Reglerna här, anropen i
- * functions (skylt.ts) och sidan på /skylt?hantera=1.
+ * functions (skylt.ts) och sidan på /skylt/min.
  *
  * - Texten (namn, adress, hemsida) ändras direkt, med teckningens kontroller.
  * - Bara en egen nål (#462) flyttas. En restaurangs eller ett kafés skylt
@@ -13,7 +13,7 @@
  */
 import { arVaruId } from './hyrdaHus';
 import {
-    arEgenSkyltId, lasSkyltTeckning, SKYLT_SIDA, type SkyltTeckning, type SkyltTeckningSvar,
+    arEgenSkyltId, lasSkyltTeckning, SKYLT_MIN_SIDA, type SkyltTeckning, type SkyltTeckningSvar,
 } from './skyltPrenumeration';
 
 /** Adressens parameter för hanteringen på köpsidan. */
@@ -21,7 +21,7 @@ export const SKYLT_HANTERA_PARAM = 'hantera';
 
 /** Hanteringens adress (profilens rad "Min skylt"). */
 export function skyltHanteraHref(): string {
-    return `${SKYLT_SIDA}?${SKYLT_HANTERA_PARAM}=1`;
+    return SKYLT_MIN_SIDA;
 }
 
 /**
