@@ -75,6 +75,7 @@ import { cityCardSample } from '@/utils/citySearchCard';
 import { takeEventSeed, fetchDeepLinkEvent, mergeDeepLinkEvent } from '@/utils/eventSeed';
 import { loadCreateDraft, saveCreateDraft, clearCreateDraft, draftTimeStillValid } from '@/utils/createDraft';
 import { isEventPast, latestPastAt } from '@/components/v2/v2MapBricka';
+import { soleUpcomingEvent } from '@/components/v2/sameSpotPager';
 import { shouldAutoBumpDay } from '@/utils/autoDayBump';
 import { normalizeTipUrl } from '@/utils/tipUrl';
 import { isNewSince, readAndStampVisit, NEW_SINCE_MIN_COUNT } from '@/utils/newSinceLastVisit';
@@ -3978,7 +3979,23 @@ export default function HomePage() {
     // (selectEventSmooth är en transition) och medlemskaps-effekten nedan
     // hinner se gruppen med det GAMLA valet och riva väljarläget direkt.
     // (Kartan kallar också onSelectEvent(rep) separat — samma värde, ofarligt.)
-    const handleSelectGroup = useCallback((group: LinkEvent[], rep: LinkEvent) => {
+    // BARA ETT KVAR (#505, Josef 30/12): är rep det enda i högen som inte har
+    // varit öppnas dess kort direkt, utan väljarlistan. Gruppen läggs som
+    // groupReturn, så pilen i navraden når listan med det som varit. showList
+    // = man backar till en lista man stod i: då ska listan upp ändå.
+    const handleSelectGroup = useCallback((group: LinkEvent[], rep: LinkEvent, showList = false) => {
+        if (!showList && soleUpcomingEvent(group, Date.now())?.id === rep.id) {
+            // En gammal o-vald lista för samma event får inte öppna sig igen.
+            if (unpickedGroupRef.current?.repId === rep.id) unpickedGroupRef.current = null;
+            startTransition(() => {
+                setGroupReturn(group);
+                // En öppen lista för en ANNAN hög rivs av medlemskaps-effekten
+                // nedan, som också minns den åt Bakåt.
+                setGroupChoice(cur => (cur?.some(ev => ev.id === rep.id) ? null : cur));
+                setSelectedEvent(rep);
+            });
+            return;
+        }
         startTransition(() => {
             setGroupChoice(group);
             setSelectedEvent(rep);

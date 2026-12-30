@@ -27,6 +27,18 @@ export function sameSpotPagerOrder(
 }
 
 /**
+ * BARA ETT KVAR (#505): har alla event i högen utom ett redan varit finns
+ * inget att välja mellan - då öppnas det eventet direkt i stället för
+ * väljarlistan. null när noll eller flera är kvar, eller när högen bara har
+ * ett event (inget multievent). "Har varit" är kartans gräns (isEventPast).
+ */
+export function soleUpcomingEvent(events: readonly LinkEvent[], nowMs: number): LinkEvent | null {
+    if (events.length < 2) return null;
+    const upcoming = events.filter(e => !isEventPast(e, nowMs));
+    return upcoming.length === 1 ? upcoming[0] : null;
+}
+
+/**
  * Pagerns läge för det valda eventet: numret som visas (1-baserat) och vart
  * pilen tar en (runt till början efter sista). Står det valda inte i högen
  * räknas det som första platsen, som pagern alltid gjort. Under två event

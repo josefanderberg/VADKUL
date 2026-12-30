@@ -48,7 +48,7 @@ import {
 import { syncSelectedPinInfo } from './v2MapSelectedInfo';
 import { BRICK_HIT_RADIUS_PX, pickBrickHit, type BrickHitCandidate } from './v2MapBrickHit';
 import { keepsPeek } from './v2MapHoverPeek';
-import { sameSpotPagerOrder, sameSpotPagerStep } from './sameSpotPager';
+import { sameSpotPagerOrder, sameSpotPagerStep, soleUpcomingEvent } from './sameSpotPager';
 import { SELECTED_FIT_SIDE_PX, SELECTED_FIT_TOP_PX, selectedPinNudge } from './v2MapSelectedFit';
 import { CHIP_PIXEL_RATIO, makeChipImageData } from './v2MapChipImage';
 import { PHOTO_CAROUSEL_SATS, photosAtZoom, bestBrickPhoto, brickPhoto, brickPhotoHiVersion, brickPhotoPreview, brickPhotoReady, brickPhotoTag, brickPhotoUrl, dueCarousel, inViewForHi, onBrickPhotoHiLoaded, onBrickPhotoLoaded, photoCarouselFrames, requestBrickPhotoHi, soonPhotoEvent, soonPhotoEvents } from './v2MapBrickPhoto';
@@ -839,7 +839,8 @@ interface V2MapProps {
      *  en väljarlista I EVENTKORTET (Josef 31/8 — ersätter multi-event-listan
      *  som svävade över kartan, V2MapGroupList) och väljer rep samtidigt —
      *  atomiskt, se handleSelectGroup i page.tsx. onSelectEvent(rep) kallas
-     *  också som vanligt (samma värde). */
+     *  också som vanligt (samma värde). Är rep det enda i högen som inte har
+     *  varit öppnar sidan dess kort direkt, utan listan (#505). */
     onSelectGroup?: (events: LinkEvent[], rep: LinkEvent) => void;
     /** Fyrar vid varje KLICK/tapp på själva kartan (bricka eller ej — men
      *  aldrig efter en dragning: MapLibre skickar ingen 'click' efter en
@@ -4627,16 +4628,20 @@ export default function V2Map({
                 // plats har flera event, precis som en vanlig hög där.
                 if (key && photoMergeRef.current.has(key) && isValidLatLng(rep.lat, rep.lng)) {
                     const own = rawGroupsRef.current.get(groupKeyOf(rep.lat!, rep.lng!));
-                    if (own && own.length > 1) onSelectGroupRef.current?.(own, rep);
-                    onSelectEventRef.current(rep);
-                    zoomInOnFirstEventClick(rep);
+                    const target = (own && soleUpcomingEvent(own, Date.now())) || rep;
+                    if (own && own.length > 1) onSelectGroupRef.current?.(own, target);
+                    onSelectEventRef.current(target);
+                    zoomInOnFirstEventClick(target);
                     return;
                 }
                 // rep väljs (kortet öppnas/kameran justeras som vanligt) och
                 // gruppen skickas upp — kortet visar väljarlistan tills valet.
-                onSelectGroupRef.current?.(group, rep);
-                onSelectEventRef.current(rep);
-                zoomInOnFirstEventClick(rep);
+                // Är bara ett event kvar i högen går det före rep:en, och sidan
+                // öppnar kortet direkt utan listan (#505).
+                const target = soleUpcomingEvent(group, Date.now()) ?? rep;
+                onSelectGroupRef.current?.(group, target);
+                onSelectEventRef.current(target);
+                zoomInOnFirstEventClick(target);
                 return;
             }
             onSelectEventRef.current(group[0]);
@@ -5472,10 +5477,12 @@ export default function V2Map({
                 // eventkortet, 31/8); annars välj eventet direkt.
                 markerData.element.onclick = (e) => {
                     e.stopPropagation();
-                    if (count > 1) onSelectGroupRef.current?.(group, rep);
+                    // Bara ett event kvar i högen: det öppnas direkt (#505).
+                    const target = soleUpcomingEvent(group, Date.now()) ?? rep;
+                    if (count > 1) onSelectGroupRef.current?.(group, target);
                     // Ingen sticky (hopade en bricka per klick) — vald visas via DOM-markör.
-                    onSelectEventRef.current(rep);
-                    zoomInOnFirstEventClick(rep);
+                    onSelectEventRef.current(target);
+                    zoomInOnFirstEventClick(target);
                 };
 
                 // "Stor" källa (PRO/Svenska kyrkan) exkluderas från

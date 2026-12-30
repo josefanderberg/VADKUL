@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LinkEvent } from '../../types';
-import { sameSpotPagerOrder, sameSpotPagerStep } from './sameSpotPager';
+import { sameSpotPagerOrder, sameSpotPagerStep, soleUpcomingEvent } from './sameSpotPager';
 
 // Fast "nu": 8/12 2026 kl 15 (TZ låst till Europe/Stockholm i vitest-configen).
 const now = new Date(2026, 11, 8, 15, 0).getTime();
@@ -23,6 +23,27 @@ describe('sameSpotPagerOrder (#379)', () => {
         const group = [ev('b', 18), ev('a', 17), ev('bort', 16)];
         expect(ids(sameSpotPagerOrder(group, now, new Set(['bort'])))).toEqual(['a', 'b']);
         expect(ids(group)).toEqual(['b', 'a', 'bort']);
+    });
+});
+
+describe('soleUpcomingEvent (#505)', () => {
+    it('ger det enda som är kvar, var i högen det än ligger', () => {
+        expect(soleUpcomingEvent([ev('lunch', 12), ev('kvall', 19), ev('tidig', 13)], now)?.id).toBe('kvall');
+    });
+
+    it('räknar ett pågående event (inom 1 h från start) som kvar', () => {
+        expect(soleUpcomingEvent([ev('lunch', 12), ev('pagar', 14, 30)], now)?.id).toBe('pagar');
+        expect(soleUpcomingEvent([ev('pagar', 14, 30), ev('kvall', 19)], now)).toBeNull();
+    });
+
+    it('ger null när flera är kvar eller alla har varit', () => {
+        expect(soleUpcomingEvent([ev('lunch', 12), ev('mid', 16), ev('kvall', 19)], now)).toBeNull();
+        expect(soleUpcomingEvent([ev('lunch', 12), ev('tidig', 13)], now)).toBeNull();
+    });
+
+    it('ger null för en hög med ett eller inget event', () => {
+        expect(soleUpcomingEvent([ev('kvall', 19)], now)).toBeNull();
+        expect(soleUpcomingEvent([], now)).toBeNull();
     });
 });
 

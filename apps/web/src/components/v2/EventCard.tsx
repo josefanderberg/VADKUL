@@ -20,7 +20,7 @@ import { recordEventClick } from '@/services/eventStatsService';
 import { normalizePriceLabel } from '../../utils/priceLabel';
 import { dupKey, groupListDuplicates } from '../../utils/groupDups';
 import { NO_TIME_PAST_HOUR, isEventPast } from './v2MapBricka';
-import { sameSpotPagerOrder, sameSpotPagerStep } from './sameSpotPager';
+import { sameSpotPagerOrder, sameSpotPagerStep, soleUpcomingEvent } from './sameSpotPager';
 import { type BoostChoice } from '../../services/boostService';
 import { EVENT_CATEGORIES, EventCategoryType } from '../../utils/categories';
 import LinkEventCard from '../ui/LinkEventCard';
@@ -1611,8 +1611,10 @@ interface EventCardProps {
      *  till ett multi-event ska listan dyka upp så man får välja") — samma
      *  handleSelectGroup som kartans multibrick-klick (grupp + rep sätts
      *  atomiskt). Bakåt-knappen väljer direkt som förut — dit man backar har
-     *  man redan valt. */
-    onSelectGroup?: (group: LinkEvent[], rep: LinkEvent) => void;
+     *  man redan valt. Är rep det enda i högen som inte har varit öppnar
+     *  sidan kortet direkt (#505); showList = visa listan ändå (tillbaka
+     *  till en lista man stod i). */
+    onSelectGroup?: (group: LinkEvent[], rep: LinkEvent, showList?: boolean) => void;
     onSaveEvent: (eventId: string) => void;
     onDiscardEvent: (eventId: string) => void;
     discardedEventIds: Set<string>;
@@ -2830,7 +2832,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
             // Landade via ett dagbyte: väljarlistan måste upp igen först.
             if (!p.groupAsked && onSelectGroup) {
                 p.groupAsked = true;
-                onSelectGroup(p.spot.group, selectedEvent);
+                onSelectGroup(p.spot.group, selectedEvent, true);
             }
             return;
         }
@@ -3525,7 +3527,10 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         const anchor = events.find(e => e.id === anchorId) ?? current;
         const pool = visiblePool(anchor);
         const newVisited = withSpotVisited(current);
-        const next = findNextEvent(anchor, pool, newVisited);
+        const nearest = findNextEvent(anchor, pool, newVisited);
+        // Multiplats med bara ett event kvar: gå till det, inte till ett som
+        // har varit (poolen bär passerade när ankaret självt har varit, #505).
+        const next = nearest && (soleUpcomingEvent(groupAt(nearest), Date.now()) ?? nearest);
         setVisitedEventIds(newVisited);
         if (next) expectedNextIdRef.current = next.id;
         return next;
@@ -3974,7 +3979,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
             // en flagga som annars blir liggande till ett senare kartklick.
             if (prevEvent !== selectedEvent) expectedNextIdRef.current = prevEvent.id;
             onNavigate?.();
-            onSelectGroup(entry.spot.group, prevEvent);
+            onSelectGroup(entry.spot.group, prevEvent, true);
         } else if (prevEvent && !sameEvent) {
             // Intern navigering → behåll ankare/besökt (markeras som "väntat").
             expectedNextIdRef.current = prevEvent.id;
