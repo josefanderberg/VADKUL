@@ -262,3 +262,11 @@ företagets egen sida. På köpsidan fyller man i erbjudandena före betalningen
 de ligger i webbläsaren och sparas på huset när köpet är bekräftat. Bilder går att
 prova på samma sätt (#495): de syns i kortet direkt och skickas till granskningen
 efter betalningen.
+
+### Nivåerna (#498)
+
+Priset följer hur tidigt huset syns (kontraktets `HUS_PRIS_KR`): Gatan 100,
+Stadsdelen 250, Hela staden 500 och Hela Sverige 2 000 kr för en månad, tio
+gånger så mycket för ett år. Hela Sverige finns bara för hus och har tre platser i landet;
+husen där räknas också in i stadens tre. Ett hus som syns behåller sin nivå när
+det förlängs. Vill någon byta nivå gör vi det för hand.

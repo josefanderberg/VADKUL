@@ -4,17 +4,18 @@
  * Huset på den riktiga kartan, på köpsidan (#497). Josef 30/12: "på den bygg
  * din egen kub eller hus, så ska det ju vara en riktig kartbakgrund". Den valda
  * platsen, annars besökarens stad (eller Växjö) som exempel. Kartan står still
- * och huset har samma storlek som på stora kartan. Startar inte WebGL står
+ * huset har samma storlek som på stora kartan, och zoomen följer nivån man valt. Startar inte WebGL står
  * huset kvar på landfärgen.
  */
 import { useEffect, useRef, useState } from 'react';
-import { PROVHUS, SPELHUS, type HusFarg } from '@vadkul/kontrakt';
+import { PROVHUS, SKYLT_NIVA_INFO, SPELHUS, type HusFarg, type SkyltNiva } from '@vadkul/kontrakt';
 import { parseStartCity, START_CITY_KEY } from '@/utils/startCity';
 import { Spelhus } from './Spelhus';
 
 /** Kartans markfärg nära (THEMEPARK_LAND_COLOR_NEAR): importen drar annars in maplibre direkt. */
 const MARK = '#93c46c';
-const ZOOM = 16;
+/** Strax efter att huset tänds på nivån (#498): så långt ut syns det. */
+const zoomFor = (niva: SkyltNiva) => SKYLT_NIVA_INFO[niva].minZoom + 0.5;
 /** Husets fot så långt under mitten, så att huset hamnar mitt i rutan. */
 const FOT_PX = 30;
 
@@ -26,9 +27,16 @@ function exempelPlats(): { lat: number; lng: number } {
     return PROVHUS;
 }
 
-export default function HusKarta({ farg, namn, plats }: { farg: HusFarg; namn: string; plats: { lat: number; lng: number } | null }) {
+export default function HusKarta({ farg, namn, plats, niva }: { farg: HusFarg; namn: string; niva: SkyltNiva; plats: { lat: number; lng: number } | null }) {
     const ref = useRef<HTMLDivElement>(null);
+    const kartaRef = useRef<import('maplibre-gl').Map | null>(null);
     const [klar, setKlar] = useState(false);
+    const zoom = zoomFor(niva);
+    const zoomRef = useRef(zoom);
+    useEffect(() => {
+        zoomRef.current = zoom;
+        kartaRef.current?.easeTo({ zoom, duration: 900 });
+    }, [zoom]);
     const lat = plats?.lat;
     const lng = plats?.lng;
     useEffect(() => {
@@ -44,7 +52,8 @@ export default function HusKarta({ farg, namn, plats }: { farg: HusFarg; namn: s
                 const style = await fetchAndTransformThemeParkStyle();
                 if (avbruten) return;
                 const p = lat != null && lng != null ? { lat, lng } : exempelPlats();
-                karta = new Map({ container: el, style, center: [p.lng, p.lat], zoom: ZOOM, interactive: false, attributionControl: false });
+                karta = new Map({ container: el, style, center: [p.lng, p.lat], zoom: zoomRef.current, interactive: false, attributionControl: false });
+                kartaRef.current = karta;
                 karta.setPadding({ top: FOT_PX * 2, bottom: 0, left: 0, right: 0 });
                 karta.once('load', () => { if (!avbruten) setKlar(true); });
             } catch { /* ingen WebGL eller stil: landfärgen står kvar */ }
@@ -52,11 +61,12 @@ export default function HusKarta({ farg, namn, plats }: { farg: HusFarg; namn: s
         return () => {
             avbruten = true;
             setKlar(false);
+            kartaRef.current = null;
             karta?.remove();
         };
     }, [lat, lng]);
     return (
-        <div className="relative h-56 overflow-hidden rounded-2xl ring-1 ring-slate-200 dark:ring-zinc-700" style={{ backgroundColor: MARK }}>
+        <div className="relative h-64 overflow-hidden rounded-3xl lg:h-[26rem] ring-1 ring-slate-200 dark:ring-zinc-700" style={{ backgroundColor: MARK }}>
             <div
                 ref={ref} aria-hidden
                 className={`city-hero-map absolute inset-0 transition-opacity duration-500 [&_canvas]:absolute [&_canvas]:left-0 [&_canvas]:top-0 ${klar ? 'opacity-100' : 'opacity-0'}`}
@@ -71,6 +81,7 @@ export default function HusKarta({ farg, namn, plats }: { farg: HusFarg; namn: s
                 </span>
             </div>
             {!plats && <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-slate-700">Exempelplats</span>}
+            <span className="absolute right-2 top-2 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-slate-700">Syns härifrån och närmare</span>
             <span className="absolute bottom-1 right-1.5 rounded bg-white/70 px-1 text-[9px] text-slate-700">© OpenStreetMap © CARTO © OpenMapTiles</span>
         </div>
     );

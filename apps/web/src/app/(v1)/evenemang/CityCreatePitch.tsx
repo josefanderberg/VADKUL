@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Mail } from 'lucide-react';
-import { HUS_FARG_FORST, HUS_KOP_SIDA, HUS_PAKET, SKYLT_KOP_SIDA, SKYLT_PRIS_KR_MANAD, SKYLT_SIDA } from '@vadkul/kontrakt';
+import { HUS_FARG_FORST, HUS_KOP_SIDA, husPrisKr, SKYLT_KOP_SIDA, SKYLT_PRIS_KR_MANAD, SKYLT_SIDA } from '@vadkul/kontrakt';
 import { Spelhus } from '../skylt/Spelhus';
 import { PitchBricka, PitchLoggskylt } from './PitchSymbols';
 
@@ -61,7 +61,7 @@ function MiniOffer({ href, internal, symbol, label, sub, gold }: {
 }
 
 /** Boosten speglar BOOST_TIERS i services/boostService, resten kommer ur kontraktet. */
-const HUS_PRIS = `från ${HUS_PAKET.manad.prisKr} kr`;
+const HUS_PRIS = `från ${husPrisKr('gatan', 'manad')} kr`;
 const SKYLT_PRIS = `från ${SKYLT_PRIS_KR_MANAD} kr`;
 const BOOST_SIDA = `${SKYLT_SIDA}/boost`;
 

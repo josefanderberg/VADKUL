@@ -4,7 +4,7 @@ import HusKopSida from '../HusKop';
 
 export const metadata: Metadata = {
     title: 'Ditt eget hus på kartan',
-    description: 'Ett eget hus på VADKUL-kartan med dina erbjudanden. 100 kr för en månad eller 1 000 kr för ett år.',
+    description: 'Ett eget hus på VADKUL-kartan med dina erbjudanden. Från 100 kr i månaden, efter hur långt ut det syns.',
     alternates: { canonical: '/skylt/hus' },
     // Köpet finns bara på webben: ingen Hämta-appen-rad.
     itunes: null,

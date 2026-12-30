@@ -42,11 +42,11 @@ import type StripeKlient from 'stripe';
 import {
     lasSkyltTeckning, osmFranSkyltId, SKYLT_LEVANDE_STATUSAR, SKYLT_PRENUMERATION_COLLECTION, SKYLT_SESSION_PARAM,
     SKYLT_SIDA, skyltAktiv, skyltMetadata, skyltNyckel, skyltTeckningFranMetadata, SKYLT_STADEN_MAX, stadenHarPlats,
-    lasSkyltNiva, type SkyltNiva, type SkyltPrenumerationLage, type SkyltTeckning,
-    lasSkyltAndring, lasSkyltBildSokvag, SKYLT_AGARE_FALT, SKYLT_NIVA_INFO, SKYLT_NIVAER, skyltAndradeFalt,
+    lasSkyltNiva, type SkyltKopNiva, type SkyltPrenumerationLage, type SkyltTeckning,
+    lasSkyltAndring, lasSkyltBildSokvag, SKYLT_AGARE_FALT, SKYLT_NIVA_INFO, SKYLT_KOP_NIVAER, SKYLT_LANDET_MAX, skyltAndradeFalt,
     skyltPostTillTeckning,
     lasHyrtHus, lasVaror, lasVaruBildSokvag, loggaSokvag, medVarubilder,
-    HUS_PAKET, husKopFranMetadata, husKopHinder, husKopMetadata, husSlutEfterKop, lasHusKop, lasHusPaket, type HusKop,
+    HUS_PAKET, husPrisKr, husKopFranMetadata, husKopHinder, husKopMetadata, husSlutEfterKop, lasHusKop, lasHusPaket, type HusKop,
 } from '@vadkul/kontrakt';
 import { db, region } from './shared';
 import { skyltLageFranStripe, type StripePrenumerationDel } from './utils/skyltStripe';
@@ -105,18 +105,25 @@ const postRef = (skyltId: string) => db.collection(SKYLT_PRENUMERATION_COLLECTIO
  * Stripes pris för nivån (#465): ett pris per nivå i functions-miljön.
  * Gatan är det ursprungliga priset.
  */
-const PRIS_MILJO: Record<SkyltNiva, string> = {
+const PRIS_MILJO: Record<SkyltKopNiva, string> = {
     gatan: 'STRIPE_SKYLT_PRICE_ID',
     stadsdelen: 'STRIPE_SKYLT_PRICE_ID_STADSDELEN',
     staden: 'STRIPE_SKYLT_PRICE_ID_STADEN',
 };
 
+/** Är någon av landets platser (#498) ledig? Läser bara husen på den nivån. */
+async function landetLedigt(skyltId: string): Promise<boolean> {
+    const snap = await db.collection(SKYLT_PRENUMERATION_COLLECTION).where('niva', '==', 'landet').get();
+    return snap.docs.filter(d => d.id !== skyltId && skyltAktiv(lageFranPost(d.data()), Date.now())).length < SKYLT_LANDET_MAX;
+}
+
 /**
  * Har staden plats för en skylt till på nivån Hela staden? Läser bara
- * stadsskyltarna (få poster), aldrig hela kollektionen.
+ * stadsskyltarna och landets hus, som också syns där (få poster), aldrig hela
+ * kollektionen.
  */
 async function stadenLedig(t: Pick<SkyltTeckning, 'skyltId' | 'lat' | 'lng'>): Promise<boolean> {
-    const snap = await db.collection(SKYLT_PRENUMERATION_COLLECTION).where('niva', '==', 'staden').get();
+    const snap = await db.collection(SKYLT_PRENUMERATION_COLLECTION).where('niva', 'in', ['staden', 'landet']).get();
     const nu = Date.now();
     const aktiva = snap.docs
         .filter(d => d.id !== t.skyltId && skyltAktiv(lageFranPost(d.data()), nu))
@@ -186,6 +193,7 @@ async function teckna(data: any, context: functions.https.CallableContext) {
     const svar = lasSkyltTeckning(data);
     if (!svar.ok) throw fel('invalid-argument', svar.fel);
     const t = svar.teckning;
+    if (t.niva === 'landet') throw fel('invalid-argument', 'Hela Sverige finns bara för hus. Välj en annan nivå.');
     const priceId = process.env[PRIS_MILJO[t.niva]] || '';
     if (!priceId) {
         console.error(`[skylt] ${PRIS_MILJO[t.niva]} saknas i functions-miljön.`);
@@ -327,12 +335,15 @@ async function bekrafta(data: any, context: functions.https.CallableContext) {
 
 // ── Spelhuset (#490) ────────────────────────────────────────────────────────
 
-const husHinderFel = (hinder: 'annans' | 'prenumeration') => fel('already-exists', hinder === 'annans'
-    ? 'Här står redan någon annans skylt. Välj en annan plats på kartan.'
-    : 'Du har redan en skylt här. Välj en annan plats för huset, eller skriv till hej@vadkul.se.');
+const HUS_HINDER = {
+    annans: 'Här står redan någon annans skylt. Välj en annan plats på kartan.',
+    prenumeration: 'Du har redan en skylt här. Välj en annan plats för huset, eller skriv till hej@vadkul.se.',
+    niva: 'Huset syns redan på en annan nivå. Förläng det under Mina hus och skyltar, eller skriv till hej@vadkul.se om du vill byta nivå.',
+};
+const husHinderFel = (hinder: keyof typeof HUS_HINDER) => fel('already-exists', HUS_HINDER[hinder]);
 
 const husPostLage = (d: admin.firestore.DocumentData | undefined) => (d
-    ? { ...lageFranPost(d), uid: d.uid, husPaket: d.husPaket, prenumeration: d.prenumeration }
+    ? { ...lageFranPost(d), uid: d.uid, husPaket: d.husPaket, prenumeration: d.prenumeration, niva: d.niva }
     : null);
 
 async function husKop(data: any, context: functions.https.CallableContext) {
@@ -351,8 +362,14 @@ async function husKop(data: any, context: functions.https.CallableContext) {
         kop = svar.kop;
     }
     const t = kop.teckning;
-    const hinder = husKopHinder(husPostLage((await postRef(t.skyltId).get()).data()), uid, Date.now());
+    const hinder = husKopHinder(husPostLage((await postRef(t.skyltId).get()).data()), uid, Date.now(), t.niva);
     if (hinder) throw husHinderFel(hinder);
+    if (t.niva === 'landet' && !(await landetLedigt(t.skyltId))) {
+        throw fel('resource-exhausted', `Alla ${SKYLT_LANDET_MAX} platserna på nivån Hela Sverige är upptagna. Välj Hela staden, eller skriv till hej@vadkul.se.`);
+    }
+    if (t.niva === 'staden' && !(await stadenLedig(t))) {
+        throw fel('resource-exhausted', `Staden har redan ${SKYLT_STADEN_MAX} på nivån Hela staden. Välj Stadsdelen, eller skriv till hej@vadkul.se.`);
+    }
 
     const returUrl = säkerRetur(data?.returnUrl);
     const paket = HUS_PAKET[kop.paket];
@@ -367,8 +384,8 @@ async function husKop(data: any, context: functions.https.CallableContext) {
                 // Beloppet kommer ur kontraktet, aldrig från klienten.
                 price_data: {
                     currency: 'sek',
-                    unit_amount: paket.prisKr * 100,
-                    product_data: { name: `Hus på vadkul.se: ${paket.namn.toLowerCase()}` },
+                    unit_amount: husPrisKr(t.niva, kop.paket) * 100,
+                    product_data: { name: `Hus på vadkul.se: ${SKYLT_NIVA_INFO[t.niva].namn}, ${paket.namn.toLowerCase()}` },
                 },
             }],
             success_url: medSession(returUrl),
@@ -380,7 +397,7 @@ async function husKop(data: any, context: functions.https.CallableContext) {
             payment_intent_data: { metadata },
         });
         if (!session.url) throw fel('internal', 'Fick ingen betalningslänk från Stripe.');
-        console.log(`[skylt] Checkout ${session.id} skapad för hus ${t.skyltId} (${t.namn}, ${kop.paket}, user ${uid}).`);
+        console.log(`[skylt] Checkout ${session.id} skapad för hus ${t.skyltId} (${t.namn}, ${t.niva}, ${kop.paket}, user ${uid}).`);
         return { url: session.url };
     } catch (err) {
         if (err instanceof functions.https.HttpsError) throw err;
@@ -411,7 +428,7 @@ async function registreraHusKop(session: StripeKlient.Checkout.Session, uid: str
         if (egen && Array.isArray(egen.husSessioner) && egen.husSessioner.includes(session.id)) {
             return { nytt: false, konflikt: false, slutMs: millis(egen.periodSlut) };
         }
-        if (husKopHinder(husPostLage(d), uid, Date.now())) return { nytt: false, konflikt: true, slutMs: null };
+        if (husKopHinder(husPostLage(d), uid, Date.now(), t.niva)) return { nytt: false, konflikt: true, slutMs: null };
         const slutMs = husSlutEfterKop(session.created * 1000, egen?.husPaket ? millis(egen.periodSlut) : null, paket);
         const nu = admin.firestore.FieldValue.serverTimestamp();
         const betalt = {
@@ -420,6 +437,7 @@ async function registreraHusKop(session: StripeKlient.Checkout.Session, uid: str
             prenumeration: null,
             sessionId: session.id,
             husPaket: paket,
+            niva: t.niva,
             husTillagg: true,
             // Slutet står i båda fälten: huset slocknar då exakt, utan frist.
             ...lageFalt({ status: 'active', periodSlutMs: slutMs, avslutasMs: slutMs }),
@@ -434,7 +452,7 @@ async function registreraHusKop(session: StripeKlient.Checkout.Session, uid: str
         return { nytt: true, konflikt: false, slutMs };
     });
     if (utfall.konflikt) {
-        console.error(`[skylt] KONFLIKT: ${uid} betalade för hus ${t.skyltId} (${t.namn}), men platsen är upptagen. Session ${session.id}. Återbetala eller lös för hand i Stripe.`);
+        console.error(`[skylt] KONFLIKT: ${uid} betalade för hus ${t.skyltId} (${t.namn}), men platsen är upptagen eller nivån en annan. Session ${session.id}. Återbetala eller lös för hand i Stripe.`);
         return { status: 'konflikt' as const };
     }
     if (utfall.nytt) {
@@ -661,8 +679,8 @@ async function andra(data: any, context: functions.https.CallableContext) {
 
 async function niva(data: any, context: functions.https.CallableContext) {
     const { uid, skyltId, ref, d, t } = await egenPost(data, context);
-    if (!SKYLT_NIVAER.includes(data?.niva)) throw fel('invalid-argument', 'Välj en av nivåerna.');
-    const ny = data.niva as SkyltNiva;
+    if (!SKYLT_KOP_NIVAER.includes(data?.niva)) throw fel('invalid-argument', 'Välj en av nivåerna.');
+    const ny = data.niva as SkyltKopNiva;
     if (ny === t.niva) return { skylt: minSkylt(skyltId, d, lageFranPost(d)) };
     if (!skyltAktiv(lageFranPost(d), Date.now())) throw fel('failed-precondition', 'Skylten är inte aktiv. Teckna den igen för att välja nivå.');
     const priceId = process.env[PRIS_MILJO[ny]] || '';

@@ -19,7 +19,7 @@ import { type HusPaket } from '@vadkul/kontrakt';
 import { useAuth } from '@/context/AuthContext';
 import {
     SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAMN_MAX, SKYLT_NIVA_INFO, SKYLT_SAJT_MAX, SKYLT_KOP_SIDA, SKYLT_SIDA, skyltNalFlyttHref,
-    type SkyltNiva,
+    lasSkyltKopNiva, type SkyltKopNiva,
 } from '@/utils/skyltKop';
 import { skalaSkyltBild } from '@/utils/skyltBild';
 import {
@@ -202,7 +202,7 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
     ).then(ok => { if (ok) setBild(null); });
 
     // ── Nivån ──
-    const [niva, setNiva] = useState<SkyltNiva>(skylt.niva);
+    const [niva, setNiva] = useState<SkyltKopNiva>(lasSkyltKopNiva(skylt.niva));
     const bytNiva = () => kör('niva', () => bytSkyltNiva(skylt.skyltId, niva), `Klart. Skylten är nu ${SKYLT_NIVA_INFO[niva].namn}.`);
 
     // ── Platsen ──
@@ -250,7 +250,7 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
     return (
         <Kort>
             <p className="text-xs font-black uppercase tracking-[0.14em] text-[#a8730a] dark:text-amber-400">
-                {arHus ? 'Mitt hus' : `Min skylt · ${SKYLT_NIVA_INFO[skylt.niva].namn}`}
+                {arHus ? `Mitt hus · ${SKYLT_NIVA_INFO[skylt.niva].namn}` : `Min skylt · ${SKYLT_NIVA_INFO[skylt.niva].namn}`}
             </p>
             <h2 className={`mt-1 ${H2}`}>{skylt.namn}</h2>
             <p className={`mt-1 ${BODY}`}>{statusText(skylt)}</p>
@@ -368,8 +368,8 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
             {arHus && (
                 <div className="mt-6 border-t border-slate-100 dark:border-zinc-800 pt-5">
                     <h3 className={`mb-2.5 ${DELRUBRIK}`}>Förläng huset</h3>
-                    <HusPaketVal valt={paket} onVal={upptagen ? undefined : setPaket} />
-                    <p className={`mt-2 ${SMALL}`}>{skylt.aktiv ? 'Tiden läggs på det du har kvar. ' : ''}Du betalar en gång hos Stripe.</p>
+                    <HusPaketVal valt={paket} niva={skylt.niva} onVal={upptagen ? undefined : setPaket} />
+                    <p className={`mt-2 ${SMALL}`}>{skylt.aktiv ? 'Tiden läggs på det du har kvar. ' : ''}Du betalar en gång hos Stripe. Vill du byta hur långt ut huset syns? Skriv till hej@vadkul.se.</p>
                     <div className="mt-3 flex flex-wrap items-center gap-3">
                         <button type="button" onClick={() => void forlang()} disabled={!!upptagen} className={ACCENT_BUTTON}>{snurr('forlang')} Förläng</button>
                         <button type="button" onClick={() => void portal()} disabled={!!upptagen} className={`inline-flex items-center gap-1.5 text-sm ${LINK}`}>
@@ -396,7 +396,7 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
                                 <button type="button" onClick={() => void bytNiva()} disabled={!!upptagen} className={ACCENT_BUTTON}>
                                     {snurr('niva')} Byt till {SKYLT_NIVA_INFO[niva].namn}
                                 </button>
-                                <button type="button" onClick={() => setNiva(skylt.niva)} className="text-sm font-bold text-slate-500 dark:text-zinc-400 underline">
+                                <button type="button" onClick={() => setNiva(lasSkyltKopNiva(skylt.niva))} className="text-sm font-bold text-slate-500 dark:text-zinc-400 underline">
                                     Behåll {SKYLT_NIVA_INFO[skylt.niva].namn}
                                 </button>
                             </div>

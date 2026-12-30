@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HUS_PAKET, husKopFranMetadata, husKopHinder, husKopMetadata, husSlutEfterKop, lasHusKop } from './husKop';
-import { egenSkyltId, skyltAktiv, skyltNalFlyttHref, skyltNalKopHref } from './skyltPrenumeration';
+import { HUS_PAKET, husPrisKr, husKopFranMetadata, husKopHinder, husKopMetadata, husSlutEfterKop, lasHusKop } from './husKop';
+import { egenSkyltId, SKYLT_NIVAER, skyltAktiv, skyltNalFlyttHref, skyltNalKopHref } from './skyltPrenumeration';
 
 const id = egenSkyltId(5) as string;
 const bas = { skyltId: id, namn: 'Butiken', lat: 56.88, lng: 14.8, sajt: 'butik.se', farg: 'hav', paket: 'ar' };
@@ -8,17 +8,30 @@ const ms = (s: string) => Date.parse(s);
 
 describe('husköpet (#490)', () => {
     it('priserna är Josefs: 100 kr en månad, 1000 kr ett år', () => {
-        expect(HUS_PAKET.manad).toMatchObject({ prisKr: 100, manader: 1 });
-        expect(HUS_PAKET.ar).toMatchObject({ prisKr: 1000, manader: 12 });
+        expect([husPrisKr('gatan', 'manad'), HUS_PAKET.manad.manader]).toEqual([100, 1]);
+        expect([husPrisKr('gatan', 'ar'), HUS_PAKET.ar.manader]).toEqual([1000, 12]);
     });
-    it('läser köpet, alltid som egen nål på gatan, och tar sig genom metadatan', () => {
-        const svar = lasHusKop({ ...bas, typ: 'restaurang', niva: 'staden' });
+    it('ju tidigare huset syns, desto dyrare', () => {
+        const priser = SKYLT_NIVAER.map(n => husPrisKr(n, 'manad'));
+        expect(priser).toEqual([100, 250, 500, 2000]);
+        expect(SKYLT_NIVAER.map(n => husPrisKr(n, 'ar'))).toEqual(priser.map(p => p * 10));
+    });
+    it('ett hus som syns behåller sin nivå, ett utgånget får byta', () => {
+        const hus = { status: 'active', periodSlutMs: 100, avslutasMs: 100, uid: 'u1', husPaket: 'manad', niva: 'landet' };
+        expect(husKopHinder(hus, 'u1', 0, 'gatan')).toBe('niva');
+        expect(husKopHinder({ ...hus, niva: 'gatan' }, 'u1', 0, 'landet')).toBe('niva');
+        expect(husKopHinder({ ...hus, niva: undefined }, 'u1', 0, 'gatan')).toBeNull();
+        expect(husKopHinder(hus, 'u1', 0, 'landet')).toBeNull();
+        expect(husKopHinder(hus, 'u1', 200, 'gatan')).toBeNull();
+    });
+    it('läser köpet, alltid som egen nål, och tar sig genom metadatan', () => {
+        const svar = lasHusKop({ ...bas, typ: 'restaurang', niva: 'landet' });
         if (!svar.ok) throw new Error(svar.fel);
-        expect(svar.kop).toMatchObject({ farg: 'hav', paket: 'ar', teckning: { typ: 'verksamhet', niva: 'gatan', sajt: 'https://butik.se/' } });
+        expect(svar.kop).toMatchObject({ farg: 'hav', paket: 'ar', teckning: { typ: 'verksamhet', niva: 'landet', sajt: 'https://butik.se/' } });
         expect(husKopFranMetadata(husKopMetadata(svar.kop, 'u1'))).toEqual(svar);
     });
     it('nekar okända paket, färger och platser, och en vanlig skylts metadata', () => {
-        for (const fel of [{ paket: 'gratis' }, { paket: undefined }, { paket: 'toString' }, { farg: 'neon' }, { skyltId: '17' }, { lat: 1 }, { namn: '' }]) {
+        for (const fel of [{ paket: 'gratis' }, { niva: 'varlden' }, { paket: undefined }, { paket: 'toString' }, { farg: 'neon' }, { skyltId: '17' }, { lat: 1 }, { namn: '' }]) {
             expect(lasHusKop({ ...bas, ...fel }).ok).toBe(false);
         }
         expect(husKopFranMetadata({ skyltId: id }).ok).toBe(false);
@@ -39,12 +52,12 @@ describe('husköpet (#490)', () => {
     });
     it('släpper lediga platser och eget hus, men aldrig någon annans eller en levande prenumeration', () => {
         const aktiv = { status: 'active', periodSlutMs: 100, avslutasMs: 100 };
-        expect(husKopHinder(null, 'u1', 0)).toBeNull();
-        expect(husKopHinder({ ...aktiv, uid: 'u1', husPaket: 'manad' }, 'u1', 0)).toBeNull();
-        expect(husKopHinder({ ...aktiv, uid: 'u2' }, 'u1', 0)).toBe('annans');
-        expect(husKopHinder({ ...aktiv, uid: 'u2' }, 'u1', 200)).toBeNull();
-        expect(husKopHinder({ ...aktiv, uid: 'u1', prenumeration: 'sub_1' }, 'u1', 200)).toBe('prenumeration');
-        expect(husKopHinder({ status: 'canceled', periodSlutMs: 1, uid: 'u1', prenumeration: 'sub_1' }, 'u1', 200)).toBeNull();
+        expect(husKopHinder(null, 'u1', 0, 'gatan')).toBeNull();
+        expect(husKopHinder({ ...aktiv, uid: 'u1', husPaket: 'manad' }, 'u1', 0, 'gatan')).toBeNull();
+        expect(husKopHinder({ ...aktiv, uid: 'u2' }, 'u1', 0, 'gatan')).toBe('annans');
+        expect(husKopHinder({ ...aktiv, uid: 'u2' }, 'u1', 200, 'gatan')).toBeNull();
+        expect(husKopHinder({ ...aktiv, uid: 'u1', prenumeration: 'sub_1' }, 'u1', 200, 'gatan')).toBe('prenumeration');
+        expect(husKopHinder({ status: 'canceled', periodSlutMs: 1, uid: 'u1', prenumeration: 'sub_1' }, 'u1', 200, 'gatan')).toBeNull();
     });
     it('platsvalet på kartan minns att det är ett hus', () => {
         const flytt = skyltNalFlyttHref({ lat: 56.88, lng: 14.8, skyltId: id, hus: true });

@@ -6,8 +6,8 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ImageUp } from 'lucide-react';
-import { HUS_PAKET, HUS_PAKET_NYCKLAR, type HusPaket } from '@vadkul/kontrakt';
-import { SKYLT_NIVA_INFO, SKYLT_NIVAER, type SkyltNiva, type SkyltTyp } from '@/utils/skyltKop';
+import { HUS_PAKET, HUS_PAKET_NYCKLAR, husPrisKr, type HusPaket } from '@vadkul/kontrakt';
+import { SKYLT_KOP_NIVAER, SKYLT_NIVA_INFO, SKYLT_NIVAER, type SkyltKopNiva, type SkyltNiva, type SkyltTyp } from '@/utils/skyltKop';
 import { ritaLoggskyltCanvas } from '@/components/v2/v2MapLoggskyltar';
 
 // En accentfärg (skyltens guld) och samma kort överallt.
@@ -22,7 +22,9 @@ export const SMALL = 'text-xs font-medium leading-relaxed text-slate-500 dark:te
 
 /** Ringarna i nivåkortet: hur långt ut skylten syns. */
 export function Rackvidd({ niva, vald }: { niva: SkyltNiva; vald: boolean }) {
+    // Hela Sverige (#498) har en fjärde ring utanför de tre.
     const steg = SKYLT_NIVAER.indexOf(niva) + 1;
+    const landet = niva === 'landet';
     return (
         <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden className="shrink-0">
             {[20, 14, 8].map((r, i) => {
@@ -39,16 +41,17 @@ export function Rackvidd({ niva, vald }: { niva: SkyltNiva; vald: boolean }) {
                     />
                 );
             })}
+            {landet && <circle cx="22" cy="22" r="21" fill="none" stroke="#c98a0c" strokeWidth="2" />}
             <circle cx="22" cy="22" r="2.5" fill="#12384f" />
         </svg>
     );
 }
 
 /** De tre nivåerna som valbara kort (#465). */
-export function NivaVal({ valt, onVal }: { valt: SkyltNiva | null; onVal?: (n: SkyltNiva) => void }) {
+export function NivaVal({ valt, onVal }: { valt: SkyltKopNiva | null; onVal?: (n: SkyltKopNiva) => void }) {
     return (
         <div role="radiogroup" aria-label="Välj nivå" className="grid gap-2.5 sm:grid-cols-3">
-            {SKYLT_NIVAER.map(n => {
+            {SKYLT_KOP_NIVAER.map(n => {
                 const info = SKYLT_NIVA_INFO[n];
                 const vald = valt === n;
                 return (
@@ -78,8 +81,38 @@ export function NivaVal({ valt, onVal }: { valt: SkyltNiva | null; onVal?: (n: S
     );
 }
 
+/** Hur tidigt huset syns (#498). Priset gäller paketet man valt. */
+export function HusNivaVal({ valt, paket, onVal }: { valt: SkyltNiva; paket: HusPaket; onVal?: (n: SkyltNiva) => void }) {
+    return (
+        <div role="radiogroup" aria-label="Välj hur långt ut huset syns" className="grid gap-2.5 sm:grid-cols-2">
+            {SKYLT_NIVAER.map(n => {
+                const vald = valt === n;
+                return (
+                    <button
+                        key={n} type="button" role="radio" aria-checked={vald} disabled={!onVal} onClick={() => onVal?.(n)}
+                        className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-left transition ${vald
+                            ? 'bg-amber-50 dark:bg-amber-500/10 ring-2 ring-[#c98a0c]'
+                            : 'bg-white dark:bg-zinc-900 ring-1 ring-slate-200 dark:ring-zinc-800 hover:ring-slate-300 dark:hover:ring-zinc-600'}`}
+                    >
+                        <Rackvidd niva={n} vald={vald} />
+                        <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+                                <span className="text-sm font-black text-slate-900 dark:text-white">{SKYLT_NIVA_INFO[n].namn}</span>
+                                <span className="whitespace-nowrap text-sm font-black text-[#a8730a] dark:text-amber-400">
+                                    {husPrisKr(n, paket).toLocaleString('sv-SE')} kr<span className="text-xs font-bold text-slate-500 dark:text-zinc-400">{paket === 'ar' ? '/år' : '/mån'}</span>
+                                </span>
+                            </span>
+                            <span className="mt-0.5 block text-xs font-medium leading-snug text-slate-500 dark:text-zinc-400">{SKYLT_NIVA_INFO[n].syns}</span>
+                        </span>
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
 /** Husets två paket som valbara kort (#490). */
-export function HusPaketVal({ valt, onVal }: { valt: HusPaket; onVal?: (p: HusPaket) => void }) {
+export function HusPaketVal({ valt, niva, onVal }: { valt: HusPaket; niva: SkyltNiva; onVal?: (p: HusPaket) => void }) {
     return (
         <div role="radiogroup" aria-label="Välj hur länge" className="grid grid-cols-2 gap-2.5">
             {HUS_PAKET_NYCKLAR.map(p => (
@@ -90,7 +123,7 @@ export function HusPaketVal({ valt, onVal }: { valt: HusPaket; onVal?: (p: HusPa
                         : 'bg-white dark:bg-zinc-900 ring-1 ring-slate-200 dark:ring-zinc-800 hover:ring-slate-300 dark:hover:ring-zinc-600'}`}
                 >
                     <span className="block text-sm font-black text-slate-900 dark:text-white">{HUS_PAKET[p].namn}</span>
-                    <span className="block text-lg font-black text-[#a8730a] dark:text-amber-400">{HUS_PAKET[p].prisKr.toLocaleString('sv-SE')} kr</span>
+                    <span className="block text-lg font-black text-[#a8730a] dark:text-amber-400">{husPrisKr(niva, p).toLocaleString('sv-SE')} kr</span>
                 </button>
             ))}
         </div>

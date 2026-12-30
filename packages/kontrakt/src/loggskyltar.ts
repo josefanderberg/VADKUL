@@ -34,7 +34,7 @@ import { lasHyrtHus, lasVaror, medVarubilder, type HyrtHus, type Vara } from './
 import { POI_SIGN_HIT, type PoiSignStyleLayer } from './poiSigns';
 import { osmFranSkyltId } from './skyltbilder';
 import {
-    arEgenSkyltId, lasSkyltNiva, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_FRIST_MS, SKYLT_NIVA_INFO, SKYLT_NIVAER,
+    arEgenSkyltId, lasSkyltNiva, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_FRIST_MS, SKYLT_KOP_NIVAER, SKYLT_NIVA_INFO, SKYLT_NIVAER,
     SKYLT_SAJT_MAX, SKYLT_STANDARD_NIVA, SKYLT_TYPER, skyltAktiv,
     type SkyltNiva, type SkyltPrenumerationLage, type SkyltTyp,
 } from './skyltPrenumeration';
@@ -62,7 +62,7 @@ export function loggskyltLayerId(niva: SkyltNiva, hus = false): string {
 }
 /** Alla loggskyltlager: husskyltarnas och de tecknades, per nivå. */
 export const LOGGSKYLT_LAYER_IDS: readonly string[] = [
-    ...SKYLT_NIVAER.map(n => loggskyltLayerId(n, true)),
+    ...SKYLT_KOP_NIVAER.map(n => loggskyltLayerId(n, true)),
     ...SKYLT_NIVAER.map(n => loggskyltLayerId(n)),
 ];
 
@@ -392,7 +392,7 @@ export function loggskyltLayer(options: LoggskyltLayerOptions = {}): PoiSignStyl
 export function loggskyltLayers(options: Omit<LoggskyltLayerOptions, 'niva' | 'hus'> = {}): PoiSignStyleLayer[] {
     // Husskyltarna underst: en tecknad skylt vinner alltid en krock mot dem.
     return [
-        ...SKYLT_NIVAER.map(niva => loggskyltLayer({ ...options, niva, hus: true })),
+        ...SKYLT_KOP_NIVAER.map(niva => loggskyltLayer({ ...options, niva, hus: true })),
         ...SKYLT_NIVAER.map(niva => loggskyltLayer({ ...options, niva, hus: false })),
     ];
 }

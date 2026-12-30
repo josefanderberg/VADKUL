@@ -11,18 +11,18 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Loader2, MapPin, Move } from 'lucide-react';
 import {
-    HUS_FARG_FORST, HUS_FARG_NYCKLAR, HUS_FARGER, HUS_KOP_PARAM, HUS_PAKET, lasHusKop, lasHusPaket, lasHyrtHus, lasVaror, provhusHref, VAROR_MAX,
-    type HusFarg, type HusPaket,
+    HUS_FARG_FORST, HUS_FARG_NYCKLAR, HUS_FARGER, HUS_KOP_PARAM, lasHusKop, husPrisKr, lasHusPaket, lasHyrtHus, lasSkyltNiva, lasVaror, provhusHref, VAROR_MAX,
+    type HusFarg, type HusPaket, type SkyltNiva,
 } from '@vadkul/kontrakt';
 import { useAuth } from '@/context/AuthContext';
 import {
-    arEgenSkyltId, SKYLT_ADRESS_MAX, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, skyltHanteraHref, skyltNalFlyttHref,
+    arEgenSkyltId, SKYLT_ADRESS_MAX, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_NIVA_INFO, SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, skyltHanteraHref, skyltNalFlyttHref,
 } from '@/utils/skyltKop';
 import { franDataUrl, lasBilder, sparaBild, taBortBild, tillDataUrl } from '@/utils/husBilder';
 import { ifyllda, lasRader, nyRad, tillVaror, type Rad } from '@/utils/husRader';
 import { skalaSkyltBild } from '@/utils/skyltBild';
 import { bekraftaSkylt, kopHus, loggaSkyltKop, skickaVaruBild, skyltFeltext, sparaHus, type SkyltBekraftelse } from '@/services/skyltService';
-import { ACCENT_BUTTON, BODY, datum, FIELD, H2, HusPaketVal, Kort, LABEL, LINK, QUIET_BUTTON, SMALL } from './skyltDelar';
+import { ACCENT_BUTTON, BODY, datum, FIELD, H2, HusNivaVal, HusPaketVal, Kort, LABEL, LINK, QUIET_BUTTON, SMALL } from './skyltDelar';
 import Erbjudanden, { Bildruta } from './Erbjudanden';
 import HusKarta from './HusKarta';
 import { Spelhus } from './Spelhus';
@@ -35,7 +35,7 @@ const PLATS_HREF = `/?${SKYLT_NAL_PARAM}=1&${HUS_KOP_PARAM}=1`;
 const UTKAST = 'vadkul-hus-utkast';
 
 interface Utkast {
-    namn: string; adress: string; sajt: string; farg: HusFarg; paket: HusPaket;
+    namn: string; adress: string; sajt: string; farg: HusFarg; paket: HusPaket; niva: SkyltNiva;
     rader: Rad[];
     /** Huset som utkastet betalades för. En förlängning av ett annat hus får aldrig dess erbjudanden. */
     betaltId: string | null;
@@ -50,7 +50,7 @@ function lasUtkast(namn: string | null): Utkast {
     const hus = lasHyrtHus({ farg: u.farg });
     return {
         namn: text(u.namn) || (namn ?? ''), adress: text(u.adress), sajt: text(u.sajt),
-        farg: hus.ok ? hus.hus.farg : HUS_FARG_FORST, paket: lasHusPaket(u.paket) ?? 'manad',
+        farg: hus.ok ? hus.hus.farg : HUS_FARG_FORST, paket: lasHusPaket(u.paket) ?? 'manad', niva: lasSkyltNiva(u.niva),
         rader: lasRader(u.rader), betaltId: typeof u.betaltId === 'string' ? u.betaltId : null,
     };
 }
@@ -59,10 +59,9 @@ function lasUtkast(namn: string | null): Utkast {
 function Rubrik() {
     return (
         <>
-            <p className="text-xs font-black uppercase tracking-[0.14em] text-[#a8730a] dark:text-amber-400">Hus på kartan</p>
-            <h1 className="mt-1.5 text-2xl sm:text-[2rem] font-black leading-tight tracking-tight text-slate-900 dark:text-white">Ditt eget hus på kartan</h1>
+            <h1 className="text-2xl sm:text-4xl font-black leading-tight tracking-tight text-slate-900 dark:text-white">Bygg ditt hus på kartan</h1>
             <p className={`mt-2 max-w-xl ${BODY}`}>
-                Den som trycker på huset ser dina erbjudanden, ett i taget, och går vidare till din sida för att köpa eller boka.{' '}
+                Skriv ditt namn och se huset direkt. Den som trycker på det ser dina erbjudanden.{' '}
                 <a href={provhusHref()} className={LINK}>Se ett exempel</a>
             </p>
         </>
@@ -72,7 +71,7 @@ function Rubrik() {
 export default function HusKopSida() {
     const search = useSok();
     return (
-        <div className="max-w-3xl mx-auto px-5 pt-8 pb-14">
+        <div className="max-w-5xl mx-auto px-5 pt-8 pb-14">
             <Rubrik />
             {search === null ? <div className="min-h-[28rem]" /> : <HusKop search={search} />}
         </div>
@@ -202,8 +201,30 @@ function HusKop({ search }: { search: string }) {
     };
 
     const flyttHref = harPlats ? skyltNalFlyttHref({ lat, lng, skyltId, namn: val.namn.trim() || null, hus: true }) : PLATS_HREF;
-    const info = HUS_PAKET[val.paket];
     const harBilder = Object.keys(bilder).length > 0;
+    // Priset och nästa steg: under kartan på en stor skärm, längst ner på mobilen.
+    const betala = (
+        <>
+            {fel && <p role="alert" className="mb-2 text-sm font-bold text-rose-700 dark:text-rose-400">{fel}</p>}
+            <div className="flex items-center justify-between gap-4">
+                <p className="min-w-0">
+                    <span className="block text-xl font-black leading-tight text-slate-900 dark:text-white">{husPrisKr(val.niva, val.paket).toLocaleString('sv-SE')} kr</span>
+                    <span className={`block truncate ${SMALL}`}>{SKYLT_NIVA_INFO[val.niva].namn}, {val.paket === 'ar' ? 'ett år' : 'en månad'}</span>
+                </p>
+                {harPlats ? (
+                    <button type="button" onClick={() => void kop()} disabled={upptagen} className={`shrink-0 ${ACCENT_BUTTON}`}>
+                        {upptagen && <Loader2 size={16} className="animate-spin" aria-hidden />} Till betalningen
+                    </button>
+                ) : (
+                    <a href={PLATS_HREF} className={`shrink-0 ${ACCENT_BUTTON}`}><MapPin size={16} strokeWidth={2.5} aria-hidden /> Välj plats</a>
+                )}
+            </div>
+            <p className={`mt-2 ${SMALL}`}>
+                {harPlats && <><a href={flyttHref} className={`inline-flex items-center gap-1 ${LINK}`}><Move size={12} aria-hidden /> Flytta huset</a>{' '}</>}
+                Du betalar en gång, inget förnyas.{harPlats && !uid ? ' Du loggar in först.' : ''} Huset märks som annons.
+            </p>
+        </>
+    );
     return (
         <>
             {sessionId ? (
@@ -261,64 +282,69 @@ function HusKop({ search }: { search: string }) {
                     )}
                 </Kort>
             ) : (
-                <Kort>
-                    <HusKarta farg={val.farg} namn={val.namn} plats={harPlats ? { lat, lng } : null} />
-                    <div role="radiogroup" aria-label="Husets färg" className="mt-3 flex flex-wrap gap-1.5">
-                        {HUS_FARG_NYCKLAR.map(f => (
-                            <button
-                                key={f} type="button" role="radio" aria-checked={val.farg === f} aria-label={HUS_FARGER[f].namn} title={HUS_FARGER[f].namn}
-                                onClick={() => ändra({ farg: f })}
-                                className={`rounded-xl bg-[#e4ecda] p-1.5 ${val.farg === f ? 'ring-2 ring-[#c98a0c]' : 'ring-1 ring-slate-200 dark:ring-zinc-700'}`}
-                            >
-                                <Spelhus farg={f} className="h-9 w-10" />
-                            </button>
-                        ))}
+                <div className="mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-start lg:gap-10">
+                    {/* Huset och priset ligger kvar i bild medan man väljer. */}
+                    <div className="lg:sticky lg:top-16">
+                        <HusKarta farg={val.farg} namn={val.namn} plats={harPlats ? { lat, lng } : null} niva={val.niva} />
+                        <div className="mt-5 hidden lg:block">{betala}</div>
                     </div>
-                    <h2 className={`mt-6 ${H2}`}>Dina erbjudanden</h2>
-                    <p className={`mt-1 ${BODY}`}>Så här ser kortet ut när någon trycker på huset. Fyll i nu eller efter köpet. Du kan alltid ändra.</p>
-                    <Erbjudanden
-                        namn={val.namn} farg={val.farg} sajt={val.sajt || null} rader={val.rader} onRader={ändraRader} låst={upptagen}
-                        bild={rad => <Bildruta farg={val.farg} src={bilder[rad.id] ?? null} låst={upptagen} onFil={fil => void provaBild(rad.id, fil)} />}
-                    />
-                    {bildBesked && <p role="alert" className="mt-2 text-sm font-bold text-rose-700 dark:text-rose-400">{bildBesked}</p>}
-                    <p className={`mt-3 ${SMALL}`}>Vi granskar bilderna efter köpet, innan de syns på kartan. Högst {VAROR_MAX} erbjudanden. Köpet eller bokningen sker på din egen sida, så antalet kvar ändrar du själv.</p>
-                    {harPlats ? (
-                        <form className="mt-5 flex flex-col gap-4" onSubmit={e => { e.preventDefault(); void kop(); }}>
-                            <label className={LABEL}>
-                                Företagets namn
-                                <input className={FIELD} value={val.namn} onChange={e => ändra({ namn: e.target.value })} maxLength={SKYLT_NAMN_MAX} required autoComplete="organization" />
+                    <div className="mt-6 flex flex-col gap-9 lg:mt-0">
+                        <section>
+                            <label className="block">
+                                <span className={H2}>Vad heter du på kartan?</span>
+                                <input
+                                    className={`${FIELD} !mt-2 !rounded-2xl !px-4 !py-3.5 !text-lg !font-black`} value={val.namn} placeholder="Ditt företag"
+                                    onChange={e => ändra({ namn: e.target.value })} maxLength={SKYLT_NAMN_MAX} autoComplete="organization"
+                                />
                             </label>
+                            <div role="radiogroup" aria-label="Husets färg" className="mt-3 grid grid-cols-8 gap-1.5">
+                                {HUS_FARG_NYCKLAR.map(f => (
+                                    <button
+                                        key={f} type="button" role="radio" aria-checked={val.farg === f} aria-label={HUS_FARGER[f].namn} title={HUS_FARGER[f].namn}
+                                        onClick={() => ändra({ farg: f })}
+                                        className={`flex aspect-square items-center justify-center rounded-xl bg-[#e4ecda] p-1 transition ${val.farg === f ? 'ring-2 ring-[#c98a0c]' : 'hover:brightness-95'}`}
+                                    >
+                                        <Spelhus farg={f} className="h-full w-full" />
+                                    </button>
+                                ))}
+                            </div>
+                        </section>
+                        <section>
+                            <h2 className={H2}>Hur långt ut ska det synas?</h2>
+                            <p className={`mb-3 mt-1 ${BODY}`}>Ju tidigare huset syns när man zoomar, desto fler ser det. Kartan visar var det tänds.</p>
+                            <HusNivaVal valt={val.niva} paket={val.paket} onVal={niva => ändra({ niva })} />
+                        </section>
+                        <section>
+                            <h2 className={H2}>Vad vill du visa?</h2>
+                            <p className={`mt-1 ${BODY}`}>Fyll i kortet som kunden ser, nu eller efter köpet. Du kan alltid ändra.</p>
+                            <Erbjudanden
+                                namn={val.namn} farg={val.farg} sajt={val.sajt || null} rader={val.rader} onRader={ändraRader} låst={upptagen}
+                                bild={rad => <Bildruta farg={val.farg} src={bilder[rad.id] ?? null} låst={upptagen} onFil={fil => void provaBild(rad.id, fil)} />}
+                            />
+                            {bildBesked && <p role="alert" className="mt-2 text-sm font-bold text-rose-700 dark:text-rose-400">{bildBesked}</p>}
+                            <p className={`mt-3 ${SMALL}`}>Högst {VAROR_MAX} erbjudanden. Vi granskar bilderna efter köpet. Kunden köper på din egen sida, så antalet kvar ändrar du själv.</p>
+                        </section>
+                        <section className="flex flex-col gap-4">
+                            <h2 className={H2}>Vart ska kunden?</h2>
                             <label className={LABEL}>
-                                Hemsida <span className="font-medium text-slate-400 dark:text-zinc-500">(dit knapparna leder)</span>
+                                Hemsida <span className="font-medium text-slate-500 dark:text-zinc-400">(dit knapparna leder)</span>
                                 <input className={FIELD} value={val.sajt} onChange={e => ändra({ sajt: e.target.value })} maxLength={SKYLT_SAJT_MAX} placeholder="dinsida.se" inputMode="url" autoComplete="url" />
                             </label>
                             <label className={LABEL}>
-                                Adress <span className="font-medium text-slate-400 dark:text-zinc-500">(valfri)</span>
+                                Adress <span className="font-medium text-slate-500 dark:text-zinc-400">(valfri)</span>
                                 <input className={FIELD} value={val.adress} onChange={e => ändra({ adress: e.target.value })} maxLength={SKYLT_ADRESS_MAX} placeholder="Storgatan 1, Växjö" autoComplete="street-address" />
                             </label>
-                            <p className={SMALL}>
-                                Huset står på punkten du valde.{' '}
-                                <a href={flyttHref} className={`inline-flex items-center gap-1 ${LINK}`}><Move size={12} aria-hidden /> Flytta huset</a>
-                            </p>
-                            <HusPaketVal valt={val.paket} onVal={paket => ändra({ paket })} />
-                            {fel && <p role="alert" className="text-sm font-bold text-rose-700 dark:text-rose-400">{fel}</p>}
-                            <div>
-                                <button type="submit" disabled={upptagen} className={ACCENT_BUTTON}>
-                                    {upptagen && <Loader2 size={16} className="animate-spin" aria-hidden />}
-                                    Betala {info.prisKr.toLocaleString('sv-SE')} kr
-                                </button>
-                                {!uid && <p className={`mt-2 ${SMALL}`}>Du loggar in eller skapar ett konto först, och trycker sedan på knappen igen.</p>}
-                            </div>
-                            <p className={SMALL}>Du betalar en gång hos Stripe. Inget förnyas av sig själv. Huset märks som annons.</p>
-                        </form>
-                    ) : (
-                        <>
-                            <div className="mt-5"><HusPaketVal valt={val.paket} onVal={paket => ändra({ paket })} /></div>
-                            <a href={PLATS_HREF} className={`mt-5 ${ACCENT_BUTTON}`}><MapPin size={16} strokeWidth={2.5} aria-hidden /> Välj plats på kartan</a>
-                            <p className={`mt-3 ${SMALL}`}>Du betalar en gång. Inget förnyas av sig själv.</p>
-                        </>
-                    )}
-                </Kort>
+                        </section>
+                        <section>
+                            <h2 className={`mb-3 ${H2}`}>Hur länge?</h2>
+                            <HusPaketVal valt={val.paket} niva={val.niva} onVal={paket => ändra({ paket })} />
+                        </section>
+                    </div>
+                    {/* Mobilen: priset följer med längst ner. */}
+                    <div className="sticky bottom-0 z-30 -mx-5 mt-8 border-t border-slate-200 bg-slate-50/95 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/95 lg:hidden">
+                        {betala}
+                    </div>
+                </div>
             )}
             {authOpen && (
                 <AuthModal open reason={sessionId ? 'Logga in med kontot du betalade med' : 'Logga in för att köpa huset'} onClose={() => setAuthOpen(false)} />

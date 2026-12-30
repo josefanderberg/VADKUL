@@ -35,8 +35,11 @@ export const SKYLT_PRIS_KR_MANAD = 99;
  * Ordningen är billigast först. minZoom är webbens; appen tänder alla ett
  * steg tidigare (#251), som de vanliga skyltarna.
  */
-export const SKYLT_NIVAER = ['gatan', 'stadsdelen', 'staden'] as const;
+export const SKYLT_NIVAER = ['gatan', 'stadsdelen', 'staden', 'landet'] as const;
 export type SkyltNiva = typeof SKYLT_NIVAER[number];
+/** Nivåerna man kan prenumerera på. Hela Sverige (#498) säljs bara som hus (husKop.ts). */
+export const SKYLT_KOP_NIVAER = ['gatan', 'stadsdelen', 'staden'] as const satisfies readonly SkyltNiva[];
+export type SkyltKopNiva = typeof SKYLT_KOP_NIVAER[number];
 
 export interface SkyltNivaInfo {
     namn: string;
@@ -48,10 +51,11 @@ export interface SkyltNivaInfo {
     syns: string;
 }
 
-export const SKYLT_NIVA_INFO: Record<SkyltNiva, SkyltNivaInfo> = {
+export const SKYLT_NIVA_INFO: Record<SkyltKopNiva, SkyltNivaInfo> & { landet: Omit<SkyltNivaInfo, 'prisKr'> } = {
     gatan: { namn: 'Gatan', prisKr: SKYLT_PRIS_KR_MANAD, minZoom: 14, syns: 'Syns när man tittar på kvarteren runt dig.' },
     stadsdelen: { namn: 'Stadsdelen', prisKr: 249, minZoom: 12, syns: 'Syns över hela stadsdelen, innan kartans andra skyltar tänds.' },
     staden: { namn: 'Hela staden', prisKr: 499, minZoom: 10, syns: 'Syns så fort man öppnar staden. Högst tre i varje stad.' },
+    landet: { namn: 'Hela Sverige', minZoom: 4, syns: 'Syns redan när man ser hela landet. Högst tre i Sverige.' },
 };
 
 /** Utan nivå (äldre poster och länkar) är skylten en gatuskylt. */
@@ -62,6 +66,13 @@ export function lasSkyltNiva(v: unknown): SkyltNiva {
     return SKYLT_NIVAER.find(n => n === v) ?? SKYLT_STANDARD_NIVA;
 }
 
+/** Nivån att prenumerera på, eller standardnivån. */
+export function lasSkyltKopNiva(v: unknown): SkyltKopNiva {
+    return SKYLT_KOP_NIVAER.find(n => n === v) ?? 'gatan';
+}
+
+/** Högst så många på nivån Hela Sverige (#498), i hela landet. */
+export const SKYLT_LANDET_MAX = 3;
 /** Högst så många skyltar på nivån Hela staden inom radien (en stad). */
 export const SKYLT_STADEN_MAX = 3;
 export const SKYLT_STADEN_RADIE_KM = 15;

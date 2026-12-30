@@ -35,14 +35,14 @@
 import type { Loggskylt } from './loggskyltar';
 import {
     egenSkyltId, SKYLT_EGEN_TYP, SKYLT_NIVA_INFO, skyltAvstandKm, stadenHarPlats,
-    type SkyltNiva,
+    type SkyltKopNiva,
 } from './skyltPrenumeration';
 
 /**
  * Texten på husskyltens tavla, nivå för nivå i serien. Utan pris (appen,
  * som inte säljer något) frågar Gatan bara.
  */
-export function husskyltNamn(niva: SkyltNiva, medPris = true): string {
+export function husskyltNamn(niva: SkyltKopNiva, medPris = true): string {
     if (niva === 'staden') return 'Vill du synas på kartan?';
     if (niva === 'stadsdelen') return 'Eller kanske här?';
     // Radbrytningen på tavlan håller ihop priset (webbens loggskyltNamn namnOrd).
@@ -56,7 +56,7 @@ interface HusPlats {
     /** Löpnummer bland de egna nålarna, 1..999, unikt och fast. */
     nr: number;
     stad: string;
-    niva: SkyltNiva;
+    niva: SkyltKopNiva;
     lat: number;
     lng: number;
 }
@@ -115,7 +115,7 @@ export function husskyltar(): Loggskylt[] {
  */
 export function medHusskyltar(skyltar: readonly Loggskylt[]): Loggskylt[] {
     const tecknade = skyltar.filter(s => !s.hus);
-    const stadens = tecknade.filter(s => s.niva === 'staden');
+    const stadens = tecknade.filter(s => s.niva === 'staden' || s.niva === 'landet');
     const tagna = new Set(tecknade.map(s => s.skyltId));
     const hus = husskyltar().filter(h => {
         if (tagna.has(h.skyltId)) return false;
@@ -127,7 +127,7 @@ export function medHusskyltar(skyltar: readonly Loggskylt[]): Loggskylt[] {
 }
 
 /** Raden i husskyltens kort: nivån och priset. */
-export function husskyltText(niva: SkyltNiva): string {
+export function husskyltText(niva: SkyltKopNiva): string {
     const n = SKYLT_NIVA_INFO[niva];
     return `${n.namn}, ${n.prisKr} kr i månaden. ${n.syns}`;
 }

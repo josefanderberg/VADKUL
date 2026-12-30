@@ -25,7 +25,7 @@ import {
 } from '@/utils/loggskyltar';
 import { skyltUndantagNu } from './v2MapPoiSignUndantag';
 import { loggskyltFor } from './v2MapLoggskyltar';
-import { HUS_FARGER, husKopHref, PROVHUS, SPELHUS, VARA_KNAPPAR, varuKvar, varuPris, type HusFarg, type Vara } from '@vadkul/kontrakt';
+import { HUS_FARGER, husKopHref, lasSkyltKopNiva, PROVHUS, SPELHUS, VARA_KNAPPAR, varuKvar, varuPris, type HusFarg, type Vara } from '@vadkul/kontrakt';
 
 export interface PoiSignPopup {
     /** Ett tryck på kartan som inte tog en eventbricka. true = en skylt träffades. */
@@ -694,7 +694,7 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         titel.textContent = s.namn;
         const rad = document.createElement('div');
         rad.className = 'mt-1 text-[11px] font-medium leading-snug text-slate-600';
-        rad.textContent = husskyltText(s.niva);
+        rad.textContent = husskyltText(lasSkyltKopNiva(s.niva));
         el.append(titel, rad);
         const slump = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
         const href = skyltNalKopHref({ lat: s.lat, lng: s.lng, niva: s.niva, slump });

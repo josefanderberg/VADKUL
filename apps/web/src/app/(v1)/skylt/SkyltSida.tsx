@@ -32,9 +32,9 @@ import dynamic from 'next/dynamic';
 import { ExternalLink, ImageUp, Loader2, MapPin, Move } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import {
-    lasSkyltNiva, lasSkyltTeckning, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_NIVA_INFO,
+    lasSkyltKopNiva, lasSkyltTeckning, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_NIVA_INFO,
     SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_TYPER, skyltNalFlyttHref, skyltNyckel, skyltHanteraHref,
-    type SkyltNiva, type SkyltTyp,
+    type SkyltKopNiva, type SkyltTyp,
 } from '@/utils/skyltKop';
 import { husKopHref } from '@vadkul/kontrakt';
 import { useSok } from './useSok';
@@ -52,12 +52,12 @@ const TYP_TEXT: Record<SkyltTyp, string> = { restaurang: 'Restaurang', kafe: 'Ka
 const STEG = ['Välj nivå och plats', 'Se skylten innan du betalar', 'Ladda upp loggan, vi granskar den'];
 
 /** Kartans platsval för en egen nål (#462), med nivån (#465). */
-const nalHref = (niva: SkyltNiva) => `/?${SKYLT_NAL_PARAM}=1${niva === 'gatan' ? '' : `&niva=${niva}`}`;
+const nalHref = (niva: SkyltKopNiva) => `/?${SKYLT_NAL_PARAM}=1${niva === 'gatan' ? '' : `&niva=${niva}`}`;
 
 
 /** Rubriken och nivåerna: sidans säljdel. */
 function Erbjudandet({ rubrikNamn, typ, niva, onNiva }: {
-    rubrikNamn: string | null; typ: SkyltTyp | null; niva: SkyltNiva | null; onNiva?: (n: SkyltNiva) => void;
+    rubrikNamn: string | null; typ: SkyltTyp | null; niva: SkyltKopNiva | null; onNiva?: (n: SkyltKopNiva) => void;
 }) {
     return (
         <section>
@@ -133,9 +133,9 @@ function SkyltInnehall({ search }: { search: string }) {
     const [namn, setNamn] = useState(() => params.get('namn') ?? '');
     const [adress, setAdress] = useState('');
     const [sajt, setSajt] = useState('');
-    const [niva, setNiva] = useState<SkyltNiva>(() => lasSkyltNiva(params.get('niva')));
+    const [niva, setNiva] = useState<SkyltKopNiva>(() => lasSkyltKopNiva(params.get('niva')));
     // Nivån står i adressen, så att Stripes Avbryt och platsvalet tar med den.
-    const valjNiva = useCallback((n: SkyltNiva) => {
+    const valjNiva = useCallback((n: SkyltKopNiva) => {
         setNiva(n);
         const url = new URL(window.location.href);
         if (n === 'gatan') url.searchParams.delete('niva');
@@ -247,7 +247,7 @@ function SkyltInnehall({ search }: { search: string }) {
             <Erbjudandet
                 rubrikNamn={rubrikNamn ?? null}
                 typ={typ}
-                niva={köper ? niva : (status?.minEgen ? status.niva ?? null : null)}
+                niva={köper ? niva : (status?.minEgen ? (status.niva ? lasSkyltKopNiva(status.niva) : null) : null)}
                 onNiva={köper ? valjNiva : undefined}
             />
 

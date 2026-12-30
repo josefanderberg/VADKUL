@@ -9,17 +9,27 @@
  */
 import { lasHyrtHus, type HusFarg } from './hyrdaHus';
 import {
-    arEgenSkyltId, lasSkyltTeckning, SKYLT_EGEN_TYP, HUS_KOP_SIDA, SKYLT_LEVANDE_STATUSAR, SKYLT_STANDARD_NIVA, skyltAktiv,
-    skyltMetadata, skyltTeckningFranMetadata, type SkyltPrenumerationLage, type SkyltTeckning,
+    arEgenSkyltId, lasSkyltTeckning, SKYLT_EGEN_TYP, HUS_KOP_SIDA, lasSkyltNiva, SKYLT_LEVANDE_STATUSAR, skyltAktiv,
+    skyltMetadata, skyltTeckningFranMetadata, type SkyltNiva, type SkyltPrenumerationLage, type SkyltTeckning,
 } from './skyltPrenumeration';
 
 /** Paketen. Beloppet skickas härifrån till Stripe: det finns inget pris att lägga upp där. */
 export const HUS_PAKET = {
-    manad: { namn: 'En månad', prisKr: 100, manader: 1 },
-    ar: { namn: 'Ett år', prisKr: 1000, manader: 12 },
+    manad: { namn: 'En månad', manader: 1 },
+    ar: { namn: 'Ett år', manader: 12 },
 } as const;
 export type HusPaket = keyof typeof HUS_PAKET;
 export const HUS_PAKET_NYCKLAR = Object.keys(HUS_PAKET) as HusPaket[];
+
+/**
+ * Priset efter hur tidigt huset syns när man zoomar (#498, Josef 30/12: "olika
+ * prisnivåer beroende på hur tidigt utzoomat man ser den. man ska ju kunna
+ * betala mycket för att synas direkt för alla"). Året kostar tio månader.
+ */
+export const HUS_PRIS_KR: Record<SkyltNiva, number> = { gatan: 100, stadsdelen: 250, staden: 500, landet: 2000 };
+export function husPrisKr(niva: SkyltNiva, paket: HusPaket): number {
+    return HUS_PRIS_KR[niva] * (paket === 'ar' ? 10 : 1);
+}
 
 export function lasHusPaket(v: unknown): HusPaket | null {
     return HUS_PAKET_NYCKLAR.find(p => p === v) ?? null;
@@ -47,10 +57,10 @@ function med(teckning: SkyltTeckning, farg: unknown, paket: unknown): HusKopSvar
     return { ok: true, kop: { teckning, farg: hus.hus.farg, paket: p } };
 }
 
-/** Läs köpet ur ett anrop. Huset är alltid en egen nål på nivån Gatan. */
+/** Läs köpet ur ett anrop. Huset är alltid en egen nål. Utan nivå = Gatan. */
 export function lasHusKop(raw: unknown): HusKopSvar {
     const r = (raw ?? {}) as Record<string, unknown>;
-    const svar = lasSkyltTeckning({ ...r, typ: SKYLT_EGEN_TYP, niva: SKYLT_STANDARD_NIVA });
+    const svar = lasSkyltTeckning({ ...r, typ: SKYLT_EGEN_TYP });
     return svar.ok ? med(svar.teckning, r.farg, r.paket) : svar;
 }
 
@@ -87,15 +97,19 @@ export interface HusPostLage extends SkyltPrenumerationLage {
     uid?: unknown;
     husPaket?: unknown;
     prenumeration?: unknown;
+    niva?: unknown;
 }
 
 /**
  * Får kontot köpa eller förlänga huset på den här posten? Ja på en ledig plats
  * och på sitt eget hus. Aldrig över någon annans aktiva skylt, och aldrig över
- * en egen prenumeration som lever: Stripe skulle fortsätta dra pengar.
+ * en egen prenumeration som lever: Stripe skulle fortsätta dra pengar. Ett hus
+ * som syns behåller sin nivå: annars kunde en billig månad förlänga ett dyrt
+ * läge, eller en dyr lyfta all tid som redan är betald billigt.
  */
-export function husKopHinder(post: HusPostLage | null, uid: string, nuMs: number): 'annans' | 'prenumeration' | null {
+export function husKopHinder(post: HusPostLage | null, uid: string, nuMs: number, niva: SkyltNiva): 'annans' | 'prenumeration' | 'niva' | null {
     if (!post) return null;
     if (post.uid !== uid) return skyltAktiv(post, nuMs) ? 'annans' : null;
-    return post.prenumeration && SKYLT_LEVANDE_STATUSAR.includes(post.status) ? 'prenumeration' : null;
+    if (post.prenumeration && SKYLT_LEVANDE_STATUSAR.includes(post.status)) return 'prenumeration';
+    return post.husPaket && skyltAktiv(post, nuMs) && lasSkyltNiva(post.niva) !== niva ? 'niva' : null;
 }

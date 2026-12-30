@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { HUS_FARG_FORST, HUS_PAKET, provhusHref, SKYLT_NIVA_INFO } from '@vadkul/kontrakt';
+import { HUS_FARG_FORST, husPrisKr, provhusHref, SKYLT_KOP_NIVAER, SKYLT_NIVA_INFO, SKYLT_NIVAER } from '@vadkul/kontrakt';
 import { PitchBricka, PitchLoggskylt } from '../evenemang/PitchSymbols';
 import TopNav from '../evenemang/TopNav';
 import { Spelhus } from './Spelhus';
@@ -69,15 +69,15 @@ export default function KopSida() {
                         bild={<Spelhus farg={HUS_FARG_FORST} className="h-24" />}
                         namn="Hus" passar="För dig som säljer något"
                         text={<>Ett eget hus på kartan med upp till sex erbjudanden som leder till din sida. <a href={provhusHref()} className={LANK}>Se ett exempel</a></>}
-                        priser={[[HUS_PAKET.manad.namn, kr(HUS_PAKET.manad.prisKr)], [HUS_PAKET.ar.namn, kr(HUS_PAKET.ar.prisKr)]]}
-                        not="Du betalar en gång. Inget förnyas."
+                        priser={SKYLT_NIVAER.map(n => [SKYLT_NIVA_INFO[n].namn, `${kr(husPrisKr(n, 'manad'))}/mån`])}
+                        not="Du betalar en månad eller ett år åt gången. Inget förnyas."
                         knapp="Köp ett hus" href="/skylt/hus"
                     />
                     <Val
                         bild={<PitchLoggskylt size={92} />}
                         namn="Skylt" passar="För dig som vill synas jämt"
                         text="En skylt med din logga, där du väljer. Den går till din hemsida, och du bestämmer hur långt ut den syns."
-                        priser={Object.values(SKYLT_NIVA_INFO).map(n => [n.namn, `${kr(n.prisKr)}/mån`])}
+                        priser={SKYLT_KOP_NIVAER.map(n => [SKYLT_NIVA_INFO[n].namn, `${kr(SKYLT_NIVA_INFO[n].prisKr)}/mån`])}
                         not="Säg upp när du vill."
                         knapp="Köp en skylt" href="/skylt/kop"
                     />

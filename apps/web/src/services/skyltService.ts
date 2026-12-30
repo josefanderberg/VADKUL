@@ -8,7 +8,7 @@
  */
 import { hamtaAnalytics, functions, storage } from '../lib/firebase';
 import { husKopHref, varuBildSokvag, type HusKop, type HusPaket, type HyrtHus, type Vara } from '@vadkul/kontrakt';
-import { skyltBildSokvag, type SkyltBildTyp, type SkyltNiva, type SkyltTeckning, type SkyltTyp } from '../utils/skyltKop';
+import { skyltBildSokvag, type SkyltBildTyp, type SkyltKopNiva, type SkyltNiva, type SkyltTeckning, type SkyltTyp } from '../utils/skyltKop';
 
 type Handling = 'teckna' | 'bekrafta' | 'status' | 'portal' | 'mina' | 'andra' | 'niva' | 'sagUpp' | 'bild' | 'hus' | 'varubild' | 'husKop';
 
@@ -144,7 +144,7 @@ export async function andraSkylt(skyltId: string, andring: SkyltAndringIn): Prom
     return (await anropa<{ skylt: MinSkylt }>('andra', { skyltId, andring })).skylt;
 }
 
-export async function bytSkyltNiva(skyltId: string, niva: SkyltNiva): Promise<MinSkylt> {
+export async function bytSkyltNiva(skyltId: string, niva: SkyltKopNiva): Promise<MinSkylt> {
     return (await anropa<{ skylt: MinSkylt }>('niva', { skyltId, niva })).skylt;
 }
 

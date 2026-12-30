@@ -3,7 +3,7 @@ import {
     arEgenSkyltId, egenSkyltId, lasSkyltTeckning, nyEgenSkyltId, SKYLT_NAL_PARAM, skyltNalFlyttHref, skyltNalKopHref,
     SKYLT_ADRESS_MAX, SKYLT_FRIST_MS, SKYLT_KOP_SIDA, SKYLT_SAJT_MAX, skyltAktiv, skyltKopHref,
     skyltMetadata, skyltNyckel, skyltTeckningFranMetadata, type SkyltTeckning,
-    lasSkyltNiva, SKYLT_NIVA_INFO, SKYLT_NIVAER, stadenHarPlats,
+    lasSkyltNiva, lasSkyltKopNiva, SKYLT_KOP_NIVAER, SKYLT_NIVA_INFO, SKYLT_NIVAER, stadenHarPlats,
 } from './skyltPrenumeration';
 import { SKYLT_NAMN_MAX } from './skyltUndantag';
 
@@ -248,8 +248,9 @@ describe('den egna nålen (#462)', () => {
 
 describe('nivåerna (#465)', () => {
     it('billigast tänds sist, och gatan är den gamla skylten', () => {
-        expect(SKYLT_NIVAER.map(n => SKYLT_NIVA_INFO[n].prisKr)).toEqual([99, 249, 499]);
-        expect(SKYLT_NIVAER.map(n => SKYLT_NIVA_INFO[n].minZoom)).toEqual([14, 12, 10]);
+        expect(SKYLT_KOP_NIVAER.map(n => SKYLT_NIVA_INFO[n].prisKr)).toEqual([99, 249, 499]);
+        expect(SKYLT_NIVAER.map(n => SKYLT_NIVA_INFO[n].minZoom)).toEqual([14, 12, 10, 4]);
+        expect(lasSkyltKopNiva('landet')).toBe('gatan');
         expect(lasSkyltNiva(undefined)).toBe('gatan');
     });
 

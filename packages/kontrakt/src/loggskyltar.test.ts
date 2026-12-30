@@ -1,3 +1,4 @@
+import { lasSkyltKopNiva } from './skyltPrenumeration';
 import { describe, expect, it } from 'vitest';
 import {
     doljUnderLoggskyltar, lasLoggskyltar, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_ID, LOGGSKYLT_MIN_ZOOM, LOGGSKYLT_SOURCE_ID,
@@ -196,11 +197,11 @@ describe('nivåerna på kartan (#465)', () => {
         expect(lager.map(l => l.id)).toEqual([...LOGGSKYLT_LAYER_IDS]);
         // Husskyltarna först (underst), sedan de tecknade; gatan behåller id:t.
         expect(lager[3].id).toBe(LOGGSKYLT_LAYER_ID);
-        expect(lager.map(l => l.minzoom)).toEqual([14, 12, 10, 14, 12, 10]);
+        expect(lager.map(l => l.minzoom)).toEqual([14, 12, 10, 14, 12, 10, 4]);
     });
 
     it('appen flyttar alla nivåer lika mycket', () => {
-        expect(loggskyltLayers({ minZoom: 13 }).map(l => l.minzoom)).toEqual([13, 11, 9, 13, 11, 9]);
+        expect(loggskyltLayers({ minZoom: 13 }).map(l => l.minzoom)).toEqual([13, 11, 9, 13, 11, 9, 3]);
     });
 
     it('lagret tar bara sin nivå, och en skylt utan nivå är en gatuskylt', () => {
@@ -218,7 +219,7 @@ describe('husskyltarna (#465)', () => {
     it('tre per stad, en på varje nivå, med fasta och unika nycklar', () => {
         const hus = husskyltar();
         expect(new Set(hus.map(h => h.skyltId)).size).toBe(hus.length);
-        expect(hus.every(h => h.hus && h.namn === husskyltNamn(h.niva) && arEgenSkyltId(h.skyltId))).toBe(true);
+        expect(hus.every(h => h.hus && h.namn === husskyltNamn(lasSkyltKopNiva(h.niva)) && arEgenSkyltId(h.skyltId))).toBe(true);
         const städer = new Map<string, string[]>();
         for (const p of HUSSKYLT_PLATSER) städer.set(p.stad, [...(städer.get(p.stad) ?? []), p.niva]);
         for (const nivaer of städer.values()) expect(nivaer.sort()).toEqual(['gatan', 'staden', 'stadsdelen']);
@@ -311,8 +312,8 @@ describe('husskyltarna som serie, en åt gången (Josef 21/12)', () => {
 
     it('husMinZoom flyttar bara husskyltarna, inte de tecknade', () => {
         const app = loggskyltLayers({ minZoom: 13, husMinZoom: 14 });
-        expect(app.map(l => l.minzoom)).toEqual([14, 12, 10, 13, 11, 9]);
-        expect(app.map(l => l.maxzoom)).toEqual([undefined, 14, 12, undefined, undefined, undefined]);
+        expect(app.map(l => l.minzoom)).toEqual([14, 12, 10, 13, 11, 9, 3]);
+        expect(app.map(l => l.maxzoom)).toEqual([undefined, 14, 12, undefined, undefined, undefined, undefined]);
     });
 
     it('husskyltarnas lager ligger underst och filtrerar på hus', () => {
