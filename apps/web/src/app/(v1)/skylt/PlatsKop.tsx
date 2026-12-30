@@ -47,7 +47,7 @@ const STEG = ['Bygg den', 'Erbjudanden', 'Plats och betalning'] as const;
 interface Utkast {
     namn: string; adress: string; sajt: string; farg: HusFarg | null; paket: HusPaket; niva: SkyltNiva;
     rader: Rad[];
-    /** Restaurang eller kafé (#508). */
+    /** Vad man är: restaurang, bio, museum ... (#508, #516). */
     symbol: SkyltSymbol | null;
     fyll: boolean; ljus: boolean;
     /** Bilden står fritt i sin egen form, utan skylt (#504). */

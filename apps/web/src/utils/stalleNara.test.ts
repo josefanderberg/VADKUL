@@ -15,6 +15,9 @@ describe('stället som redan står på kartan (#508)', () => {
         expect(valjStalle([krogen, cafe], PUNKT, { namn: 'café ett ab', symbol: 'kafe' })).toBe(cafe);
         expect(valjStalle([krogen, cafe], PUNKT, { namn: 'Krogen', symbol: null })).toBe(krogen);
     });
+    it('bion bredvid krogen får inte krogen som förslag (#516)', () => {
+        expect(valjStalle([krogen, cafe], PUNKT, { namn: 'Filmstaden', symbol: 'bio' })).toBeNull();
+    });
     it('frisören bredvid krogen får inget förslag', () => {
         expect(valjStalle([krogen, cafe], PUNKT, { namn: 'Salong Klipp', symbol: null })).toBeNull();
     });

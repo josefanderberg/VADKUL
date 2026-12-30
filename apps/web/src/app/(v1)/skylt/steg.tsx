@@ -6,7 +6,7 @@
  * (PlatsKop) och ändringen (AndraPlats) har samma fält i samma ordning.
  */
 import { ImageUp } from 'lucide-react';
-import type { HusFarg, SkyltSymbol } from '@vadkul/kontrakt';
+import { POI_SIGN_LABELS, SKYLT_SYMBOLER, type HusFarg, type SkyltSymbol } from '@vadkul/kontrakt';
 import { SKYLT_ADRESS_MAX, SKYLT_NAMN_MAX, SKYLT_SAJT_MAX } from '@/utils/skyltKop';
 import type { SkyltLogga } from '@/utils/skyltUtkast';
 import { FIELD, H2, LABEL, QUIET_BUTTON, SMALL, VALT_KORT } from './skyltDelar';
@@ -21,14 +21,14 @@ export interface Bygge {
     fyll: boolean; ljus: boolean; fri: boolean;
 }
 
-const SORTER = [['restaurang', 'Restaurang'], ['kafe', 'Kafé'], [null, 'Nej']] as const;
+const SORTER: readonly (readonly [SkyltSymbol | null, string])[] = [...SKYLT_SYMBOLER.map(s => [s, POI_SIGN_LABELS[s]] as const), [null, 'Annat']];
 
-/** Restaurang och kafé får kartans matsymbol ovanför skylten (bara skylten, visadSymbol). Ett litet val i sista steget (Josef 30/12: "det behöver inte vara det första synliga"). */
+/** Sorterna får kartans egen symbol ovanför skylten (#508, #516; bara skylten, visadSymbol). Ett litet val i sista steget (Josef 30/12: "det behöver inte vara det första synliga"). */
 export function SortVal({ symbol, onSymbol }: { symbol: SkyltSymbol | null; onSymbol: (s: SkyltSymbol | null) => void }) {
     return (
         <div>
-            <div role="radiogroup" aria-label="Är du restaurang eller kafé?" className="flex flex-wrap items-center gap-2">
-                <span className="mr-1 text-sm font-bold text-slate-700 dark:text-zinc-200">Restaurang eller kafé?</span>
+            <div role="radiogroup" aria-label="Vad är du?" className="flex flex-wrap items-center gap-2">
+                <span className="mr-1 text-sm font-bold text-slate-700 dark:text-zinc-200">Vad är du?</span>
                 {SORTER.map(([s, text]) => (
                     <button
                         key={text} type="button" role="radio" aria-checked={symbol === s} onClick={() => onSymbol(s)}
@@ -41,7 +41,7 @@ export function SortVal({ symbol, onSymbol }: { symbol: SkyltSymbol | null; onSy
                     </button>
                 ))}
             </div>
-            {symbol && <p className={`mt-1.5 ${SMALL}`}>Matsymbolen står ovanför skylten.</p>}
+            {symbol && <p className={`mt-1.5 ${SMALL}`}>Symbolen står ovanför skylten.</p>}
         </div>
     );
 }

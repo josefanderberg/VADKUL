@@ -3,7 +3,7 @@
  * Platsvalet föreslår dem (StalleForslag), på stora kartan och på köpsidans.
  */
 import type * as maplibregl from 'maplibre-gl';
-import { lasSkyltSymbol, poiSignInfo, POI_SIGN_LAYER_IDS } from '@vadkul/kontrakt';
+import { lasSkyltMatTyp, poiSignInfo, POI_SIGN_LAYER_IDS } from '@vadkul/kontrakt';
 import type { Stalle } from '@/utils/stalleNara';
 
 let storKarta: maplibregl.Map | null = null;
@@ -24,7 +24,7 @@ export function foljStallen(cb: (stallen: Stalle[], punkt: { lat: number; lng: n
             for (const f of layers.length ? map.queryRenderedFeatures([[p.x - 120, p.y - 120], [p.x + 120, p.y + 120]], { layers }) : []) {
                 if (f.geometry.type !== 'Point' || f.id == null) continue;
                 const info = poiSignInfo(f.properties?.kind, f.properties?.name);
-                const typ = lasSkyltSymbol(info?.key);
+                const typ = lasSkyltMatTyp(info?.key);
                 const [lng, lat] = f.geometry.coordinates;
                 if (typ && info?.name) ut.push({ featureId: f.id, typ, namn: info.name, lat, lng });
             }

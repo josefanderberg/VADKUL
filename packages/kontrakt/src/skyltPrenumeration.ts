@@ -18,6 +18,7 @@
  * (skyltPrenumerationer/{skyltId}, stängd för klienter), kartan läser
  * de aktiva ur en fil (#332). Ren modul.
  */
+import type { PoiSignKey } from './poiSigns';
 import { osmFranSkyltId, osmSkyltId } from './skyltbilder';
 // Samma namngräns som undantagens nya namn: en skylt har plats för lika mycket.
 import { SKYLT_NAMN_MAX } from './skyltUndantag';
@@ -129,12 +130,24 @@ export const SKYLT_EGEN_TYP = 'verksamhet' as const satisfies SkyltTyp;
  * Vad en egen nål är (#508, Josef 30/12: "kryssa i att det är en fik eller
  * restaurang. och då se att man får den mat symbolen över"). Bara symbolen:
  * typen är fortfarande verksamhet. Ett märke får sin symbol av typen.
+ * Sedan #516 (Josef 30/12: "Lägg till de sex") också kartans andra sorter som
+ * någon kan äga. Bad, bibliotek, park, lekplats, idrottsplan och naturreservat
+ * är oftast kommunens eller statens och går inte att välja.
  */
-export type SkyltSymbol = Exclude<SkyltTyp, 'verksamhet'>;
+export const SKYLT_SYMBOLER = ['restaurang', 'kafe', 'bio', 'teater', 'museum', 'golf', 'idrott', 'arena'] as const satisfies readonly PoiSignKey[];
+export type SkyltSymbol = typeof SKYLT_SYMBOLER[number];
 export function lasSkyltSymbol(v: unknown): SkyltSymbol | null {
+    return SKYLT_SYMBOLER.find(s => s === v) ?? null;
+}
+/**
+ * Matställena är de enda vars märke på kartan går att ta över. De andra
+ * symbolerna (#516) sitter bara på egna nålar.
+ */
+export type SkyltMatTyp = Exclude<SkyltTyp, 'verksamhet'>;
+export function lasSkyltMatTyp(v: unknown): SkyltMatTyp | null {
     return v === 'restaurang' || v === 'kafe' ? v : null;
 }
-/** Matsymbolen skylten eller huset bär överst, eller null. */
+/** Symbolen skylten eller huset bär överst, eller null. */
 export function skyltSymbolFor(s: { typ: SkyltTyp; symbol?: SkyltSymbol | null }): SkyltSymbol | null {
     return s.typ === SKYLT_EGEN_TYP ? s.symbol ?? null : s.typ;
 }

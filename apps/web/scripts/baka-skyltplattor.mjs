@@ -1,5 +1,5 @@
 /**
- * Bakar matsymbolens vägmärke (restaurang och kafé) till PNG med kartans egen
+ * Bakar skyltsymbolerna (kontraktets SKYLT_SYMBOLER) till PNG med kartans egen
  * ritkod (drawSignPlate i components/v2/v2MapPoiSignImages.ts), till
  * loggskylten som färdig bild (api/skyltar/bild, appen #333). Servern har
  * ingen canvas, så plattan läggs in som bild ovanför tavlan.
@@ -30,7 +30,8 @@ const bundle = await esbuild.build({
     stdin: {
         contents: `
             import { drawSignPlate } from './components/v2/v2MapPoiSignImages';
-            window.__baka = { drawSignPlate };
+            import { SKYLT_SYMBOLER } from '@vadkul/kontrakt';
+            window.__baka = { drawSignPlate, SKYLT_SYMBOLER };
         `,
         resolveDir: join(webRot, 'src'),
         loader: 'ts',
@@ -54,7 +55,7 @@ try {
     await page.setContent('<!doctype html><meta charset="utf-8"><body></body>');
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
     const bilder = await page.evaluate((täthet, storlek, luft) => {
-        return ['restaurang', 'kafe'].map(nyckel => {
+        return window.__baka.SKYLT_SYMBOLER.map(nyckel => {
             const sida = storlek + luft * 2;
             const cv = document.createElement('canvas');
             cv.width = sida * täthet;

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { osmSkyltId } from './index';
 import { HUS_PAKET, husPrisKr, husKopFranMetadata, husKopHinder, husKopMetadata, husSlutEfterKop, lasHusKop } from './husKop';
-import { egenSkyltId, SKYLT_NIVAER, skyltAktiv, skyltNalFlyttHref, skyltNalKopHref } from './skyltPrenumeration';
+import { lasLoggskyltBild, loggskyltBildHref } from './loggskyltar';
+import { egenSkyltId, lasSkyltMatTyp, lasSkyltSymbol, SKYLT_NIVAER, SKYLT_SYMBOLER, skyltAktiv, skyltNalFlyttHref, skyltNalKopHref } from './skyltPrenumeration';
 
 const id = egenSkyltId(5) as string;
 const bas = { skyltId: id, namn: 'Butiken', lat: 56.88, lng: 14.8, sajt: 'butik.se', farg: 'hav', paket: 'ar' };
@@ -12,6 +13,16 @@ describe('matsymbolen (#508)', () => {
         const svar = lasHusKop({ skyltId: egenSkyltId(9), namn: 'Fiket', lat: 56.88, lng: 14.8, farg: null, paket: 'manad', symbol: 'kafe' });
         expect(svar.ok && husKopFranMetadata(husKopMetadata(svar.kop, 'u1'))).toEqual(svar);
         expect(svar.ok && svar.kop.teckning.symbol).toBe('kafe');
+    });
+    it.each(SKYLT_SYMBOLER)('%s går att välja och ritas i appens bild (#516)', symbol => {
+        const svar = lasHusKop({ skyltId: egenSkyltId(9), namn: 'Stället', lat: 56.88, lng: 14.8, farg: null, paket: 'manad', symbol });
+        expect(svar.ok && svar.kop.teckning.symbol).toBe(symbol);
+        const href = loggskyltBildHref({ typ: 'verksamhet', namn: 'Stället', symbol });
+        expect(lasLoggskyltBild(new URLSearchParams(href.split('?')[1]))?.symbol).toBe(symbol);
+    });
+    it('kommunens och statens sorter går inte att välja, och bara matställen att ta över (#516)', () => {
+        for (const s of ['bad', 'bibliotek', 'park', 'lekplats', 'bollplan', 'naturreservat', '', null]) expect(lasSkyltSymbol(s)).toBeNull();
+        expect(SKYLT_SYMBOLER.filter(s => lasSkyltMatTyp(s))).toEqual(['restaurang', 'kafe']);
     });
 });
 

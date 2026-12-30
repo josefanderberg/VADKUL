@@ -3,9 +3,9 @@
  * restaurang eller kafé får förslaget att ta skylten som redan står där, så att
  * det inte blir två bredvid varandra. Ren modul.
  */
-import type { SkyltSymbol } from '@vadkul/kontrakt';
+import { lasSkyltMatTyp, type SkyltMatTyp, type SkyltSymbol } from '@vadkul/kontrakt';
 
-export interface Stalle { featureId: string | number; typ: SkyltSymbol; namn: string; lat: number; lng: number }
+export interface Stalle { featureId: string | number; typ: SkyltMatTyp; namn: string; lat: number; lng: number }
 
 /** Så nära den valda punkten ska märket stå. */
 export const STALLE_MAX_M = 40;
@@ -24,5 +24,5 @@ export function valjStalle(stallen: readonly Stalle[], punkt: { lat: number; lng
         .sort((a, b) => a.m - b.m);
     const mitt = ren(jag.namn);
     const lika = mitt.length > 2 ? nara.find(({ s }) => ren(s.namn).includes(mitt) || (ren(s.namn).length > 2 && mitt.includes(ren(s.namn)))) : undefined;
-    return (lika ?? (jag.symbol ? nara[0] : undefined))?.s ?? null;
+    return (lika ?? (lasSkyltMatTyp(jag.symbol) ? nara[0] : undefined))?.s ?? null;
 }
