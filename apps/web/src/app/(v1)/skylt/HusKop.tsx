@@ -3,22 +3,25 @@
 /**
  * Köpet av spelhuset (#490): /skylt/hus. Företaget väljer plats på kartan,
  * färg och paket (100 kr för en månad eller 1000 kr för ett år) och betalar en
- * gång hos Stripe. Efteråt fyller man i sina erbjudanden under Min skylt.
+ * gång hos Stripe. Erbjudandena fyller man i här redan före köpet (#494): de
+ * sparas på huset när betalningen är bekräftad.
  * Reglerna och priserna bor i kontraktets husKop.ts, köpet i functions.
  */
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Loader2, MapPin, Move } from 'lucide-react';
 import {
-    HUS_FARG_NYCKLAR, HUS_FARGER, HUS_KOP_PARAM, HUS_PAKET, lasHusKop, lasHusPaket, lasHyrtHus, provhusHref,
+    HUS_FARG_NYCKLAR, HUS_FARGER, HUS_KOP_PARAM, HUS_PAKET, lasHusKop, lasHusPaket, lasHyrtHus, lasVaror, provhusHref, VAROR_MAX,
     type HusFarg, type HusPaket,
 } from '@vadkul/kontrakt';
 import { useAuth } from '@/context/AuthContext';
 import {
     arEgenSkyltId, SKYLT_ADRESS_MAX, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, skyltHanteraHref, skyltNalFlyttHref,
 } from '@/utils/skyltKop';
-import { bekraftaSkylt, kopHus, loggaSkyltKop, skyltFeltext, type SkyltBekraftelse } from '@/services/skyltService';
+import { ifyllda, lasRader, nyRad, tillVaror, type Rad } from '@/utils/husRader';
+import { bekraftaSkylt, kopHus, loggaSkyltKop, skyltFeltext, sparaHus, type SkyltBekraftelse } from '@/services/skyltService';
 import { ACCENT_BUTTON, BODY, datum, FIELD, H2, HusPaketVal, Kort, LABEL, LINK, QUIET_BUTTON, SMALL } from './skyltDelar';
+import Erbjudanden from './Erbjudanden';
 import { Spelhus } from './Spelhus';
 import { useSok } from './useSok';
 
@@ -28,7 +31,12 @@ const PLATS_HREF = `/?${SKYLT_NAL_PARAM}=1&${HUS_KOP_PARAM}=1`;
 /** Valen överlever turen till kartan och ett avbrott hos Stripe. */
 const UTKAST = 'vadkul-hus-utkast';
 
-interface Utkast { namn: string; adress: string; sajt: string; farg: HusFarg; paket: HusPaket }
+interface Utkast {
+    namn: string; adress: string; sajt: string; farg: HusFarg; paket: HusPaket;
+    rader: Rad[];
+    /** Huset som utkastet betalades för. En förlängning av ett annat hus får aldrig dess erbjudanden. */
+    betaltId: string | null;
+}
 
 function lasUtkast(namn: string | null): Utkast {
     let u: Partial<Record<keyof Utkast, unknown>> = {};
@@ -40,6 +48,7 @@ function lasUtkast(namn: string | null): Utkast {
     return {
         namn: text(u.namn) || (namn ?? ''), adress: text(u.adress), sajt: text(u.sajt),
         farg: hus.ok ? hus.hus.farg : 'tegel', paket: lasHusPaket(u.paket) ?? 'manad',
+        rader: lasRader(u.rader), betaltId: typeof u.betaltId === 'string' ? u.betaltId : null,
     };
 }
 
@@ -79,16 +88,35 @@ function HusKop({ search }: { search: string }) {
     const harPlats = !!skyltId && Number.isFinite(lat) && Number.isFinite(lng);
     const sessionId = params.get(SKYLT_SESSION_PARAM);
 
-    const [val, setVal] = useState<Utkast>(() => lasUtkast(params.get('namn')));
+    const [val, setVal] = useState<Utkast>(() => {
+        const u = lasUtkast(params.get('namn'));
+        return u.rader.length || sessionId ? u : { ...u, rader: [nyRad()] };
+    });
     const ändra = (del: Partial<Utkast>) => setVal(prev => ({ ...prev, ...del }));
     useEffect(() => {
         try {
-            sessionStorage.setItem(UTKAST, JSON.stringify(val));
+            if (!sessionId) sessionStorage.setItem(UTKAST, JSON.stringify(val));
         } catch { /* privat läge */ }
-    }, [val]);
+    }, [val, sessionId]);
     const [upptagen, setUpptagen] = useState(false);
     const [fel, setFel] = useState<string | null>(null);
     const [authOpen, setAuthOpen] = useState(false);
+
+    // Erbjudandena från före köpet läggs på huset. Utkastet står kvar tills det gått.
+    const [sparat, setSparat] = useState<'sparar' | 'klart' | 'fel' | null>(null);
+    const sparaErbjudanden = async (husId: string | undefined) => {
+        const varor = lasVaror(tillVaror(ifyllda(val.rader)));
+        try {
+            if (husId && husId === val.betaltId && varor.ok && varor.varor.length) {
+                setSparat('sparar');
+                await sparaHus(husId, { farg: val.farg }, varor.varor);
+                setSparat('klart');
+            }
+            if (husId && husId === val.betaltId) sessionStorage.removeItem(UTKAST);
+        } catch {
+            setSparat(prev => (prev === 'sparar' ? 'fel' : prev));
+        }
+    };
 
     // Tillbaka från Stripe: functions bekräftar köpet med kontot som betalade.
     const [svar, setSvar] = useState<SkyltBekraftelse | null>(null);
@@ -101,9 +129,7 @@ function HusKop({ search }: { search: string }) {
             if (b.status === 'ej-klar') return;
             if (b.status === 'aktiv') {
                 loggaSkyltKop(sessionId, b, { item_id: 'spelhus', item_name: 'Hus på kartan' });
-                try {
-                    sessionStorage.removeItem(UTKAST);
-                } catch { /* privat läge */ }
+                void sparaErbjudanden(b.skyltId);
             }
             const url = new URL(window.location.href);
             url.searchParams.delete(SKYLT_SESSION_PARAM);
@@ -112,7 +138,7 @@ function HusKop({ search }: { search: string }) {
             bekraftad.current = false;
             setFel(skyltFeltext(err));
         });
-    }, [sessionId, uid]);
+    }, [sessionId, uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const kop = async () => {
         setFel(null);
@@ -121,12 +147,22 @@ function HusKop({ search }: { search: string }) {
             setFel(läst.fel);
             return;
         }
+        // Ett fel i ett erbjudande ska synas före betalningen, inte efter.
+        const varor = lasVaror(tillVaror(ifyllda(val.rader)));
+        if (!varor.ok) {
+            setFel(varor.fel);
+            return;
+        }
         if (!uid) {
             setAuthOpen(true);
             return;
         }
         setUpptagen(true);
         try {
+            const utkast = { ...val, rader: ifyllda(val.rader), betaltId: skyltId };
+            try {
+                sessionStorage.setItem(UTKAST, JSON.stringify(utkast));
+            } catch { /* privat läge: erbjudandena fylls i efteråt */ }
             await kopHus(läst.kop);
             // Webbläsaren är på väg till Stripe: knappen står kvar i laddläge.
         } catch (err) {
@@ -157,9 +193,23 @@ function HusKop({ search }: { search: string }) {
                         <>
                             <h2 className={H2}>Klart! Huset är ditt.</h2>
                             <p className={`mt-1.5 ${BODY}`}>
-                                Det syns på kartan inom tio minuter{svar.periodSlut ? `, till och med ${datum(svar.periodSlut)}` : ''}. Fyll i dina erbjudanden nu.
+                                Det syns på kartan inom tio minuter{svar.periodSlut ? `, till och med ${datum(svar.periodSlut)}` : ''}.
+                                {sparat === 'klart' ? ' Dina erbjudanden är sparade. Lägg till bilder, så syns de bättre.' : !sparat ? ' Fyll i dina erbjudanden nu.' : ''}
                             </p>
-                            <a href={skyltHanteraHref()} className={`mt-4 ${ACCENT_BUTTON}`}>Fyll i erbjudanden</a>
+                            {sparat === 'sparar' && (
+                                <p className="mt-3 flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-zinc-300">
+                                    <Loader2 size={16} className="animate-spin" aria-hidden /> Sparar dina erbjudanden...
+                                </p>
+                            )}
+                            {sparat === 'fel' && (
+                                <div className="mt-3">
+                                    <p role="alert" className="text-sm font-bold text-rose-700 dark:text-rose-400">Erbjudandena gick inte att spara.</p>
+                                    <button type="button" onClick={() => void sparaErbjudanden(svar.skyltId)} className={`mt-2 ${QUIET_BUTTON}`}>Försök igen</button>
+                                </div>
+                            )}
+                            {(!sparat || sparat === 'klart') && (
+                                <a href={skyltHanteraHref()} className={`mt-4 ${ACCENT_BUTTON}`}>{sparat ? 'Lägg till bilder' : 'Fyll i erbjudanden'}</a>
+                            )}
                             <p className={`mt-3 ${SMALL}`}>Du hittar tillbaka från din profil, under Mina hus och skyltar.</p>
                         </>
                     )}
@@ -196,6 +246,17 @@ function HusKop({ search }: { search: string }) {
                             </button>
                         ))}
                     </div>
+                    <h2 className={`mt-6 ${H2}`}>Dina erbjudanden</h2>
+                    <p className={`mt-1 ${BODY}`}>Så här ser kortet ut när någon trycker på huset. Fyll i nu eller efter köpet. Du kan alltid ändra.</p>
+                    <Erbjudanden
+                        namn={val.namn} farg={val.farg} sajt={val.sajt || null} rader={val.rader} onRader={rader => ändra({ rader })} låst={upptagen}
+                        bild={() => (
+                            <div className="mt-1.5 flex h-32 w-full items-center justify-center rounded-[7px] px-6 text-xs font-black text-white" style={{ backgroundColor: HUS_FARGER[val.farg].tak }}>
+                                Bilden lägger du till när huset är köpt
+                            </div>
+                        )}
+                    />
+                    <p className={`mt-3 ${SMALL}`}>Högst {VAROR_MAX} erbjudanden. Köpet eller bokningen sker på din egen sida, så antalet kvar ändrar du själv.</p>
                     {harPlats ? (
                         <form className="mt-5 flex flex-col gap-4" onSubmit={e => { e.preventDefault(); void kop(); }}>
                             <label className={LABEL}>

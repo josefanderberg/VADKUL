@@ -20,8 +20,8 @@ export const PROVHUS: Loggskylt = {
     hyrtHus: { farg: 'tegel' },
     varor: [
         { id: 'prov1', namn: 'Två kaffe till priset av ett', text: 'Bara den här veckan', prisKr: 59, bild: '/skyltloggor/prov-kaffe.png' },
-        { id: 'prov2', namn: 'Handgjord mugg', text: 'Drejad i Växjö', prisKr: 249, bild: '/skyltloggor/prov-mugg.png' },
-        { id: 'prov3', namn: 'Klippning, 45 minuter', text: 'Lediga tider i morgon', prisKr: 450, knapp: 'boka', bild: '/skyltloggor/prov-klippning.png' },
+        { id: 'prov2', namn: 'Handgjord mugg', text: 'Drejad i Växjö', prisKr: 249, kvar: 4, bild: '/skyltloggor/prov-mugg.png' },
+        { id: 'prov3', namn: 'Klippning, 45 minuter', text: 'Lediga tider i morgon', prisKr: 450, kvar: 3, knapp: 'boka', bild: '/skyltloggor/prov-klippning.png' },
         { id: 'prov4', namn: 'Presentkort', text: 'Gäller i ett år', prisKr: 500, bild: '/skyltloggor/prov-presentkort.png' },
     ],
 };

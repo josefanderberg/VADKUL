@@ -109,6 +109,7 @@ export const VARA_NAMN_MAX = 40;
 export const VARA_TEXT_MAX = 60;
 export const VARA_PRIS_MAX = 999_999;
 export const VARA_LANK_MAX = 300;
+export const VARA_KVAR_MAX = 9999;
 
 /** Vad knappen säger: köpa en sak eller boka en tjänst. */
 export const VARA_KNAPPAR = { kop: 'Köp', boka: 'Boka tid' } as const;
@@ -123,6 +124,8 @@ export interface Vara {
     knapp?: VaraKnapp;
     /** Hela kronor. Saknas = inget pris visas. */
     prisKr?: number;
+    /** Hur många som finns kvar. Saknas = visas inte, 0 = slut. Ägaren ändrar själv: köpet sker inte hos oss. */
+    kvar?: number;
     /** Sidan hos företaget där man köper eller bokar. */
     lank?: string;
     /** Godkänd bild på vadkul.se. Sätts av granskningen, aldrig av klienten. */
@@ -181,6 +184,11 @@ export function lasVaror(raw: unknown): VarorSvar {
             if (!Number.isInteger(pris) || pris < 0 || pris > VARA_PRIS_MAX) return { ok: false, fel: `${nr}: skriv priset i hela kronor.` };
             vara.prisKr = pris;
         }
+        if (r.kvar != null && r.kvar !== '') {
+            const kvar = typeof r.kvar === 'number' ? r.kvar : NaN;
+            if (!Number.isInteger(kvar) || kvar < 0 || kvar > VARA_KVAR_MAX) return { ok: false, fel: `${nr}: skriv antalet kvar som en siffra (högst ${VARA_KVAR_MAX}).` };
+            vara.kvar = kvar;
+        }
         if (r.lank != null && r.lank !== '') {
             const lank = varulank(r.lank);
             if (!lank) return { ok: false, fel: `${nr}: länken ser inte ut som en webbadress.` };
@@ -205,4 +213,12 @@ export function varuPris(v: Pick<Vara, 'prisKr'>): string | null {
     if (v.prisKr == null) return null;
     if (v.prisKr === 0) return 'Gratis';
     return `${String(v.prisKr).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')} kr`;
+}
+
+/** "4 kvar", "3 tider kvar" eller "Slut". Null när ägaren inte räknar. */
+export function varuKvar(v: Pick<Vara, 'kvar' | 'knapp'>): string | null {
+    if (v.kvar == null) return null;
+    if (v.kvar === 0) return v.knapp === 'boka' ? 'Fullbokat' : 'Slut';
+    if (v.knapp === 'boka') return v.kvar === 1 ? '1 tid kvar' : `${v.kvar} tider kvar`;
+    return `${v.kvar} kvar`;
 }

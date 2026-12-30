@@ -25,7 +25,7 @@ import {
 } from '@/utils/loggskyltar';
 import { skyltUndantagNu } from './v2MapPoiSignUndantag';
 import { loggskyltFor } from './v2MapLoggskyltar';
-import { HUS_FARGER, husKopHref, PROVHUS, SPELHUS, VARA_KNAPPAR, varuPris, type HusFarg, type Vara } from '@vadkul/kontrakt';
+import { HUS_FARGER, husKopHref, PROVHUS, SPELHUS, VARA_KNAPPAR, varuKvar, varuPris, type HusFarg, type Vara } from '@vadkul/kontrakt';
 
 export interface PoiSignPopup {
     /** Ett tryck på kartan som inte tog en eventbricka. true = en skylt träffades. */
@@ -520,10 +520,21 @@ function erbjudandekort(s: Loggskylt, varor: readonly Vara[], farg: HusFarg, exe
             p.textContent = pris;
             yta.appendChild(p);
         }
+        const kvar = varuKvar(v);
+        const slut = v.kvar === 0;
+        if (kvar) {
+            const k = document.createElement('div');
+            k.className = `mt-1 text-[12px] font-black ${slut ? 'text-slate-500' : 'text-rose-700'}`;
+            k.textContent = kvar;
+            yta.appendChild(k);
+        }
         const text = VARA_KNAPPAR[v.knapp ?? 'kop'];
         const klass = 'mt-1.5 flex w-full items-center justify-center rounded-full px-3 py-2 text-[13px] font-black text-white hover:brightness-110';
         const mål = v.lank ?? s.sajt;
-        if (exempel) {
+        // Slut: ingen knapp till något som inte går att köpa.
+        if (slut) {
+            if (v.bild) ruta.classList.add('opacity-60');
+        } else if (exempel) {
             const b = document.createElement('button');
             b.type = 'button';
             b.className = klass;

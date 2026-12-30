@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    arVaruId, HUS_FARG_NYCKLAR, HUS_FARGER, lasHyrtHus, lasVaror, nyttVaruId, SPELHUS, spelhusSvg, spelhusYtor, varuPris,
+    arVaruId, HUS_FARG_NYCKLAR, HUS_FARGER, lasHyrtHus, lasVaror, nyttVaruId, SPELHUS, spelhusSvg, spelhusYtor, varuKvar, varuPris,
 } from './hyrdaHus';
 import { lasLoggskyltar, lasLoggskyltBild, loggskyltBildHref, loggskyltFranPost, loggskyltGeoJson } from './loggskyltar';
 import { PROVHUS, provhusHref, villHaProvhus } from './provhus';
@@ -61,6 +61,15 @@ describe('erbjudandena', () => {
         expect(varuPris({ prisKr: 12500 })).toBe('12\u00a0500 kr');
         expect(varuPris({ prisKr: 0 })).toBe('Gratis');
         expect(varuPris({})).toBeNull();
+    });
+    it('räknar antalet kvar, och noll är slut', () => {
+        const läs = (kvar: unknown) => lasVaror([{ id: 'abcd', namn: 'Mugg', kvar }]);
+        expect(läs(4)).toEqual({ ok: true, varor: [{ id: 'abcd', namn: 'Mugg', kvar: 4 }] });
+        expect(läs(0)).toEqual({ ok: true, varor: [{ id: 'abcd', namn: 'Mugg', kvar: 0 }] });
+        expect(läs(null)).toEqual({ ok: true, varor: [{ id: 'abcd', namn: 'Mugg' }] });
+        for (const fel of [-1, 1.5, NaN, 10_000, '4']) expect(läs(fel).ok).toBe(false);
+        expect([varuKvar({}), varuKvar({ kvar: 4 }), varuKvar({ kvar: 0 })]).toEqual([null, '4 kvar', 'Slut']);
+        expect([0, 1, 3].map(kvar => varuKvar({ kvar, knapp: 'boka' }))).toEqual(['Fullbokat', '1 tid kvar', '3 tider kvar']);
     });
     it('nya nycklar är giltiga och bilden måste ligga under ägaren', () => {
         for (const s of [0, 0.5, 0.9999999999, 1]) expect(arVaruId(nyttVaruId(s))).toBe(true);
