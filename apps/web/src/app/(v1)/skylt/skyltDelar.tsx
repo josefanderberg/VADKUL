@@ -4,7 +4,7 @@
  * Delarna som köpet och Min skylt (#466) delar på /skylt: utseendet (en
  * accentfärg, samma kort överallt), nivåkorten och förhandsvisningen.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ImageUp } from 'lucide-react';
 import { HUS_PAKET, HUS_PAKET_NYCKLAR, husPrisKr, type HusPaket } from '@vadkul/kontrakt';
 import { SKYLT_KOP_NIVAER, SKYLT_NIVA_INFO, SKYLT_NIVAER, type SkyltKopNiva, type SkyltNiva, type SkyltTyp } from '@/utils/skyltKop';
@@ -20,29 +20,57 @@ export const H2 = 'text-lg font-black tracking-tight text-slate-900 dark:text-wh
 export const BODY = 'text-sm font-medium leading-relaxed text-slate-600 dark:text-zinc-300';
 export const SMALL = 'text-xs font-medium leading-relaxed text-slate-500 dark:text-zinc-400';
 
-/** Ringarna i nivåkortet: hur långt ut skylten syns. */
+/** Den valda nivåns kort: silverblått, som ringarna i det. */
+const NIVA_VALD = 'bg-sky-50/70 dark:bg-sky-400/10 ring-2 ring-[#5f8fb0]';
+
+/** Fyruddig stjärna, samma form som kartans glitter (v2MapGlitter). */
+const STJARNA = 'M12 0 C12.9 7.6 16.4 11.1 24 12 C16.4 12.9 12.9 16.4 12 24 C11.1 16.4 7.6 12.9 0 12 C7.6 11.1 11.1 7.6 12 0 Z';
+/** Glittret på den yttersta ringen: vinkel i grader, storlek och fördröjning. */
+const GLITTER = [[-52, 11, 0], [150, 7, 0.9], [38, 6, 1.7]] as const;
+
+/**
+ * Ringarna i nivåkortet: hur långt ut skylten syns. Silver som tonar mot blått
+ * i mitten (#503, ägarbeslut: inget gult). Den valda nivån har ringar som
+ * flyter in mot mitten och glitter på kanten (.rackvidd i globals.css).
+ */
 export function Rackvidd({ niva, vald }: { niva: SkyltNiva; vald: boolean }) {
+    const id = useId();
     // Hela Sverige (#498) har en fjärde ring utanför de tre.
-    const steg = SKYLT_NIVAER.indexOf(niva) + 1;
-    const landet = niva === 'landet';
+    const ringar = niva === 'landet' ? [27, 20.5, 14, 7.5] : [20.5, 14, 7.5];
+    const fyllda = SKYLT_NIVAER.indexOf(niva) + 1;
+    const yttersta = ringar[ringar.length - fyllda];
     return (
-        <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden className="shrink-0">
-            {[20, 14, 8].map((r, i) => {
-                const fylld = 3 - i <= steg;
+        <svg width="60" height="60" viewBox="-30 -30 60 60" aria-hidden className="shrink-0 overflow-visible">
+            <defs>
+                <radialGradient id={`${id}yta`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={yttersta}>
+                    <stop offset="0" stopColor={vald ? '#1f6f9f' : '#8fa6b8'} stopOpacity={vald ? 0.95 : 0.75} />
+                    <stop offset="0.45" stopColor={vald ? '#7db4d3' : '#bccad5'} stopOpacity={vald ? 0.7 : 0.55} />
+                    <stop offset="1" stopColor="#e6edf3" stopOpacity="0.35" />
+                </radialGradient>
+                <linearGradient id={`${id}silver`} x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stopColor="#f4f8fb" />
+                    <stop offset="0.3" stopColor="#8ea2b3" />
+                    <stop offset="0.52" stopColor="#dbe5ec" />
+                    <stop offset="0.78" stopColor="#7f95a8" />
+                    <stop offset="1" stopColor="#e9f0f5" />
+                </linearGradient>
+            </defs>
+            <circle r={yttersta} fill={`url(#${id}yta)`} />
+            {ringar.map((r, i) => (ringar.length - i <= fyllda
+                ? <circle key={r} r={r} fill="none" stroke={`url(#${id}silver)`} strokeWidth={r === yttersta ? 2 : 1.25} />
+                : <circle key={r} r={r} fill="none" stroke="#cbd5e1" strokeWidth="1.25" strokeDasharray="2 2.5" />))}
+            {vald && [0, 1.5].map(vänta => (
+                <circle key={vänta} r={yttersta} fill="none" stroke="#ffffff" strokeWidth="1.5" className="rackvidd-flode" style={{ animationDelay: `${vänta}s` }} />
+            ))}
+            <circle r="3" fill="#12384f" stroke="#ffffff" strokeWidth="1" />
+            {vald && GLITTER.slice(0, fyllda === 1 ? 1 : 3).map(([grader, storlek, vänta]) => {
+                const v = grader * Math.PI / 180;
                 return (
-                    <circle
-                        key={r} cx="22" cy="22" r={r}
-                        fill={fylld ? (vald ? '#c98a0c' : '#e9c46a') : 'transparent'}
-                        fillOpacity={fylld ? 0.22 + i * 0.26 : 0}
-                        stroke={fylld ? '#c98a0c' : '#cbd5e1'}
-                        strokeOpacity={fylld ? 0.7 : 1}
-                        strokeWidth="1.25"
-                        strokeDasharray={fylld ? undefined : '2 2'}
-                    />
+                    <g key={grader} transform={`translate(${(Math.cos(v) * yttersta).toFixed(2)} ${(Math.sin(v) * yttersta).toFixed(2)}) scale(${storlek / 24}) translate(-12 -12)`}>
+                        <path d={STJARNA} fill="#ffffff" stroke="#5f8fb0" strokeWidth="1.6" className="rackvidd-glitter" style={{ animationDelay: `${vänta}s` }} />
+                    </g>
                 );
             })}
-            {landet && <circle cx="22" cy="22" r="21" fill="none" stroke="#c98a0c" strokeWidth="2" />}
-            <circle cx="22" cy="22" r="2.5" fill="#12384f" />
         </svg>
     );
 }
@@ -63,7 +91,7 @@ export function NivaVal({ valt, onVal }: { valt: SkyltKopNiva | null; onVal?: (n
                         disabled={!onVal}
                         onClick={() => onVal?.(n)}
                         className={`flex sm:flex-col items-center sm:items-start gap-3 rounded-2xl px-4 py-3.5 text-left transition ${vald
-                            ? 'bg-amber-50 dark:bg-amber-500/10 ring-2 ring-[#c98a0c]'
+                            ? NIVA_VALD
                             : 'bg-white dark:bg-zinc-900 ring-1 ring-slate-200 dark:ring-zinc-800 hover:ring-slate-300 dark:hover:ring-zinc-600'} disabled:cursor-default`}
                     >
                         <Rackvidd niva={n} vald={vald} />
@@ -91,7 +119,7 @@ export function HusNivaVal({ valt, paket, onVal }: { valt: SkyltNiva; paket: Hus
                     <button
                         key={n} type="button" role="radio" aria-checked={vald} disabled={!onVal} onClick={() => onVal?.(n)}
                         className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-left transition ${vald
-                            ? 'bg-amber-50 dark:bg-amber-500/10 ring-2 ring-[#c98a0c]'
+                            ? NIVA_VALD
                             : 'bg-white dark:bg-zinc-900 ring-1 ring-slate-200 dark:ring-zinc-800 hover:ring-slate-300 dark:hover:ring-zinc-600'}`}
                     >
                         <Rackvidd niva={n} vald={vald} />
