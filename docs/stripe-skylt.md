@@ -279,7 +279,7 @@ det man kan skapa. Ändra (`AndraPlats.tsx`) har samma steg som köpet
 (`utils/platsAndring.ts`). Platsen flyttas direkt på kartan överst
 (`PlatsKarta.tsx`). En egen plats kan säga att den är restaurang eller kafé
 (`symbol` i prenumerationsposten och Stripes metadata) och får då matsymbolen
-ovanför huset eller skylten, men typen är fortfarande `verksamhet`. Den som
+ovanför skylten (aldrig på ett hus eller en egen bild, `visadSymbol`), men typen är fortfarande `verksamhet`. Den som
 sätter sig bredvid ett matställe som redan står på kartan får förslaget att ta
 dess skylt (`utils/stalleNara.ts`). Deploya functions före webben.
 

@@ -7,7 +7,7 @@
 import { useRef } from 'react';
 import { HUS_FARG_FORST, HUS_FARG_NYCKLAR, HUS_FARGER, type HusFarg } from '@vadkul/kontrakt';
 import { PitchLoggskylt } from '../evenemang/PitchSymbols';
-import { EXEMPEL_BILD } from '@/utils/skyltUtkast';
+import { useExempelBild } from '@/components/v2/exempelBild';
 import { VALT_KORT } from './skyltDelar';
 import { Spelhus } from './Spelhus';
 
@@ -18,6 +18,7 @@ export default function UtseendeVal({ farg, onFarg, fri = false, onFri, kanHus =
     /** En äldre skylt utan hustillägget väljer bara mellan skylt och bild. */
     kanHus?: boolean;
 }) {
+    const exempel = useExempelBild();
     // Färgen man hade är kvar när man provar skylten och går tillbaka.
     const senast = useRef<HusFarg>(farg ?? HUS_FARG_FORST);
     const välj = (f: HusFarg) => { senast.current = f; onFarg(f); };
@@ -35,7 +36,7 @@ export default function UtseendeVal({ farg, onFarg, fri = false, onFri, kanHus =
                 </button>
                 {onFri && (
                     <button type="button" role="radio" aria-checked={!farg && fri} onClick={() => { onFarg(null); onFri(true); }} className={val(!farg && fri)}>
-                        <span className="flex h-14 items-center"><img src={EXEMPEL_BILD} alt="" className="h-11 w-auto" /></span> Egen bild
+                        <span className="flex h-14 items-center"><img src={exempel.url} alt="" referrerPolicy="no-referrer" className={`h-11 ${exempel.profil ? 'w-11 rounded-lg object-cover' : 'w-auto'}`} /></span> Egen bild
                     </button>
                 )}
             </div>

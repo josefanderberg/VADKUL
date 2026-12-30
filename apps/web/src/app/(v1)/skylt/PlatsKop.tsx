@@ -30,9 +30,10 @@ import {
 } from '@/services/skyltService';
 import { ACCENT_BUTTON, BODY, datum, H2, HusNivaVal, HusPaketVal, Kort, LINK, QUIET_BUTTON, SMALL } from './skyltDelar';
 import Erbjudanden, { Bildruta } from './Erbjudanden';
-import { SKYLT_UTKAST, SKYLT_UTKAST_LOGGA, visadLogga } from '@/utils/skyltUtkast';
+import { SKYLT_UTKAST, SKYLT_UTKAST_LOGGA, visadLogga, visadSymbol } from '@/utils/skyltUtkast';
+import { useExempelBild } from '@/components/v2/exempelBild';
 import PlatsKarta from './PlatsKarta';
-import { ByggSteg, StegRad, Uppgifter } from './steg';
+import { ByggSteg, SortVal, StegRad, Uppgifter } from './steg';
 import { useSok } from './useSok';
 
 const AuthModal = dynamic(() => import('@/components/v2/AuthModal'), { ssr: false });
@@ -282,7 +283,7 @@ function PlatsKop({ search }: { search: string }) {
 
     const kop = async () => {
         setFel(null);
-        const läst = lasHusKop({ skyltId, typ, lat, lng, ...val });
+        const läst = lasHusKop({ skyltId, typ, lat, lng, ...val, symbol: visadSymbol(val) });
         if (!läst.ok) {
             setFel(läst.fel);
             return;
@@ -312,6 +313,7 @@ function PlatsKop({ search }: { search: string }) {
         }
     };
 
+    const exempel = useExempelBild();
     const Den = val.farg ? 'Huset' : 'Skylten';
     const harBilder = skickadFilm || Object.keys(bilder).length > 0;
     const gåTill = (steg: Utkast['steg']) => {
@@ -437,13 +439,13 @@ function PlatsKop({ search }: { search: string }) {
                 <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-start lg:gap-10">
                     {/* Huset och priset ligger kvar i bild medan man väljer. */}
                     <div className="lg:sticky lg:top-16">
-                        <PlatsKarta farg={val.farg} typ={typ} namn={val.namn} symbol={val.symbol} logga={visadLogga(logga, val.farg, val.fri)} plats={harPlats ? { lat, lng } : null} niva={val.niva} onPlats={egenNal && !upptagen ? valjPunkt : undefined} flyttar={flyttar} onFlyttar={setFlyttar} forslag />
+                        <PlatsKarta farg={val.farg} typ={typ} namn={val.namn} symbol={visadSymbol(val)} logga={visadLogga(logga, val.farg, val.fri, exempel.url)} plats={harPlats ? { lat, lng } : null} niva={val.niva} onPlats={egenNal && !upptagen ? valjPunkt : undefined} flyttar={flyttar} onFlyttar={setFlyttar} forslag />
                         <div className="mt-5 hidden lg:block">{panel}</div>
                     </div>
                     <div className="mt-6 flex flex-col gap-9 lg:mt-0">
                         {val.steg === 0 && (
                             <ByggSteg
-                                val={val} onVal={ändra} egenNal={egenNal} logga={logga} harRam={harRam}
+                                val={val} onVal={ändra} logga={logga} harRam={harRam}
                                 onBild={fil => void provaBild(LOGGA, fil)} onTaBort={taBortLogga} besked={bildBesked}
                                 bildNot="Vi granskar bilden efter köpet, oftast inom ett dygn. Tills dess står namnet på en skylt."
                                 not="Du kan byta utseende när du vill, utan att betala igen."
@@ -482,6 +484,7 @@ function PlatsKop({ search }: { search: string }) {
                                         </p>
                                     )}
                                     <Uppgifter sajt={val.sajt} adress={val.adress} onVal={ändra} />
+                                    {egenNal && !val.farg && !val.fri && <SortVal symbol={val.symbol} onSymbol={symbol => ändra({ symbol })} />}
                                 </section>
                             </>
                         )}

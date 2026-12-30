@@ -756,6 +756,17 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         moln.alt = '';
         moln.className = 'mb-0.5 h-auto w-[50px]';
         rutor.appendChild(moln);
+        // Den inloggade ser sin egen profilbild i stället (Josef 30/12).
+        void import('@/lib/firebase').then(({ auth }) => {
+            const foto = auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser.photoURL : null;
+            if (!foto) return;
+            const bild = new Image();
+            bild.alt = '';
+            bild.referrerPolicy = 'no-referrer';
+            bild.className = 'mb-0.5 h-[50px] w-[50px] rounded-lg object-cover';
+            bild.onload = () => moln.replaceWith(bild);
+            bild.src = foto;
+        }).catch(() => { /* molnet står kvar */ });
         const titel = document.createElement('div');
         titel.className = 'mt-2.5 text-[15px] font-black text-slate-900';
         titel.textContent = 'Syns på kartan du också';

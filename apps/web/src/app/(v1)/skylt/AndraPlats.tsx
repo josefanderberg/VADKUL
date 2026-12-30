@@ -20,16 +20,17 @@ import { arFilm, lasFilmfil } from '@/utils/husFilmer';
 import { ifyllda, nyRad, tillVaror, type Rad } from '@/utils/husRader';
 import { andringAv, husAndrat, valAv, type PlatsVal } from '@/utils/platsAndring';
 import { skalaSkyltBild } from '@/utils/skyltBild';
-import { visadLogga } from '@/utils/skyltUtkast';
+import { visadLogga, visadSymbol } from '@/utils/skyltUtkast';
 import {
     andraSkylt, bytSkyltNiva, forlangPlats, oppnaSkyltPortal, sagUppSkylt, skickaSkyltBild, skickaVaruBild, skyltFeltext, sparaHus,
     type MinSkylt,
 } from '@/services/skyltService';
 import Erbjudanden, { Bildruta } from './Erbjudanden';
 import { statusText, useMinaPlatser } from './minaPlatser';
+import { useExempelBild } from '@/components/v2/exempelBild';
 import PlatsKarta from './PlatsKarta';
 import { ACCENT_BUTTON, BODY, datum, H2, HusPaketVal, Kort, LINK, NivaVal, QUIET_BUTTON, SMALL } from './skyltDelar';
-import { ByggSteg, StegRad, Uppgifter } from './steg';
+import { ByggSteg, SortVal, StegRad, Uppgifter } from './steg';
 import { useSok } from './useSok';
 
 const AuthModal = dynamic(() => import('@/components/v2/AuthModal'), { ssr: false });
@@ -131,6 +132,7 @@ function Andra({ skylt, uid, flytt: nyPunkt, start, onSkylt }: {
     const [bildFel, setBildFel] = useState<string | null>(null);
     const [upptagen, setUpptagen] = useState<string | null>(null);
     const [besked, setBesked] = useState<{ del: string; ok: boolean; text: string } | null>(null);
+    const exempel = useExempelBild();
     const Den = val.farg ? 'Huset' : 'Skylten';
 
     const andring = andringAv(skylt, val, !!nyBild, flytt);
@@ -305,8 +307,8 @@ function Andra({ skylt, uid, flytt: nyPunkt, start, onSkylt }: {
             <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-start lg:gap-10">
                 <div className="lg:sticky lg:top-16">
                     <PlatsKarta
-                        farg={val.farg} typ={typ} namn={val.namn} symbol={val.symbol} niva={skylt.niva} plats={punkt}
-                        logga={visadLogga(logga, val.farg, val.fri)}
+                        farg={val.farg} typ={typ} namn={val.namn} symbol={visadSymbol(val)} niva={skylt.niva} plats={punkt}
+                        logga={visadLogga(logga, val.farg, val.fri, exempel.url)}
                         onPlats={kanFlyttas && !upptagen ? p => { setFlytt(p); setBesked(null); } : undefined} flyttar={flyttar} onFlyttar={setFlyttar}
                     />
                     {skylt.aktiv && <div className="mt-5 hidden lg:block">{panel}</div>}
@@ -320,7 +322,7 @@ function Andra({ skylt, uid, flytt: nyPunkt, start, onSkylt }: {
                     )}
                     {del === 'bygg' && (
                         <ByggSteg
-                            val={val} onVal={ändra} egenNal={egenNal} kanHus={kanHus} logga={logga} harRam={!!nyBild?.harRam}
+                            val={val} onVal={ändra} kanHus={kanHus} logga={logga} harRam={!!nyBild?.harRam}
                             onBild={fil => void provaBild(fil)} onTaBort={nyBild ? () => setNyBild(null) : null} besked={bildFel} bildNot={bildNot}
                         />
                     )}
@@ -344,6 +346,7 @@ function Andra({ skylt, uid, flytt: nyPunkt, start, onSkylt }: {
                                             : <>{Den} står där ditt ställe står på kartan. Står den fel? Skriv till <a href="mailto:hej@vadkul.se" className={LINK}>hej@vadkul.se</a>.</>}
                                     </p>
                                     <Uppgifter sajt={val.sajt} adress={val.adress} onVal={ändra} />
+                                    {egenNal && !val.farg && !val.fri && <SortVal symbol={val.symbol} onSymbol={symbol => ändra({ symbol })} />}
                                 </section>
                             )}
                             {kopt && (

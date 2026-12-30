@@ -8,7 +8,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { HusFarg, SkyltSymbol } from '@vadkul/kontrakt';
 import type { SkyltTyp } from '@/utils/skyltKop';
-import { utkastetsUtseende, type SkyltLogga, type SkyltUtseende } from '@/utils/skyltUtkast';
+import { EXEMPEL_BILD, utkastetsUtseende, type SkyltLogga, type SkyltUtseende } from '@/utils/skyltUtkast';
+import { useExempelBild } from './exempelBild';
 import { hamtaLoggskylt, ritaLoggskyltCanvas, ritaSpelhusCanvas } from './v2MapLoggskyltar';
 
 interface SymbolVal { farg: HusFarg | null; typ: SkyltTyp; namn: string; logga: SkyltLogga | null; symbol?: SkyltSymbol | null }
@@ -20,15 +21,23 @@ export function PlatsSymbol({ farg, typ, namn: skrivet, logga: vald, symbol = nu
     const ref = useRef<HTMLDivElement>(null);
     const [bild, setBild] = useState<{ url: string; img: HTMLImageElement | null } | null>(null);
     const url = logga?.url;
+    const reserv = !!logga?.fri;
     useEffect(() => {
         if (!url) return;
         let aktuell = true;
         const img = new Image();
         img.onload = () => { if (aktuell) setBild({ url, img }); };
-        img.onerror = () => { if (aktuell) setBild({ url, img: null }); };
+        img.onerror = () => {
+            if (!aktuell) return;
+            // En profilbild som inte går att hämta blir molnet.
+            if (reserv && !img.src.endsWith(EXEMPEL_BILD)) img.src = EXEMPEL_BILD;
+            else setBild({ url, img: null });
+        };
+        // Googles profilbilder nekas ibland med en referrer.
+        img.referrerPolicy = 'no-referrer';
         img.src = url;
         return () => { aktuell = false; };
-    }, [url]);
+    }, [url, reserv]);
     const img = bild && bild.url === url ? bild.img : null;
     // En fri bild väntas in (#507): annars blinkar en skylt med namnet till först.
     const vantar = !!url && !!logga?.fri && bild?.url !== url;
@@ -66,5 +75,6 @@ export default function ValdSymbol({ flyttar, namn }: { flyttar: string | null; 
         })();
         return () => { aktuell = false; };
     }, [flyttar, namn]);
-    return ser && <PlatsSymbol {...ser} />;
+    const exempel = useExempelBild().url;
+    return ser && <PlatsSymbol {...ser} logga={ser.logga?.url === EXEMPEL_BILD ? { ...ser.logga, url: exempel } : ser.logga} />;
 }

@@ -5,46 +5,49 @@
  * ska skilja sig från den där man skapar"): ett formulär att lära sig. Köpet
  * (PlatsKop) och ändringen (AndraPlats) har samma fält i samma ordning.
  */
-import { ImageUp, Store } from 'lucide-react';
+import { ImageUp } from 'lucide-react';
 import type { HusFarg, SkyltSymbol } from '@vadkul/kontrakt';
 import { SKYLT_ADRESS_MAX, SKYLT_NAMN_MAX, SKYLT_SAJT_MAX } from '@/utils/skyltKop';
 import type { SkyltLogga } from '@/utils/skyltUtkast';
 import { FIELD, H2, LABEL, QUIET_BUTTON, SMALL, VALT_KORT } from './skyltDelar';
+import { useExempelBild } from '@/components/v2/exempelBild';
 import UtseendeVal from './UtseendeVal';
 
 const KRYSS = 'inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-zinc-300';
 
 /** Fälten i första steget. */
 export interface Bygge {
-    namn: string; symbol: SkyltSymbol | null; farg: HusFarg | null;
+    namn: string; farg: HusFarg | null;
     fyll: boolean; ljus: boolean; fri: boolean;
 }
 
-const SORTER = [['restaurang', 'Restaurang'], ['kafe', 'Kafé'], [null, 'Annat']] as const;
+const SORTER = [['restaurang', 'Restaurang'], ['kafe', 'Kafé'], [null, 'Nej']] as const;
 
-/** Vad är du? Restaurang och kafé får kartans matsymbol ovanför. */
-function SortVal({ symbol, onSymbol }: { symbol: SkyltSymbol | null; onSymbol: (s: SkyltSymbol | null) => void }) {
+/** Restaurang och kafé får kartans matsymbol ovanför skylten (bara skylten, visadSymbol). Ett litet val i sista steget (Josef 30/12: "det behöver inte vara det första synliga"). */
+export function SortVal({ symbol, onSymbol }: { symbol: SkyltSymbol | null; onSymbol: (s: SkyltSymbol | null) => void }) {
     return (
-        <div role="radiogroup" aria-label="Vad är du?" className="flex gap-2.5">
-            {SORTER.map(([s, text]) => (
-                <button
-                    key={text} type="button" role="radio" aria-checked={symbol === s} onClick={() => onSymbol(s)}
-                    className={`flex flex-1 items-center justify-center gap-2 rounded-2xl px-2 py-3 text-sm font-black text-slate-900 dark:text-white transition ${symbol === s
-                        ? VALT_KORT
-                        : 'bg-white dark:bg-zinc-900 ring-1 ring-slate-200 dark:ring-zinc-800 hover:ring-slate-300 dark:hover:ring-zinc-600'}`}
-                >
-                    {s ? <img src={`/skyltplattor/${s}.png`} alt="" className="h-7 w-7" /> : <Store size={20} className="text-slate-500 dark:text-zinc-400" aria-hidden />}
-                    {text}
-                </button>
-            ))}
+        <div>
+            <div role="radiogroup" aria-label="Är du restaurang eller kafé?" className="flex flex-wrap items-center gap-2">
+                <span className="mr-1 text-sm font-bold text-slate-700 dark:text-zinc-200">Restaurang eller kafé?</span>
+                {SORTER.map(([s, text]) => (
+                    <button
+                        key={text} type="button" role="radio" aria-checked={symbol === s} onClick={() => onSymbol(s)}
+                        className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-black text-slate-900 dark:text-white transition ${symbol === s
+                            ? VALT_KORT
+                            : 'bg-white dark:bg-zinc-900 ring-1 ring-slate-200 dark:ring-zinc-800 hover:ring-slate-300 dark:hover:ring-zinc-600'}`}
+                    >
+                        {s && <img src={`/skyltplattor/${s}.png`} alt="" className="h-5 w-5" />}
+                        {text}
+                    </button>
+                ))}
+            </div>
+            {symbol && <p className={`mt-1.5 ${SMALL}`}>Matsymbolen står ovanför skylten.</p>}
         </div>
     );
 }
 
-export function ByggSteg({ val, onVal, egenNal, kanHus = true, logga, harRam, onBild, onTaBort, besked, bildNot, not }: {
+export function ByggSteg({ val, onVal, kanHus = true, logga, harRam, onBild, onTaBort, besked, bildNot, not }: {
     val: Bygge; onVal: (del: Partial<Bygge>) => void;
-    /** Ett ställe som redan står på kartan har sin symbol därifrån. */
-    egenNal: boolean;
     kanHus?: boolean;
     /** Bilden som visas: vald nu, eller redan godkänd. */
     logga: SkyltLogga | null; harRam: boolean;
@@ -53,6 +56,7 @@ export function ByggSteg({ val, onVal, egenNal, kanHus = true, logga, harRam, on
     /** Vad som händer med bilden (granskningen), under knappen. */
     bildNot: string; not?: string;
 }) {
+    const exempel = useExempelBild();
     return (
         <section>
             <label className="block">
@@ -62,13 +66,6 @@ export function ByggSteg({ val, onVal, egenNal, kanHus = true, logga, harRam, on
                     onChange={e => onVal({ namn: e.target.value })} maxLength={SKYLT_NAMN_MAX} autoComplete="organization"
                 />
             </label>
-            {egenNal && (
-                <>
-                    <h2 className={`mb-3 mt-8 ${H2}`}>Vad är du?</h2>
-                    <SortVal symbol={val.symbol} onSymbol={symbol => onVal({ symbol })} />
-                    {val.symbol && !val.farg && val.fri && <p className={`mt-2 ${SMALL}`}>Matsymbolen syns på huset och skylten. En egen bild står utan den.</p>}
-                </>
-            )}
             <h2 className={`mb-3 mt-8 ${H2}`}>Hur ska den se ut?</h2>
             <UtseendeVal farg={val.farg} onFarg={farg => onVal({ farg })} fri={val.fri} onFri={fri => onVal({ fri })} kanHus={kanHus} />
             {!val.farg && (
@@ -96,7 +93,7 @@ export function ByggSteg({ val, onVal, egenNal, kanHus = true, logga, harRam, on
                             ? `${logga ? '' : 'Utan logga står namnet på skylten. '}${bildNot}`
                             : logga && harRam
                                 ? 'Bilden har ingen genomskinlig bakgrund, så hela rektangeln syns. Välj en PNG utan bakgrund om bara motivet ska synas.'
-                                : `${logga ? '' : 'Molnet är vårt exempel. '}Bilden står på kartan i sin egen form. Bäst blir en PNG utan bakgrund. ${bildNot}`}
+                                : `${logga ? '' : exempel.profil ? 'Din profilbild är bara ett exempel. ' : 'Molnet är vårt exempel. '}Bilden står på kartan i sin egen form. Bäst blir en PNG utan bakgrund. ${bildNot}`}
                     </p>
                 </div>
             )}

@@ -13,11 +13,16 @@ export const SKYLT_UTKAST_LOGGA = 'logga';
 export interface SkyltLogga { url: string; fyll: boolean; ljus: boolean; fri: boolean }
 export interface SkyltUtseende { namn: string; farg: HusFarg | null; logga: SkyltLogga | null; symbol: SkyltSymbol | null }
 
-/** VADKULs moln (#507): exemplet på en egen bild tills man lagt till sin. Laddas aldrig upp. */
+/** VADKULs moln (#507): exemplet på en egen bild för den som saknar profilbild (useExempelBild). Laddas aldrig upp. */
 export const EXEMPEL_BILD = '/skyltloggor/exempel-egen-bild.png';
 /** Bilden att visa: den egna, molnet när Egen bild är vald utan bild, annars ingen (namnet på skylten). */
-export function visadLogga(logga: SkyltLogga | null, farg: HusFarg | null, fri: boolean): SkyltLogga | null {
-    return logga ?? (fri && !farg ? { url: EXEMPEL_BILD, fyll: false, ljus: false, fri: true } : null);
+export function visadLogga(logga: SkyltLogga | null, farg: HusFarg | null, fri: boolean, exempel = EXEMPEL_BILD): SkyltLogga | null {
+    return logga ?? (fri && !farg ? { url: exempel, fyll: false, ljus: false, fri: true } : null);
+}
+
+/** Matsymbolen hör till skylten (Josef 30/12: "bara när man har en skylt"): ett hus och en egen bild står utan. */
+export function visadSymbol(v: { symbol: SkyltSymbol | null; farg: HusFarg | null; fri: boolean }): SkyltSymbol | null {
+    return v.farg || v.fri ? null : v.symbol;
 }
 
 /** Utseendet ur utkastet. Inget eller trasigt utkast ger köpsidans första hus. */
@@ -31,7 +36,7 @@ export function lasUtseende(json: string | null, logga: string | null): SkyltUts
     return {
         namn: typeof u.namn === 'string' ? u.namn : '',
         farg,
-        symbol: lasSkyltSymbol(u.symbol),
+        symbol: visadSymbol({ symbol: lasSkyltSymbol(u.symbol), farg, fri: u.fri === true }),
         logga: visadLogga(logga ? { url: logga, fyll: u.fyll === true, ljus: u.ljus === true, fri: u.fri === true } : null, farg, u.fri === true),
     };
 }

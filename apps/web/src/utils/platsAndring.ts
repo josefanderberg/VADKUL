@@ -5,6 +5,7 @@
 import type { HusFarg, SkyltSymbol } from '@vadkul/kontrakt';
 import type { MinSkylt, SkyltAndringIn } from '@/services/skyltService';
 import { ifyllda, radAv, type Rad } from './husRader';
+import { visadSymbol } from './skyltUtkast';
 
 export interface PlatsVal {
     namn: string; adress: string; sajt: string; symbol: SkyltSymbol | null;
@@ -31,7 +32,8 @@ export function andringAv(s: MinSkylt, v: PlatsVal, nyBild: boolean, flytt: { la
     if (v.adress.trim() !== (s.adress ?? '')) ut.adress = v.adress;
     if (v.sajt.trim() !== (s.sajt ?? '')) ut.sajt = v.sajt;
     // En tom symbol tar bort den.
-    if (v.symbol !== (s.symbol ?? null)) ut.symbol = v.symbol ?? '';
+    const symbol = visadSymbol(v);
+    if (symbol !== (s.symbol ?? null)) ut.symbol = symbol ?? '';
     // En ny bild bär sina egna val till granskningen: den gamla ritas som förut så länge.
     if (s.logga && !nyBild && !v.farg) {
         if (v.fyll !== s.loggaFyll) ut.loggaFyll = v.fyll;

@@ -21,6 +21,8 @@ describe('Ändra en plats (#508)', () => {
         const v = valAv(S);
         expect(andringAv(S, { ...v, namn: 'Nya Bageriet', symbol: 'kafe' }, false, null)).toEqual({ namn: 'Nya Bageriet', symbol: 'kafe' });
         expect(andringAv({ ...S, symbol: 'kafe' }, v, false, null)).toEqual({ symbol: '' });
+        // Byter man skylten mot ett hus tas matsymbolen bort.
+        expect(andringAv({ ...S, symbol: 'kafe' }, { ...v, symbol: 'kafe', farg: 'hav' }, false, null)).toEqual({ symbol: '' });
         expect(andringAv(S, v, false, { lat: 57, lng: 15 })).toEqual({ lat: 57, lng: 15 });
         expect(husAndrat(S, { ...v, farg: 'hav' })).toBe(true);
     });
