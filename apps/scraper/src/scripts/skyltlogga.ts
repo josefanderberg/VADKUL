@@ -10,7 +10,7 @@
  *   npm run skyltlogga -- <skylt-id> hus-pa | hus-av           # tillägget med eget hus och varor (#488)
  *   npm run skyltlogga -- <skylt-id> vara <vara> granska|godkann|avvisa "<anledning>"  # en varas bild
  *
- * hus-pa: kontrollera först att företaget finns i huset skylten står vid.
+ * hus-pa: skylten blir ett spelhus. Kontrollera först att företaget finns på platsen.
  * Tillägget har inget pris än, så det slås bara på för hand.
  *
  * Min skylt (#466): ägaren laddar själv upp en ny bild i profilen. Den ligger
@@ -55,7 +55,7 @@ async function husTillägg(skyltId: string, på: boolean) {
     const snap = await ref.get();
     if (!snap.exists) throw new Error(`Skylt ${skyltId} har ingen prenumeration`);
     await ref.update({ husTillagg: på, uppdaterad: admin.firestore.FieldValue.serverTimestamp() });
-    console.log(`Skylt ${skyltId} (${snap.get('namn')}): huset är ${på ? 'påslaget. Ägaren väljer byggnad, färg och varor under Min skylt' : 'avslaget och försvinner från kartan inom tio minuter'}.`);
+    console.log(`Skylt ${skyltId} (${snap.get('namn')}): huset är ${på ? 'påslaget. Ägaren väljer färg och erbjudanden under Min skylt' : 'avslaget och försvinner från kartan inom tio minuter'}.`);
 }
 
 async function varubild(skyltId: string, varuId: string, vad: string, anledning: string) {

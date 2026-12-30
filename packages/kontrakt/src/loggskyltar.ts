@@ -100,9 +100,9 @@ export interface Loggskylt {
     niva: SkyltNiva;
     /** Vår egen "Vill du synas här?"-skylt (#465): leder till köpet. */
     hus?: true;
-    /** Företagets eget hus i sin färg (#488). */
+    /** Ett eget spelhus i företagets färg i stället för tavlan (#488). */
     hyrtHus?: HyrtHus;
-    /** Varorna i skyltfönstret (#488). */
+    /** Erbjudandena man bläddrar i när man trycker på huset (#488). */
     varor?: Vara[];
 }
 
@@ -213,10 +213,8 @@ function lasLoggskylt(raw: unknown, nuMs: number): Loggskylt | null {
         if (r.loggaLjus === true) skylt.loggaLjus = true;
         if (r.loggaFyll === true) skylt.loggaFyll = true;
     }
-    // Huset prövas mot skyltens plats även här: har skylten flyttats bort
-    // från det faller huset bort, skylten står kvar (#488).
     if (r.hyrtHus) {
-        const hus = lasHyrtHus(r.hyrtHus, { lat, lng });
+        const hus = lasHyrtHus(r.hyrtHus);
         if (hus.ok) skylt.hyrtHus = hus.hus;
     }
     if (Array.isArray(r.varor) && r.varor.length) {
@@ -271,11 +269,6 @@ export const LOGGSKYLT_VERKSAMHET_KIND = 'vadkul-verksamhet';
 /** Kaklens kind för skylttypen: trycket läser skylten som en vanlig skylt. */
 const KIND: Record<SkyltTyp, string> = { restaurang: 'restaurant', kafe: 'cafe', verksamhet: LOGGSKYLT_VERKSAMHET_KIND };
 
-/** Skyltens kind på kartan (kartvalet i profilen går på den). */
-export function loggskyltKind(typ: SkyltTyp): string {
-    return KIND[typ];
-}
-
 /** Bär skylten vägmärkets matsymbol över tavlan? Inte en egen nål (#462). */
 export function loggskyltHarSymbol(typ: SkyltTyp): boolean {
     return typ !== SKYLT_EGEN_TYP;
@@ -297,8 +290,9 @@ export function loggskyltGeoJson(skyltar: readonly Loggskylt[]) {
                 kind: KIND[s.typ],
                 name: s.namn,
                 bild: loggskyltBildId(s.skyltId),
-                // Namnet står på plattan när loggan saknas, annars under skylten.
-                logga: Boolean(s.logga),
+                // Namnet står på plattan när loggan saknas, annars under
+                // skylten. Ett spelhus har ingen platta: namnet står under.
+                logga: Boolean(s.logga || s.hyrtHus),
                 niva: s.niva,
                 hus: s.hus === true,
             },
@@ -433,10 +427,12 @@ export const LOGGSKYLT_BILD_TATHET = 3;
 export const LOGGSKYLT_BILD_VERSION = '2';
 
 /** Fälten bilden ritas av. */
-export type LoggskyltBild = Pick<Loggskylt, 'typ' | 'namn' | 'logga' | 'loggaLjus' | 'loggaFyll' | 'hus'>;
+export type LoggskyltBild = Pick<Loggskylt, 'typ' | 'namn' | 'logga' | 'loggaLjus' | 'loggaFyll' | 'hus' | 'hyrtHus'>;
 
 /** Bildens adress (utan värd) för en skylt. */
 export function loggskyltBildHref(s: LoggskyltBild): string {
+    // Spelhusen (#488) ser likadana ut per färg: en bild per färg i cachen.
+    if (s.hyrtHus) return `${LOGGSKYLT_BILD_PATH}?${new URLSearchParams({ spelhus: s.hyrtHus.farg, v: LOGGSKYLT_BILD_VERSION })}`;
     const q = new URLSearchParams({ typ: s.typ, namn: s.namn });
     if (s.logga) q.set('logga', s.logga);
     if (s.logga && s.loggaLjus) q.set('ljus', '1');
@@ -448,6 +444,11 @@ export function loggskyltBildHref(s: LoggskyltBild): string {
 
 /** Tillbaka från adressen till det som ska ritas, eller null om den är fel. */
 export function lasLoggskyltBild(q: { get(k: string): string | null }): LoggskyltBild | null {
+    const spelhus = q.get('spelhus');
+    if (spelhus !== null) {
+        const svar = lasHyrtHus({ farg: spelhus });
+        return svar.ok ? { typ: SKYLT_EGEN_TYP, namn: 'Hus', hyrtHus: svar.hus } : null;
+    }
     const typ = SKYLT_TYPER.find(t => t === q.get('typ'));
     if (!typ) return null;
     const namn = text(q.get('namn'), TEXT_MAX.namn);

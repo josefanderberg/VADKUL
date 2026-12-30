@@ -214,10 +214,10 @@ statusen och `mina`). Reglerna bor i kontraktets `skyltHantering.ts`.
 Deploy: functions `skylt` (lokalt, som förut) FÖRE webben, annars svarar
 de nya handlingarna "Okänd handling".
 
-## Eget hus och varor (#488)
+## Spelhuset och erbjudandena (#488, #489)
 
 Tillägget slås på för hand och har inget pris än. Kontrollera först att
-företaget verkligen finns i huset skylten står vid.
+företaget verkligen finns på platsen.
 
 ```
 npm run skyltlogga -- <id> hus-pa                  # ägaren får Mitt hus under Min skylt

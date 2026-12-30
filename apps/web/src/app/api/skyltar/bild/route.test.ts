@@ -16,6 +16,13 @@ describe('loggskylten som färdig bild (appen, #333)', () => {
         expect([...png.slice(1, 4)].map(c => String.fromCharCode(c)).join('')).toBe('PNG');
     }, 30000);
 
+    it('ritar företagets spelhus i sin färg (#489)', async () => {
+        const { GET } = await import('./route');
+        const res = await GET(new Request(`https://vadkul.se${loggskyltBildHref({ typ: 'verksamhet', namn: 'X', hyrtHus: { farg: 'hav' } })}`));
+        expect(res.status).toBe(200);
+        expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(1500);
+    }, 30000);
+
     it('en felaktig adress ger 400 och cachas inte', async () => {
         const { GET } = await import('./route');
         const res = await GET(new Request('https://vadkul.se/api/skyltar/bild?typ=kafe&namn=X&logga=https://annan.se/a.png'));

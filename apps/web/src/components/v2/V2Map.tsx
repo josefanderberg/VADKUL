@@ -65,7 +65,6 @@ import { attachPoiSignImages } from './v2MapPoiSignImages';
 import { createPoiSignPopup, type PoiSignPopup } from './v2MapPoiSignPopup';
 import { attachPoiSignUndantag } from './v2MapPoiSignUndantag';
 import { attachLoggskyltar } from './v2MapLoggskyltar';
-import { attachHyrdaHus } from './v2MapHyrdaHus';
 import { prickRadie, prickRing } from '@vadkul/kontrakt';
 import { attachSkyltVal, type SkyltVal } from './v2MapSkyltVal';
 import type { PoiSignKey } from '@/utils/mapPoiSigns';
@@ -1063,8 +1062,6 @@ export default function V2Map({
         const detach = attachPoiSignImages(mapInstance);
         const detachUndantag = attachPoiSignUndantag(mapInstance);
         const detachLoggskyltar = attachLoggskyltar(mapInstance);
-        // Företagens egna hus i sin färg (#488), ur samma lista.
-        const detachHyrdaHus = attachHyrdaHus(mapInstance);
         const skyltVal = attachSkyltVal(mapInstance);
         skyltValRef.current = skyltVal;
         const popup = createPoiSignPopup(mapInstance);
@@ -1073,7 +1070,6 @@ export default function V2Map({
             detach();
             detachUndantag();
             detachLoggskyltar();
-            detachHyrdaHus();
             skyltVal.destroy();
             skyltValRef.current = null;
             popup.remove();

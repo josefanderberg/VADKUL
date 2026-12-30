@@ -1186,6 +1186,15 @@ body:has([data-samtycke]) [data-install-prompt] {
     box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
 }
 
+/* Spelhusets kort (#489): som en tomtlapp, med mörk ram runt om. */
+.vadkul-huskort .maplibregl-popup-content {
+    width: 240px;
+    padding: 6px 6px 9px;
+    border: 2px solid #0f172a;
+    background: #ffffff;
+}
+.vadkul-huskort { z-index: 5; }
+
 /* ── Snö och regn över kartan (#308): dagchipets SMHI-väder. Partiklarna
    (antal, storlek, fart, drift) räknas i kontraktets weatherPrecip; här
    bara fallet. Med reducerad rörelse döljs lagret helt. ── */

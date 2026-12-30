@@ -164,7 +164,9 @@ export async function skickaSkyltBild(uid: string, skyltId: string, fil: Blob, t
 /** Spara huset (null = inget hus) och varorna. */
 export async function sparaHus(skyltId: string, hus: HyrtHus | null, varor: readonly Vara[]): Promise<MinSkylt> {
     // Bilden hör till granskningen och skickas aldrig härifrån.
-    const rena = varor.map(({ id, namn, prisKr, lank }) => ({ id, namn, prisKr: prisKr ?? null, lank: lank ?? null }));
+    const rena = varor.map(({ id, namn, text, knapp, prisKr, lank }) => ({
+        id, namn, text: text ?? null, knapp: knapp ?? 'kop', prisKr: prisKr ?? null, lank: lank ?? null,
+    }));
     return (await anropa<{ skylt: MinSkylt }>('hus', { skyltId, hus, varor: rena })).skylt;
 }
 

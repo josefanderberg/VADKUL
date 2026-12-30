@@ -386,11 +386,10 @@ async function egenPost(data: any, context: functions.https.CallableContext) {
 
 const tidIso = (v: unknown) => iso(millis(v));
 
-/** Huset och varorna (#488) som hanteringen visar dem. */
+/** Huset och erbjudandena (#488) som hanteringen visar dem. */
 function minHus(d: admin.firestore.DocumentData) {
     if (d.husTillagg !== true) return { husTillagg: false, hyrtHus: null, varor: [], varuInskick: {} };
-    // Har skylten flyttats bort från huset finns inget hus att visa.
-    const hus = d.hyrtHus ? lasHyrtHus(d.hyrtHus, { lat: Number(d.lat), lng: Number(d.lng) }) : null;
+    const hus = d.hyrtHus ? lasHyrtHus(d.hyrtHus) : null;
     const varor = lasVaror(d.varor ?? []);
     const inskick: Record<string, { avvisad: string | null }> = {};
     for (const [id, i] of Object.entries((d.varuInskick ?? {}) as Record<string, { avvisad?: unknown }>)) {
@@ -588,7 +587,7 @@ async function hus(data: any, context: functions.https.CallableContext) {
     if (!varor.ok) throw fel('invalid-argument', varor.fel);
     let nytt = null;
     if (data?.hus) {
-        const svar = lasHyrtHus(data.hus, t);
+        const svar = lasHyrtHus(data.hus);
         if (!svar.ok) throw fel('invalid-argument', svar.fel);
         nytt = svar.hus;
     }
@@ -607,7 +606,7 @@ async function hus(data: any, context: functions.https.CallableContext) {
             uppdaterad: admin.firestore.FieldValue.serverTimestamp(),
         });
     });
-    console.log(`[skylt] ${skyltId} (${t.namn}) hus ${nytt ? nytt.farg : 'av'}, ${varor.varor.length} varor, user ${uid}.`);
+    console.log(`[skylt] ${skyltId} (${t.namn}) hus ${nytt ? nytt.farg : 'av'}, ${varor.varor.length} erbjudanden, user ${uid}.`);
     const efter = (await ref.get()).data() || {};
     return { skylt: minSkylt(skyltId, efter, lageFranPost(efter)) };
 }
@@ -617,7 +616,7 @@ async function varubild(data: any, context: functions.https.CallableContext) {
     kravHusTillagg(d);
     const varor = lasVaror(d.varor ?? []);
     const vara = varor.ok ? varor.varor.find(v => v.id === data?.varuId) : undefined;
-    if (!vara) throw fel('not-found', 'Spara varan först, och lägg till bilden sedan.');
+    if (!vara) throw fel('not-found', 'Spara erbjudandet först, och lägg till bilden sedan.');
     if (!lasVaruBildSokvag(uid, skyltId, vara.id, data?.sokvag)) throw fel('invalid-argument', 'Bilden hittades inte. Ladda upp den igen.');
     const [finns] = await admin.storage().bucket(BILD_BUCKET).file(data.sokvag).exists();
     if (!finns) throw fel('not-found', 'Bilden hittades inte. Ladda upp den igen.');

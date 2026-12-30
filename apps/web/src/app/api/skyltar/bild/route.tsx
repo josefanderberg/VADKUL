@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 import { NextResponse } from 'next/server';
 import { readFile } from 'fs/promises';
 import path from 'path';
-import { lasLoggskyltBild, LOGGSKYLT_BILD_TATHET, loggskyltHarSymbol } from '@vadkul/kontrakt';
+import { lasLoggskyltBild, LOGGSKYLT_BILD_TATHET, loggskyltHarSymbol, SPELHUS, spelhusSvg } from '@vadkul/kontrakt';
 import { LOGGSKYLT_RITNING as R, loggskyltHojd } from '@/components/v2/v2MapLoggskyltar';
 import { SIGN_INK } from '@/components/v2/v2MapPoiSignImages';
 import { loggskyltNamnRader } from '@/utils/loggskyltNamn';
@@ -48,6 +48,18 @@ function lasTypsnitt(pub: string): Promise<Buffer | null> {
 export async function GET(request: Request) {
     const s = lasLoggskyltBild(new URL(request.url).searchParams);
     if (!s) return new NextResponse(null, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+
+    // Företagets spelhus (#488): kontraktets ritning, en bild per färg.
+    if (s.hyrtHus) {
+        const matt = { width: SPELHUS.bredd * S, height: SPELHUS.hojd * S };
+        const svg = Buffer.from(spelhusSvg(s.hyrtHus.farg, S)).toString('base64');
+        return new ImageResponse(
+            <div style={{ width: '100%', height: '100%', display: 'flex' }}>
+                <img src={`data:image/svg+xml;base64,${svg}`} alt="" {...matt} />
+            </div>,
+            { ...matt, headers: { 'Cache-Control': CACHE } },
+        );
+    }
 
     const pub = path.join(process.cwd(), 'public');
     const medSymbol = loggskyltHarSymbol(s.typ);

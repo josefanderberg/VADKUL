@@ -26,7 +26,7 @@ import {
 import { POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_LAYER_IDS } from '@/utils/mapPoiSigns';
 import { laggSkyltValPa } from './v2MapSkyltVal';
 import { namnOrd } from '@/utils/loggskyltNamn';
-import { PROVHUS, villHaProvhus } from '@vadkul/kontrakt';
+import { PROVHUS, SPELHUS, spelhusYtor, villHaProvhus, type HusFarg } from '@vadkul/kontrakt';
 import { drawSignPlate, SIGN_INK, signRoundRect } from './v2MapPoiSignImages';
 
 const PIXEL_RATIO = 2;
@@ -177,9 +177,35 @@ export function ritaLoggskyltCanvas(s: LoggskyltRitning, logga: HTMLImageElement
     return cv;
 }
 
-/** Skylten som kartbild. */
+/** Spelhuset (#488) på en ny canvas: kontraktets ytor med en mjuk skugga under. */
+function ritaSpelhusCanvas(farg: HusFarg, pixelRatio = PIXEL_RATIO): HTMLCanvasElement | null {
+    const cv = document.createElement('canvas');
+    cv.width = SPELHUS.bredd * pixelRatio;
+    cv.height = SPELHUS.hojd * pixelRatio;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return null;
+    ctx.scale(pixelRatio, pixelRatio);
+    ctx.fillStyle = 'rgba(15,23,42,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(38, 59.5, 32, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 0.5;
+    for (const y of spelhusYtor(farg)) {
+        ctx.beginPath();
+        y.punkter.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.closePath();
+        ctx.fillStyle = y.farg;
+        ctx.strokeStyle = y.farg;
+        ctx.fill();
+        ctx.stroke();
+    }
+    return cv;
+}
+
+/** Skylten (eller företagets spelhus) som kartbild. */
 function ritaLoggskylt(s: Loggskylt, logga: HTMLImageElement | null): ImageData | null {
-    const cv = ritaLoggskyltCanvas(s, logga);
+    const cv = s.hyrtHus ? ritaSpelhusCanvas(s.hyrtHus.farg) : ritaLoggskyltCanvas(s, logga);
     const ctx = cv?.getContext('2d');
     if (!cv || !ctx) return null;
     try {
@@ -213,12 +239,6 @@ export function loggskyltFor(featureId: unknown): Loggskylt | null {
     if (featureId == null) return null;
     const id = String(featureId);
     return skyltar.find(s => s.skyltId === id) ?? null;
-}
-
-/** Skyltarna när listan är laddad (husen, #488, ritas ur samma lista). */
-export async function laddadeLoggskyltar(): Promise<readonly Loggskylt[]> {
-    await laddaLoggskyltar();
-    return skyltar;
 }
 
 function laddaLoggskyltar(): Promise<void> {

@@ -24,8 +24,7 @@ import {
 } from '@/utils/loggskyltar';
 import { skyltUndantagNu } from './v2MapPoiSignUndantag';
 import { loggskyltFor } from './v2MapLoggskyltar';
-import { hyrtHusVid } from './v2MapHyrdaHus';
-import { HUS_FARGER, loggskyltKind, PROVHUS, varuPris, type Vara } from '@vadkul/kontrakt';
+import { HUS_FARGER, PROVHUS, SPELHUS, VARA_KNAPPAR, varuPris, type HusFarg, type Vara } from '@vadkul/kontrakt';
 
 export interface PoiSignPopup {
     /** Ett tryck på kartan som inte tog en eventbricka. true = en skylt träffades. */
@@ -416,48 +415,56 @@ function annonsmärke(): HTMLElement {
     return m;
 }
 
-/** Skylten bakom ett tryck på företagets hus (#488): samma kort som skylten. */
-function findHus(map: maplibregl.Map, point: { x: number; y: number }): Hit | null {
-    const s = hyrtHusVid(map, point);
-    const info = s ? skyltInfo(loggskyltKind(s.typ), s.namn) : null;
-    if (!s || !info) return null;
-    return { info: { ...info, name: s.namn }, lngLat: [s.lng, s.lat], featureId: Number(s.skyltId), loggskylt: s };
-}
+// ── Spelhusets kort (#488, #489) ────────────────────────────────────────────
+// Josef 30/12: "man ser ett erbjudande. sen kanske man kan byta slide för att
+// se mer. att man kan köpa eller göra en tjänst." Ett kort som i spelet: ett
+// färgat band med namnet och ETT erbjudande i taget. Knappen öppnar företagets
+// egen sida; köpet eller bokningen sker alltid där.
+/** Så långt fingret ska dras för att byta erbjudande. */
+const SVEP_PX = 36;
 
-/**
- * Skyltfönstret (#488): varorna i en rad man drar i sidled, så kortet inte
- * växer över kartan. En vara med länk öppnar företagets egen sida; köpet
- * sker alltid där. Utan bild står varans första bokstav på husets färg.
- */
-function skyltfonster(varor: readonly Vara[], s: Loggskylt): HTMLElement {
-    const block = document.createElement('div');
-    block.className = 'mt-2 -mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-1 text-left';
-    block.setAttribute('role', 'list');
-    block.setAttribute('aria-label', `Varor hos ${s.namn}`);
-    const farg = s.hyrtHus ? HUS_FARGER[s.hyrtHus.farg] : null;
-    for (const v of varor) {
-        const rad = document.createElement('div');
-        rad.setAttribute('role', 'listitem');
-        rad.className = 'w-[88px] shrink-0 snap-start';
-        const kort = document.createElement(v.lank ? 'a' : 'div');
-        kort.className = `block h-full overflow-hidden rounded-lg border border-slate-200 bg-white${v.lank ? ' hover:border-slate-400' : ''}`;
-        if (kort instanceof HTMLAnchorElement && v.lank) {
-            kort.href = v.lank;
-            kort.target = '_blank';
-            // sponsored: betalda länkar ska märkas för sökmotorerna.
-            kort.rel = 'noopener noreferrer sponsored';
+function erbjudandekort(s: Loggskylt, varor: readonly Vara[], farg: HusFarg, exempel: boolean): HTMLElement {
+    const f = HUS_FARGER[farg];
+    const el = document.createElement('div');
+    el.className = 'text-center leading-tight';
+    stoppaKartan(el);
+    const band = document.createElement('div');
+    band.className = 'rounded-[7px] px-2 py-1.5 text-white';
+    band.style.backgroundColor = f.tak;
+    const märke = document.createElement('div');
+    märke.className = 'text-[9px] font-bold uppercase tracking-wider opacity-90';
+    märke.textContent = exempel ? 'Exempel' : 'Annons';
+    const namn = document.createElement('div');
+    namn.className = 'text-sm font-black';
+    namn.textContent = s.namn;
+    band.append(märke, namn);
+    const slide = document.createElement('div');
+    slide.className = 'touch-pan-y select-none';
+    slide.setAttribute('aria-live', 'polite');
+    el.append(band, slide);
+
+    let i = 0;
+    const rita = (riktning: number) => {
+        const v = varor[i];
+        slide.replaceChildren();
+        const yta = document.createElement('div');
+        if (riktning && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            yta.animate(
+                [{ transform: `translateX(${riktning * 32}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+                { duration: 180, easing: 'ease-out' },
+            );
         }
         const ruta = document.createElement('div');
-        ruta.className = 'flex h-[60px] w-full items-center justify-center text-2xl font-black';
+        ruta.className = 'mt-1.5 flex h-[118px] w-full items-center justify-center overflow-hidden rounded-[7px] text-5xl font-black text-white';
         const bokstav = () => {
             ruta.replaceChildren(document.createTextNode((v.namn[0] ?? '').toUpperCase()));
-            ruta.style.backgroundColor = farg?.tak ?? '#12384f';
-            ruta.style.color = '#ffffff';
+            ruta.style.backgroundColor = f.tak;
         };
         if (v.bild) {
             const img = document.createElement('img');
             img.src = v.bild;
             img.alt = '';
+            img.draggable = false;
             img.decoding = 'async';
             img.className = 'h-full w-full object-cover';
             img.onerror = bokstav;
@@ -465,24 +472,99 @@ function skyltfonster(varor: readonly Vara[], s: Loggskylt): HTMLElement {
         } else {
             bokstav();
         }
-        const text = document.createElement('div');
-        text.className = 'px-1.5 py-1';
-        const namn = document.createElement('div');
-        namn.className = 'line-clamp-2 text-[11px] font-bold leading-tight text-slate-800';
-        namn.textContent = v.namn;
-        text.appendChild(namn);
+        const titel = document.createElement('div');
+        titel.className = 'mt-2 px-1 text-[15px] font-black leading-snug text-slate-900';
+        titel.textContent = v.namn;
+        yta.append(ruta, titel);
+        if (v.text) {
+            const t = document.createElement('div');
+            t.className = 'px-1 text-[11px] font-medium text-slate-600';
+            t.textContent = v.text;
+            yta.appendChild(t);
+        }
         const pris = varuPris(v);
         if (pris) {
             const p = document.createElement('div');
-            p.className = 'mt-0.5 text-[11px] font-black text-slate-900';
+            p.className = 'mt-1 text-xl font-black text-slate-900';
             p.textContent = pris;
-            text.appendChild(p);
+            yta.appendChild(p);
         }
-        kort.append(ruta, text);
-        rad.appendChild(kort);
-        block.appendChild(rad);
+        const text = VARA_KNAPPAR[v.knapp ?? 'kop'];
+        const klass = 'mt-1.5 flex w-full items-center justify-center rounded-full px-3 py-2 text-[13px] font-black text-white hover:brightness-110';
+        const mål = v.lank ?? s.sajt;
+        if (exempel) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = klass;
+            b.style.backgroundColor = f.tak;
+            b.textContent = text;
+            b.addEventListener('click', () => { b.textContent = 'Här öppnas företagets sida'; });
+            yta.appendChild(b);
+        } else if (mål) {
+            const a = document.createElement('a');
+            a.href = mål;
+            a.target = '_blank';
+            // sponsored: betalda länkar ska märkas för sökmotorerna.
+            a.rel = 'noopener noreferrer sponsored';
+            a.className = klass;
+            a.style.backgroundColor = f.tak;
+            // MapLibres egen länkfärg i rutan vinner annars över klassen.
+            a.style.color = '#ffffff';
+            a.textContent = text;
+            yta.appendChild(a);
+        }
+        slide.appendChild(yta);
+        prickar?.replaceChildren(...varor.map((_, n) => {
+            const d = document.createElement('span');
+            d.className = `h-1.5 w-1.5 rounded-full ${n === i ? 'bg-slate-900' : 'bg-slate-300'}`;
+            return d;
+        }));
+        if (prickar) prickar.setAttribute('aria-label', `Erbjudande ${i + 1} av ${varor.length}`);
+    };
+    let prickar: HTMLElement | null = null;
+    if (varor.length > 1) {
+        const byt = (steg: number) => {
+            i = (i + steg + varor.length) % varor.length;
+            rita(steg);
+        };
+        const pil = (steg: number) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.ariaLabel = steg < 0 ? 'Förra erbjudandet' : 'Nästa erbjudande';
+            b.className = 'flex h-8 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50';
+            b.innerHTML = steg < 0 ? PIL_V : PIL_H;
+            b.addEventListener('click', () => byt(steg));
+            return b;
+        };
+        prickar = document.createElement('div');
+        prickar.className = 'flex items-center gap-1.5';
+        prickar.setAttribute('role', 'img');
+        const rad = document.createElement('div');
+        rad.className = 'mt-2 flex items-center justify-between';
+        rad.append(pil(-1), prickar, pil(1));
+        el.appendChild(rad);
+        // Svep i sidled. Ett svep som börjar på knappen ska inte också trycka på den.
+        let x0: number | null = null;
+        let svept = false;
+        slide.addEventListener('pointerdown', e => { x0 = e.clientX; svept = false; });
+        slide.addEventListener('pointerup', e => {
+            const dx = x0 === null ? 0 : e.clientX - x0;
+            x0 = null;
+            if (Math.abs(dx) < SVEP_PX) return;
+            svept = true;
+            byt(dx < 0 ? 1 : -1);
+        });
+        slide.addEventListener('pointercancel', () => { x0 = null; });
+        slide.addEventListener('dragstart', e => e.preventDefault());
+        slide.addEventListener('click', e => {
+            if (!svept) return;
+            svept = false;
+            e.preventDefault();
+            e.stopPropagation();
+        }, true);
     }
-    return block;
+    rita(0);
+    return el;
 }
 
 function loggskyltPost(s: Loggskylt, foton: readonly SkyltBild[]): SkyltPost {
@@ -538,13 +620,13 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         popup?.remove();
         popup = null;
     };
-    const visa = (hit: Hit, el: HTMLElement, offset: number, bredd = 220) => new maplibregl.Popup({
+    const visa = (hit: Hit, el: HTMLElement, offset: number) => new maplibregl.Popup({
         closeButton: false,
         // Vi stänger själva: nästa kartklick går genom handleClick.
         closeOnClick: false,
         anchor: 'bottom',
         offset,
-        maxWidth: `${bredd}px`,
+        maxWidth: '220px',
         className: 'vadkul-skylt-popup',
     })
         .setLngLat(hit.lngLat)
@@ -574,13 +656,35 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         }
         return visa(hit, el, LOGGSKYLT_HIT.above - LOGGSKYLT_SYMBOL_HOJD);
     };
+    // Spelhusets kort är högre än de andra: MapLibre får lägga det under eller
+    // bredvid huset när det inte ryms ovanför.
+    const huskort = (hit: Hit, varor: readonly Vara[], farg: HusFarg): maplibregl.Popup => {
+        const s = hit.loggskylt!;
+        const el = erbjudandekort(s, varor, farg, s.skyltId === PROVHUS.skyltId);
+        const { knappar } = content(hit.info, hit.lngLat);
+        if (s.sajt) knappar.appendChild(hemsidaknapp(s.sajt));
+        if (knappar.childElementCount) el.appendChild(knappar);
+        const [över, sida, mitt] = [-SPELHUS.hojd, SPELHUS.bredd / 2, -SPELHUS.hojd / 2];
+        return new maplibregl.Popup({
+            closeButton: false,
+            closeOnClick: false,
+            offset: {
+                center: [0, 0], bottom: [0, över], 'bottom-left': [0, över], 'bottom-right': [0, över],
+                top: [0, 6], 'top-left': [0, 6], 'top-right': [0, 6], left: [sida, mitt], right: [-sida, mitt],
+            },
+            maxWidth: '252px',
+            className: 'vadkul-skylt-popup vadkul-huskort',
+        })
+            .setLngLat(hit.lngLat)
+            .setDOMContent(el)
+            .addTo(map);
+    };
     const loggskyltKort = (hit: Hit): maplibregl.Popup => {
         const s = hit.loggskylt!;
         if (s.hus) return husskyltKort(hit);
+        if (s.hyrtHus && s.varor?.length) return huskort(hit, s.varor, s.hyrtHus.farg);
         const { el, knappar } = content(hit.info, hit.lngLat);
-        const märke = annonsmärke();
-        if (s.skyltId === PROVHUS.skyltId) märke.firstElementChild!.textContent = 'Exempel';
-        el.prepend(märke);
+        el.prepend(annonsmärke());
         if (s.adress) {
             const adress = document.createElement('div');
             adress.className = 'text-[11px] font-medium text-slate-500';
@@ -590,12 +694,11 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         }
         let bildblock = galleri(loggskyltPost(s, []));
         if (bildblock) el.insertBefore(bildblock, el.children[1] ?? null);
-        if (s.varor?.length) el.insertBefore(skyltfonster(s.varor, s), knappar);
         if (s.sajt) knappar.appendChild(hemsidaknapp(s.sajt));
         // Fel på skylten? gäller kartans märken; en egen nål sköter ägaren.
         if (hit.info.key) el.appendChild(felPåSkylten(hit));
         // En egen nål saknar symbolen överst (#462): kortet står lägre.
-        const öppen = visa(hit, el, LOGGSKYLT_HIT.above - (loggskyltHarSymbol(s.typ) ? 0 : LOGGSKYLT_SYMBOL_HOJD), s.varor?.length ? 270 : undefined);
+        const öppen = visa(hit, el, LOGGSKYLT_HIT.above - (loggskyltHarSymbol(s.typ) ? 0 : LOGGSKYLT_SYMBOL_HOJD));
         // Gratisnivåns bilder och hemsida (#329) följer med. Har stället en
         // egen godkänd logga ersätter den loggan ur skyltbildfilen, och en
         // egen hemsida går före OpenStreetMaps.
@@ -625,12 +728,7 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
             }
             const träff = findSign(map, point);
             close();
-            if (!träff) {
-                // Husen sist: en skylt framför huset vinner trycket.
-                const huset = findHus(map, point);
-                if (huset) popup = loggskyltKort(huset);
-                return huset !== null;
-            }
+            if (!träff) return false;
             // Undantagen (#339): ett nytt namn gäller kortet också. En dold
             // skylt ritas inte och kan därför inte träffas.
             const undantag = skyltUndantagFor(skyltUndantagNu(), träff.featureId);

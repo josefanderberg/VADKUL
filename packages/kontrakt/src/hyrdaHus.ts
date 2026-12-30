@@ -1,28 +1,17 @@
 /**
- * Hyrda hus (#488, Josef 29/12 2026: "hyra hus för företag. så blir det som
- * monopol ... där ska man också kunna sälja saker ... så istället för att ha
- * reklam på sidan externt, så gör man egen"). Ett företag med skylten (#330)
- * får sitt EGET hus på kartan i sin färg, med skyltfönster och markis, och
- * upp till sex varor i skyltkortet.
+ * HYRDA HUS (#488, ombyggt #489, Josef 30/12 2026: "det ska ju vara ett hus så
+ * man tänker på monopol. alltså att man ser ett erbjudande. sen kanske man kan
+ * byta slide för att se mer. att man kan köpa eller göra en tjänst"): företaget
+ * får ett eget litet spelhus med sadeltak på kartan, i en av åtta färger.
+ * Trycker man på det visas ett erbjudande i taget (högst sex), som leder till
+ * företagets egen sida för köp eller bokning. Vi tar aldrig emot köpet.
  *
- * - Bara huset skylten står i eller precis intill (HUS_MAX_AVSTAND_M). Annars
- *   kunde en konkurrent färga någon annans byggnad.
- * - Tillägget slås på per skylt av oss (postens husTillagg). Det har inget
- *   pris än, och köpet av en vara sker alltid hos företaget, aldrig genom oss.
- * - Appen ritar huset men visar inga varor eller priser: den säljer inget.
+ * Huset ersätter loggskyltens tavla (loggskyltar.ts): samma lager, tryck,
+ * nivåer och kartval, bara en annan bild. Första versionen färgade den riktiga
+ * byggnaden; den är riven.
  *
- * Huset ritas UTANPÅ kaklens beige 3D-hus (cameraTilt.ts): varje del växer
- * några decimeter utåt och taket når över, så det beige huset syns aldrig
- * igenom och ytorna flimrar inte mot varandra.
- *
- * Omrisset är en platt lista [lng, lat, lng, lat, ...] utan avslutande
- * upprepning, för Firestore kan inte lagra listor i listor. Ren modul.
+ * DELAS AV WEBBEN, FUNCTIONS OCH APPEN. Ren modul.
  */
-import { BUILDING_3D_MIN_ZOOM } from './cameraTilt';
-import { loggskyltKind } from './loggskyltar';
-import { SKYLT_TYPER, type SkyltTyp } from './skyltPrenumeration';
-
-// ── Färgerna ────────────────────────────────────────────────────────────────
 
 export interface HusFargInfo {
     namn: string;
@@ -43,264 +32,98 @@ export const HUS_FARGER = {
 } as const satisfies Record<string, HusFargInfo>;
 export type HusFarg = keyof typeof HUS_FARGER;
 export const HUS_FARG_NYCKLAR = Object.keys(HUS_FARGER) as HusFarg[];
-/** Ljuset i skyltfönstret. */
-export const HUS_FONSTER_FARG = '#ffe2a0';
-
-// ── Huset ───────────────────────────────────────────────────────────────────
 
 export interface HyrtHus {
     farg: HusFarg;
-    /** Husets höjd i meter (kaklens, eller standardhöjden). */
-    hojd: number;
-    /** Omrisset: [lng, lat, lng, lat, ...], utan avslutande upprepning. */
-    ring: number[];
 }
-
-/** Så långt från huset får skylten stå (meter). Inne i huset = 0. */
-export const HUS_MAX_AVSTAND_M = 40;
-export const HUS_MAX_PUNKTER = 150;
-export const HUS_MIN_YTA_M2 = 15;
-export const HUS_MAX_YTA_M2 = 30_000;
-export const HUS_MIN_HOJD_M = 3;
-export const HUS_MAX_HOJD_M = 150;
-
-type XY = [number, number];
-const M_PER_GRAD = 111_320;
-
-/** Omrisset i meter kring sin första punkt (plant nog för en byggnad). */
-function tillMeter(ring: readonly number[]): { pts: XY[]; lng0: number; lat0: number; kx: number } {
-    const lng0 = ring[0];
-    const lat0 = ring[1];
-    const kx = M_PER_GRAD * Math.cos(lat0 * Math.PI / 180);
-    const pts: XY[] = [];
-    for (let i = 0; i + 1 < ring.length; i += 2) pts.push([(ring[i] - lng0) * kx, (ring[i + 1] - lat0) * M_PER_GRAD]);
-    return { pts, lng0, lat0, kx };
-}
-
-/** Ytan med tecken: positiv = moturs. */
-function signeradYta(pts: readonly XY[]): number {
-    let s = 0;
-    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) s += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
-    return s / 2;
-}
-
-/** Husets bottenyta i kvadratmeter. */
-export function husYtaM2(ring: readonly number[]): number {
-    return ring.length >= 6 ? Math.abs(signeradYta(tillMeter(ring).pts)) : 0;
-}
-
-/** Ligger punkten i polygonen? (Vilken plan enhet som helst: meter eller skärmpixlar.) */
-export function iPolygon(pts: readonly (readonly [number, number])[], x: number, y: number): boolean {
-    let inne = false;
-    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-        const [ax, ay] = pts[i];
-        const [bx, by] = pts[j];
-        if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) inne = !inne;
-    }
-    return inne;
-}
-
-/** Avståndet i meter från en punkt till huset, 0 inne i det. */
-export function avstandTillHusM(ring: readonly number[], lat: number, lng: number): number {
-    if (ring.length < 6) return Infinity;
-    const { pts, lng0, lat0, kx } = tillMeter(ring);
-    const x = (lng - lng0) * kx;
-    const y = (lat - lat0) * M_PER_GRAD;
-    if (iPolygon(pts, x, y)) return 0;
-    let min = Infinity;
-    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-        const [ax, ay] = pts[j];
-        const dx = pts[i][0] - ax;
-        const dy = pts[i][1] - ay;
-        const l2 = dx * dx + dy * dy;
-        const t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
-        min = Math.min(min, Math.hypot(x - ax - t * dx, y - ay - t * dy));
-    }
-    return min;
-}
-
 export type HusSvar = { ok: true; hus: HyrtHus } | { ok: false; fel: string };
 
-const HUS_FEL = 'Huset gick inte att läsa. Välj byggnaden igen.';
-
-/**
- * Läs ett hus ur ett anrop, posten eller listan, mot platsen skylten står på.
- * Samma kontroll på alla ytor, så en klient aldrig kan färga ett hus som
- * inte är skyltens.
- */
-export function lasHyrtHus(raw: unknown, plats: { lat: number; lng: number }): HusSvar {
-    const r = (raw ?? {}) as Record<string, unknown>;
-    if (typeof r.farg !== 'string' || !Object.prototype.hasOwnProperty.call(HUS_FARGER, r.farg)) {
+/** Läs ett hus ur ett anrop, posten eller listan. Okända fält faller bort. */
+export function lasHyrtHus(raw: unknown): HusSvar {
+    const farg = (raw as { farg?: unknown } | null | undefined)?.farg;
+    if (typeof farg !== 'string' || !Object.prototype.hasOwnProperty.call(HUS_FARGER, farg)) {
         return { ok: false, fel: 'Välj en av färgerna.' };
     }
-    if (typeof r.hojd !== 'number' || !Number.isFinite(r.hojd)) return { ok: false, fel: HUS_FEL };
-    if (!Array.isArray(r.ring) || r.ring.length % 2 !== 0 || r.ring.length > (HUS_MAX_PUNKTER + 1) * 2
-        || !r.ring.every(v => typeof v === 'number' && Number.isFinite(v))) return { ok: false, fel: HUS_FEL };
-    const avrundad = (r.ring as number[]).map(v => Math.round(v * 1e6) / 1e6);
-    // Upprepade punkter (även den som sluter ringen) faller bort.
-    const ring: number[] = [];
-    for (let i = 0; i < avrundad.length; i += 2) {
-        const n = ring.length;
-        if (n && ring[n - 2] === avrundad[i] && ring[n - 1] === avrundad[i + 1]) continue;
-        ring.push(avrundad[i], avrundad[i + 1]);
-    }
-    if (ring.length >= 4 && ring[0] === ring[ring.length - 2] && ring[1] === ring[ring.length - 1]) ring.length -= 2;
-    if (ring.length < 6 || ring.length > HUS_MAX_PUNKTER * 2) return { ok: false, fel: HUS_FEL };
-    if (avstandTillHusM(ring, plats.lat, plats.lng) > HUS_MAX_AVSTAND_M) {
-        return { ok: false, fel: 'Skylten står för långt från huset. Flytta skylten till ditt hus först.' };
-    }
-    const yta = husYtaM2(ring);
-    if (yta < HUS_MIN_YTA_M2) return { ok: false, fel: 'Byggnaden är för liten för att synas på kartan.' };
-    if (yta > HUS_MAX_YTA_M2) return { ok: false, fel: 'Byggnaden är för stor. Skriv till hej@vadkul.se så hjälper vi dig.' };
-    const hojd = Math.round(Math.min(HUS_MAX_HOJD_M, Math.max(HUS_MIN_HOJD_M, r.hojd)) * 10) / 10;
-    return { ok: true, hus: { farg: r.farg as HusFarg, hojd, ring } };
+    return { ok: true, hus: { farg: farg as HusFarg } };
 }
 
-/**
- * Omrisset utvidgat `meter` utåt längs väggarnas normaler. Vassa hörn kapas
- * (högst dubbla avståndet), så en spetsig byggnad inte får taggar.
- */
-export function vaxHusring(ring: readonly number[], meter: number): number[] {
-    const { pts, lng0, lat0, kx } = tillMeter(ring);
-    // Moturs: normalen (dy, -dx) pekar utåt.
-    const tecken = signeradYta(pts) >= 0 ? 1 : -1;
-    const n = pts.length;
-    const normal = (a: XY, b: XY): XY => {
-        const dx = b[0] - a[0];
-        const dy = b[1] - a[1];
-        const l = Math.hypot(dx, dy) || 1;
-        return [dy / l * tecken, -dx / l * tecken];
-    };
-    const ut: number[] = [];
-    for (let i = 0; i < n; i++) {
-        const fore = normal(pts[(i + n - 1) % n], pts[i]);
-        const efter = normal(pts[i], pts[(i + 1) % n]);
-        let mx = fore[0] + efter[0];
-        let my = fore[1] + efter[1];
-        const l = Math.hypot(mx, my);
-        if (l < 1e-6) { mx = efter[0]; my = efter[1]; } else { mx /= l; my /= l; }
-        const cos = Math.max(0.5, mx * efter[0] + my * efter[1]);
-        const x = pts[i][0] + mx * meter / cos;
-        const y = pts[i][1] + my * meter / cos;
-        ut.push(lng0 + x / kx, lat0 + y / M_PER_GRAD);
-    }
-    return ut;
-}
+// ── Ritningen ───────────────────────────────────────────────────────────────
 
-export interface HusDel {
-    del: 'fonster' | 'markis' | 'vagg' | 'tak';
-    /** Meter över marken. */
-    bas: number;
-    topp: number;
+/** Husets bild i CSS-px. Foten står mitt på nederkanten, som skyltarnas stolpe. */
+export const SPELHUS = { bredd: 72, hojd: 66 } as const;
+/** Konturen, samma mörka som skyltarnas. */
+const KONTUR = '#0f172a';
+const FONSTER = '#ffe9a8';
+
+export interface SpelhusYta {
+    punkter: readonly (readonly [number, number])[];
     farg: string;
-    /** Meter utanför byggnadens omriss. */
-    ut: number;
+}
+
+/** Färgen ljusare (över 1) eller mörkare (under 1). */
+function ton(hex: string, faktor: number): string {
+    const n = parseInt(hex.slice(1), 16);
+    const del = (skift: number) => {
+        const v = (n >> skift) & 255;
+        return Math.max(0, Math.min(255, Math.round(faktor > 1 ? v + (255 - v) * (faktor - 1) : v * faktor)));
+    };
+    return `#${[16, 8, 0].map(k => del(k).toString(16).padStart(2, '0')).join('')}`;
 }
 
 /**
- * Husets fyra delar nerifrån och upp: ett upplyst skyltfönster i gatuplan, en
- * markis runt om, väggen i företagets färg och ett tak som sticker ut.
+ * Spelhuset som ytor att fylla, bakifrån och fram: konturen, gaveln, sidan,
+ * taket, dörren och fönstren. Kartans canvas, appens bild och
+ * förhandsvisningen ritar alla samma ytor.
  */
-export function husDelar(farg: HusFarg, hojd: number): HusDel[] {
+export function spelhusYtor(farg: HusFarg): SpelhusYta[] {
     const f = HUS_FARGER[farg];
-    const fonster = Math.round(Math.min(3.2, hojd * 0.5) * 10) / 10;
-    const vagg = hojd + 0.3;
     return [
-        { del: 'fonster', bas: 0, topp: fonster, farg: HUS_FONSTER_FARG, ut: 0.3 },
-        { del: 'markis', bas: fonster, topp: fonster + 0.5, farg: f.markis, ut: 1.5 },
-        { del: 'vagg', bas: fonster + 0.5, topp: vagg, farg: f.vagg, ut: 0.4 },
-        { del: 'tak', bas: vagg, topp: vagg + 1, farg: f.tak, ut: 0.9 },
+        { farg: KONTUR, punkter: [[2.6, 36.4], [19.4, 9.2], [51.8, 1.2], [69.6, 29.4], [64.8, 31.2], [64.8, 54.4], [33, 64], [6.2, 56.6], [6.2, 38.6]] },
+        { farg: ton(f.vagg, 1.12), punkter: [[8, 34], [20, 14], [33, 37], [33, 62], [8, 55]] },
+        { farg: ton(f.vagg, 0.84), punkter: [[33, 36], [63, 28], [63, 53], [33, 62]] },
+        { farg: f.tak, punkter: [[20, 11], [51, 3], [67, 28.4], [34, 37.6]] },
+        { farg: ton(f.tak, 1.3), punkter: [[5, 35.6], [20, 11], [23.4, 12], [8.6, 36.6]] },
+        { farg: KONTUR, punkter: [[15, 42.6], [25, 45.4], [25, 59.8], [15, 57]] },
+        { farg: f.markis, punkter: [[16.4, 44.4], [23.6, 46.4], [23.6, 58], [16.4, 56]] },
+        { farg: FONSTER, punkter: [[38, 41], [46, 38.8], [46, 48.2], [38, 50.5]] },
+        { farg: FONSTER, punkter: [[51, 37.5], [59, 35.3], [59, 44.6], [51, 46.8]] },
     ];
 }
 
-// ── Kartan ──────────────────────────────────────────────────────────────────
-
-export const HYRDA_HUS_SOURCE_ID = 'vadkul-hyrda-hus';
-export const HYRDA_HUS_LAYER_ID = 'vadkul-hyrda-hus';
-
-/** Husen som GeoJSON: en polygon per husdel. */
-export function hyrdaHusGeoJson(skyltar: readonly { skyltId: string; typ: SkyltTyp; hyrtHus?: HyrtHus }[]) {
-    return {
-        type: 'FeatureCollection' as const,
-        features: skyltar.flatMap(s => {
-            const hus = s.hyrtHus;
-            if (!hus) return [];
-            return husDelar(hus.farg, hus.hojd).map(d => {
-                const platt = vaxHusring(hus.ring, d.ut);
-                const koordinater: XY[] = [];
-                for (let i = 0; i < platt.length; i += 2) koordinater.push([platt[i], platt[i + 1]]);
-                koordinater.push(koordinater[0]);
-                return {
-                    type: 'Feature' as const,
-                    geometry: { type: 'Polygon' as const, coordinates: [koordinater] },
-                    properties: { skyltId: s.skyltId, kind: loggskyltKind(s.typ), del: d.del, bas: d.bas, topp: d.topp, farg: d.farg },
-                };
-            });
-        }),
-    };
+/** Huset som fristående SVG, `skala` gånger måtten (servern bakar appens bild av den). */
+export function spelhusSvg(farg: HusFarg, skala = 1): string {
+    const { bredd, hojd } = SPELHUS;
+    const ytor = spelhusYtor(farg)
+        .map(y => `<polygon points="${y.punkter.map(p => p.join(',')).join(' ')}" fill="${y.farg}" stroke="${y.farg}" stroke-width="0.5" stroke-linejoin="round"/>`)
+        .join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${bredd * skala}" height="${hojd * skala}" viewBox="0 0 ${bredd} ${hojd}">`
+        + `<ellipse cx="38" cy="59.5" rx="32" ry="5.5" fill="${KONTUR}" fill-opacity="0.22"/>${ytor}</svg>`;
 }
 
-/**
- * Lagret: reser sig ihop med de beige husen (samma zoom, cameraTilt.ts) och
- * ligger direkt ovanpå dem, under alla skyltar, brickor och namn.
- */
-export function hyrdaHusLager() {
-    const vaxer = (falt: string) => ['interpolate', ['linear'], ['zoom'], BUILDING_3D_MIN_ZOOM, 0, BUILDING_3D_MIN_ZOOM + 1, ['get', falt]];
-    return {
-        id: HYRDA_HUS_LAYER_ID,
-        type: 'fill-extrusion' as const,
-        source: HYRDA_HUS_SOURCE_ID,
-        minzoom: BUILDING_3D_MIN_ZOOM,
-        // Samma typurval som skyltarna: slås restaurangerna av i
-        // profilen (#459) göms deras hus också.
-        filter: ['match', ['get', 'kind'], SKYLT_TYPER.map(loggskyltKind), true, false],
-        paint: {
-            'fill-extrusion-color': ['get', 'farg'],
-            'fill-extrusion-height': vaxer('topp'),
-            'fill-extrusion-base': vaxer('bas'),
-            'fill-extrusion-opacity': 1,
-            'fill-extrusion-vertical-gradient': true,
-        },
-    };
-}
-
-/**
- * Hur många skärmpixlar rakt upp husets tak står från marken. En höjd syns
- * bara när kartan lutar (sinus för lutningen); zoomen i 512 px-kakel.
- */
-export function husHojdPx(hojdM: number, lat: number, zoom: number, lutningGrader: number): number {
-    const meterPerPx = 78271.517 * Math.cos(lat * Math.PI / 180) / 2 ** zoom;
-    const reser = Math.max(0, Math.min(1, zoom - BUILDING_3D_MIN_ZOOM));
-    return hojdM * reser / meterPerPx * Math.sin(lutningGrader * Math.PI / 180);
-}
-
-/**
- * Träffar trycket huset? `botten` = omrisset på skärmen (px), `uppPx` =
- * husHojdPx. Allt bottenytan sveper över på väg upp till taket räknas, alltså
- * väggarna och taket, precis som huset ser ut på den lutande kartan.
- */
-export function husTraff(botten: readonly (readonly [number, number])[], uppPx: number, punkt: { x: number; y: number }): boolean {
-    const steg = Math.max(1, Math.ceil(uppPx / 4));
-    for (let i = 0; i <= steg; i++) {
-        if (iPolygon(botten, punkt.x, punkt.y + uppPx * i / steg)) return true;
-    }
-    return false;
-}
-
-// ── Varorna ─────────────────────────────────────────────────────────────────
+// ── Erbjudandena ────────────────────────────────────────────────────────────
+// Heter varor i posten sedan #488: en vara, en tjänst eller ett erbjudande.
 
 export const VAROR_MAX = 6;
 export const VARA_NAMN_MAX = 40;
+/** Raden under namnet, till exempel "Bara den här veckan". */
+export const VARA_TEXT_MAX = 60;
 export const VARA_PRIS_MAX = 999_999;
 export const VARA_LANK_MAX = 300;
+
+/** Vad knappen säger: köpa en sak eller boka en tjänst. */
+export const VARA_KNAPPAR = { kop: 'Köp', boka: 'Boka tid' } as const;
+export type VaraKnapp = keyof typeof VARA_KNAPPAR;
 
 export interface Vara {
     /** Fast nyckel: bilden hör till varan även när ordningen ändras. */
     id: string;
     namn: string;
+    text?: string;
+    /** Saknas = Köp. */
+    knapp?: VaraKnapp;
     /** Hela kronor. Saknas = inget pris visas. */
     prisKr?: number;
-    /** Varans sida hos företaget. Köpet sker där. */
+    /** Sidan hos företaget där man köper eller bokar. */
     lank?: string;
     /** Godkänd bild på vadkul.se. Sätts av granskningen, aldrig av klienten. */
     bild?: string;
@@ -337,18 +160,22 @@ function varulank(v: unknown): string | null {
 
 /** Läs varorna ur ett anrop, posten eller listan. Bilden läses aldrig här (se medVarubilder). */
 export function lasVaror(raw: unknown): VarorSvar {
-    if (!Array.isArray(raw)) return { ok: false, fel: 'Varorna gick inte att läsa. Ladda om sidan och försök igen.' };
-    if (raw.length > VAROR_MAX) return { ok: false, fel: `Skyltfönstret rymmer högst ${VAROR_MAX} varor.` };
+    if (!Array.isArray(raw)) return { ok: false, fel: 'Erbjudandena gick inte att läsa. Ladda om sidan och försök igen.' };
+    if (raw.length > VAROR_MAX) return { ok: false, fel: `Högst ${VAROR_MAX} erbjudanden.` };
     const varor: Vara[] = [];
     const sedda = new Set<string>();
-    for (const [i, rad] of raw.entries()) {
-        const r = (rad ?? {}) as Record<string, unknown>;
-        const nr = `Vara ${i + 1}`;
+    for (const [i, post] of raw.entries()) {
+        const r = (post ?? {}) as Record<string, unknown>;
+        const nr = `Erbjudande ${i + 1}`;
         if (!arVaruId(r.id) || sedda.has(r.id)) return { ok: false, fel: `${nr} gick inte att läsa. Ta bort den och lägg till den igen.` };
         sedda.add(r.id);
         const namn = varutext(r.namn);
-        if (!namn || namn.length > VARA_NAMN_MAX) return { ok: false, fel: `${nr}: skriv ett namn (högst ${VARA_NAMN_MAX} tecken).` };
+        if (!namn || namn.length > VARA_NAMN_MAX) return { ok: false, fel: `${nr}: skriv vad du erbjuder (högst ${VARA_NAMN_MAX} tecken).` };
         const vara: Vara = { id: r.id, namn };
+        const rad = varutext(r.text);
+        if (rad.length > VARA_TEXT_MAX) return { ok: false, fel: `${nr}: raden under är för lång (högst ${VARA_TEXT_MAX} tecken).` };
+        if (rad) vara.text = rad;
+        if (r.knapp === 'boka') vara.knapp = 'boka';
         if (r.prisKr != null && r.prisKr !== '') {
             const pris = typeof r.prisKr === 'number' ? r.prisKr : NaN;
             if (!Number.isInteger(pris) || pris < 0 || pris > VARA_PRIS_MAX) return { ok: false, fel: `${nr}: skriv priset i hela kronor.` };
