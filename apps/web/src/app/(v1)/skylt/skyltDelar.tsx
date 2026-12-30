@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ImageUp } from 'lucide-react';
+import { HUS_PAKET, HUS_PAKET_NYCKLAR, type HusPaket } from '@vadkul/kontrakt';
 import { SKYLT_NIVA_INFO, SKYLT_NIVAER, type SkyltNiva, type SkyltTyp } from '@/utils/skyltKop';
 import { ritaLoggskyltCanvas } from '@/components/v2/v2MapLoggskyltar';
 
@@ -73,6 +74,25 @@ export function NivaVal({ valt, onVal }: { valt: SkyltNiva | null; onVal?: (n: S
                     </button>
                 );
             })}
+        </div>
+    );
+}
+
+/** Husets två paket som valbara kort (#490). */
+export function HusPaketVal({ valt, onVal }: { valt: HusPaket; onVal?: (p: HusPaket) => void }) {
+    return (
+        <div role="radiogroup" aria-label="Välj hur länge" className="grid grid-cols-2 gap-2.5">
+            {HUS_PAKET_NYCKLAR.map(p => (
+                <button
+                    key={p} type="button" role="radio" aria-checked={valt === p} disabled={!onVal} onClick={() => onVal?.(p)}
+                    className={`rounded-2xl px-4 py-3.5 text-left transition ${valt === p
+                        ? 'bg-amber-50 dark:bg-amber-500/10 ring-2 ring-[#c98a0c]'
+                        : 'bg-white dark:bg-zinc-900 ring-1 ring-slate-200 dark:ring-zinc-800 hover:ring-slate-300 dark:hover:ring-zinc-600'}`}
+                >
+                    <span className="block text-sm font-black text-slate-900 dark:text-white">{HUS_PAKET[p].namn}</span>
+                    <span className="block text-lg font-black text-[#a8730a] dark:text-amber-400">{HUS_PAKET[p].prisKr.toLocaleString('sv-SE')} kr</span>
+                </button>
+            ))}
         </div>
     );
 }

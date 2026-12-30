@@ -325,7 +325,7 @@ export const SKYLT_NAL_PARAM = 'skyltnal';
  * Köpsidans adress för en egen nål på en vald punkt. Nyckeln följer med
  * (behålls när man flyttar nålen), annars skapas en ny ur slumpen.
  */
-export function skyltNalKopHref(p: { lat: number; lng: number; skyltId?: string | null; namn?: string | null; niva?: SkyltNiva | null; slump: number; hantera?: boolean }): string | null {
+export function skyltNalKopHref(p: { lat: number; lng: number; skyltId?: string | null; namn?: string | null; niva?: SkyltNiva | null; slump: number; hantera?: boolean; hus?: boolean }): string | null {
     if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
     const skyltId = p.skyltId && arEgenSkyltId(p.skyltId) ? String(Number(p.skyltId)) : nyEgenSkyltId(p.slump);
     // Flyttar ägaren en skylt den redan har (#466) går vägen tillbaka till
@@ -337,6 +337,8 @@ export function skyltNalKopHref(p: { lat: number; lng: number; skyltId?: string 
     const q = new URLSearchParams({ id: skyltId, typ: SKYLT_EGEN_TYP, lat: p.lat.toFixed(6), lng: p.lng.toFixed(6) });
     if (p.namn) q.set('namn', p.namn);
     if (p.niva && p.niva !== SKYLT_STANDARD_NIVA) q.set('niva', p.niva);
+    // Spelhuset (#490) har en egen köpsida.
+    if (p.hus) q.set('hus', '1');
     return `${SKYLT_SIDA}?${q.toString()}`;
 }
 
@@ -344,11 +346,12 @@ export function skyltNalKopHref(p: { lat: number; lng: number; skyltId?: string 
  * Kartans adress som flyttar en egen nål: platsvalet startar över punkten,
  * och nyckeln och namnet följer med tillbaka till köpsidan.
  */
-export function skyltNalFlyttHref(p: { lat: number; lng: number; skyltId: string; namn?: string | null; niva?: SkyltNiva | null; hantera?: boolean }): string {
+export function skyltNalFlyttHref(p: { lat: number; lng: number; skyltId: string; namn?: string | null; niva?: SkyltNiva | null; hantera?: boolean; hus?: boolean }): string {
     const q = new URLSearchParams({ [SKYLT_NAL_PARAM]: p.skyltId, plats: `${p.lat.toFixed(6)},${p.lng.toFixed(6)},17` });
     if (p.namn) q.set('namn', p.namn);
     if (p.niva && p.niva !== SKYLT_STANDARD_NIVA) q.set('niva', p.niva);
     // En skylt man redan har (#466): Välj här leder tillbaka till hanteringen.
     if (p.hantera) q.set('hantera', '1');
+    if (p.hus) q.set('hus', '1');
     return `/?${q.toString()}`;
 }

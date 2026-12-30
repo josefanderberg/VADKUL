@@ -36,6 +36,8 @@ import {
     SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_TYPER, skyltNalFlyttHref, skyltNyckel, SKYLT_HANTERA_PARAM, skyltHanteraHref,
     type SkyltNiva, type SkyltTyp,
 } from '@/utils/skyltKop';
+import { HUS_KOP_PARAM, husKopHref } from '@vadkul/kontrakt';
+import HusKop from './HusKop';
 import MinaSkyltar, { type Flytt } from './MinSkylt';
 import { ACCENT_BUTTON, BODY, datum, FIELD, Forhandsvisning, H2, Kort, LABEL, LINK, NivaVal, QUIET_BUTTON, SMALL } from './skyltDelar';
 import {
@@ -106,7 +108,9 @@ export default function SkyltSida() {
             </div>
         );
     }
-    if (new URLSearchParams(search).get(SKYLT_HANTERA_PARAM) === '1') return <HanteraSida search={search} />;
+    const p = new URLSearchParams(search);
+    if (p.get(SKYLT_HANTERA_PARAM) === '1') return <HanteraSida search={search} />;
+    if (p.get(HUS_KOP_PARAM) === '1') return <HusKop search={search} />;
     return <SkyltInnehall search={search} />;
 }
 
@@ -288,6 +292,9 @@ function SkyltInnehall({ search }: { search: string }) {
                     <a href={nalHref(niva)} className={`mt-5 ${ACCENT_BUTTON}`}>
                         <MapPin size={16} strokeWidth={2.5} aria-hidden /> Sätt din skylt på kartan
                     </a>
+                    <p className={`mt-4 ${BODY}`}>
+                        Har du något att sälja? <a href={husKopHref()} className={LINK}>Skaffa ett eget hus med erbjudanden, 100 kr för en månad</a>
+                    </p>
                     <p className={`mt-4 ${SMALL}`}>
                         Har du en restaurang eller ett kafé på kartan? Tryck på dess skylt och välj &quot;Ditt ställe?&quot;.
                         Frågor? <a href="mailto:hej@vadkul.se" className={LINK}>hej@vadkul.se</a>

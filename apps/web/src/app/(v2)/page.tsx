@@ -4616,8 +4616,8 @@ export default function HomePage() {
     // en redan vald nål (då följer nyckeln och namnet med tillbaka), annars 1.
     // Kartan står redan över punkten via ?plats=. Väntar på welcome-rutan
     // som ?skapa.
-    const [skyltNal, setSkyltNal] = useState<{ skyltId: string | null; namn: string | null; niva: SkyltNiva; hantera: boolean } | null>(null);
-    const pendingSkyltNalRef = useRef<{ skyltId: string | null; namn: string | null; niva: SkyltNiva; hantera: boolean } | null>(null);
+    const [skyltNal, setSkyltNal] = useState<{ skyltId: string | null; namn: string | null; niva: SkyltNiva; hantera: boolean; hus: boolean } | null>(null);
+    const pendingSkyltNalRef = useRef<{ skyltId: string | null; namn: string | null; niva: SkyltNiva; hantera: boolean; hus: boolean } | null>(null);
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         if (!params.has(SKYLT_NAL_PARAM)) return;
@@ -4629,11 +4629,14 @@ export default function HomePage() {
             niva: lasSkyltNiva(params.get('niva')),
             // En skylt man redan har (#466): Välj här leder tillbaka till Min skylt.
             hantera: params.get('hantera') === '1',
+            // Spelhuset (#490): Välj här leder till husets köpsida.
+            hus: params.get('hus') === '1',
         };
         params.delete(SKYLT_NAL_PARAM);
         params.delete('namn');
         params.delete('niva');
         params.delete('hantera');
+        params.delete('hus');
         const qs = params.toString();
         window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
     }, []);
@@ -4647,7 +4650,7 @@ export default function HomePage() {
         if (!c || !skyltNal) return;
         const slump = crypto.getRandomValues(new Uint32Array(2));
         const href = skyltNalKopHref({
-            lat: c.lat, lng: c.lng, skyltId: skyltNal.skyltId, namn: skyltNal.namn, niva: skyltNal.niva, hantera: skyltNal.hantera,
+            lat: c.lat, lng: c.lng, skyltId: skyltNal.skyltId, namn: skyltNal.namn, niva: skyltNal.niva, hantera: skyltNal.hantera, hus: skyltNal.hus,
             slump: (slump[0] * 2 ** 21 + (slump[1] >>> 11)) / 2 ** 53,
         });
         if (href) window.location.href = href;
@@ -7044,7 +7047,7 @@ export default function HomePage() {
             {skyltNal && creationMode === 'idle' && (
                 <PlacePicker
                     tone="skylt"
-                    title={skyltNal.hantera ? 'Var ska skylten stå nu?' : 'Var ska din skylt stå?'}
+                    title={skyltNal.hus ? 'Var ska ditt hus stå?' : skyltNal.hantera ? 'Var ska skylten stå nu?' : 'Var ska din skylt stå?'}
                     onConfirm={valjSkyltNal}
                     onCancel={() => {
                         // Avbryter man flytten av en skylt man har (#466) går man tillbaka till Min skylt.

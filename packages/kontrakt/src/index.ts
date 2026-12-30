@@ -76,6 +76,7 @@ export * from './skyltUndantag';
 export * from './placeCheck';
 export * from './starTier';
 export * from './skyltPrenumeration';
+export * from './husKop';
 export * from './loggskyltar';
 export * from './husskyltar';
 export * from './skyltHantering';

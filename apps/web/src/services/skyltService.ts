@@ -7,10 +7,10 @@
  * det gäller.
  */
 import { hamtaAnalytics, functions, storage } from '../lib/firebase';
-import { varuBildSokvag, type HyrtHus, type Vara } from '@vadkul/kontrakt';
+import { husKopHref, varuBildSokvag, type HusKop, type HusPaket, type HyrtHus, type Vara } from '@vadkul/kontrakt';
 import { skyltBildSokvag, type SkyltBildTyp, type SkyltNiva, type SkyltTeckning, type SkyltTyp } from '../utils/skyltKop';
 
-type Handling = 'teckna' | 'bekrafta' | 'status' | 'portal' | 'mina' | 'andra' | 'niva' | 'sagUpp' | 'bild' | 'hus' | 'varubild';
+type Handling = 'teckna' | 'bekrafta' | 'status' | 'portal' | 'mina' | 'andra' | 'niva' | 'sagUpp' | 'bild' | 'hus' | 'varubild' | 'husKop';
 
 async function anropa<T>(handling: Handling, data: Record<string, unknown>): Promise<T> {
     const { httpsCallable } = await import('firebase/functions');
@@ -77,7 +77,10 @@ export async function oppnaSkyltPortal(skyltId: string): Promise<void> {
  * från Stripe via functions. transaction_id = sessionen, så GA dedupar en
  * omladdning.
  */
-export function loggaSkyltKop(sessionId: string, b: SkyltBekraftelse): void {
+export function loggaSkyltKop(
+    sessionId: string, b: SkyltBekraftelse,
+    vara = { item_id: 'skylt_prenumeration', item_name: 'Skylt med logga (månad)' },
+): void {
     hamtaAnalytics().then(async instance => {
         if (!instance) return;
         const { logEvent } = await import('firebase/analytics');
@@ -85,7 +88,7 @@ export function loggaSkyltKop(sessionId: string, b: SkyltBekraftelse): void {
             transaction_id: sessionId,
             currency: (b.currency ?? 'sek').toUpperCase(),
             ...(typeof b.amountTotal === 'number' ? { value: b.amountTotal / 100 } : {}),
-            items: [{ item_id: 'skylt_prenumeration', item_name: 'Skylt med logga (månad)' }],
+            items: [vara],
         });
     }).catch(() => { /* analytics avstängt */ });
 }
@@ -114,6 +117,8 @@ export interface MinSkylt {
     varor?: Vara[];
     /** Varubilder som väntar på granskning, eller avvisats. */
     varuInskick?: Record<string, { avvisad: string | null }>;
+    /** Ett köpt hus (#490): paketet. Annars en vanlig skylt. */
+    husPaket?: HusPaket | null;
     aktiv: boolean;
     status: string;
     periodSlut: string | null;
@@ -157,6 +162,27 @@ export async function skickaSkyltBild(uid: string, skyltId: string, fil: Blob, t
     const sokvag = skyltBildSokvag(uid, skyltId, typ);
     await uploadBytes(ref(storage, sokvag), fil, { contentType: fil.type });
     return (await anropa<{ skylt: MinSkylt }>('bild', { skyltId, sokvag, ...val })).skylt;
+}
+
+// ── Köpa huset (#490) ───────────────────────────────────────────────────────
+
+/** Köp ett nytt hus: skickar webbläsaren till Stripe. */
+export async function kopHus(k: HusKop): Promise<void> {
+    await tillStripe({ ...k.teckning, farg: k.farg, paket: k.paket, returnUrl: window.location.href });
+}
+
+/** Förläng huset. Bekräftelsen sker på husets köpsida, avbryt leder tillbaka hit. */
+export async function forlangHus(skyltId: string, paket: HusPaket): Promise<void> {
+    await tillStripe({
+        skyltId, paket, forlang: true,
+        returnUrl: new URL(husKopHref(), window.location.origin).toString(), avbrytUrl: window.location.href,
+    });
+}
+
+async function tillStripe(data: Record<string, unknown>): Promise<void> {
+    const { url } = await anropa<{ url?: string }>('husKop', data);
+    if (!url) throw new Error('Kunde inte starta betalningen. Försök igen om en stund.');
+    window.location.assign(url);
 }
 
 // ── Mitt hus (#488) ─────────────────────────────────────────────────────────

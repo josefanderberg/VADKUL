@@ -44,6 +44,22 @@ ungefärliga torg och gator: flytta en genom att ändra koordinaterna i filen.
 
 **Helbild:** `npm run skyltlogga -- <id> <bild> --fyll` låter bilden täcka hela tavlan.
 
+## Köpa ett spelhus (#490, 30/12 2026)
+
+Företaget betalar en gång: **100 kr för en månad eller 1 000 kr för ett år** (Josef 30/12).
+Ingen prenumeration, huset slocknar av sig självt. Köpsidan är `/skylt?hus=1`.
+
+- Priserna bor i kontraktets `HUS_PAKET` och skickas med till Stripe Checkout
+  (`price_data`, mode payment). Det finns **inget pris att lägga upp i Stripe**.
+- Callablens handling `husKop` köper och förlänger (`forlang: true`), och `bekrafta`
+  skriver posten: `husPaket`, `husTillagg`, `periodSlut` = `avslutas`, `husSessioner`.
+  Varje betalning räknas högst en gång, och tiden räknas från betalningen.
+- Stänger köparen fliken efter betalningen skriver nattjobbet `synkaSkyltar` huset
+  04:15 (det går igenom de senaste tre dygnens betalningar), och släcker de som tagit slut.
+- Ett hus kan aldrig köpas ovanpå någon annans aktiva skylt eller en egen levande
+  prenumeration. Hinner två betala säger loggen `[skylt] KONFLIKT`: återbetala i Stripe.
+- Functions måste deployas före webben: `firebase deploy --only functions:skylt,functions:synkaSkyltar`.
+
 ## Hur det hänger ihop
 
 ```

@@ -24,7 +24,7 @@ import {
 } from '@/utils/loggskyltar';
 import { skyltUndantagNu } from './v2MapPoiSignUndantag';
 import { loggskyltFor } from './v2MapLoggskyltar';
-import { HUS_FARGER, PROVHUS, SPELHUS, VARA_KNAPPAR, varuPris, type HusFarg, type Vara } from '@vadkul/kontrakt';
+import { HUS_FARGER, husKopHref, PROVHUS, SPELHUS, VARA_KNAPPAR, varuPris, type HusFarg, type Vara } from '@vadkul/kontrakt';
 
 export interface PoiSignPopup {
     /** Ett tryck på kartan som inte tog en eventbricka. true = en skylt träffades. */
@@ -564,6 +564,15 @@ function erbjudandekort(s: Loggskylt, varor: readonly Vara[], farg: HusFarg, exe
         }, true);
     }
     rita(0);
+    if (exempel) {
+        // Provhuset säljer sig självt (#490).
+        const a = document.createElement('a');
+        a.href = husKopHref();
+        a.className = 'mt-2 block text-[12px] font-black underline underline-offset-2';
+        a.style.color = '#8a5a0b';
+        a.textContent = 'Skaffa ett eget hus från 100 kr';
+        el.appendChild(a);
+    }
     return el;
 }
 

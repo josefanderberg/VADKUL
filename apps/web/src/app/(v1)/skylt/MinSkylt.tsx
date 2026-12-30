@@ -15,6 +15,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, Loader2, MapPin, Move } from 'lucide-react';
+import { husKopHref, type HusPaket } from '@vadkul/kontrakt';
 import { useAuth } from '@/context/AuthContext';
 import {
     SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAMN_MAX, SKYLT_NIVA_INFO, SKYLT_SAJT_MAX, SKYLT_SIDA, skyltNalFlyttHref,
@@ -22,12 +23,12 @@ import {
 } from '@/utils/skyltKop';
 import { skalaSkyltBild } from '@/utils/skyltBild';
 import {
-    andraSkylt, bytSkyltNiva, hamtaMinaSkyltar, oppnaSkyltPortal, sagUppSkylt, skickaSkyltBild, skyltFeltext,
+    andraSkylt, bytSkyltNiva, forlangHus, hamtaMinaSkyltar, oppnaSkyltPortal, sagUppSkylt, skickaSkyltBild, skyltFeltext,
     type MinSkylt,
 } from '@/services/skyltService';
 import MittHus from './MittHus';
 import {
-    ACCENT_BUTTON, BODY, datum, FIELD, Forhandsvisning, H2, Kort, LABEL, LINK, NivaVal, QUIET_BUTTON, SMALL, type ValdBild,
+    ACCENT_BUTTON, BODY, datum, FIELD, Forhandsvisning, H2, HusPaketVal, Kort, LABEL, LINK, NivaVal, QUIET_BUTTON, SMALL, type ValdBild,
 } from './skyltDelar';
 
 const DELRUBRIK = 'text-sm font-black text-slate-900 dark:text-white';
@@ -98,6 +99,7 @@ export default function MinaSkyltar({ flytt, onLoggaIn }: { flytt: Flytt | null;
                 <h2 className={H2}>Du har ingen skylt än</h2>
                 <p className={`mt-1.5 ${BODY}`}>Tecknade du den med ett annat konto? Logga in med det, eller skriv till <a href="mailto:hej@vadkul.se" className={LINK}>hej@vadkul.se</a>.</p>
                 <a href={SKYLT_SIDA} className={`mt-4 ${ACCENT_BUTTON}`}>Skaffa en skylt</a>
+                <p className={`mt-3 ${BODY}`}>Eller <a href={husKopHref()} className={LINK}>ett eget hus med erbjudanden</a>.</p>
             </Kort>
         );
     }
@@ -117,6 +119,11 @@ export default function MinaSkyltar({ flytt, onLoggaIn }: { flytt: Flytt | null;
 }
 
 function statusText(s: MinSkylt): string {
+    if (s.husPaket) {
+        return s.aktiv
+            ? `Huset syns till och med ${datum(s.periodSlut)}. Sedan slutar det av sig själv.`
+            : 'Huset syns inte längre på kartan. Förläng det, så kommer det tillbaka med dina erbjudanden.';
+    }
     if (!s.aktiv) return 'Skylten syns inte längre på kartan.';
     if (s.avslutas) return `Uppsagd. Skylten syns till och med ${datum(s.avslutas)}.`;
     if (s.status === 'past_due') return 'Senaste dragningen gick inte igenom. Byt kort under Kort och kvitton, annars släcks skylten.';
@@ -128,7 +135,10 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
 }) {
     const typ = skylt.typ ?? SKYLT_EGEN_TYP;
     const egenNal = typ === SKYLT_EGEN_TYP;
-    const kanBetala = skylt.aktiv;
+    // Ett köpt hus (#490) har ingen prenumeration, nivå eller logga.
+    const arHus = !!skylt.husPaket;
+    const Den = arHus ? 'Huset' : 'Skylten';
+    const kanBetala = skylt.aktiv && !arHus;
     // Vilken del som arbetar just nu, och vad som gick bra eller fel var.
     const [upptagen, setUpptagen] = useState<string | null>(null);
     const [besked, setBesked] = useState<{ del: string; ok: boolean; text: string } | null>(null);
@@ -195,7 +205,7 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
     const [visaFlytt, setVisaFlytt] = useState(!!flytt);
     const sparaFlytt = () => {
         if (!flytt) return;
-        void kör('plats', () => andraSkylt(skylt.skyltId, { lat: flytt.lat, lng: flytt.lng }), 'Skylten är flyttad. Kartan visar den nya platsen inom tio minuter.')
+        void kör('plats', () => andraSkylt(skylt.skyltId, { lat: flytt.lat, lng: flytt.lng }), `${Den} är flyttad. Kartan visar den nya platsen inom tio minuter.`)
             .then(ok => { if (ok) { setVisaFlytt(false); rensaFlytt(); } });
     };
     const kartHref = `/?plats=${skylt.lat.toFixed(6)},${skylt.lng.toFixed(6)},16`;
@@ -218,22 +228,35 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
         }
     };
 
+    // ── Förlängningen av ett köpt hus ──
+    const [paket, setPaket] = useState<HusPaket>(skylt.husPaket ?? 'manad');
+    const forlang = async () => {
+        setUpptagen('forlang');
+        setBesked(null);
+        try {
+            await forlangHus(skylt.skyltId, paket);
+        } catch (err) {
+            setBesked({ del: 'forlang', ok: false, text: skyltFeltext(err) });
+            setUpptagen(null);
+        }
+    };
+
     const inskick = skylt.bildInskick;
     return (
         <Kort>
             <p className="text-xs font-black uppercase tracking-[0.14em] text-[#a8730a] dark:text-amber-400">
-                Min skylt · {SKYLT_NIVA_INFO[skylt.niva].namn}
+                {arHus ? 'Mitt hus' : `Min skylt · ${SKYLT_NIVA_INFO[skylt.niva].namn}`}
             </p>
             <h2 className={`mt-1 ${H2}`}>{skylt.namn}</h2>
             <p className={`mt-1 ${BODY}`}>{statusText(skylt)}</p>
-            {!skylt.aktiv && (
+            {!skylt.aktiv && !arHus && (
                 <a href={SKYLT_SIDA} className={`mt-3 ${ACCENT_BUTTON}`}>Teckna en ny skylt</a>
             )}
 
             {visaFlytt && flytt && (
                 <div className="mt-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 px-4 py-3.5">
-                    <p className={DELRUBRIK}>Flytta skylten hit?</p>
-                    <p className={`mt-1 ${BODY}`}>Du valde en ny plats på kartan. Spara den, så flyttas skylten dit.</p>
+                    <p className={DELRUBRIK}>Flytta {Den.toLowerCase()} hit?</p>
+                    <p className={`mt-1 ${BODY}`}>Du valde en ny plats på kartan. Spara den, så flyttas {Den.toLowerCase()} dit.</p>
                     <div className="mt-3 flex flex-wrap items-center gap-3">
                         <button type="button" onClick={sparaFlytt} disabled={!!upptagen} className={ACCENT_BUTTON}>
                             {snurr('plats')} Spara platsen
@@ -247,8 +270,11 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
                 </div>
             )}
 
+            {/* Huset först när det är det man köpt (#490) */}
+            {arHus && skylt.aktiv && <MittHus skylt={skylt} uid={uid} onSkylt={onSkylt} />}
+
             {/* Bilden */}
-            <div className="mt-6">
+            {!arHus && <div className="mt-6">
                 <h3 className={DELRUBRIK}>Logga eller bild</h3>
                 <Forhandsvisning
                     key={bildNyckel}
@@ -286,13 +312,13 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
                     </div>
                 )}
                 {visaBesked('bild')}
-            </div>
+            </div>}
 
             {/* Texten */}
             <form className="mt-6 flex flex-col gap-4" onSubmit={e => { e.preventDefault(); void sparaText(); }}>
-                <h3 className={DELRUBRIK}>Texten i skyltens ruta</h3>
+                <h3 className={DELRUBRIK}>{arHus ? 'Företaget' : 'Texten i skyltens ruta'}</h3>
                 <label className={LABEL}>
-                    Namn på skylten
+                    {arHus ? 'Namn' : 'Namn på skylten'}
                     <input className={FIELD} value={namn} onChange={e => setNamn(e.target.value)} maxLength={SKYLT_NAMN_MAX} required autoComplete="organization" />
                 </label>
                 <label className={LABEL}>
@@ -316,11 +342,11 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
                 <h3 className={DELRUBRIK}>Platsen</h3>
                 {flyttHref ? (
                     <p className={`mt-1 ${SMALL}`}>
-                        Skylten står på punkten du valde.{' '}
+                        {Den} står på punkten du valde.{' '}
                         <a href={flyttHref} className={`inline-flex items-center gap-1 ${LINK}`}>
-                            <Move size={12} aria-hidden /> Flytta skylten
+                            <Move size={12} aria-hidden /> Flytta {Den.toLowerCase()}
                         </a>
-                        {' '}eller <a href={kartHref} className={LINK}>se den på kartan</a>.
+                        {' '}eller <a href={kartHref} className={LINK}>se platsen på kartan</a>.
                     </p>
                 ) : (
                     <p className={`mt-1 ${SMALL}`}>
@@ -331,7 +357,24 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
             </div>
 
             {/* Huset och skyltfönstret (#488), när tillägget är påslaget */}
-            {skylt.husTillagg && skylt.aktiv && <MittHus skylt={skylt} uid={uid} onSkylt={onSkylt} />}
+            {!arHus && skylt.husTillagg && skylt.aktiv && <MittHus skylt={skylt} uid={uid} onSkylt={onSkylt} />}
+
+            {/* Förläng ett köpt hus (#490) */}
+            {arHus && (
+                <div className="mt-6 border-t border-slate-100 dark:border-zinc-800 pt-5">
+                    <h3 className={`mb-2.5 ${DELRUBRIK}`}>Förläng huset</h3>
+                    <HusPaketVal valt={paket} onVal={upptagen ? undefined : setPaket} />
+                    <p className={`mt-2 ${SMALL}`}>{skylt.aktiv ? 'Tiden läggs på det du har kvar. ' : ''}Du betalar en gång hos Stripe.</p>
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                        <button type="button" onClick={() => void forlang()} disabled={!!upptagen} className={ACCENT_BUTTON}>{snurr('forlang')} Förläng</button>
+                        <button type="button" onClick={() => void portal()} disabled={!!upptagen} className={`inline-flex items-center gap-1.5 text-sm ${LINK}`}>
+                            {snurr('portal')} Kvitton
+                        </button>
+                    </div>
+                    {visaBesked('forlang')}
+                    {visaBesked('prenumeration')}
+                </div>
+            )}
 
             {/* Nivån */}
             {kanBetala && (

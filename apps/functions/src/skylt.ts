@@ -20,6 +20,8 @@
  *   - 'bild'     en uppladdad bild läggs i granskningen (npm run skyltlogga)
  *   - 'hus'      ägarens hus och varor (#488), när tillägget är påslaget
  *   - 'varubild' en varas bild läggs i granskningen
+ *   - 'husKop'   köper eller förlänger ett spelhus (#490): engångsbetalning, 100 kr
+ *                för en månad eller 1000 kr för ett år (kontraktets husKop.ts)
  * Plus `synkaSkyltar`, som varje natt följer de levande prenumerationerna hos
  * Stripe. Ingen webhook: extensionens webhook har aldrig avfyrats i projektet
  * (docs/stripe-event-boost.md), så vi frågar Stripe direkt, som confirmBoost.
@@ -44,6 +46,7 @@ import {
     lasSkyltAndring, lasSkyltBildSokvag, SKYLT_AGARE_FALT, SKYLT_NIVA_INFO, SKYLT_NIVAER, skyltAndradeFalt,
     skyltPostTillTeckning,
     lasHyrtHus, lasVaror, lasVaruBildSokvag, loggaSokvag, medVarubilder,
+    HUS_PAKET, husKopFranMetadata, husKopHinder, husKopMetadata, husSlutEfterKop, lasHusKop, lasHusPaket, type HusKop,
 } from '@vadkul/kontrakt';
 import { db, region } from './shared';
 import { skyltLageFranStripe, type StripePrenumerationDel } from './utils/skyltStripe';
@@ -74,6 +77,18 @@ function säkerRetur(raw: unknown): string {
     } catch {
         return STANDARD_RETUR;
     }
+}
+
+/**
+ * Returadressen med sessionen. Stripe ersätter {CHECKOUT_SESSION_ID}.
+ * Klammrarna får inte url-kodas, så parametern läggs på som råtext (samma
+ * knep som boosten).
+ */
+function medSession(returUrl: string): string {
+    const u = new URL(returUrl);
+    u.searchParams.delete(SKYLT_SESSION_PARAM);
+    const qs = u.searchParams.toString();
+    return `${u.origin}${u.pathname}${qs ? `?${qs}&` : '?'}${SKYLT_SESSION_PARAM}={CHECKOUT_SESSION_ID}`;
 }
 
 /** Inloggad med ett riktigt konto: en anonym tips-session räcker inte för ett köp. */
@@ -191,14 +206,7 @@ async function teckna(data: any, context: functions.https.CallableContext) {
     }
 
     const returUrl = säkerRetur(data?.returnUrl);
-    // Stripe ersätter {CHECKOUT_SESSION_ID}. Klammrarna får inte url-kodas,
-    // så parametern läggs på som råtext (samma knep som boosten).
-    const successUrl = (() => {
-        const u = new URL(returUrl);
-        u.searchParams.delete(SKYLT_SESSION_PARAM);
-        const qs = u.searchParams.toString();
-        return `${u.origin}${u.pathname}${qs ? `?${qs}&` : '?'}${SKYLT_SESSION_PARAM}={CHECKOUT_SESSION_ID}`;
-    })();
+    const successUrl = medSession(returUrl);
 
     const stripe = await nyStripe();
     try {
@@ -242,8 +250,9 @@ async function bekrafta(data: any, context: functions.https.CallableContext) {
         console.error('[skylt] Kunde inte hämta session:', err);
         throw fel('not-found', 'Betalningen kunde inte hittas.');
     }
-    if (session.mode !== 'subscription') throw fel('invalid-argument', 'Betalningen gäller inte en skylt.');
     const md = (session.metadata || {}) as Record<string, string>;
+    const arHus = session.mode === 'payment' && !!md.husPaket;
+    if (session.mode !== 'subscription' && !arHus) throw fel('invalid-argument', 'Betalningen gäller inte en skylt.');
     // Sessionen måste tillhöra den som anropar, annars kunde någon med ett
     // session-id ta över en annans skylt.
     if (md.firebaseUID !== uid) throw fel('permission-denied', 'Betalningen tillhör ett annat konto.');
@@ -251,6 +260,7 @@ async function bekrafta(data: any, context: functions.https.CallableContext) {
         console.log(`[skylt] Session ${sessionId} har status ${session.status}, ingen skylt än.`);
         return { status: 'ej-klar' as const };
     }
+    if (arHus) return registreraHusKop(session, uid);
     const svar = skyltTeckningFranMetadata(md);
     if (!svar.ok) {
         console.error(`[skylt] Session ${sessionId} saknar en giltig skylt i metadatan: ${svar.fel}`);
@@ -282,10 +292,12 @@ async function bekrafta(data: any, context: functions.https.CallableContext) {
             ...lageFalt(lage),
             uppdaterad: admin.firestore.FieldValue.serverTimestamp(),
         };
+        // Ett utgånget husköp (#490) följer inte med in i en vanlig skylt.
+        const husBort = d?.husPaket ? { husPaket: null, husTillagg: false } : {};
         if (d && d.uid === uid) {
             // Samma ägare (en omladdning, eller en ny teckning efter en
             // uppsägning): behåll loggan och bilden från granskningen (#331).
-            tx.set(ref, { ...post, ...(d.prenumeration === sub.id ? {} : { skapad: admin.firestore.FieldValue.serverTimestamp() }) }, { merge: true });
+            tx.set(ref, { ...post, ...husBort, ...(d.prenumeration === sub.id ? {} : { skapad: admin.firestore.FieldValue.serverTimestamp() }) }, { merge: true });
         } else {
             // Ny ägare: hela posten ersätts, så att en tidigare ägares logga
             // aldrig hamnar på någon annans skylt.
@@ -311,6 +323,153 @@ async function bekrafta(data: any, context: functions.https.CallableContext) {
         amountTotal: session.amount_total,
         currency: session.currency,
     };
+}
+
+// ── Spelhuset (#490) ────────────────────────────────────────────────────────
+
+const husHinderFel = (hinder: 'annans' | 'prenumeration') => fel('already-exists', hinder === 'annans'
+    ? 'Här står redan någon annans skylt. Välj en annan plats på kartan.'
+    : 'Du har redan en skylt här. Välj en annan plats för huset, eller skriv till hej@vadkul.se.');
+
+const husPostLage = (d: admin.firestore.DocumentData | undefined) => (d
+    ? { ...lageFranPost(d), uid: d.uid, husPaket: d.husPaket, prenumeration: d.prenumeration }
+    : null);
+
+async function husKop(data: any, context: functions.https.CallableContext) {
+    const uid = kravKonto(context, 'Logga in för att köpa huset.');
+    let kop: HusKop;
+    if (data?.forlang === true) {
+        // Förlängningen gäller huset som det är: bara paketet kommer utifrån.
+        const { d, t } = await egenPost(data, context);
+        const svar = lasHusKop({ ...t, farg: d.hyrtHus?.farg, paket: data?.paket });
+        if (!d.husPaket) throw fel('failed-precondition', 'Det här är inget köpt hus.');
+        if (!svar.ok) throw fel('invalid-argument', svar.fel);
+        kop = svar.kop;
+    } else {
+        const svar = lasHusKop(data);
+        if (!svar.ok) throw fel('invalid-argument', svar.fel);
+        kop = svar.kop;
+    }
+    const t = kop.teckning;
+    const hinder = husKopHinder(husPostLage((await postRef(t.skyltId).get()).data()), uid, Date.now());
+    if (hinder) throw husHinderFel(hinder);
+
+    const returUrl = säkerRetur(data?.returnUrl);
+    const paket = HUS_PAKET[kop.paket];
+    const stripe = await nyStripe();
+    try {
+        const metadata = husKopMetadata(kop, uid);
+        const session = await stripe.checkout.sessions.create({
+            mode: 'payment',
+            customer: await stripeKund(stripe, uid),
+            line_items: [{
+                quantity: 1,
+                // Beloppet kommer ur kontraktet, aldrig från klienten.
+                price_data: {
+                    currency: 'sek',
+                    unit_amount: paket.prisKr * 100,
+                    product_data: { name: `Hus på vadkul.se: ${paket.namn.toLowerCase()}` },
+                },
+            }],
+            success_url: medSession(returUrl),
+            cancel_url: data?.avbrytUrl ? säkerRetur(data.avbrytUrl) : returUrl,
+            managed_payments: { enabled: false },
+            // Företaget behöver ett underlag till bokföringen.
+            invoice_creation: { enabled: true },
+            metadata,
+            payment_intent_data: { metadata },
+        });
+        if (!session.url) throw fel('internal', 'Fick ingen betalningslänk från Stripe.');
+        console.log(`[skylt] Checkout ${session.id} skapad för hus ${t.skyltId} (${t.namn}, ${kop.paket}, user ${uid}).`);
+        return { url: session.url };
+    } catch (err) {
+        if (err instanceof functions.https.HttpsError) throw err;
+        console.error('[skylt] Kunde inte skapa checkout-session för huset:', err);
+        throw fel('internal', 'Kunde inte starta betalningen. Försök igen om en stund.');
+    }
+}
+
+/**
+ * Skriv det betalda huset. Körs när köparen kommer tillbaka och av nattjobbet
+ * (för den som stängde fliken efter betalningen), så den tål att köras flera
+ * gånger: varje session läggs till högst en gång (husSessioner).
+ */
+async function registreraHusKop(session: StripeKlient.Checkout.Session, uid: string) {
+    // Vissa betalsätt är klara i kassan innan pengarna kommit.
+    if (session.payment_status !== 'paid') return { status: 'ej-klar' as const };
+    const svar = husKopFranMetadata(session.metadata as Record<string, string>);
+    if (!svar.ok) {
+        console.error(`[skylt] Session ${session.id} saknar ett giltigt hus i metadatan: ${svar.fel}`);
+        throw fel('failed-precondition', 'Betalningen saknar hus. Skriv till hej@vadkul.se så löser vi det.');
+    }
+    const { teckning: t, farg, paket } = svar.kop;
+    const kund = typeof session.customer === 'string' ? session.customer : session.customer?.id ?? null;
+    const ref = postRef(t.skyltId);
+    const utfall = await db.runTransaction(async (tx) => {
+        const d = (await tx.get(ref)).data();
+        const egen = d?.uid === uid ? d : null;
+        if (egen && Array.isArray(egen.husSessioner) && egen.husSessioner.includes(session.id)) {
+            return { nytt: false, konflikt: false, slutMs: millis(egen.periodSlut) };
+        }
+        if (husKopHinder(husPostLage(d), uid, Date.now())) return { nytt: false, konflikt: true, slutMs: null };
+        const slutMs = husSlutEfterKop(session.created * 1000, egen?.husPaket ? millis(egen.periodSlut) : null, paket);
+        const nu = admin.firestore.FieldValue.serverTimestamp();
+        const betalt = {
+            uid,
+            stripeKund: kund,
+            prenumeration: null,
+            sessionId: session.id,
+            husPaket: paket,
+            husTillagg: true,
+            // Slutet står i båda fälten: huset slocknar då exakt, utan frist.
+            ...lageFalt({ status: 'active', periodSlutMs: slutMs, avslutasMs: slutMs }),
+            uppdaterad: nu,
+        };
+        if (egen?.husPaket) {
+            // En förlängning: namnet, platsen och erbjudandena är ägarens senaste.
+            tx.update(ref, { ...betalt, husSessioner: admin.firestore.FieldValue.arrayUnion(session.id) });
+        } else {
+            tx.set(ref, { ...skyltFalt(t), hyrtHus: { farg }, varor: [], ...betalt, husSessioner: [session.id], skapad: nu });
+        }
+        return { nytt: true, konflikt: false, slutMs };
+    });
+    if (utfall.konflikt) {
+        console.error(`[skylt] KONFLIKT: ${uid} betalade för hus ${t.skyltId} (${t.namn}), men platsen är upptagen. Session ${session.id}. Återbetala eller lös för hand i Stripe.`);
+        return { status: 'konflikt' as const };
+    }
+    if (utfall.nytt) {
+        await markeraAgare(uid);
+        console.log(`[skylt] Hus ${t.skyltId} (${t.namn}) betalt av ${uid}: ${paket}, syns till ${iso(utfall.slutMs)}.`);
+    }
+    return {
+        status: utfall.slutMs !== null && utfall.slutMs > Date.now() ? 'aktiv' as const : 'inaktiv' as const,
+        skyltId: t.skyltId,
+        namn: t.namn,
+        periodSlut: iso(utfall.slutMs),
+        amountTotal: session.amount_total,
+        currency: session.currency,
+    };
+}
+
+/** Nattjobbets del: husen som betalats utan retur, och de som tagit slut. */
+async function synkaHus(stripe: StripeKlient): Promise<void> {
+    const sedan = Math.floor(Date.now() / 1000) - 3 * 24 * 60 * 60;
+    for await (const session of stripe.checkout.sessions.list({ status: 'complete', created: { gte: sedan }, limit: 100 })) {
+        const uid = session.metadata?.firebaseUID;
+        if (session.mode !== 'payment' || !session.metadata?.husPaket || !uid) continue;
+        try {
+            await registreraHusKop(session, uid);
+        } catch (err) {
+            console.error(`[skylt] Kunde inte registrera husköpet ${session.id}:`, err);
+        }
+    }
+    const snap = await db.collection(SKYLT_PRENUMERATION_COLLECTION).where('status', '==', 'active').get();
+    for (const doc of snap.docs) {
+        const d = doc.data();
+        if (!d.husPaket || skyltAktiv(lageFranPost(d), Date.now())) continue;
+        await doc.ref.update({ status: 'avslutad', uppdaterad: admin.firestore.FieldValue.serverTimestamp() });
+        console.log(`[skylt] Hus ${doc.id} (${d.namn}) har tagit slut.`);
+    }
 }
 
 async function status(data: any, context: functions.https.CallableContext) {
@@ -425,6 +584,8 @@ function minSkylt(skyltId: string, d: admin.firestore.DocumentData, lage: SkyltP
             avvisad: typeof inskick.avvisad === 'string' ? inskick.avvisad : null,
         } : null,
         ...minHus(d),
+        // Ett köpt hus (#490): paketet, annars null (en vanlig skylt).
+        husPaket: lasHusPaket(d.husPaket),
         aktiv: skyltAktiv(lage, Date.now()),
         status: lage.status,
         periodSlut: iso(lage.periodSlutMs),
@@ -591,6 +752,7 @@ async function hus(data: any, context: functions.https.CallableContext) {
         if (!svar.ok) throw fel('invalid-argument', svar.fel);
         nytt = svar.hus;
     }
+    if (d.husPaket && !nytt) throw fel('invalid-argument', 'Välj en av färgerna.');
     // Bilderna till borttagna varor följer med ut, godkända som inskickade.
     const kvar = (karta: unknown) => Object.fromEntries(
         Object.entries((karta ?? {}) as Record<string, unknown>).filter(([id]) => varor.varor.some(v => v.id === id)),
@@ -666,6 +828,7 @@ export const skylt = functions
             case 'niva': return niva(data, context);
             case 'sagUpp': return sagUpp(data, context);
             case 'bild': return bild(data, context);
+            case 'husKop': return husKop(data, context);
             case 'hus': return hus(data, context);
             case 'varubild': return varubild(data, context);
             default: throw fel('invalid-argument', 'Okänd handling.');
@@ -686,11 +849,16 @@ export const synkaSkyltar = region
         const snap = await db.collection(SKYLT_PRENUMERATION_COLLECTION)
             .where('status', 'in', [...SKYLT_LEVANDE_STATUSAR])
             .get();
+        const stripe = await nyStripe();
+        try {
+            await synkaHus(stripe);
+        } catch (err) {
+            console.error('[skylt] Husköpen kunde inte synkas:', err);
+        }
         if (snap.empty) {
             console.log('[skylt] Inga levande prenumerationer att synka.');
             return null;
         }
-        const stripe = await nyStripe();
         let ändrade = 0;
         let fel_ = 0;
         for (const doc of snap.docs) {

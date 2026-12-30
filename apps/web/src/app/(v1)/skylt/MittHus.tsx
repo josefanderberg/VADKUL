@@ -103,7 +103,7 @@ export default function MittHus({ skylt, uid, onSkylt }: { skylt: MinSkylt; uid:
     return (
         <div className="mt-6">
             <h3 className="text-sm font-black text-slate-900 dark:text-white">Mitt hus</h3>
-            <p className={`mt-1 ${BODY}`}>Ett eget hus på kartan i stället för skylten. Trycker man på det syns dina erbjudanden, ett i taget.</p>
+            <p className={`mt-1 ${BODY}`}>{skylt.husPaket ? '' : 'Ett eget hus på kartan i stället för skylten. '}Den som trycker på huset ser dina erbjudanden, ett i taget.</p>
 
             <div role="radiogroup" aria-label="Husets färg" className="mt-3 flex flex-wrap gap-1.5">
                 {HUS_FARG_NYCKLAR.map(f => (
@@ -181,7 +181,10 @@ export default function MittHus({ skylt, uid, onSkylt }: { skylt: MinSkylt; uid:
                             <Trash2 size={12} aria-hidden /> Ta bort det här
                         </button>
                     )}
-                    <button type="button" onClick={() => setFarg(null)} disabled={!!upptagen} className="text-xs font-bold text-slate-500 dark:text-zinc-400 underline">Byt tillbaka till skylten</button>
+                    {/* Ett köpt hus (#490) har ingen skylt att byta tillbaka till. */}
+                    {!skylt.husPaket && (
+                        <button type="button" onClick={() => setFarg(null)} disabled={!!upptagen} className="text-xs font-bold text-slate-500 dark:text-zinc-400 underline">Byt tillbaka till skylten</button>
+                    )}
                 </div>
             )}
             <p className={`mt-3 ${SMALL}`}>Högst {VAROR_MAX} erbjudanden. Köpet eller bokningen sker på din egen sida.</p>
