@@ -16,8 +16,8 @@
     "bjorndammens-masugn": {
       "since": "2026-10-07",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-23",
-      "emptyRetries": 10
+      "lastRetry": "2026-12-30",
+      "emptyRetries": 11
     },
     "bohuslansmuseum": {
       "since": "2026-12-26",
@@ -29,7 +29,9 @@
     },
     "botkyrka-kommun": {
       "since": "2026-12-21",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-30",
+      "emptyRetries": 1
     },
     "dalhalla": {
       "since": "2026-12-25",
@@ -141,17 +143,25 @@
     },
     "sb-chapterhouse-se": {
       "since": "2026-12-21",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-30",
+      "emptyRetries": 1
     },
     "sb-cnema-se": {
       "since": "2026-12-21",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-30",
+      "emptyRetries": 1
     },
     "sb-drottninggatan35-se": {
       "since": "2026-12-05",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
       "lastRetry": "2026-12-23",
       "emptyRetries": 2
+    },
+    "sb-folkmusik-nu": {
+      "since": "2026-12-30",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "sb-gamlalinkoping-info": {
       "since": "2026-11-16",
@@ -196,8 +206,8 @@
     "soderkoping-guide": {
       "since": "2026-12-12",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-21",
-      "emptyRetries": 1
+      "lastRetry": "2026-12-30",
+      "emptyRetries": 2
     },
     "sollero-hembygdsforening": {
       "since": "2026-09-06",
@@ -236,8 +246,8 @@
     "tickster-ort-linkoping-2": {
       "since": "2026-11-04",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-23",
-      "emptyRetries": 6
+      "lastRetry": "2026-12-30",
+      "emptyRetries": 7
     },
     "tickster-ort-orebro-4": {
       "since": "2026-11-26",
@@ -267,7 +277,9 @@
     },
     "turteatern": {
       "since": "2026-12-23",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-30",
+      "emptyRetries": 1
     },
     "vastsverige-alingsas": {
       "since": "2026-12-19",
@@ -283,7 +295,9 @@
     },
     "vastsverige-skovde": {
       "since": "2026-12-21",
-      "reason": "4 raka tomma körningar (4 fel)"
+      "reason": "4 raka tomma körningar (4 fel)",
+      "lastRetry": "2026-12-30",
+      "emptyRetries": 1
     },
     "vastsverige-stenungsund": {
       "since": "2026-12-23",
