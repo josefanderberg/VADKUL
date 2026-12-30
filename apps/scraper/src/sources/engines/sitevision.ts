@@ -68,6 +68,8 @@ export interface SiteVisionConfig {
      */
     dropMunicipalMeetings?: boolean;
     pathFilter?: string;
+    /** items-API: hoppa över poster vars länk matchar, när en egen källa läser den arrangören bättre (#483). */
+    excludeUrlPattern?: RegExp;
     maxItems?: number;
     userAgent?: string;
     timeoutMs?: number;
@@ -605,13 +607,14 @@ async function scrapeSoleilItemsApi(
             if (!ev) { unmapped++; continue; }
             // Kalmars lista bär även kalmar.com-eventen, som en annan källa läser.
             if (config.pathFilter && !ev.url.includes(config.pathFilter)) { filtered++; continue; }
+            if (config.excludeUrlPattern?.test(ev.url)) { filtered++; continue; }
             if (seenUrls.has(ev.url)) continue;
             seenUrls.add(ev.url);
             events.push(ev);
         }
         start += items.length;
     }
-    ctx.log(`items-API: ${events.length} event (count=${count}${filtered ? `, ${filtered} utanför pathFilter` : ''})`);
+    ctx.log(`items-API: ${events.length} event (count=${count}${filtered ? `, ${filtered} bortfiltrerade på adress` : ''})`);
     // Säg till när listan inte gick att läsa. Fyra kommuner gav "0 event
     // (count=N)" i månader: posterna hade en form som mappern inte kände.
     if (read > 0 && unmapped > read / 2) {
