@@ -18,7 +18,8 @@ import {
     type PoiSignInfo, type SkyltAnmalanOrsak, type SkyltBild, type SkyltPost,
 } from '@/utils/mapPoiSigns';
 import { directionsHref } from '@/utils/directions';
-import { skyltKopHref, skyltKopSynlig, skyltNalKopHref } from '@/utils/skyltKop';
+import { skapaEgenSkyltFraga } from '@/utils/egenSkylt';
+import { skyltHanteraHref, skyltKopHref, skyltKopSynlig, skyltNalKopHref } from '@/utils/skyltKop';
 import {
     husskyltText, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_IDS, LOGGSKYLT_SYMBOL_HOJD, LOGGSKYLT_VERKSAMHET_KIND, loggskyltHarSymbol, type Loggskylt,
 } from '@/utils/loggskyltar';
@@ -182,6 +183,36 @@ function hemsidaknapp(sajt: string): HTMLAnchorElement {
     link.innerHTML = UT;
     link.appendChild(document.createTextNode('Hemsida'));
     return link;
+}
+
+// ── Redigera (#491) ─────────────────────────────────────────────────────────
+// Josef 30/12: "hur redigerar jag mina hus?" Bara ägaren ser knappen.
+const arEgenSkylt = skapaEgenSkyltFraga(
+    async () => {
+        const { auth } = await import('@/lib/firebase');
+        await auth.authStateReady();
+        return auth.currentUser;
+    },
+    async id => (await import('@/services/skyltService')).hamtaSkyltStatus(id),
+);
+
+function redigeraknapp(skyltId: string): HTMLAnchorElement {
+    const link = document.createElement('a');
+    link.href = `${skyltHanteraHref()}#skylt-${skyltId}`;
+    link.className = 'inline-flex items-center gap-1 rounded-full bg-[#c98a0c] px-2.5 py-1 text-[11px] font-black uppercase tracking-wider hover:brightness-105';
+    // MapLibres egen länkfärg i rutan vinner annars över klassen.
+    link.style.color = '#ffffff';
+    // Lucides penna.
+    link.innerHTML = '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+    link.appendChild(document.createTextNode('Redigera'));
+    return link;
+}
+
+/** Lägger knappen först i raden när functions svarat att skylten är ens egen. */
+function visaRedigera(s: Loggskylt, knappar: HTMLElement) {
+    void arEgenSkylt(s.skyltId).then(egen => {
+        if (egen && knappar.isConnected) knappar.prepend(redigeraknapp(s.skyltId));
+    });
 }
 
 // ── Fel på skylten? (#339) ──────────────────────────────────────────────────
@@ -672,7 +703,8 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         const el = erbjudandekort(s, varor, farg, s.skyltId === PROVHUS.skyltId);
         const { knappar } = content(hit.info, hit.lngLat);
         if (s.sajt) knappar.appendChild(hemsidaknapp(s.sajt));
-        if (knappar.childElementCount) el.appendChild(knappar);
+        el.appendChild(knappar);
+        if (s.skyltId !== PROVHUS.skyltId) visaRedigera(s, knappar);
         const [över, sida, mitt] = [-SPELHUS.hojd, SPELHUS.bredd / 2, -SPELHUS.hojd / 2];
         return new maplibregl.Popup({
             closeButton: false,
@@ -707,6 +739,7 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         // Fel på skylten? gäller kartans märken; en egen nål sköter ägaren.
         if (hit.info.key) el.appendChild(felPåSkylten(hit));
         // En egen nål saknar symbolen överst (#462): kortet står lägre.
+        visaRedigera(s, knappar);
         const öppen = visa(hit, el, LOGGSKYLT_HIT.above - (loggskyltHarSymbol(s.typ) ? 0 : LOGGSKYLT_SYMBOL_HOJD));
         // Gratisnivåns bilder och hemsida (#329) följer med. Har stället en
         // egen godkänd logga ersätter den loggan ur skyltbildfilen, och en

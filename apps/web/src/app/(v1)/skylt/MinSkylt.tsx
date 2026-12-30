@@ -62,6 +62,11 @@ export default function MinaSkyltar({ flytt, onLoggaIn }: { flytt: Flytt | null;
         );
         return () => { aktuell = false; };
     }, [uid]);
+    // Kartans Redigera (#491) pekar ut skylten i adressen: hoppa dit när listan kommit.
+    useEffect(() => {
+        if (!svar?.skyltar || !/^#skylt-\d+$/.test(window.location.hash)) return;
+        document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'start' });
+    }, [svar?.uid, !!svar?.skyltar]); // eslint-disable-line react-hooks/exhaustive-deps
     const ersatt = useCallback((s: MinSkylt) => {
         setSvar(prev => (prev?.skyltar ? { ...prev, skyltar: prev.skyltar.map(x => (x.skyltId === s.skyltId ? s : x)) } : prev));
     }, []);
@@ -106,13 +111,14 @@ export default function MinaSkyltar({ flytt, onLoggaIn }: { flytt: Flytt | null;
     return (
         <>
             {aktuellt.skyltar.map(s => (
-                <SkyltHantering
-                    key={s.skyltId}
-                    skylt={s}
-                    uid={aktuellt.uid}
-                    flytt={flytt && flytt.skyltId === s.skyltId ? flytt : null}
-                    onSkylt={ersatt}
-                />
+                <div key={s.skyltId} id={`skylt-${s.skyltId}`} className="scroll-mt-16">
+                    <SkyltHantering
+                        skylt={s}
+                        uid={aktuellt.uid}
+                        flytt={flytt && flytt.skyltId === s.skyltId ? flytt : null}
+                        onSkylt={ersatt}
+                    />
+                </div>
             ))}
         </>
     );
