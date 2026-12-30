@@ -1,15 +1,15 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { HUS_FARG_FORST, husPrisKr, provhusHref, SKYLT_KOP_NIVAER, SKYLT_NIVA_INFO, SKYLT_NIVAER } from '@vadkul/kontrakt';
+import { HUS_FARG_FORST, husPrisKr, provhusHref, SKYLT_NIVA_INFO, SKYLT_NIVAER } from '@vadkul/kontrakt';
 import { PitchBricka, PitchLoggskylt } from '../evenemang/PitchSymbols';
 import TopNav from '../evenemang/TopNav';
 import { Spelhus } from './Spelhus';
 import { GAMLA_ADRESSER } from './gamlaAdresser';
 
 export const metadata: Metadata = {
-    title: 'Syns på kartan: hus, skylt och boost',
-    description: 'Tre sätt att synas på VADKUL-kartan: ett eget hus med dina erbjudanden, en skylt med din logga eller en boost av ditt event. Från 99 kr.',
+    title: 'Syns på kartan: egen plats eller boost',
+    description: 'Två sätt att synas på VADKUL-kartan: en egen plats, som skylt eller hus, eller en boost av ditt event. Från 99 kr.',
     alternates: { canonical: '/skylt' },
     // Köpet finns bara på webben: ingen Hämta-appen-rad.
     itunes: null,
@@ -20,7 +20,7 @@ const LANK = 'font-bold text-[#a8730a] dark:text-amber-400 underline underline-o
 
 /**
  * Kartan bakom föremålen (#499): stadssidans färdiga kartbild av Växjö, en fil
- * för alla tre korten. `mitt` är punkten i bilden (1260 x 636) som föremålet
+ * för båda korten. `mitt` är punkten i bilden (1260 x 636) som föremålet
  * står på, vald så att varken skyltar eller ortsnamnet hamnar bakom.
  */
 const KARTBILD = { src: '/kartbilder/vaxjo.webp', skala: 900 / 1260 };
@@ -84,24 +84,16 @@ export default function KopSida() {
             <div className="max-w-5xl mx-auto px-5 pt-8 pb-14">
                 <h1 className="text-2xl sm:text-[2rem] font-black leading-tight tracking-tight text-slate-900 dark:text-white">Syns på kartan</h1>
                 <p className="mt-2 max-w-xl text-sm font-medium leading-relaxed text-slate-600 dark:text-zinc-300">
-                    Tre sätt att nå dem som letar efter något att göra. Välj det som passar dig.
+                    Två sätt att nå dem som letar efter något att göra. Välj det som passar dig.
                 </p>
-                <div className="mt-6 grid max-w-[26rem] gap-4 md:max-w-none md:grid-cols-3">
+                <div className="mt-6 grid max-w-[26rem] gap-4 md:max-w-[52rem] md:grid-cols-2">
                     <Val
-                        bild={<Spelhus farg={HUS_FARG_FORST} className="h-24" />}
-                        mitt={[640, 170]} namn="Hus" passar="För dig som säljer något"
-                        text={<>Ett eget hus på kartan med upp till sex erbjudanden som leder till din sida. <a href={provhusHref()} className={LANK}>Se ett exempel</a></>}
+                        bild={<div className="flex items-end gap-10"><Spelhus farg={HUS_FARG_FORST} className="h-24" /><PitchLoggskylt size={92} /></div>}
+                        mitt={[640, 170]} namn="Din plats på kartan" passar="För företag, föreningar och ställen"
+                        text={<>Bygg en skylt med din logga eller ett eget hus, och visa upp till sex erbjudanden som leder till din sida. <a href={provhusHref()} className={LANK}>Se ett exempel</a></>}
                         priser={SKYLT_NIVAER.map(n => [SKYLT_NIVA_INFO[n].namn, `${kr(husPrisKr(n, 'manad'))}/mån`])}
                         not="Du betalar en månad eller ett år åt gången. Inget förnyas."
-                        knapp="Köp ett hus" href="/skylt/hus"
-                    />
-                    <Val
-                        bild={<PitchLoggskylt size={92} />}
-                        mitt={[960, 330]} namn="Skylt" passar="För dig som vill synas jämt"
-                        text="En skylt med din logga, där du väljer. Den går till din hemsida, och du bestämmer hur långt ut den syns."
-                        priser={SKYLT_KOP_NIVAER.map(n => [SKYLT_NIVA_INFO[n].namn, `${kr(SKYLT_NIVA_INFO[n].prisKr)}/mån`])}
-                        not="Säg upp när du vill."
-                        knapp="Köp en skylt" href="/skylt/kop"
+                        knapp="Bygg din plats" href="/skylt/kop"
                     />
                     <Val
                         bild={<PitchBricka variant="guld" icon="party-popper" size={92} />}
@@ -113,7 +105,7 @@ export default function KopSida() {
                     />
                 </div>
                 <p className="mt-6 text-sm font-medium text-slate-600 dark:text-zinc-300">
-                    Har du redan köpt? <a href="/skylt/min" className={LANK}>Ändra ditt hus eller din skylt</a>
+                    Har du redan köpt? <a href="/skylt/min" className={LANK}>Ändra din skylt eller ditt hus</a>
                 </p>
                 <p className="mt-2 text-sm font-medium text-slate-600 dark:text-zinc-300">
                     Att lägga upp ett event är gratis. <a href="/?skapa=1" className={LANK}>Skapa ett event</a>

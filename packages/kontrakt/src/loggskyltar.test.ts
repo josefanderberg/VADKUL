@@ -255,7 +255,7 @@ describe('husskyltarna (#465)', () => {
     });
 
     it('kortets rad nämner nivån och priset', () => {
-        expect(husskyltText('stadsdelen')).toContain('249 kr');
+        expect(husskyltText('stadsdelen')).toContain('250 kr');
     });
 });
 
@@ -294,7 +294,7 @@ describe('husskyltarna som serie, en åt gången (Josef 21/12)', () => {
     it('olika text per nivå, och priset bara på Gatan', () => {
         expect(husskyltNamn('staden')).toBe('Vill du synas på kartan?');
         expect(husskyltNamn('stadsdelen')).toBe('Eller kanske här?');
-        expect(husskyltNamn('gatan')).toBe('Din skylt här 99 kr/mån');
+        expect(husskyltNamn('gatan')).toBe('Din skylt här 100 kr/mån');
         expect(husskyltNamn('gatan', false)).not.toMatch(/kr/);
         expect(new Set(husskyltar().map(h => h.namn)).size).toBe(3);
     });

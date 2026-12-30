@@ -1,5 +1,5 @@
 /**
- * skyltService.ts - köpet av matskylten (#330) mot callablen `skylt` i
+ * skyltService.ts - platserna på kartan (#330, #500) mot callablen `skylt` i
  * functions (apps/functions/src/skylt.ts). Samma väg som boosten: functions
  * skapar Stripe Checkout, webbläsaren skickas dit, och när stället kommer
  * tillbaka (?skylt_session=cs_...) bekräftar functions köpet hos Stripe och
@@ -8,9 +8,9 @@
  */
 import { hamtaAnalytics, functions, storage } from '../lib/firebase';
 import { husKopHref, varuBildSokvag, type HusKop, type HusPaket, type HyrtHus, type Vara } from '@vadkul/kontrakt';
-import { skyltBildSokvag, type SkyltBildTyp, type SkyltKopNiva, type SkyltNiva, type SkyltTeckning, type SkyltTyp } from '../utils/skyltKop';
+import { skyltBildSokvag, type SkyltBildTyp, type SkyltKopNiva, type SkyltNiva, type SkyltTyp } from '../utils/skyltKop';
 
-type Handling = 'teckna' | 'bekrafta' | 'status' | 'portal' | 'mina' | 'andra' | 'niva' | 'sagUpp' | 'bild' | 'hus' | 'varubild' | 'husKop';
+type Handling = 'bekrafta' | 'status' | 'portal' | 'mina' | 'andra' | 'niva' | 'sagUpp' | 'bild' | 'hus' | 'varubild' | 'husKop';
 
 async function anropa<T>(handling: Handling, data: Record<string, unknown>): Promise<T> {
     const { httpsCallable } = await import('firebase/functions');
@@ -25,13 +25,6 @@ export function skyltFeltext(err: unknown): string {
     return typeof text === 'string' && text && text !== 'internal' && text !== 'INTERNAL'
         ? text
         : 'Något gick fel. Försök igen om en stund.';
-}
-
-/** Starta köpet: skickar webbläsaren till Stripe Checkout. */
-export async function tecknaSkylt(t: SkyltTeckning): Promise<void> {
-    const { url } = await anropa<{ url?: string }>('teckna', { ...t, returnUrl: window.location.href });
-    if (!url) throw new Error('Kunde inte starta betalningen. Försök igen om en stund.');
-    window.location.assign(url);
 }
 
 export interface SkyltBekraftelse {
@@ -79,7 +72,7 @@ export async function oppnaSkyltPortal(skyltId: string): Promise<void> {
  */
 export function loggaSkyltKop(
     sessionId: string, b: SkyltBekraftelse,
-    vara = { item_id: 'skylt_prenumeration', item_name: 'Skylt med logga (månad)' },
+    vara: { item_id: string; item_name: string },
 ): void {
     hamtaAnalytics().then(async instance => {
         if (!instance) return;
@@ -164,15 +157,15 @@ export async function skickaSkyltBild(uid: string, skyltId: string, fil: Blob, t
     return (await anropa<{ skylt: MinSkylt }>('bild', { skyltId, sokvag, ...val })).skylt;
 }
 
-// ── Köpa huset (#490) ───────────────────────────────────────────────────────
+// ── Köpa en plats (#490, #500) ───────────────────────────────────────────────────────
 
-/** Köp ett nytt hus: skickar webbläsaren till Stripe. */
-export async function kopHus(k: HusKop): Promise<void> {
+/** Köp en plats på kartan, skylt eller hus: skickar webbläsaren till Stripe. */
+export async function kopPlats(k: HusKop): Promise<void> {
     await tillStripe({ ...k.teckning, farg: k.farg, paket: k.paket, returnUrl: window.location.href });
 }
 
-/** Förläng huset. Bekräftelsen sker på husets köpsida, avbryt leder tillbaka hit. */
-export async function forlangHus(skyltId: string, paket: HusPaket): Promise<void> {
+/** Förläng platsen. Bekräftelsen sker på köpsidan, avbryt leder tillbaka hit. */
+export async function forlangPlats(skyltId: string, paket: HusPaket): Promise<void> {
     await tillStripe({
         skyltId, paket, forlang: true,
         returnUrl: new URL(husKopHref(), window.location.origin).toString(), avbrytUrl: window.location.href,

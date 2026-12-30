@@ -32,6 +32,7 @@
  *
  * Ren modul, delas av webben och appen.
  */
+import { HUS_PRIS_KR } from './husKop';
 import type { Loggskylt } from './loggskyltar';
 import {
     egenSkyltId, SKYLT_EGEN_TYP, SKYLT_NIVA_INFO, skyltAvstandKm, stadenHarPlats,
@@ -46,7 +47,7 @@ export function husskyltNamn(niva: SkyltKopNiva, medPris = true): string {
     if (niva === 'staden') return 'Vill du synas på kartan?';
     if (niva === 'stadsdelen') return 'Eller kanske här?';
     // Radbrytningen på tavlan håller ihop priset (webbens loggskyltNamn namnOrd).
-    return medPris ? `Din skylt här ${SKYLT_NIVA_INFO.gatan.prisKr} kr/mån` : 'Din skylt här?';
+    return medPris ? `Din skylt här ${HUS_PRIS_KR.gatan} kr/mån` : 'Din skylt här?';
 }
 
 /** Så nära en tecknad skylt på samma nivå viker husskylten. */
@@ -129,5 +130,5 @@ export function medHusskyltar(skyltar: readonly Loggskylt[]): Loggskylt[] {
 /** Raden i husskyltens kort: nivån och priset. */
 export function husskyltText(niva: SkyltKopNiva): string {
     const n = SKYLT_NIVA_INFO[niva];
-    return `${n.namn}, ${n.prisKr} kr i månaden. ${n.syns}`;
+    return `${n.namn}, ${HUS_PRIS_KR[niva]} kr i månaden. ${n.syns}`;
 }

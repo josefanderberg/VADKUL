@@ -23,7 +23,7 @@ import {
 } from '@/utils/skyltKop';
 import { skalaSkyltBild } from '@/utils/skyltBild';
 import {
-    andraSkylt, bytSkyltNiva, forlangHus, hamtaMinaSkyltar, oppnaSkyltPortal, sagUppSkylt, skickaSkyltBild, skyltFeltext,
+    andraSkylt, bytSkyltNiva, forlangPlats, hamtaMinaSkyltar, oppnaSkyltPortal, sagUppSkylt, skickaSkyltBild, skyltFeltext,
     type MinSkylt,
 } from '@/services/skyltService';
 import MittHus from './MittHus';
@@ -126,8 +126,8 @@ export default function MinaSkyltar({ flytt, onLoggaIn }: { flytt: Flytt | null;
 function statusText(s: MinSkylt): string {
     if (s.husPaket) {
         return s.aktiv
-            ? `Huset syns till och med ${datum(s.periodSlut)}. Sedan slutar det av sig själv.`
-            : 'Huset syns inte längre på kartan. Förläng det, så kommer det tillbaka med dina erbjudanden.';
+            ? `Syns till och med ${datum(s.periodSlut)}. Sedan slutar det av sig själv.`
+            : 'Syns inte längre på kartan. Förläng, så är allt tillbaka som förut.';
     }
     if (!s.aktiv) return 'Skylten syns inte längre på kartan.';
     if (s.avslutas) return `Uppsagd. Skylten syns till och med ${datum(s.avslutas)}.`;
@@ -140,10 +140,11 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
 }) {
     const typ = skylt.typ ?? SKYLT_EGEN_TYP;
     const egenNal = typ === SKYLT_EGEN_TYP;
-    // Ett köpt hus (#490) har ingen prenumeration, nivå eller logga.
-    const arHus = !!skylt.husPaket;
+    // En köpt plats (#490, #500) har ingen prenumeration, och nivån ligger fast.
+    const kopt = !!skylt.husPaket;
+    const arHus = !!skylt.hyrtHus;
     const Den = arHus ? 'Huset' : 'Skylten';
-    const kanBetala = skylt.aktiv && !arHus;
+    const kanBetala = skylt.aktiv && !kopt;
     // Vilken del som arbetar just nu, och vad som gick bra eller fel var.
     const [upptagen, setUpptagen] = useState<string | null>(null);
     const [besked, setBesked] = useState<{ del: string; ok: boolean; text: string } | null>(null);
@@ -233,13 +234,13 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
         }
     };
 
-    // ── Förlängningen av ett köpt hus ──
+    // ── Förlängningen av en köpt plats ──
     const [paket, setPaket] = useState<HusPaket>(skylt.husPaket ?? 'manad');
     const forlang = async () => {
         setUpptagen('forlang');
         setBesked(null);
         try {
-            await forlangHus(skylt.skyltId, paket);
+            await forlangPlats(skylt.skyltId, paket);
         } catch (err) {
             setBesked({ del: 'forlang', ok: false, text: skyltFeltext(err) });
             setUpptagen(null);
@@ -254,8 +255,8 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
             </p>
             <h2 className={`mt-1 ${H2}`}>{skylt.namn}</h2>
             <p className={`mt-1 ${BODY}`}>{statusText(skylt)}</p>
-            {!skylt.aktiv && !arHus && (
-                <a href={SKYLT_KOP_SIDA} className={`mt-3 ${ACCENT_BUTTON}`}>Teckna en ny skylt</a>
+            {!skylt.aktiv && !kopt && (
+                <a href={SKYLT_KOP_SIDA} className={`mt-3 ${ACCENT_BUTTON}`}>Skaffa en ny plats</a>
             )}
 
             {visaFlytt && flytt && (
@@ -275,8 +276,8 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
                 </div>
             )}
 
-            {/* Huset först när det är det man köpt (#490) */}
-            {arHus && skylt.aktiv && <MittHus skylt={skylt} uid={uid} onSkylt={onSkylt} />}
+            {/* Utseendet och erbjudandena först på en köpt plats */}
+            {kopt && skylt.aktiv && <MittHus skylt={skylt} uid={uid} onSkylt={onSkylt} />}
 
             {/* Bilden */}
             {!arHus && <div className="mt-6">
@@ -361,15 +362,15 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
                 )}
             </div>
 
-            {/* Huset och skyltfönstret (#488), när tillägget är påslaget */}
-            {!arHus && skylt.husTillagg && skylt.aktiv && <MittHus skylt={skylt} uid={uid} onSkylt={onSkylt} />}
+            {/* En äldre prenumeration med tillägget påslaget (#488) */}
+            {!kopt && skylt.husTillagg && skylt.aktiv && <MittHus skylt={skylt} uid={uid} onSkylt={onSkylt} />}
 
-            {/* Förläng ett köpt hus (#490) */}
-            {arHus && (
+            {/* Förläng en köpt plats (#490) */}
+            {kopt && (
                 <div className="mt-6 border-t border-slate-100 dark:border-zinc-800 pt-5">
-                    <h3 className={`mb-2.5 ${DELRUBRIK}`}>Förläng huset</h3>
+                    <h3 className={`mb-2.5 ${DELRUBRIK}`}>Förläng</h3>
                     <HusPaketVal valt={paket} niva={skylt.niva} onVal={upptagen ? undefined : setPaket} />
-                    <p className={`mt-2 ${SMALL}`}>{skylt.aktiv ? 'Tiden läggs på det du har kvar. ' : ''}Du betalar en gång hos Stripe. Vill du byta hur långt ut huset syns? Skriv till hej@vadkul.se.</p>
+                    <p className={`mt-2 ${SMALL}`}>{skylt.aktiv ? 'Tiden läggs på det du har kvar. ' : ''}Du betalar en gång hos Stripe. Vill du byta hur långt ut {Den.toLowerCase()} syns? Skriv till hej@vadkul.se.</p>
                     <div className="mt-3 flex flex-wrap items-center gap-3">
                         <button type="button" onClick={() => void forlang()} disabled={!!upptagen} className={ACCENT_BUTTON}>{snurr('forlang')} Förläng</button>
                         <button type="button" onClick={() => void portal()} disabled={!!upptagen} className={`inline-flex items-center gap-1.5 text-sm ${LINK}`}>

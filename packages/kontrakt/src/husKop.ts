@@ -1,15 +1,18 @@
 /**
- * KÖPET AV SPELHUSET (#490, Josef 30/12 2026: "företaget betalar, 100 kr för
- * en månad och 1000 för ett år"). En engångsbetalning som slutar av sig själv:
- * ingen prenumeration, inget att säga upp. Huset är en post i samma kollektion
- * som skyltarna (skyltPrenumerationer), på en egen nål, med `husPaket` satt
- * och utan Stripe-prenumeration.
+ * KÖPET AV EN PLATS PÅ KARTAN (#490, #500). Josef 30/12 2026: "företaget
+ * betalar, 100 kr för en månad och 1000 för ett år", och "skylt/hus/kub kanske
+ * ska vara samma ändå. alltså som erbjudande". Man köper platsen, och väljer om
+ * den ser ut som en skylt eller ett hus. En engångsbetalning som slutar av sig
+ * själv: ingen prenumeration, inget att säga upp. Posten ligger i samma
+ * kollektion som skyltarna (skyltPrenumerationer), med `husPaket` satt och utan
+ * Stripe-prenumeration. Skyltarna som tecknades före #500 är prenumerationer
+ * och fortsätter så tills de sägs upp.
  *
  * DELAS AV WEBBEN OCH FUNCTIONS. Appen säljer inget. Ren modul.
  */
 import { lasHyrtHus, type HusFarg } from './hyrdaHus';
 import {
-    arEgenSkyltId, lasSkyltTeckning, SKYLT_EGEN_TYP, HUS_KOP_SIDA, lasSkyltNiva, SKYLT_LEVANDE_STATUSAR, skyltAktiv,
+    lasSkyltTeckning, SKYLT_EGEN_TYP, HUS_KOP_SIDA, lasSkyltNiva, SKYLT_LEVANDE_STATUSAR, skyltAktiv,
     skyltMetadata, skyltTeckningFranMetadata, type SkyltNiva, type SkyltPrenumerationLage, type SkyltTeckning,
 } from './skyltPrenumeration';
 
@@ -43,30 +46,31 @@ export function husKopHref(): string {
 
 export interface HusKop {
     teckning: SkyltTeckning;
-    farg: HusFarg;
+    /** Husets färg, eller null när platsen är en skylt. */
+    farg: HusFarg | null;
     paket: HusPaket;
 }
 export type HusKopSvar = { ok: true; kop: HusKop } | { ok: false; fel: string };
 
 function med(teckning: SkyltTeckning, farg: unknown, paket: unknown): HusKopSvar {
-    if (!arEgenSkyltId(teckning.skyltId)) return { ok: false, fel: 'Välj platsen för huset på kartan.' };
-    const hus = lasHyrtHus({ farg });
-    if (!hus.ok) return hus;
+    // null (i metadatan en tom text) är skylten. Saknas färgen helt är anropet fel.
+    const hus = farg === null || farg === '' ? null : lasHyrtHus({ farg });
+    if (hus && !hus.ok) return hus;
     const p = lasHusPaket(paket);
     if (!p) return { ok: false, fel: 'Välj en månad eller ett år.' };
-    return { ok: true, kop: { teckning, farg: hus.hus.farg, paket: p } };
+    return { ok: true, kop: { teckning, farg: hus ? hus.hus.farg : null, paket: p } };
 }
 
-/** Läs köpet ur ett anrop. Huset är alltid en egen nål. Utan nivå = Gatan. */
+/** Läs köpet ur ett anrop. Utan typ = en egen nål, utan nivå = Gatan. */
 export function lasHusKop(raw: unknown): HusKopSvar {
     const r = (raw ?? {}) as Record<string, unknown>;
-    const svar = lasSkyltTeckning({ ...r, typ: SKYLT_EGEN_TYP });
+    const svar = lasSkyltTeckning({ ...r, typ: r.typ ?? SKYLT_EGEN_TYP });
     return svar.ok ? med(svar.teckning, r.farg, r.paket) : svar;
 }
 
 /** Köpet som Stripe-metadata, och tillbaka. */
 export function husKopMetadata(k: HusKop, uid: string): Record<string, string> {
-    return { ...skyltMetadata(k.teckning, uid), husFarg: k.farg, husPaket: k.paket };
+    return { ...skyltMetadata(k.teckning, uid), husFarg: k.farg ?? '', husPaket: k.paket };
 }
 export function husKopFranMetadata(md: Record<string, string> | null | undefined): HusKopSvar {
     const svar = skyltTeckningFranMetadata(md);

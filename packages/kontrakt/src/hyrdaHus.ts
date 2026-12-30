@@ -34,6 +34,8 @@ export type HusFarg = keyof typeof HUS_FARGER;
 export const HUS_FARG_NYCKLAR = Object.keys(HUS_FARGER) as HusFarg[];
 /** Färgen man börjar med, och exemplens. Blå sedan 30/12 (Josef: "tycker inte den brunaröd är så bra första hus"). */
 export const HUS_FARG_FORST: HusFarg = 'hav';
+/** Erbjudandekortets färg när platsen är en skylt (#500). */
+export const HUS_FARG_SKYLT: HusFarg = 'kol';
 
 export interface HyrtHus {
     farg: HusFarg;

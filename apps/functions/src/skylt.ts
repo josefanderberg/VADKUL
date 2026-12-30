@@ -20,8 +20,10 @@
  *   - 'bild'     en uppladdad bild läggs i granskningen (npm run skyltlogga)
  *   - 'hus'      ägarens hus och varor (#488), när tillägget är påslaget
  *   - 'varubild' en varas bild läggs i granskningen
- *   - 'husKop'   köper eller förlänger ett spelhus (#490): engångsbetalning, 100 kr
- *                för en månad eller 1000 kr för ett år (kontraktets husKop.ts)
+ *   - 'husKop'   köper eller förlänger en plats på kartan (#490, #500), skylt eller
+ *                hus: engångsbetalning för en månad eller ett år (husKop.ts).
+ *                Webben använder bara den sedan #500; 'teckna' finns kvar för
+ *                sidor som redan stod öppna.
  * Plus `synkaSkyltar`, som varje natt följer de levande prenumerationerna hos
  * Stripe. Ingen webhook: extensionens webhook har aldrig avfyrats i projektet
  * (docs/stripe-event-boost.md), så vi frågar Stripe direkt, som confirmBoost.
@@ -337,8 +339,8 @@ async function bekrafta(data: any, context: functions.https.CallableContext) {
 
 const HUS_HINDER = {
     annans: 'Här står redan någon annans skylt. Välj en annan plats på kartan.',
-    prenumeration: 'Du har redan en skylt här. Välj en annan plats för huset, eller skriv till hej@vadkul.se.',
-    niva: 'Huset syns redan på en annan nivå. Förläng det under Mina hus och skyltar, eller skriv till hej@vadkul.se om du vill byta nivå.',
+    prenumeration: 'Du har redan en skylt här som förnyas varje månad. Säg upp den först, välj en annan plats, eller skriv till hej@vadkul.se.',
+    niva: 'Den syns redan på en annan nivå. Förläng den under Mina hus och skyltar, eller skriv till hej@vadkul.se om du vill byta nivå.',
 };
 const husHinderFel = (hinder: keyof typeof HUS_HINDER) => fel('already-exists', HUS_HINDER[hinder]);
 
@@ -347,13 +349,13 @@ const husPostLage = (d: admin.firestore.DocumentData | undefined) => (d
     : null);
 
 async function husKop(data: any, context: functions.https.CallableContext) {
-    const uid = kravKonto(context, 'Logga in för att köpa huset.');
+    const uid = kravKonto(context, 'Logga in för att köpa platsen.');
     let kop: HusKop;
     if (data?.forlang === true) {
         // Förlängningen gäller huset som det är: bara paketet kommer utifrån.
         const { d, t } = await egenPost(data, context);
-        const svar = lasHusKop({ ...t, farg: d.hyrtHus?.farg, paket: data?.paket });
-        if (!d.husPaket) throw fel('failed-precondition', 'Det här är inget köpt hus.');
+        const svar = lasHusKop({ ...t, farg: d.hyrtHus?.farg ?? null, paket: data?.paket });
+        if (!d.husPaket) throw fel('failed-precondition', 'Den här skylten är en prenumeration och förlängs av sig själv.');
         if (!svar.ok) throw fel('invalid-argument', svar.fel);
         kop = svar.kop;
     } else {
@@ -375,7 +377,7 @@ async function husKop(data: any, context: functions.https.CallableContext) {
     const paket = HUS_PAKET[kop.paket];
     const stripe = await nyStripe();
     try {
-        const metadata = husKopMetadata(kop, uid);
+        const metadata = { ...husKopMetadata(kop, uid), ...(data?.forlang === true ? { husForlang: '1' } : {}) };
         const session = await stripe.checkout.sessions.create({
             mode: 'payment',
             customer: await stripeKund(stripe, uid),
@@ -385,7 +387,7 @@ async function husKop(data: any, context: functions.https.CallableContext) {
                 price_data: {
                     currency: 'sek',
                     unit_amount: husPrisKr(t.niva, kop.paket) * 100,
-                    product_data: { name: `Hus på vadkul.se: ${SKYLT_NIVA_INFO[t.niva].namn}, ${paket.namn.toLowerCase()}` },
+                    product_data: { name: `${kop.farg ? 'Hus' : 'Skylt'} på vadkul.se: ${SKYLT_NIVA_INFO[t.niva].namn}, ${paket.namn.toLowerCase()}` },
                 },
             }],
             success_url: medSession(returUrl),
@@ -417,7 +419,7 @@ async function registreraHusKop(session: StripeKlient.Checkout.Session, uid: str
     const svar = husKopFranMetadata(session.metadata as Record<string, string>);
     if (!svar.ok) {
         console.error(`[skylt] Session ${session.id} saknar ett giltigt hus i metadatan: ${svar.fel}`);
-        throw fel('failed-precondition', 'Betalningen saknar hus. Skriv till hej@vadkul.se så löser vi det.');
+        throw fel('failed-precondition', 'Betalningen saknar plats. Skriv till hej@vadkul.se så löser vi det.');
     }
     const { teckning: t, farg, paket } = svar.kop;
     const kund = typeof session.customer === 'string' ? session.customer : session.customer?.id ?? null;
@@ -443,11 +445,15 @@ async function registreraHusKop(session: StripeKlient.Checkout.Session, uid: str
             ...lageFalt({ status: 'active', periodSlutMs: slutMs, avslutasMs: slutMs }),
             uppdaterad: nu,
         };
-        if (egen?.husPaket) {
-            // En förlängning: namnet, platsen och erbjudandena är ägarens senaste.
+        if (egen?.husPaket && (session.metadata?.husForlang || skyltAktiv(lageFranPost(egen), Date.now()))) {
+            // En förlängning: utseendet, namnet, platsen och erbjudandena är ägarens senaste.
             tx.update(ref, { ...betalt, husSessioner: admin.firestore.FieldValue.arrayUnion(session.id) });
         } else {
-            tx.set(ref, { ...skyltFalt(t), hyrtHus: { farg }, varor: [], ...betalt, husSessioner: [session.id], skapad: nu });
+            const post = { ...skyltFalt(t), hyrtHus: farg ? { farg } : null, ...betalt, husSessioner: [session.id], skapad: nu };
+            // Samma ägare köper sitt gamla ställe igen: loggan och erbjudandena
+            // står kvar. En ny ägare ärver ingenting.
+            if (egen) tx.set(ref, post, { merge: true });
+            else tx.set(ref, { ...post, varor: [] });
         }
         return { nytt: true, konflikt: false, slutMs };
     });
@@ -755,8 +761,8 @@ async function bild(data: any, context: functions.https.CallableContext) {
 
 /** Tillägget måste vara påslaget av oss, och skylten aktiv. */
 function kravHusTillagg(d: admin.firestore.DocumentData) {
-    if (d.husTillagg !== true) throw fel('failed-precondition', 'Huset är inte påslaget för den här skylten. Skriv till hej@vadkul.se.');
-    if (!skyltAktiv(lageFranPost(d), Date.now())) throw fel('failed-precondition', 'Skylten är inte aktiv. Teckna den igen för att ändra huset.');
+    if (d.husTillagg !== true) throw fel('failed-precondition', 'Hus och erbjudanden är inte påslaget för den här skylten. Skriv till hej@vadkul.se.');
+    if (!skyltAktiv(lageFranPost(d), Date.now())) throw fel('failed-precondition', 'Den syns inte på kartan längre. Förläng den, så kan du ändra erbjudandena.');
 }
 
 async function hus(data: any, context: functions.https.CallableContext) {
@@ -770,7 +776,6 @@ async function hus(data: any, context: functions.https.CallableContext) {
         if (!svar.ok) throw fel('invalid-argument', svar.fel);
         nytt = svar.hus;
     }
-    if (d.husPaket && !nytt) throw fel('invalid-argument', 'Välj en av färgerna.');
     // Bilderna till borttagna varor följer med ut, godkända som inskickade.
     const kvar = (karta: unknown) => Object.fromEntries(
         Object.entries((karta ?? {}) as Record<string, unknown>).filter(([id]) => varor.varor.some(v => v.id === id)),

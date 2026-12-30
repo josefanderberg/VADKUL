@@ -270,3 +270,15 @@ Stadsdelen 250, Hela staden 500 och Hela Sverige 2 000 kr för en månad, tio
 gånger så mycket för ett år. Hela Sverige finns bara för hus och har tre platser i landet;
 husen där räknas också in i stadens tre. Ett hus som syns behåller sin nivå när
 det förlängs. Vill någon byta nivå gör vi det för hand.
+
+### Ett köp för skylt och hus (#500)
+
+Sedan 30/12 2026 är skylten och huset samma köp: en plats på kartan, med samma
+priser och nivåer, där man väljer utseende. Utseendet går att byta gratis under
+Mina hus och skyltar, och erbjudandena ingår för båda. Köpet är en
+engångsbetalning (`husKop`), och en skylt är en post med `husPaket` satt och
+`hyrtHus` tomt. Köpsidan är `/skylt/kop` i tre steg: bygg den, erbjudanden (går att
+hoppa över), plats och betalning. `/skylt/hus` visar samma sida.
+
+Prenumerationerna från före #500 (99, 249 och 499 kr) rörs inte. De hanteras som
+förut under Min skylt tills de sägs upp. Functions måste ut före webben.

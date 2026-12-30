@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Mail } from 'lucide-react';
-import { HUS_FARG_FORST, HUS_KOP_SIDA, husPrisKr, SKYLT_KOP_SIDA, SKYLT_PRIS_KR_MANAD, SKYLT_SIDA } from '@vadkul/kontrakt';
+import { HUS_FARG_FORST, husPrisKr, SKYLT_KOP_SIDA, SKYLT_SIDA } from '@vadkul/kontrakt';
 import { Spelhus } from '../skylt/Spelhus';
 import { PitchBricka, PitchLoggskylt } from './PitchSymbols';
 
@@ -9,7 +9,7 @@ import { PitchBricka, PitchLoggskylt } from './PitchSymbols';
 // Josef 30/12: "Då kan vi ju göra så man kommer in på den marknadssidan ...
 // göra det till en bättre portal"). Används TVÅ gånger på stadssidan:
 //   - Överst (collapsible): rubriken leder till köpsidan (/skylt), och under
-//     den fyra knappar direkt till skapa, hus, skylt och boost.
+//     den tre knappar direkt till skapa, egen plats och boost.
 //   - Längst ner, i full storlek: slutet av listan är en inbjudan.
 // Den översta fälldes förut ut på plats; nu är köpsidan den utfällda.
 //
@@ -61,8 +61,7 @@ function MiniOffer({ href, internal, symbol, label, sub, gold }: {
 }
 
 /** Boosten speglar BOOST_TIERS i services/boostService, resten kommer ur kontraktet. */
-const HUS_PRIS = `från ${husPrisKr('gatan', 'manad')} kr`;
-const SKYLT_PRIS = `från ${SKYLT_PRIS_KR_MANAD} kr`;
+const PLATS_PRIS = `från ${husPrisKr('gatan', 'manad')} kr`;
 const BOOST_SIDA = `${SKYLT_SIDA}/boost`;
 
 interface Props {
@@ -85,10 +84,9 @@ export default function CityCreatePitch({ cityName, createHref, collapsible }: P
                         Se allt <ArrowRight size={13} strokeWidth={3} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
                     </span>
                 </Link>
-                <div className="mt-2.5 grid grid-cols-4 gap-1.5 sm:gap-2">
+                <div className="mt-2.5 grid grid-cols-3 gap-1.5 sm:gap-2">
                     <MiniOffer href={createHref} internal symbol={<PitchBricka variant="bla" icon="party-popper" size={28} />} label="Event" sub="Gratis" />
-                    <MiniOffer href={HUS_KOP_SIDA} internal gold symbol={<Spelhus farg={HUS_FARG_FORST} className="h-7" />} label="Hus" sub={HUS_PRIS} />
-                    <MiniOffer href={SKYLT_KOP_SIDA} internal symbol={<PitchLoggskylt size={28} />} label="Skylt" sub={SKYLT_PRIS} />
+                    <MiniOffer href={SKYLT_KOP_SIDA} internal gold symbol={<span className="flex items-end gap-1.5"><Spelhus farg={HUS_FARG_FORST} className="h-7" /><PitchLoggskylt size={28} /></span>} label="Egen plats" sub={PLATS_PRIS} />
                     <MiniOffer href={BOOST_SIDA} internal symbol={<PitchBricka variant="guld" icon="martini" size={28} />} label="Boost" sub="99 kr" />
                 </div>
             </div>
@@ -108,14 +106,9 @@ export default function CityCreatePitch({ cityName, createHref, collapsible }: P
                     text="Quizkväll, loppis eller prova-på-kurs. Det får en egen bricka på kartan och hamnar överst här."
                 />
                 <Erbjudande
-                    href={HUS_KOP_SIDA} guld symbol={<Spelhus farg={HUS_FARG_FORST} className="h-11 w-12" />}
-                    namn="Eget hus" pris={HUS_PRIS}
-                    text="Ett hus på kartan med dina erbjudanden, ett i taget, som leder till din sida."
-                />
-                <Erbjudande
-                    href={SKYLT_KOP_SIDA} symbol={<PitchLoggskylt size={46} />}
-                    namn="Din skylt" pris={`${SKYLT_PRIS}/mån`}
-                    text="Din logga på kartan, där du väljer. Den syns redan på avstånd."
+                    href={SKYLT_KOP_SIDA} guld symbol={<Spelhus farg={HUS_FARG_FORST} className="h-11 w-12" />}
+                    namn="Din plats på kartan" pris={`${PLATS_PRIS}/mån`}
+                    text="En skylt med din logga eller ett eget hus, med dina erbjudanden som leder till din sida."
                 />
                 <Erbjudande
                     href={BOOST_SIDA} symbol={<PitchBricka variant="guld" icon="martini" size={46} />}

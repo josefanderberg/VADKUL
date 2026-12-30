@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { osmSkyltId } from './index';
 import { HUS_PAKET, husPrisKr, husKopFranMetadata, husKopHinder, husKopMetadata, husSlutEfterKop, lasHusKop } from './husKop';
 import { egenSkyltId, SKYLT_NIVAER, skyltAktiv, skyltNalFlyttHref, skyltNalKopHref } from './skyltPrenumeration';
 
@@ -24,14 +25,22 @@ describe('husköpet (#490)', () => {
         expect(husKopHinder(hus, 'u1', 0, 'landet')).toBeNull();
         expect(husKopHinder(hus, 'u1', 200, 'gatan')).toBeNull();
     });
-    it('läser köpet, alltid som egen nål, och tar sig genom metadatan', () => {
-        const svar = lasHusKop({ ...bas, typ: 'restaurang', niva: 'landet' });
+    it('läser köpet och tar sig genom metadatan', () => {
+        const svar = lasHusKop({ ...bas, niva: 'landet' });
         if (!svar.ok) throw new Error(svar.fel);
         expect(svar.kop).toMatchObject({ farg: 'hav', paket: 'ar', teckning: { typ: 'verksamhet', niva: 'landet', sajt: 'https://butik.se/' } });
         expect(husKopFranMetadata(husKopMetadata(svar.kop, 'u1'))).toEqual(svar);
     });
+    it('platsen kan vara en skylt, även på en restaurangs märke (#500)', () => {
+        for (const t of [bas, { ...bas, skyltId: osmSkyltId('node', 123), typ: 'restaurang' }]) {
+            const svar = lasHusKop({ ...t, farg: null });
+            if (!svar.ok) throw new Error(svar.fel);
+            expect(svar.kop.farg).toBeNull();
+            expect(husKopFranMetadata(husKopMetadata(svar.kop, 'u1'))).toEqual(svar);
+        }
+    });
     it('nekar okända paket, färger och platser, och en vanlig skylts metadata', () => {
-        for (const fel of [{ paket: 'gratis' }, { niva: 'varlden' }, { paket: undefined }, { paket: 'toString' }, { farg: 'neon' }, { skyltId: '17' }, { lat: 1 }, { namn: '' }]) {
+        for (const fel of [{ paket: 'gratis' }, { niva: 'varlden' }, { paket: undefined }, { paket: 'toString' }, { farg: 'neon' }, { farg: undefined }, { typ: 'restaurang' }, { skyltId: '17' }, { lat: 1 }, { namn: '' }]) {
             expect(lasHusKop({ ...bas, ...fel }).ok).toBe(false);
         }
         expect(husKopFranMetadata({ skyltId: id }).ok).toBe(false);

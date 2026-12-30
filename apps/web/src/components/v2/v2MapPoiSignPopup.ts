@@ -25,7 +25,7 @@ import {
 } from '@/utils/loggskyltar';
 import { skyltUndantagNu } from './v2MapPoiSignUndantag';
 import { loggskyltFor } from './v2MapLoggskyltar';
-import { HUS_FARGER, husKopHref, lasSkyltKopNiva, PROVHUS, SPELHUS, VARA_KNAPPAR, varuKvar, varuPris, type HusFarg, type Vara } from '@vadkul/kontrakt';
+import { HUS_FARG_SKYLT, HUS_FARGER, husKopHref, lasSkyltKopNiva, PROVHUS, SPELHUS, VARA_KNAPPAR, varuKvar, varuPris, type HusFarg, type Vara } from '@vadkul/kontrakt';
 
 export interface PoiSignPopup {
     /** Ett tryck på kartan som inte tog en eventbricka. true = en skylt träffades. */
@@ -612,7 +612,7 @@ function erbjudandekort(s: Loggskylt, varor: readonly Vara[], farg: HusFarg, exe
         a.href = husKopHref();
         a.className = 'mt-2 block text-[12px] font-black underline underline-offset-2';
         a.style.color = '#8a5a0b';
-        a.textContent = 'Skaffa ett eget hus från 100 kr';
+        a.textContent = 'Skaffa en egen plats från 100 kr';
         el.appendChild(a);
     }
     return el;
@@ -716,7 +716,8 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         if (s.sajt) knappar.appendChild(hemsidaknapp(s.sajt));
         el.appendChild(knappar);
         if (s.skyltId !== PROVHUS.skyltId) visaRedigera(s, knappar);
-        const [över, sida, mitt] = [-SPELHUS.hojd, SPELHUS.bredd / 2, -SPELHUS.hojd / 2];
+        const höjd = s.hyrtHus ? SPELHUS.hojd : LOGGSKYLT_HIT.above - (loggskyltHarSymbol(s.typ) ? 0 : LOGGSKYLT_SYMBOL_HOJD);
+        const [över, sida, mitt] = [-höjd, SPELHUS.bredd / 2, -höjd / 2];
         return new maplibregl.Popup({
             closeButton: false,
             closeOnClick: false,
@@ -734,7 +735,8 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
     const loggskyltKort = (hit: Hit): maplibregl.Popup => {
         const s = hit.loggskylt!;
         if (s.hus) return husskyltKort(hit);
-        if (s.hyrtHus && s.varor?.length) return huskort(hit, s.varor, s.hyrtHus.farg);
+        // Hus och skyltar visar erbjudandena likadant (#500).
+        if (s.varor?.length) return huskort(hit, s.varor, s.hyrtHus?.farg ?? HUS_FARG_SKYLT);
         const { el, knappar } = content(hit.info, hit.lngLat);
         el.prepend(annonsmärke());
         if (s.adress) {

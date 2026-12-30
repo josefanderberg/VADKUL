@@ -39,12 +39,10 @@ export function Bildruta({ farg, src, text, laddar, låst, onFil }: {
     );
 }
 
-export default function Erbjudanden({ namn, farg, sajt, rader, onRader, låst, bild, children }: {
+export default function Erbjudanden({ namn, farg, sajt, rader, onRader, låst, bild }: {
     namn: string; farg: HusFarg; sajt: string | null; rader: readonly Rad[]; onRader: (r: Rad[]) => void; låst?: boolean;
     /** Bildrutan överst i kortet. */
     bild: (rad: Rad) => ReactNode;
-    /** Fler val i raden under kortet. */
-    children?: ReactNode;
 }) {
     const [nu, setNu] = useState(0);
     const i = Math.min(nu, Math.max(0, rader.length - 1));
@@ -109,7 +107,6 @@ export default function Erbjudanden({ namn, farg, sajt, rader, onRader, låst, b
                         <Trash2 size={12} aria-hidden /> Ta bort det här
                     </button>
                 )}
-                {children}
             </div>
         </>
     );

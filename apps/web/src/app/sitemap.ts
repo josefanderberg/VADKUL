@@ -82,7 +82,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
                 changeFrequency: 'daily' as const,
                 priority: 0.5,
             })),
-        ...['/kop', '/hus', '/boost'].map(sida => ({
+        ...['/kop', '/boost'].map(sida => ({
             url: `https://vadkul.se/skylt${sida}`,
             lastModified: new Date('2026-12-30'),
             changeFrequency: 'monthly' as const,
