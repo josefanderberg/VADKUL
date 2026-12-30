@@ -259,4 +259,6 @@ Fälten på posten: `husTillagg`, `hyrtHus`, `varor`, `varuBilder` (godkända) o
 Varje erbjudande kan ha `kvar` (#494): kortet visar "4 kvar", "3 tider kvar" eller
 "Slut" (då utan knapp). Ägaren ändrar siffran själv, eftersom köpet sker på
 företagets egen sida. På köpsidan fyller man i erbjudandena före betalningen;
-de ligger i webbläsaren och sparas på huset när köpet är bekräftat.
+de ligger i webbläsaren och sparas på huset när köpet är bekräftat. Bilder går att
+prova på samma sätt (#495): de syns i kortet direkt och skickas till granskningen
+efter betalningen.

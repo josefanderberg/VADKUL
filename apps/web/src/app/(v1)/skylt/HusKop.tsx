@@ -18,10 +18,12 @@ import { useAuth } from '@/context/AuthContext';
 import {
     arEgenSkyltId, SKYLT_ADRESS_MAX, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, skyltHanteraHref, skyltNalFlyttHref,
 } from '@/utils/skyltKop';
+import { franDataUrl, lasBilder, sparaBild, taBortBild, tillDataUrl } from '@/utils/husBilder';
 import { ifyllda, lasRader, nyRad, tillVaror, type Rad } from '@/utils/husRader';
-import { bekraftaSkylt, kopHus, loggaSkyltKop, skyltFeltext, sparaHus, type SkyltBekraftelse } from '@/services/skyltService';
+import { skalaSkyltBild } from '@/utils/skyltBild';
+import { bekraftaSkylt, kopHus, loggaSkyltKop, skickaVaruBild, skyltFeltext, sparaHus, type SkyltBekraftelse } from '@/services/skyltService';
 import { ACCENT_BUTTON, BODY, datum, FIELD, H2, HusPaketVal, Kort, LABEL, LINK, QUIET_BUTTON, SMALL } from './skyltDelar';
-import Erbjudanden from './Erbjudanden';
+import Erbjudanden, { Bildruta } from './Erbjudanden';
 import { Spelhus } from './Spelhus';
 import { useSok } from './useSok';
 
@@ -102,14 +104,40 @@ function HusKop({ search }: { search: string }) {
     const [fel, setFel] = useState<string | null>(null);
     const [authOpen, setAuthOpen] = useState(false);
 
-    // Erbjudandena från före köpet läggs på huset. Utkastet står kvar tills det gått.
+    // Bilderna man provar syns direkt i kortet och väntar i webbläsaren på köpet (#495).
+    const [bilder, setBilder] = useState<Record<string, string>>(() => lasBilder(val.rader.map(r => r.id)));
+    const [bildBesked, setBildBesked] = useState<string | null>(null);
+    const provaBild = async (radId: string, fil: File) => {
+        setBildBesked(null);
+        try {
+            const skalad = await skalaSkyltBild(fil);
+            if (!skalad) throw new Error('Bilden blev för stor. Prova en enklare bild.');
+            const url = await tillDataUrl(skalad.blob);
+            setBilder(prev => ({ ...prev, [radId]: url }));
+            if (!sparaBild(radId, url)) setBildBesked('Så här blir bilden, men webbläsaren kan inte spara den. Lägg till den igen efter köpet.');
+        } catch (err) {
+            setBildBesked(skyltFeltext(err));
+        }
+    };
+    const ändraRader = (rader: Rad[]) => {
+        for (const r of val.rader) if (!rader.some(x => x.id === r.id)) taBortBild(r.id);
+        ändra({ rader });
+    };
+
+    // Erbjudandena och bilderna från före köpet läggs på huset. Utkastet står kvar tills det gått.
     const [sparat, setSparat] = useState<'sparar' | 'klart' | 'fel' | null>(null);
-    const sparaErbjudanden = async (husId: string | undefined) => {
+    const sparaErbjudanden = async (husId: string | undefined, agare: string) => {
         const varor = lasVaror(tillVaror(ifyllda(val.rader)));
         try {
             if (husId && husId === val.betaltId && varor.ok && varor.varor.length) {
                 setSparat('sparar');
                 await sparaHus(husId, { farg: val.farg }, varor.varor);
+                // En skickad bild tas bort ur webbläsaren: Försök igen tar bara resten.
+                for (const [varuId, url] of Object.entries(lasBilder(varor.varor.map(v => v.id)))) {
+                    const fil = franDataUrl(url);
+                    if (fil) await skickaVaruBild(agare, husId, varuId, fil.blob, fil.typ);
+                    taBortBild(varuId);
+                }
                 setSparat('klart');
             }
             if (husId && husId === val.betaltId) sessionStorage.removeItem(UTKAST);
@@ -129,7 +157,7 @@ function HusKop({ search }: { search: string }) {
             if (b.status === 'ej-klar') return;
             if (b.status === 'aktiv') {
                 loggaSkyltKop(sessionId, b, { item_id: 'spelhus', item_name: 'Hus på kartan' });
-                void sparaErbjudanden(b.skyltId);
+                void sparaErbjudanden(b.skyltId, uid);
             }
             const url = new URL(window.location.href);
             url.searchParams.delete(SKYLT_SESSION_PARAM);
@@ -148,7 +176,8 @@ function HusKop({ search }: { search: string }) {
             return;
         }
         // Ett fel i ett erbjudande ska synas före betalningen, inte efter.
-        const varor = lasVaror(tillVaror(ifyllda(val.rader)));
+        const rader = ifyllda(val.rader, bilder);
+        const varor = lasVaror(tillVaror(rader));
         if (!varor.ok) {
             setFel(varor.fel);
             return;
@@ -159,7 +188,7 @@ function HusKop({ search }: { search: string }) {
         }
         setUpptagen(true);
         try {
-            const utkast = { ...val, rader: ifyllda(val.rader), betaltId: skyltId };
+            const utkast = { ...val, rader, betaltId: skyltId };
             try {
                 sessionStorage.setItem(UTKAST, JSON.stringify(utkast));
             } catch { /* privat läge: erbjudandena fylls i efteråt */ }
@@ -173,6 +202,7 @@ function HusKop({ search }: { search: string }) {
 
     const flyttHref = harPlats ? skyltNalFlyttHref({ lat, lng, skyltId, namn: val.namn.trim() || null, hus: true }) : PLATS_HREF;
     const info = HUS_PAKET[val.paket];
+    const harBilder = Object.keys(bilder).length > 0;
     return (
         <>
             {sessionId ? (
@@ -194,7 +224,7 @@ function HusKop({ search }: { search: string }) {
                             <h2 className={H2}>Klart! Huset är ditt.</h2>
                             <p className={`mt-1.5 ${BODY}`}>
                                 Det syns på kartan inom tio minuter{svar.periodSlut ? `, till och med ${datum(svar.periodSlut)}` : ''}.
-                                {sparat === 'klart' ? ' Dina erbjudanden är sparade. Lägg till bilder, så syns de bättre.' : !sparat ? ' Fyll i dina erbjudanden nu.' : ''}
+                                {sparat === 'klart' ? harBilder ? ' Dina erbjudanden är sparade, och vi granskar bilderna, oftast inom ett dygn.' : ' Dina erbjudanden är sparade. Lägg till bilder, så syns de bättre.' : !sparat ? ' Fyll i dina erbjudanden nu.' : ''}
                             </p>
                             {sparat === 'sparar' && (
                                 <p className="mt-3 flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-zinc-300">
@@ -203,12 +233,12 @@ function HusKop({ search }: { search: string }) {
                             )}
                             {sparat === 'fel' && (
                                 <div className="mt-3">
-                                    <p role="alert" className="text-sm font-bold text-rose-700 dark:text-rose-400">Erbjudandena gick inte att spara.</p>
-                                    <button type="button" onClick={() => void sparaErbjudanden(svar.skyltId)} className={`mt-2 ${QUIET_BUTTON}`}>Försök igen</button>
+                                    <p role="alert" className="text-sm font-bold text-rose-700 dark:text-rose-400">Allt gick inte att spara.</p>
+                                    <button type="button" onClick={() => { if (uid) void sparaErbjudanden(svar.skyltId, uid); }} className={`mt-2 ${QUIET_BUTTON}`}>Försök igen</button>
                                 </div>
                             )}
                             {(!sparat || sparat === 'klart') && (
-                                <a href={skyltHanteraHref()} className={`mt-4 ${ACCENT_BUTTON}`}>{sparat ? 'Lägg till bilder' : 'Fyll i erbjudanden'}</a>
+                                <a href={skyltHanteraHref()} className={`mt-4 ${ACCENT_BUTTON}`}>{sparat ? (harBilder ? 'Se ditt hus' : 'Lägg till bilder') : 'Fyll i erbjudanden'}</a>
                             )}
                             <p className={`mt-3 ${SMALL}`}>Du hittar tillbaka från din profil, under Mina hus och skyltar.</p>
                         </>
@@ -249,14 +279,11 @@ function HusKop({ search }: { search: string }) {
                     <h2 className={`mt-6 ${H2}`}>Dina erbjudanden</h2>
                     <p className={`mt-1 ${BODY}`}>Så här ser kortet ut när någon trycker på huset. Fyll i nu eller efter köpet. Du kan alltid ändra.</p>
                     <Erbjudanden
-                        namn={val.namn} farg={val.farg} sajt={val.sajt || null} rader={val.rader} onRader={rader => ändra({ rader })} låst={upptagen}
-                        bild={() => (
-                            <div className="mt-1.5 flex h-32 w-full items-center justify-center rounded-[7px] px-6 text-xs font-black text-white" style={{ backgroundColor: HUS_FARGER[val.farg].tak }}>
-                                Bilden lägger du till när huset är köpt
-                            </div>
-                        )}
+                        namn={val.namn} farg={val.farg} sajt={val.sajt || null} rader={val.rader} onRader={ändraRader} låst={upptagen}
+                        bild={rad => <Bildruta farg={val.farg} src={bilder[rad.id] ?? null} låst={upptagen} onFil={fil => void provaBild(rad.id, fil)} />}
                     />
-                    <p className={`mt-3 ${SMALL}`}>Högst {VAROR_MAX} erbjudanden. Köpet eller bokningen sker på din egen sida, så antalet kvar ändrar du själv.</p>
+                    {bildBesked && <p role="alert" className="mt-2 text-sm font-bold text-rose-700 dark:text-rose-400">{bildBesked}</p>}
+                    <p className={`mt-3 ${SMALL}`}>Vi granskar bilderna efter köpet, innan de syns på kartan. Högst {VAROR_MAX} erbjudanden. Köpet eller bokningen sker på din egen sida, så antalet kvar ändrar du själv.</p>
                     {harPlats ? (
                         <form className="mt-5 flex flex-col gap-4" onSubmit={e => { e.preventDefault(); void kop(); }}>
                             <label className={LABEL}>

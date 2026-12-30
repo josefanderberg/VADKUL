@@ -28,8 +28,8 @@ export const tillVaror = (rader: readonly Rad[]) => rader.map(r => ({
     prisKr: tal(r.pris.replace(/\s|kr/gi, '')), kvar: tal(r.kvar.replace(/\s/g, '')),
 }));
 
-/** Utan de rader där inget är skrivet: köpsidan börjar med en tom. */
-export const ifyllda = (rader: readonly Rad[]) => rader.filter(r => [r.namn, r.text, r.pris, r.kvar, r.lank].some(v => v.trim()));
+/** Utan de rader där inget är skrivet eller bifogat: köpsidan börjar med en tom. */
+export const ifyllda = (rader: readonly Rad[], bilder: Readonly<Record<string, unknown>> = {}) => rader.filter(r => r.id in bilder || [r.namn, r.text, r.pris, r.kvar, r.lank].some(v => v.trim()));
 
 /** Raderna ur ett sparat utkast. Trasiga faller bort. */
 export function lasRader(raw: unknown): Rad[] {

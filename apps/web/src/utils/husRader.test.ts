@@ -19,6 +19,8 @@ describe('erbjudandenas formulär (#494)', () => {
     });
     it('hoppar över den tomma raden men inte en halvt ifylld', () => {
         expect(ifyllda([nyRad(), { ...nyRad(), pris: '10' }])).toHaveLength(1);
+        const medBild = nyRad();
+        expect(ifyllda([medBild, nyRad()], { [medBild.id]: 'data:' })).toEqual([medBild]);
     });
     it('utkastet överlever en omladdning, och skräp faller bort', () => {
         const rad = { ...nyRad(), namn: 'Mugg', kvar: '4' };

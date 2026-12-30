@@ -5,7 +5,7 @@
  * Delas av köpsidan (/skylt/hus, före köpet) och Mitt hus (/skylt/min).
  */
 import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Minus, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ImageUp, Loader2, Minus, Plus, Trash2 } from 'lucide-react';
 import {
     HUS_FARGER, VARA_KNAPPAR, VARA_KVAR_MAX, VARA_LANK_MAX, VARA_NAMN_MAX, VARA_TEXT_MAX, VAROR_MAX, varuKvar,
     type HusFarg, type VaraKnapp,
@@ -16,6 +16,28 @@ import { QUIET_BUTTON } from './skyltDelar';
 /** Kortet är vitt även i mörkt läge, som på kartan. */
 const KORTFALT = 'w-full rounded-lg border border-dashed border-slate-300 bg-white px-2 py-1.5 text-center text-slate-900 placeholder:text-slate-400 focus:border-solid focus:border-[#c98a0c] focus:outline-none focus:ring-2 focus:ring-[#c98a0c]/25';
 const PIL = 'flex h-9 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shrink-0 hover:bg-slate-50 disabled:opacity-40';
+
+/** Erbjudandets bild, beskuren som på kartan. Tryck för att välja eller byta. */
+export function Bildruta({ farg, src, text, laddar, låst, onFil }: {
+    farg: HusFarg; src: string | null; text?: string | null; laddar?: boolean; låst?: boolean; onFil: (fil: File) => void;
+}) {
+    return (
+        <label
+            className={`relative mt-1.5 flex h-32 w-full cursor-pointer justify-center overflow-hidden rounded-[7px] text-white focus-within:ring-2 focus-within:ring-[#c98a0c] ${src ? 'items-end pb-2' : 'items-center'}`}
+            style={{ backgroundColor: HUS_FARGER[farg].tak }}
+        >
+            {src && <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+            <span className="relative inline-flex items-center gap-1.5 rounded-full bg-slate-900/80 px-3 py-1.5 text-xs font-black">
+                {laddar ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ImageUp size={14} aria-hidden />}
+                {text ?? (src ? 'Byt bild' : 'Lägg till bild')}
+            </span>
+            <input
+                type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={låst}
+                onChange={e => { const fil = e.target.files?.[0]; e.target.value = ''; if (fil) onFil(fil); }}
+            />
+        </label>
+    );
+}
 
 export default function Erbjudanden({ namn, farg, sajt, rader, onRader, låst, bild, children }: {
     namn: string; farg: HusFarg; sajt: string | null; rader: readonly Rad[]; onRader: (r: Rad[]) => void; låst?: boolean;

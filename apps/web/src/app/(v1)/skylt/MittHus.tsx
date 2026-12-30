@@ -7,23 +7,30 @@
  * (npm run skyltlogga -- <id> hus-pa).
  */
 import { useMemo, useState } from 'react';
-import { ImageUp, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import {
     HUS_FARG_NYCKLAR, HUS_FARGER, lasVaror, VAROR_MAX, type HusFarg,
 } from '@vadkul/kontrakt';
 import { radAv, tillVaror, type Rad } from '@/utils/husRader';
+import { tillDataUrl } from '@/utils/husBilder';
 import { skalaSkyltBild } from '@/utils/skyltBild';
+import type { SkyltBildTyp } from '@/utils/skyltKop';
 import { skickaVaruBild, skyltFeltext, sparaHus, type MinSkylt } from '@/services/skyltService';
-import Erbjudanden from './Erbjudanden';
+import Erbjudanden, { Bildruta } from './Erbjudanden';
 import { Spelhus } from './Spelhus';
 import { ACCENT_BUTTON, BODY, SMALL } from './skyltDelar';
 
 const FEL = 'text-sm font-bold text-rose-700 dark:text-rose-400';
 const OK = 'text-sm font-bold text-emerald-700 dark:text-emerald-400';
+
+/** En vald bild som syns i kortet direkt. `fil` är kvar tills den är skickad. */
+interface Provad { url: string; fil: { blob: Blob; typ: SkyltBildTyp } | null }
+
 export default function MittHus({ skylt, uid, onSkylt }: { skylt: MinSkylt; uid: string; onSkylt: (s: MinSkylt) => void }) {
     const sparade = useMemo(() => skylt.varor ?? [], [skylt.varor]);
     const [farg, setFarg] = useState<HusFarg | null>(skylt.hyrtHus?.farg ?? null);
     const [rader, setRader] = useState<Rad[]>(() => sparade.map(radAv));
+    const [provade, setProvade] = useState<Record<string, Provad>>({});
     const [upptagen, setUpptagen] = useState<string | null>(null);
     const [besked, setBesked] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -47,43 +54,46 @@ export default function MittHus({ skylt, uid, onSkylt }: { skylt: MinSkylt; uid:
         onSkylt(ny);
         setFarg(ny.hyrtHus?.farg ?? null);
         setRader((ny.varor ?? []).map(radAv));
-        return 'Sparat. Kartan visar det inom tio minuter.';
+        const väntar = (ny.varor ?? []).filter(v => provade[v.id]?.fil);
+        for (const v of väntar) {
+            const { url, fil } = provade[v.id];
+            if (!fil) continue;
+            try {
+                onSkylt(await skickaVaruBild(uid, skylt.skyltId, v.id, fil.blob, fil.typ));
+                setProvade(prev => ({ ...prev, [v.id]: { url, fil: null } }));
+            } catch {
+                setProvade(prev => Object.fromEntries(Object.entries(prev).filter(([id]) => id !== v.id)));
+                throw new Error(`Huset är sparat, men bilden till ${v.namn} gick inte att skicka. Välj den igen.`);
+            }
+        }
+        return väntar.length
+            ? 'Sparat. Vi granskar bilden innan den syns, oftast inom ett dygn.'
+            : 'Sparat. Kartan visar det inom tio minuter.';
     });
-    const bild = (id: string, fil: File | undefined) => {
-        if (!fil) return;
-        void jobba('bild', async () => {
-            const skalad = await skalaSkyltBild(fil);
-            if (!skalad) throw new Error('Bilden blev för stor. Prova en enklare bild.');
-            onSkylt(await skickaVaruBild(uid, skylt.skyltId, id, skalad.blob, skalad.typ));
-            return 'Tack! Vi granskar bilden innan den syns, oftast inom ett dygn.';
-        });
-    };
+    const bild = (id: string, fil: File) => jobba('bild', async () => {
+        const skalad = await skalaSkyltBild(fil);
+        if (!skalad) throw new Error('Bilden blev för stor. Prova en enklare bild.');
+        const url = await tillDataUrl(skalad.blob);
+        // Ett osparat erbjudande finns inte på servern än: bilden väntar på Spara.
+        if (!sparade.some(v => v.id === id)) {
+            setProvade(prev => ({ ...prev, [id]: { url, fil: skalad } }));
+            return 'Så här blir bilden. Spara huset, så skickas den till granskning.';
+        }
+        onSkylt(await skickaVaruBild(uid, skylt.skyltId, id, skalad.blob, skalad.typ));
+        setProvade(prev => ({ ...prev, [id]: { url, fil: null } }));
+        return 'Tack! Vi granskar bilden innan den syns, oftast inom ett dygn.';
+    });
 
     const bildruta = (rad: Rad) => {
         const sparad = sparade.find(v => v.id === rad.id);
         const inskick = skylt.varuInskick?.[rad.id];
         return (
             <>
-                <label
-                    className={`relative mt-1.5 flex h-32 w-full items-center justify-center overflow-hidden rounded-[7px] text-sm font-black text-white ${sparad ? 'cursor-pointer' : ''}`}
-                    style={{ backgroundColor: HUS_FARGER[farg ?? 'tegel'].tak }}
-                >
-                    {sparad?.bild && (
-                        <img src={sparad.bild} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                    )}
-                    {sparad ? (
-                        <span className="relative inline-flex items-center gap-1.5 rounded-full bg-slate-900/80 px-3 py-1.5">
-                            {upptagen === 'bild' ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ImageUp size={14} aria-hidden />}
-                            {inskick && !inskick.avvisad ? 'Bilden granskas' : sparad.bild ? 'Byt bild' : 'Lägg till bild'}
-                        </span>
-                    ) : <span className="px-6 text-xs">Spara först, sedan kan du lägga till en bild</span>}
-                    {sparad && (
-                        <input
-                            type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={!!upptagen}
-                            onChange={e => { bild(rad.id, e.target.files?.[0]); e.target.value = ''; }}
-                        />
-                    )}
-                </label>
+                <Bildruta
+                    farg={farg ?? 'tegel'} src={provade[rad.id]?.url ?? sparad?.bild ?? null}
+                    text={provade[rad.id]?.fil ? 'Skickas när du sparar' : inskick && !inskick.avvisad ? 'Bilden granskas' : null}
+                    laddar={upptagen === 'bild'} låst={!!upptagen} onFil={fil => bild(rad.id, fil)}
+                />
                 {inskick?.avvisad && <p className="text-xs font-bold text-rose-700">Bilden godkändes inte: {inskick.avvisad}</p>}
             </>
         );
