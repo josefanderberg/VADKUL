@@ -7,7 +7,7 @@
 import { useRef } from 'react';
 import { HUS_FARG_FORST, HUS_FARG_NYCKLAR, HUS_FARGER, type HusFarg } from '@vadkul/kontrakt';
 import { PitchLoggskylt } from '../evenemang/PitchSymbols';
-import { Image as BildIkon } from 'lucide-react';
+import { EXEMPEL_BILD } from '@/utils/skyltUtkast';
 import { VALT_KORT } from './skyltDelar';
 import { Spelhus } from './Spelhus';
 
@@ -33,7 +33,7 @@ export default function UtseendeVal({ farg, onFarg, fri = false, onFri }: {
                 </button>
                 {onFri && (
                     <button type="button" role="radio" aria-checked={!farg && fri} onClick={() => { onFarg(null); onFri(true); }} className={val(!farg && fri)}>
-                        <span className="flex h-14 items-center"><BildIkon size={40} strokeWidth={1.5} className="text-[#006AA7] dark:text-sky-300" aria-hidden /></span> Egen bild
+                        <span className="flex h-14 items-center"><img src={EXEMPEL_BILD} alt="" className="h-11 w-auto" /></span> Egen bild
                     </button>
                 )}
             </div>

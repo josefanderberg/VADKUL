@@ -30,7 +30,7 @@ import {
 } from '@/services/skyltService';
 import { ACCENT_BUTTON, BODY, datum, FIELD, H2, HusNivaVal, HusPaketVal, Kort, LABEL, LINK, QUIET_BUTTON, SMALL } from './skyltDelar';
 import Erbjudanden, { Bildruta } from './Erbjudanden';
-import { SKYLT_UTKAST, SKYLT_UTKAST_LOGGA } from '@/utils/skyltUtkast';
+import { SKYLT_UTKAST, SKYLT_UTKAST_LOGGA, visadLogga } from '@/utils/skyltUtkast';
 import PlatsKarta from './PlatsKarta';
 import UtseendeVal from './UtseendeVal';
 import { useSok } from './useSok';
@@ -434,7 +434,7 @@ function PlatsKop({ search }: { search: string }) {
                 <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-start lg:gap-10">
                     {/* Huset och priset ligger kvar i bild medan man väljer. */}
                     <div className="lg:sticky lg:top-16">
-                        <PlatsKarta farg={val.farg} typ={typ} namn={val.namn} logga={logga} plats={harPlats ? { lat, lng } : null} niva={val.niva} />
+                        <PlatsKarta farg={val.farg} typ={typ} namn={val.namn} logga={visadLogga(logga, val.farg, val.fri)} plats={harPlats ? { lat, lng } : null} niva={val.niva} />
                         <div className="mt-5 hidden lg:block">{panel}</div>
                     </div>
                     <div className="mt-6 flex flex-col gap-9 lg:mt-0">
@@ -474,7 +474,7 @@ function PlatsKop({ search }: { search: string }) {
                                             {val.fri
                                                 ? logga && harRam
                                                     ? 'Bilden har ingen genomskinlig bakgrund, så hela rektangeln syns. Välj en PNG utan bakgrund om bara motivet ska synas.'
-                                                    : 'Bilden står på kartan i sin egen form. Bäst blir en PNG utan bakgrund. Tills vi har granskat den, oftast inom ett dygn efter köpet, står namnet på en skylt.'
+                                                    : `${logga ? '' : 'Molnet är vårt exempel. '}Bilden står på kartan i sin egen form. Bäst blir en PNG utan bakgrund. Tills vi har granskat den, oftast inom ett dygn efter köpet, står namnet på en skylt.`
                                                 : 'Utan logga står namnet på skylten. Vi granskar bilden efter köpet, oftast inom ett dygn.'}
                                         </p>
                                     </div>

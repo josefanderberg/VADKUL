@@ -15,19 +15,23 @@ import { hamtaLoggskylt, ritaLoggskyltCanvas } from './v2MapLoggskyltar';
 /** Skylten ritad med kartans egen ritning. Utan logga står namnet på tavlan. */
 function Skylt({ typ, namn, logga }: { typ: SkyltTyp; namn: string; logga: SkyltLogga | null }) {
     const ref = useRef<HTMLDivElement>(null);
-    const [bild, setBild] = useState<{ url: string; img: HTMLImageElement } | null>(null);
+    const [bild, setBild] = useState<{ url: string; img: HTMLImageElement | null } | null>(null);
     const url = logga?.url;
     useEffect(() => {
         if (!url) return;
         let aktuell = true;
         const img = new Image();
         img.onload = () => { if (aktuell) setBild({ url, img }); };
+        img.onerror = () => { if (aktuell) setBild({ url, img: null }); };
         img.src = url;
         return () => { aktuell = false; };
     }, [url]);
     const img = bild && bild.url === url ? bild.img : null;
+    // En fri bild väntas in (#507): annars blinkar en skylt med namnet till först.
+    const vantar = !!url && !!logga?.fri && bild?.url !== url;
     const { ljus = false, fyll = false, fri = false } = logga ?? {};
     useEffect(() => {
+        if (vantar) return;
         const pr = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
         const cv = ritaLoggskyltCanvas({
             typ, namn, ...(img && ljus ? { loggaLjus: true as const } : {}), ...(img && fyll ? { loggaFyll: true as const } : {}),
@@ -38,7 +42,7 @@ function Skylt({ typ, namn, logga }: { typ: SkyltTyp; namn: string; logga: Skylt
         cv.style.height = `${cv.height / pr}px`;
         cv.style.display = 'block';
         ref.current?.replaceChildren(cv);
-    }, [typ, namn, img, ljus, fyll, fri]);
+    }, [typ, namn, img, ljus, fyll, fri, vantar]);
     return <div ref={ref} role="img" aria-label={`Din skylt: ${namn}`} />;
 }
 
