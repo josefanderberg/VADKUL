@@ -454,6 +454,40 @@ function annonsmärke(): HTMLElement {
 /** Så långt fingret ska dras för att byta erbjudande. */
 const SVEP_PX = 36;
 
+/**
+ * Filmen i ett erbjudande (#501): utan ljud, i slinga, med en knapp som pausar.
+ * Med reducerad rörelse står den still tills man trycker. Hämtas först när
+ * erbjudandet visas. Går den inte att spela visas bilden.
+ */
+function filmruta(src: string, still: string | undefined, vidFel: () => void): HTMLElement {
+    const hölje = document.createElement('div');
+    hölje.className = 'relative h-full w-full';
+    const film = document.createElement('video');
+    film.className = 'h-full w-full object-cover';
+    film.muted = true;
+    film.loop = true;
+    film.playsInline = true;
+    film.preload = 'metadata';
+    if (still) film.poster = still;
+    film.onerror = vidFel;
+    film.src = src;
+    const knapp = document.createElement('button');
+    knapp.type = 'button';
+    knapp.className = 'absolute bottom-1.5 right-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-slate-900/75 text-white';
+    const märk = () => {
+        knapp.ariaLabel = film.paused ? 'Spela filmen' : 'Pausa filmen';
+        knapp.innerHTML = `<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor">${film.paused ? '<path d="M3 1l8 5-8 5z"/>' : '<path d="M2 1h3v10H2zM7 1h3v10H7z"/>'}</svg>`;
+    };
+    film.onplay = film.onpause = märk;
+    // Nekar webbläsaren uppspelningen (strömsparläge) står stillbilden kvar med knappen.
+    const spela = () => { film.play().catch(märk); };
+    knapp.addEventListener('click', () => { if (film.paused) spela(); else film.pause(); });
+    märk();
+    hölje.append(film, knapp);
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) spela();
+    return hölje;
+}
+
 function erbjudandekort(s: Loggskylt, varor: readonly Vara[], farg: HusFarg, exempel: boolean): HTMLElement {
     const f = HUS_FARGER[farg];
     const el = document.createElement('div');
@@ -491,7 +525,8 @@ function erbjudandekort(s: Loggskylt, varor: readonly Vara[], farg: HusFarg, exe
             ruta.replaceChildren(document.createTextNode((v.namn[0] ?? '').toUpperCase()));
             ruta.style.backgroundColor = f.tak;
         };
-        if (v.bild) {
+        const visaBild = () => {
+            if (!v.bild) return bokstav();
             const img = document.createElement('img');
             img.src = v.bild;
             img.alt = '';
@@ -499,9 +534,13 @@ function erbjudandekort(s: Loggskylt, varor: readonly Vara[], farg: HusFarg, exe
             img.decoding = 'async';
             img.className = 'h-full w-full object-cover';
             img.onerror = bokstav;
-            ruta.appendChild(img);
+            ruta.replaceChildren(img);
+        };
+        if (v.film) {
+            ruta.classList.replace('h-[118px]', 'h-[180px]');
+            ruta.appendChild(filmruta(v.film, v.bild, visaBild));
         } else {
-            bokstav();
+            visaBild();
         }
         const titel = document.createElement('div');
         titel.className = 'mt-2 px-1 text-[15px] font-black leading-snug text-slate-900';
@@ -533,7 +572,7 @@ function erbjudandekort(s: Loggskylt, varor: readonly Vara[], farg: HusFarg, exe
         const mål = v.lank ?? s.sajt;
         // Slut: ingen knapp till något som inte går att köpa.
         if (slut) {
-            if (v.bild) ruta.classList.add('opacity-60');
+            if (v.bild || v.film) ruta.classList.add('opacity-60');
         } else if (exempel) {
             const b = document.createElement('button');
             b.type = 'button';

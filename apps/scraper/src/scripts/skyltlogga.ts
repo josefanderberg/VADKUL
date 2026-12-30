@@ -8,7 +8,10 @@
  *   npm run skyltlogga -- <skylt-id> godkann [--ljus] [--fyll] # lägg in den inskickade bilden
  *   npm run skyltlogga -- <skylt-id> avvisa "<anledning>"      # avvisa den (ägaren ser anledningen)
  *   npm run skyltlogga -- <skylt-id> hus-pa | hus-av           # tillägget med eget hus och varor (#488)
- *   npm run skyltlogga -- <skylt-id> vara <vara> granska|godkann|avvisa "<anledning>"  # en varas bild
+ *   npm run skyltlogga -- <skylt-id> vara <vara> granska|godkann|avvisa "<anledning>"  # en varas bild eller film
+ *
+ * En film (#501) görs om när den godkänns: högst 15 s, liten och utan ljud, plus
+ * en stillbild. Kräver ffmpeg (brew install ffmpeg).
  *
  * hus-pa: skylten blir ett spelhus. Kontrollera först att företaget finns på platsen.
  * Tillägget har inget pris än, så det slås bara på för hand.
@@ -31,7 +34,7 @@ import * as path from 'path';
 import { execFileSync } from 'child_process';
 import { admin, bucket, db } from '../config/firebase';
 import {
-    arSkyltId, arVaruId, varubildFilnamn, LEVANDE_STATUSAR, LOGGA_MAX_BYTES, loggaFilnamn, loggaFiltyp, loggaSokvagFor, SKYLT_PRENUMERATION_COLLECTION,
+    arSkyltId, arVaruId, FILM_CRF, FILM_MAX_BYTES, filmArgs, filmFiltyp, stillbildArgs, varubildFilnamn, LEVANDE_STATUSAR, LOGGA_MAX_BYTES, loggaFilnamn, loggaFiltyp, loggaSokvagFor, SKYLT_PRENUMERATION_COLLECTION,
 } from '../utils/skyltLogga';
 
 const MAPP = path.resolve(__dirname, '../../../web/public/skyltloggor');
@@ -45,9 +48,9 @@ function poster() {
 function husrad(id: string, p: FirebaseFirestore.DocumentData): string {
     if (p.husTillagg !== true) return '';
     const varor: { id: string; namn: string }[] = Array.isArray(p.varor) ? p.varor : [];
-    const väntar = Object.entries((p.varuInskick ?? {}) as Record<string, { avvisad?: string }>).filter(([, i]) => !i.avvisad);
+    const väntar = Object.entries((p.varuInskick ?? {}) as Record<string, { avvisad?: string; sokvag?: string }>).filter(([, i]) => !i.avvisad);
     return `\n  hus: ${p.hyrtHus?.farg ?? 'inte valt än'}, ${varor.length} varor`
-        + väntar.map(([v]) => `\n  NY VARUBILD ATT GRANSKA (${varor.find(x => x.id === v)?.namn ?? v}): npm run skyltlogga -- ${id} vara ${v} granska`).join('');
+        + väntar.map(([v, i]) => `\n  NY ${filmFiltyp(i.sokvag ?? '') ? 'FILM' : 'VARUBILD'} ATT GRANSKA (${varor.find(x => x.id === v)?.namn ?? v}): npm run skyltlogga -- ${id} vara ${v} granska`).join('');
 }
 
 async function husTillägg(skyltId: string, på: boolean) {
@@ -63,16 +66,17 @@ async function varubild(skyltId: string, varuId: string, vad: string, anledning:
     const ref = poster().doc(skyltId);
     const snap = await ref.get();
     const inskick = snap.get(`varuInskick.${varuId}`) as { sokvag?: string; avvisad?: string } | undefined;
-    if (!inskick?.sokvag || inskick.avvisad) throw new Error(`Varan ${varuId} har ingen bild som väntar på granskning`);
+    if (!inskick?.sokvag || inskick.avvisad) throw new Error(`Varan ${varuId} har ingen bild eller film som väntar på granskning`);
     if (vad === 'avvisa') {
         const text = anledning.trim();
         if (!text) throw new Error('Skriv en anledning som ägaren ser, t.ex. "Bilden är för suddig."');
         await ref.update({ [`varuInskick.${varuId}.avvisad`]: text.slice(0, 300), uppdaterad: admin.firestore.FieldValue.serverTimestamp() });
-        console.log(`Varan ${varuId}: bilden avvisad. Ägaren ser "${text}".`);
+        console.log(`Varan ${varuId}: avvisad. Ägaren ser "${text}".`);
         return;
     }
     if (!bucket) throw new Error('Storage är inte uppsatt (service-account.json)');
-    const typ = loggaFiltyp(inskick.sokvag);
+    const bildtyp = loggaFiltyp(inskick.sokvag);
+    const typ = bildtyp ?? filmFiltyp(inskick.sokvag);
     if (!typ) throw new Error(`Okänd filtyp: ${inskick.sokvag}`);
     const fil = path.join(os.tmpdir(), `skyltgranskning-${skyltId}-${varuId}.${typ}`);
     await bucket.file(inskick.sokvag).download({ destination: fil });
@@ -82,20 +86,54 @@ async function varubild(skyltId: string, varuId: string, vad: string, anledning:
         try { execFileSync('open', [fil]); } catch { /* inte på en Mac: öppna filen själv */ }
         return;
     }
+    if (!bildtyp) return godkännFilm(ref, skyltId, varuId, fil);
     if (fs.statSync(fil).size > LOGGA_MAX_BYTES) throw new Error(`Bilden är större än ${LOGGA_MAX_BYTES / 1000} kB. Avvisa den.`);
-    const filnamn = varubildFilnamn(skyltId, varuId, typ);
-    fs.mkdirSync(MAPP, { recursive: true });
-    for (const gammal of fs.readdirSync(MAPP)) {
-        if (gammal.startsWith(`${skyltId}-${varuId}.`) && gammal !== filnamn) fs.unlinkSync(path.join(MAPP, gammal));
-    }
+    const filnamn = varubildFilnamn(skyltId, varuId, bildtyp);
+    rensaVara(skyltId, varuId, [filnamn]);
     fs.copyFileSync(fil, path.join(MAPP, filnamn));
     fs.unlinkSync(fil);
     await ref.update({
         [`varuBilder.${varuId}`]: loggaSokvagFor(filnamn, Date.now()),
+        // En bild ersätter en tidigare film.
+        [`varuFilmer.${varuId}`]: admin.firestore.FieldValue.delete(),
         [`varuInskick.${varuId}`]: admin.firestore.FieldValue.delete(),
         uppdaterad: admin.firestore.FieldValue.serverTimestamp(),
     });
     console.log(`Varan ${varuId}: bilden godkänd. Committa ${path.join(MAPP, filnamn)}: den syns efter nästa deploy (push till main).`);
+}
+
+/** Varans äldre filer tas bort, så mappen bara bär de som visas. */
+function rensaVara(skyltId: string, varuId: string, behåll: string[]) {
+    fs.mkdirSync(MAPP, { recursive: true });
+    for (const gammal of fs.readdirSync(MAPP)) {
+        if (gammal.startsWith(`${skyltId}-${varuId}.`) && !behåll.includes(gammal)) fs.unlinkSync(path.join(MAPP, gammal));
+    }
+}
+
+async function godkännFilm(ref: FirebaseFirestore.DocumentReference, skyltId: string, varuId: string, fil: string) {
+    const klar = `${fil}.klar.mp4`;
+    const still = `${fil}.klar.jpg`;
+    for (const crf of FILM_CRF) {
+        execFileSync('ffmpeg', filmArgs(fil, klar, crf), { stdio: 'inherit' });
+        if (fs.statSync(klar).size <= FILM_MAX_BYTES) break;
+    }
+    const kB = Math.round(fs.statSync(klar).size / 1000);
+    if (kB * 1000 > FILM_MAX_BYTES) throw new Error(`Filmen är ${kB} kB även i lägsta kvaliteten. Avvisa den och be om en kortare.`);
+    execFileSync('ffmpeg', stillbildArgs(klar, still), { stdio: 'inherit' });
+    const filmnamn = varubildFilnamn(skyltId, varuId, 'mp4');
+    const bildnamn = varubildFilnamn(skyltId, varuId, 'jpg');
+    rensaVara(skyltId, varuId, [filmnamn, bildnamn]);
+    fs.copyFileSync(klar, path.join(MAPP, filmnamn));
+    fs.copyFileSync(still, path.join(MAPP, bildnamn));
+    for (const f of [fil, klar, still]) fs.unlinkSync(f);
+    const nu = Date.now();
+    await ref.update({
+        [`varuFilmer.${varuId}`]: loggaSokvagFor(filmnamn, nu),
+        [`varuBilder.${varuId}`]: loggaSokvagFor(bildnamn, nu),
+        [`varuInskick.${varuId}`]: admin.firestore.FieldValue.delete(),
+        uppdaterad: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    console.log(`Varan ${varuId}: filmen godkänd (${kB} kB). Committa ${filmnamn} och ${bildnamn} i ${MAPP}: de syns efter nästa deploy (push till main).`);
 }
 
 async function lista() {

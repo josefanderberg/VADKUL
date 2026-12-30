@@ -30,7 +30,7 @@
  *
  * DELAS AV WEBBEN OCH APPEN. Ren modul: inget kartbibliotek importeras.
  */
-import { lasHyrtHus, lasVaror, medVarubilder, type HyrtHus, type Vara } from './hyrdaHus';
+import { lasHyrtHus, lasVaror, medVarubilder, medVarufilmer, type HyrtHus, type Vara } from './hyrdaHus';
 import { POI_SIGN_HIT, type PoiSignStyleLayer } from './poiSigns';
 import { osmFranSkyltId } from './skyltbilder';
 import {
@@ -137,6 +137,12 @@ export function loggaSokvag(v: unknown): string | null {
     return typeof v === 'string' && LOGGA_RE.test(v) && !v.includes('..') ? v : null;
 }
 
+const FILM_RE = /^\/skyltloggor\/[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.mp4(\?v=[A-Za-z0-9]{1,20})?$/;
+/** En godkänd films sökväg (#501), eller null. Bara mp4 ur vår egen mapp. */
+export function filmSokvag(v: unknown): string | null {
+    return typeof v === 'string' && FILM_RE.test(v) && !v.includes('..') ? v : null;
+}
+
 /** När skylten slocknar (ms), med samma regler som skyltAktiv. null = tills vidare. */
 export function loggskyltSlut(lage: SkyltPrenumerationLage): number | null {
     if (lage.avslutasMs != null) return lage.avslutasMs;
@@ -163,6 +169,8 @@ export interface LoggskyltPost extends SkyltPrenumerationLage {
     varor?: unknown;
     /** Godkända varubilder: { varans id: sökväg }. */
     varuBilder?: unknown;
+    /** Godkända varufilmer (#501), på samma form. */
+    varuFilmer?: unknown;
 }
 
 /**
@@ -179,7 +187,9 @@ export function loggskyltFranPost(post: LoggskyltPost, nuMs: number): Loggskylt 
         ...post,
         till: loggskyltSlut(post),
         hyrtHus: med ? post.hyrtHus : undefined,
-        varor: varor?.ok ? medVarubilder(varor.varor, post.varuBilder, loggaSokvag) : undefined,
+        varor: varor?.ok
+            ? medVarufilmer(medVarubilder(varor.varor, post.varuBilder, loggaSokvag), post.varuFilmer, filmSokvag)
+            : undefined,
     }, nuMs);
 }
 
@@ -220,8 +230,8 @@ function lasLoggskylt(raw: unknown, nuMs: number): Loggskylt | null {
     if (Array.isArray(r.varor) && r.varor.length) {
         const varor = lasVaror(r.varor);
         if (varor.ok) {
-            const bilder = Object.fromEntries((r.varor as Record<string, unknown>[]).map(v => [String(v.id), v.bild]));
-            skylt.varor = medVarubilder(varor.varor, bilder, loggaSokvag);
+            const filer = (falt: 'bild' | 'film') => Object.fromEntries((r.varor as Record<string, unknown>[]).map(v => [String(v.id), v[falt]]));
+            skylt.varor = medVarufilmer(medVarubilder(varor.varor, filer('bild'), loggaSokvag), filer('film'), filmSokvag);
         }
     }
     return skylt;

@@ -16,7 +16,7 @@ export {
 /** Fälten listan behöver ur posten (Firestore-frågans select). */
 export const LOGGSKYLT_POST_FALT = [
     'skyltId', 'typ', 'namn', 'lat', 'lng', 'adress', 'sajt', 'logga', 'loggaLjus', 'loggaFyll', 'status', 'periodSlut', 'avslutas', 'niva',
-    'husTillagg', 'hyrtHus', 'varor', 'varuBilder',
+    'husTillagg', 'hyrtHus', 'varor', 'varuBilder', 'varuFilmer',
 ] as const;
 
 /** Firestores Timestamp (Admin SDK) som ms, strukturellt. */

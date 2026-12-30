@@ -134,6 +134,8 @@ export interface Vara {
     lank?: string;
     /** Godkänd bild på vadkul.se. Sätts av granskningen, aldrig av klienten. */
     bild?: string;
+    /** Godkänd film (#501), utan ljud. `bild` är då filmens stillbild. */
+    film?: string;
 }
 export type VarorSvar = { ok: true; varor: Vara[] } | { ok: false; fel: string };
 
@@ -203,13 +205,21 @@ export function lasVaror(raw: unknown): VarorSvar {
     return { ok: true, varor };
 }
 
-/** Varorna med sina godkända bilder. `sokvag` släpper bara igenom vår egen mapp. */
-export function medVarubilder(varor: readonly Vara[], bilder: unknown, sokvag: (v: unknown) => string | null): Vara[] {
-    const b = bilder && typeof bilder === 'object' ? bilder as Record<string, unknown> : {};
+type Sokvag = (v: unknown) => string | null;
+function medFiler(varor: readonly Vara[], filer: unknown, sokvag: Sokvag, falt: 'bild' | 'film'): Vara[] {
+    const f = filer && typeof filer === 'object' ? filer as Record<string, unknown> : {};
     return varor.map(v => {
-        const bild = Object.prototype.hasOwnProperty.call(b, v.id) ? sokvag(b[v.id]) : null;
-        return bild ? { ...v, bild } : v;
+        const fil = Object.prototype.hasOwnProperty.call(f, v.id) ? sokvag(f[v.id]) : null;
+        return fil ? { ...v, [falt]: fil } : v;
     });
+}
+/** Varorna med sina godkända bilder. `sokvag` släpper bara igenom vår egen mapp. */
+export function medVarubilder(varor: readonly Vara[], bilder: unknown, sokvag: Sokvag): Vara[] {
+    return medFiler(varor, bilder, sokvag, 'bild');
+}
+/** Varorna med sina godkända filmer (#501). */
+export function medVarufilmer(varor: readonly Vara[], filmer: unknown, sokvag: Sokvag): Vara[] {
+    return medFiler(varor, filmer, sokvag, 'film');
 }
 
 /** "1 250 kr", eller null utan pris. 0 kr = Gratis. */

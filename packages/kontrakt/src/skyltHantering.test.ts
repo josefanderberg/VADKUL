@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    arFilmSokvag, lasVaruBildSokvag, skyltFilmTyp, varuBildSokvag,
     lasSkyltAndring, lasSkyltBildSokvag, skyltAndradeFalt, skyltBildSokvag, skyltBildTyp, skyltHanteraHref,
     skyltPostTillTeckning,
 } from './skyltHantering';
@@ -105,5 +106,19 @@ describe('vägarna till hanteringen (#466)', () => {
     it('utan hantera är vägen köpets, som förut', () => {
         expect(skyltNalKopHref({ lat: 56.88, lng: 14.81, skyltId: egen, slump: 0.5 })).toBe(`/skylt/kop?id=${egen}&typ=verksamhet&lat=56.880000&lng=14.810000`);
         expect(skyltNalFlyttHref({ lat: 56.877, lng: 14.806, skyltId: egen })).not.toContain('hantera');
+    });
+});
+
+describe('filmen i ett erbjudande (#501)', () => {
+    it('godtar telefonernas filmer, bara för ägarens egen vara', () => {
+        expect(['video/mp4', 'video/quicktime', 'video/webm', 'video/3gpp', 'image/png'].map(skyltFilmTyp)).toEqual(['mp4', 'mov', 'webm', null, null]);
+        const sokvag = varuBildSokvag('u1', egen, 'abcd', 'mov');
+        expect(lasVaruBildSokvag('u1', egen, 'abcd', sokvag)).toBe('mov');
+        expect(lasVaruBildSokvag('u2', egen, 'abcd', sokvag)).toBeNull();
+        expect(lasVaruBildSokvag('u1', egen, 'efgh', sokvag)).toBeNull();
+        expect([arFilmSokvag(sokvag), arFilmSokvag(varuBildSokvag('u1', egen, 'abcd', 'jpg')), arFilmSokvag(null)]).toEqual([true, false, false]);
+    });
+    it('loggan kan aldrig vara en film', () => {
+        expect(lasSkyltBildSokvag('u1', egen, `users/u1/skyltlogga/${egen}.mp4`)).toBeNull();
     });
 });

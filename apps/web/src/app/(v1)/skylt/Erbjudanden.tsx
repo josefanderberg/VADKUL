@@ -17,22 +17,23 @@ import { QUIET_BUTTON } from './skyltDelar';
 const KORTFALT = 'w-full rounded-lg border border-dashed border-slate-300 bg-white px-2 py-1.5 text-center text-slate-900 placeholder:text-slate-400 focus:border-solid focus:border-[#c98a0c] focus:outline-none focus:ring-2 focus:ring-[#c98a0c]/25';
 const PIL = 'flex h-9 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shrink-0 hover:bg-slate-50 disabled:opacity-40';
 
-/** Erbjudandets bild, beskuren som på kartan. Tryck för att välja eller byta. */
-export function Bildruta({ farg, src, text, laddar, låst, onFil }: {
-    farg: HusFarg; src: string | null; text?: string | null; laddar?: boolean; låst?: boolean; onFil: (fil: File) => void;
+/** Erbjudandets bild eller film (#501), beskuren som på kartan. Tryck för att välja eller byta. */
+export function Bildruta({ farg, src, film, text, laddar, låst, onFil }: {
+    farg: HusFarg; src: string | null; film?: string | null; text?: string | null; laddar?: boolean; låst?: boolean; onFil: (fil: File) => void;
 }) {
     return (
         <label
-            className={`relative mt-1.5 flex h-32 w-full cursor-pointer justify-center overflow-hidden rounded-[7px] text-white focus-within:ring-2 focus-within:ring-[#c98a0c] ${src ? 'items-end pb-2' : 'items-center'}`}
+            className={`relative mt-1.5 flex w-full cursor-pointer justify-center overflow-hidden rounded-[7px] text-white focus-within:ring-2 focus-within:ring-[#c98a0c] ${film ? 'h-[180px]' : 'h-32'} ${src || film ? 'items-end pb-2' : 'items-center'}`}
             style={{ backgroundColor: HUS_FARGER[farg].tak }}
         >
-            {src && <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+            {film && <video key={film} src={film} poster={src ?? undefined} muted loop autoPlay playsInline className="absolute inset-0 h-full w-full object-cover motion-reduce:hidden" />}
+            {src && !film && <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />}
             <span className="relative inline-flex items-center gap-1.5 rounded-full bg-slate-900/80 px-3 py-1.5 text-xs font-black">
                 {laddar ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <ImageUp size={14} aria-hidden />}
-                {text ?? (src ? 'Byt bild' : 'Lägg till bild')}
+                {text ?? (src || film ? 'Byt bild eller film' : 'Lägg till bild eller film')}
             </span>
             <input
-                type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={låst}
+                type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" className="sr-only" disabled={låst}
                 onChange={e => { const fil = e.target.files?.[0]; e.target.value = ''; if (fil) onFil(fil); }}
             />
         </label>

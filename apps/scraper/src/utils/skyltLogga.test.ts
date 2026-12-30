@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-    egenSkyltId, loggaSokvag, nyEgenSkyltId, SKYLT_LEVANDE_STATUSAR, SKYLT_PRENUMERATION_COLLECTION as KONTRAKT_SAMLING, skyltNyckel,
+    egenSkyltId, filmSokvag, loggaSokvag, SKYLT_FILM_MAX_S, SKYLT_FILM_TYPER, nyEgenSkyltId, SKYLT_LEVANDE_STATUSAR, SKYLT_PRENUMERATION_COLLECTION as KONTRAKT_SAMLING, skyltNyckel,
 } from '@vadkul/kontrakt';
 import {
-    arSkyltId, LEVANDE_STATUSAR, loggaFilnamn, loggaFiltyp, loggaSokvagFor, SKYLT_PRENUMERATION_COLLECTION,
+    arSkyltId, FILM_FILTYPER, FILM_MAX_S, filmArgs, filmFiltyp, LEVANDE_STATUSAR, varubildFilnamn, loggaFilnamn, loggaFiltyp, loggaSokvagFor, SKYLT_PRENUMERATION_COLLECTION,
 } from './skyltLogga';
 
 const NODE = '17592526118008'; // node 340073592
@@ -44,5 +44,19 @@ describe('skyltLogga (#332)', () => {
 
     it('nekar en logga till något som inte är en skylt', () => {
         expect(() => loggaFilnamn('42', 'png')).toThrow();
+    });
+});
+
+describe('filmen i ett erbjudande (#501)', () => {
+    it('kopiorna av kontraktets gränser är lika, och kartan godtar sökvägen', () => {
+        expect([...FILM_FILTYPER]).toEqual([...SKYLT_FILM_TYPER]);
+        expect(FILM_MAX_S).toBe(SKYLT_FILM_MAX_S);
+        const sokvag = loggaSokvagFor(varubildFilnamn(NODE, 'abcd', 'mp4'), 1);
+        expect(filmSokvag(sokvag)).toBe(sokvag);
+        expect([filmFiltyp('x.MOV'), filmFiltyp('x.png')]).toEqual(['mov', null]);
+    });
+    it('tar bort ljudet och metadatan (platsen), och kapar längden', () => {
+        const args = filmArgs('in.mov', 'ut.mp4', 28).join(' ');
+        for (const del of ['-an', '-map_metadata -1', '-t 15', '+faststart']) expect(args).toContain(del);
     });
 });

@@ -89,6 +89,15 @@ describe('listan', () => {
         hyrtHus: { farg: 'skog' }, varor: [{ id: 'abcd', namn: 'Mugg', prisKr: 10, bild: '/skyltloggor/fusk.png' }],
         varuBilder: { abcd: '/skyltloggor/5-abcd.png?v=1', annan: 'https://ond.se/x.png' },
     };
+    it('bara en godkänd mp4 i vår mapp blir film, och den överlever listan (#501)', () => {
+        const film = '/skyltloggor/5-abcd.mp4?v=1';
+        const med = (varuFilmer: unknown) => loggskyltFranPost({ ...post, husTillagg: true, varor: [{ id: 'abcd', namn: 'Mugg', film: '/skyltloggor/fusk.mp4' }], varuFilmer }, 0)!;
+        expect(med({ abcd: film }).varor).toEqual([{ id: 'abcd', namn: 'Mugg', bild: '/skyltloggor/5-abcd.png?v=1', film }]);
+        expect(lasLoggskyltar({ skyltar: [med({ abcd: film })] }, 0)[0].varor?.[0].film).toBe(film);
+        for (const fel of ['https://ond.se/x.mp4', '/skyltloggor/x.mov', '/skyltloggor/../x.mp4', '/annat/x.mp4']) {
+            expect(med({ abcd: fel }).varor?.[0].film).toBeUndefined();
+        }
+    });
     it('huset och erbjudandena följer bara med när tillägget är på', () => {
         const av = loggskyltFranPost(post, 0)!;
         expect(av.hyrtHus).toBeUndefined();

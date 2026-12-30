@@ -97,6 +97,27 @@ export function skyltBildTyp(mime: unknown): SkyltBildTyp | null {
     return null;
 }
 
+/**
+ * En film i ett erbjudande (#501). Den laddas upp som den är ur telefonen;
+ * granskningen (npm run skyltlogga) gör om den till en liten mp4 utan ljud,
+ * högst SKYLT_FILM_MAX_S sekunder lång.
+ */
+export const SKYLT_FILM_TYPER = ['mp4', 'mov', 'webm'] as const;
+export type SkyltFilmTyp = typeof SKYLT_FILM_TYPER[number];
+/** Taket vid uppladdningen, samma som i storage.rules. */
+export const SKYLT_FILM_MAX_BYTES = 50 * 1024 * 1024;
+export const SKYLT_FILM_MAX_S = 15;
+export function skyltFilmTyp(mime: unknown): SkyltFilmTyp | null {
+    if (mime === 'video/mp4') return 'mp4';
+    if (mime === 'video/quicktime') return 'mov';
+    if (mime === 'video/webm') return 'webm';
+    return null;
+}
+/** Är det inskickade en film? */
+export function arFilmSokvag(sokvag: unknown): boolean {
+    return typeof sokvag === 'string' && SKYLT_FILM_TYPER.some(t => sokvag.endsWith(`.${t}`));
+}
+
 /** Var ägaren laddar upp bilden: under sin egen mapp, som Storage-reglerna släpper. */
 export function skyltBildSokvag(uid: string, skyltId: string, typ: SkyltBildTyp): string {
     return `users/${uid}/skyltlogga/${skyltId}.${typ}`;
@@ -114,11 +135,12 @@ export function lasSkyltBildSokvag(uid: string, skyltId: string, sokvag: unknown
     return null;
 }
 
-/** Var ägaren laddar upp en varas bild (#488), i samma mapp som loggan. */
-export function varuBildSokvag(uid: string, skyltId: string, varuId: string, typ: SkyltBildTyp): string {
-    return skyltBildSokvag(uid, `${skyltId}-${varuId}`, typ);
+/** Var ägaren laddar upp en varas bild (#488) eller film (#501), i samma mapp som loggan. */
+export function varuBildSokvag(uid: string, skyltId: string, varuId: string, typ: SkyltBildTyp | SkyltFilmTyp): string {
+    return `users/${uid}/skyltlogga/${skyltId}-${varuId}.${typ}`;
 }
 /** Är sökvägen ett inskick för just den här ägarens vara? */
-export function lasVaruBildSokvag(uid: string, skyltId: string, varuId: unknown, sokvag: unknown): SkyltBildTyp | null {
-    return arVaruId(varuId) ? lasSkyltBildSokvag(uid, `${skyltId}-${varuId}`, sokvag) : null;
+export function lasVaruBildSokvag(uid: string, skyltId: string, varuId: unknown, sokvag: unknown): SkyltBildTyp | SkyltFilmTyp | null {
+    if (!arVaruId(varuId)) return null;
+    return [...SKYLT_BILD_TYPER, ...SKYLT_FILM_TYPER].find(typ => sokvag === varuBildSokvag(uid, skyltId, varuId, typ)) ?? null;
 }

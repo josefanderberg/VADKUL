@@ -19,7 +19,7 @@
  *   - 'sagUpp'   säger upp vid periodens slut, eller ångrar uppsägningen
  *   - 'bild'     en uppladdad bild läggs i granskningen (npm run skyltlogga)
  *   - 'hus'      ägarens hus och varor (#488), när tillägget är påslaget
- *   - 'varubild' en varas bild läggs i granskningen
+ *   - 'varubild' en varas bild eller film (#501) läggs i granskningen
  *   - 'husKop'   köper eller förlänger en plats på kartan (#490, #500), skylt eller
  *                hus: engångsbetalning för en månad eller ett år (husKop.ts).
  *                Webben använder bara den sedan #500; 'teckna' finns kvar för
@@ -47,7 +47,7 @@ import {
     lasSkyltNiva, type SkyltKopNiva, type SkyltPrenumerationLage, type SkyltTeckning,
     lasSkyltAndring, lasSkyltBildSokvag, SKYLT_AGARE_FALT, SKYLT_NIVA_INFO, SKYLT_KOP_NIVAER, SKYLT_LANDET_MAX, skyltAndradeFalt,
     skyltPostTillTeckning,
-    lasHyrtHus, lasVaror, lasVaruBildSokvag, loggaSokvag, medVarubilder,
+    arFilmSokvag, filmSokvag, lasHyrtHus, lasVaror, lasVaruBildSokvag, loggaSokvag, medVarubilder, medVarufilmer,
     HUS_PAKET, husPrisKr, husKopFranMetadata, husKopHinder, husKopMetadata, husSlutEfterKop, lasHusKop, lasHusPaket, type HusKop,
 } from '@vadkul/kontrakt';
 import { db, region } from './shared';
@@ -574,14 +574,14 @@ function minHus(d: admin.firestore.DocumentData) {
     if (d.husTillagg !== true) return { husTillagg: false, hyrtHus: null, varor: [], varuInskick: {} };
     const hus = d.hyrtHus ? lasHyrtHus(d.hyrtHus) : null;
     const varor = lasVaror(d.varor ?? []);
-    const inskick: Record<string, { avvisad: string | null }> = {};
-    for (const [id, i] of Object.entries((d.varuInskick ?? {}) as Record<string, { avvisad?: unknown }>)) {
-        inskick[id] = { avvisad: typeof i?.avvisad === 'string' ? i.avvisad : null };
+    const inskick: Record<string, { avvisad: string | null; film: boolean }> = {};
+    for (const [id, i] of Object.entries((d.varuInskick ?? {}) as Record<string, { avvisad?: unknown; sokvag?: unknown }>)) {
+        inskick[id] = { avvisad: typeof i?.avvisad === 'string' ? i.avvisad : null, film: arFilmSokvag(i?.sokvag) };
     }
     return {
         husTillagg: true,
         hyrtHus: hus?.ok ? hus.hus : null,
-        varor: varor.ok ? medVarubilder(varor.varor, d.varuBilder, loggaSokvag) : [],
+        varor: varor.ok ? medVarufilmer(medVarubilder(varor.varor, d.varuBilder, loggaSokvag), d.varuFilmer, filmSokvag) : [],
         varuInskick: inskick,
     };
 }
@@ -787,6 +787,7 @@ async function hus(data: any, context: functions.https.CallableContext) {
             hyrtHus: nytt,
             varor: varor.varor,
             varuBilder: kvar(nu.varuBilder),
+            varuFilmer: kvar(nu.varuFilmer),
             varuInskick: kvar(nu.varuInskick),
             uppdaterad: admin.firestore.FieldValue.serverTimestamp(),
         });
@@ -801,15 +802,15 @@ async function varubild(data: any, context: functions.https.CallableContext) {
     kravHusTillagg(d);
     const varor = lasVaror(d.varor ?? []);
     const vara = varor.ok ? varor.varor.find(v => v.id === data?.varuId) : undefined;
-    if (!vara) throw fel('not-found', 'Spara erbjudandet först, och lägg till bilden sedan.');
-    if (!lasVaruBildSokvag(uid, skyltId, vara.id, data?.sokvag)) throw fel('invalid-argument', 'Bilden hittades inte. Ladda upp den igen.');
+    if (!vara) throw fel('not-found', 'Spara erbjudandet först, och lägg till bilden eller filmen sedan.');
+    if (!lasVaruBildSokvag(uid, skyltId, vara.id, data?.sokvag)) throw fel('invalid-argument', 'Filen hittades inte. Ladda upp den igen.');
     const [finns] = await admin.storage().bucket(BILD_BUCKET).file(data.sokvag).exists();
-    if (!finns) throw fel('not-found', 'Bilden hittades inte. Ladda upp den igen.');
+    if (!finns) throw fel('not-found', 'Filen hittades inte. Ladda upp den igen.');
     await ref.update({
         [`varuInskick.${vara.id}`]: { sokvag: data.sokvag, inskickad: admin.firestore.FieldValue.serverTimestamp() },
         uppdaterad: admin.firestore.FieldValue.serverTimestamp(),
     });
-    console.log(`[skylt] NY VARUBILD ATT GRANSKA: ${skyltId} (${t.namn}), ${vara.namn}. Kör npm run skyltlogga i apps/scraper.`);
+    console.log(`[skylt] NY VARUBILD ELLER FILM ATT GRANSKA: ${skyltId} (${t.namn}), ${vara.namn}. Kör npm run skyltlogga i apps/scraper.`);
     const efter = (await ref.get()).data() || {};
     return { skylt: minSkylt(skyltId, efter, lageFranPost(efter)) };
 }

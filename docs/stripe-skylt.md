@@ -282,3 +282,12 @@ hoppa över), plats och betalning. `/skylt/hus` visar samma sida.
 
 Prenumerationerna från före #500 (99, 249 och 499 kr) rörs inte. De hanteras som
 förut under Min skylt tills de sägs upp. Functions måste ut före webben.
+
+### Film i ett erbjudande (#501)
+
+Ett erbjudande har en bild eller en film. Ägaren laddar upp filmen som den är
+(MP4, MOV eller WebM, högst 50 MB). `npm run skyltlogga -- <id> vara <vara> godkann`
+gör om den med ffmpeg: högst 15 sekunder, 480 px bred, utan ljud och utan
+metadata, högst 2 MB, plus en stillbild. Båda filerna committas och syns efter
+nästa deploy. Kräver att storage-reglerna är ute
+(`firebase deploy --only storage`), annars nekas uppladdningen.

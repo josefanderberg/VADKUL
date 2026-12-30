@@ -21,6 +21,7 @@ import {
     arEgenSkyltId, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_NIVA_INFO, SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_TYPER, skyltHanteraHref, skyltNalFlyttHref, skyltNyckel,
 } from '@/utils/skyltKop';
 import { franDataUrl, lasBilder, sparaBild, taBortBild, tillDataUrl } from '@/utils/husBilder';
+import { arFilm, lasFilmer, lasFilmfil, sparaFilm, taBortFilm } from '@/utils/husFilmer';
 import { ifyllda, lasRader, nyRad, tillVaror, type Rad } from '@/utils/husRader';
 import { skalaSkyltBild } from '@/utils/skyltBild';
 import {
@@ -143,8 +144,40 @@ function PlatsKop({ search }: { search: string }) {
             setBildBesked(skyltFeltext(err));
         }
     };
+    // En film (#501) är för stor för samma lager: den ligger i IndexedDB och hämtas när sidan öppnas.
+    const [filmer, setFilmer] = useState<Record<string, string>>({});
+    const radIds = useRef(val.rader.map(r => r.id));
+    useEffect(() => {
+        if (sessionId) return;
+        let aktuell = true;
+        void lasFilmer(radIds.current).then(f => {
+            if (aktuell) setFilmer(prev => ({ ...Object.fromEntries(Object.entries(f).map(([k, b]) => [k, URL.createObjectURL(b)])), ...prev }));
+        });
+        return () => { aktuell = false; };
+    }, [sessionId]);
+    const utan = (prev: Record<string, string>, radId: string) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== radId));
+    // Ett erbjudande har en bild eller en film: den senast valda gäller.
+    const provaFil = async (radId: string, fil: File) => {
+        if (!arFilm(fil)) {
+            await provaBild(radId, fil);
+            setFilmer(prev => utan(prev, radId));
+            await taBortFilm(radId);
+            return;
+        }
+        const läst = lasFilmfil(fil);
+        setBildBesked(läst.ok ? null : läst.fel);
+        if (!läst.ok) return;
+        setFilmer(prev => ({ ...prev, [radId]: URL.createObjectURL(fil) }));
+        setBilder(prev => utan(prev, radId));
+        taBortBild(radId);
+        if (!(await sparaFilm(radId, fil))) setBildBesked('Så här blir filmen, men webbläsaren kan inte spara den. Lägg till den igen efter köpet.');
+    };
     const ändraRader = (rader: Rad[]) => {
-        for (const r of val.rader) if (!rader.some(x => x.id === r.id)) taBortBild(r.id);
+        for (const r of val.rader) {
+            if (rader.some(x => x.id === r.id)) continue;
+            taBortBild(r.id);
+            void taBortFilm(r.id);
+        }
         ändra({ rader });
     };
 
@@ -166,6 +199,7 @@ function PlatsKop({ search }: { search: string }) {
 
     // Erbjudandena och bilderna från före köpet läggs på platsen. Utkastet står kvar tills det gått.
     const [sparat, setSparat] = useState<'sparar' | 'klart' | 'fel' | null>(null);
+    const [skickadFilm, setSkickadFilm] = useState(false);
     const sparaErbjudanden = async (husId: string | undefined, agare: string) => {
         const varor = lasVaror(tillVaror(ifyllda(val.rader)));
         try {
@@ -185,6 +219,12 @@ function PlatsKop({ search }: { search: string }) {
                     const fil = franDataUrl(url);
                     if (fil) await skickaVaruBild(agare, husId, varuId, fil.blob, fil.typ);
                     taBortBild(varuId);
+                }
+                for (const [varuId, film] of Object.entries(await lasFilmer(varor.varor.map(v => v.id)))) {
+                    const läst = lasFilmfil(film);
+                    if (läst.ok) await skickaVaruBild(agare, husId, varuId, film, läst.typ);
+                    setSkickadFilm(true);
+                    await taBortFilm(varuId);
                 }
                 setSparat('klart');
             }
@@ -227,7 +267,7 @@ function PlatsKop({ search }: { search: string }) {
             return;
         }
         // Ett fel i ett erbjudande ska synas före betalningen, inte efter.
-        const rader = ifyllda(val.rader, bilder);
+        const rader = ifyllda(val.rader, { ...bilder, ...filmer });
         const varor = lasVaror(tillVaror(rader));
         if (!varor.ok) {
             setFel(varor.fel);
@@ -253,7 +293,7 @@ function PlatsKop({ search }: { search: string }) {
 
     const flyttHref = harPlats && egenNal ? skyltNalFlyttHref({ lat, lng, skyltId, namn: val.namn.trim() || null, hus: true }) : null;
     const Den = val.farg ? 'Huset' : 'Skylten';
-    const harBilder = Object.keys(bilder).length > 0;
+    const harBilder = skickadFilm || Object.keys(bilder).length > 0;
     const gåTill = (steg: Utkast['steg']) => {
         setFel(null);
         ändra({ steg });
@@ -265,14 +305,14 @@ function PlatsKop({ search }: { search: string }) {
             return;
         }
         // Ett fel i ett erbjudande ska synas här, inte vid betalningen.
-        const varor = lasVaror(tillVaror(ifyllda(val.rader, bilder)));
+        const varor = lasVaror(tillVaror(ifyllda(val.rader, { ...bilder, ...filmer })));
         if (val.steg === 1 && !varor.ok) {
             setFel(varor.fel);
             return;
         }
         gåTill(val.steg === 0 ? 1 : 2);
     };
-    const tomt = !ifyllda(val.rader, bilder).length;
+    const tomt = !ifyllda(val.rader, { ...bilder, ...filmer }).length;
     // Priset och nästa steg: under kartan på en stor skärm, längst ner på mobilen.
     const panel = (
         <>
@@ -335,7 +375,7 @@ function PlatsKop({ search }: { search: string }) {
                             <h2 className={H2}>Klart! Platsen är din.</h2>
                             <p className={`mt-1.5 ${BODY}`}>
                                 Den syns på kartan inom tio minuter{svar.periodSlut ? `, till och med ${datum(svar.periodSlut)}` : ''}.
-                                {sparat === 'klart' ? harBilder ? ' Allt är sparat, och vi granskar bilderna, oftast inom ett dygn.' : ' Dina erbjudanden är sparade. Lägg till bilder, så syns de bättre.' : !sparat ? ' Lägg till erbjudanden, eller vänta med det.' : ''}
+                                {sparat === 'klart' ? harBilder ? ' Allt är sparat, och vi granskar bilder och filmer, oftast inom ett dygn.' : ' Dina erbjudanden är sparade. Lägg till bilder, så syns de bättre.' : !sparat ? ' Lägg till erbjudanden, eller vänta med det.' : ''}
                             </p>
                             {sparat === 'sparar' && (
                                 <p className="mt-3 flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-zinc-300">
@@ -436,10 +476,10 @@ function PlatsKop({ search }: { search: string }) {
                                 <p className={`mt-1 ${BODY}`}>Den som trycker på {Den.toLowerCase()} ser det här kortet. Fyll i nu, eller hoppa över och gör det efter köpet.</p>
                                 <Erbjudanden
                                     namn={val.namn} farg={val.farg ?? HUS_FARG_SKYLT} sajt={val.sajt || null} rader={val.rader} onRader={ändraRader} låst={upptagen}
-                                    bild={rad => <Bildruta farg={val.farg ?? HUS_FARG_SKYLT} src={bilder[rad.id] ?? null} låst={upptagen} onFil={fil => void provaBild(rad.id, fil)} />}
+                                    bild={rad => <Bildruta farg={val.farg ?? HUS_FARG_SKYLT} src={bilder[rad.id] ?? null} film={filmer[rad.id] ?? null} låst={upptagen} onFil={fil => void provaFil(rad.id, fil)} />}
                                 />
                                 {bildBesked && <p role="alert" className="mt-2 text-sm font-bold text-rose-700 dark:text-rose-400">{bildBesked}</p>}
-                                <p className={`mt-3 ${SMALL}`}>Högst {VAROR_MAX} erbjudanden. Vi granskar bilderna efter köpet. Kunden köper på din egen sida, så antalet kvar ändrar du själv.</p>
+                                <p className={`mt-3 ${SMALL}`}>Högst {VAROR_MAX} erbjudanden. En film får vara upp till 15 sekunder och spelas utan ljud. Vi granskar bilder och filmer efter köpet. Kunden köper på din egen sida, så antalet kvar ändrar du själv.</p>
                             </section>
                         )}
                         {val.steg === 2 && (

@@ -28,6 +28,15 @@ service firebase.storage {
       allow write: if isOwnerImage(userId);
     }
 
+    // En film i ett erbjudande (#501), i samma mapp som skyltens bilder. Taket är
+    // kontraktets SKYLT_FILM_MAX_BYTES. Granskningen gör om filmen innan den syns.
+    match /users/{userId}/skyltlogga/{fil} {
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size <= 50 * 1024 * 1024
+        && request.resource.contentType.matches('video/(mp4|quicktime|webm)');
+    }
+
     // Event-cover-bilder uppladdade av användare (event-images/<uid>/...). Publik read.
     match /event-images/{userId}/{allPaths=**} {
       allow read: if true;

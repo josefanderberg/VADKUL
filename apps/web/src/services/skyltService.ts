@@ -7,7 +7,7 @@
  * det gäller.
  */
 import { hamtaAnalytics, functions, storage } from '../lib/firebase';
-import { husKopHref, varuBildSokvag, type HusKop, type HusPaket, type HyrtHus, type Vara } from '@vadkul/kontrakt';
+import { husKopHref, varuBildSokvag, type HusKop, type HusPaket, type HyrtHus, type SkyltFilmTyp, type Vara } from '@vadkul/kontrakt';
 import { skyltBildSokvag, type SkyltBildTyp, type SkyltKopNiva, type SkyltNiva, type SkyltTyp } from '../utils/skyltKop';
 
 type Handling = 'bekrafta' | 'status' | 'portal' | 'mina' | 'andra' | 'niva' | 'sagUpp' | 'bild' | 'hus' | 'varubild' | 'husKop';
@@ -109,7 +109,7 @@ export interface MinSkylt {
     hyrtHus?: HyrtHus | null;
     varor?: Vara[];
     /** Varubilder som väntar på granskning, eller avvisats. */
-    varuInskick?: Record<string, { avvisad: string | null }>;
+    varuInskick?: Record<string, { avvisad: string | null; film?: boolean }>;
     /** Ett köpt hus (#490): paketet. Annars en vanlig skylt. */
     husPaket?: HusPaket | null;
     aktiv: boolean;
@@ -189,8 +189,8 @@ export async function sparaHus(skyltId: string, hus: HyrtHus | null, varor: read
     return (await anropa<{ skylt: MinSkylt }>('hus', { skyltId, hus, varor: rena })).skylt;
 }
 
-/** En bild till en sparad vara. Syns när vi godkänt den. */
-export async function skickaVaruBild(uid: string, skyltId: string, varuId: string, fil: Blob, typ: SkyltBildTyp): Promise<MinSkylt> {
+/** En bild eller film (#501) till en sparad vara. Syns när vi godkänt den. */
+export async function skickaVaruBild(uid: string, skyltId: string, varuId: string, fil: Blob, typ: SkyltBildTyp | SkyltFilmTyp): Promise<MinSkylt> {
     const { ref, uploadBytes } = await import('firebase/storage');
     const sokvag = varuBildSokvag(uid, skyltId, varuId, typ);
     await uploadBytes(ref(storage, sokvag), fil, { contentType: fil.type });
