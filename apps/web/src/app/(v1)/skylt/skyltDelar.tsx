@@ -29,8 +29,8 @@ const STJARNA = 'M12 0 C12.9 7.6 16.4 11.1 24 12 C16.4 12.9 12.9 16.4 12 24 C11.
 const GLITTER = [[-52, 11, 0], [150, 7, 0.9], [38, 6, 1.7]] as const;
 
 /**
- * Ringarna i nivåkortet: hur långt ut skylten syns. Silver som tonar mot blått
- * i mitten (#503, ägarbeslut: inget gult). Den valda nivån har ringar som
+ * Ringarna i nivåkortet: hur långt ut skylten syns. Silver och blått som
+ * tonar till vitt i mitten (#503, ägarbeslut: inget gult, vit mitt). Den valda nivån har ringar som
  * flyter in mot mitten och glitter på kanten (.rackvidd i globals.css).
  */
 export function Rackvidd({ niva, vald }: { niva: SkyltNiva; vald: boolean }) {
@@ -43,9 +43,9 @@ export function Rackvidd({ niva, vald }: { niva: SkyltNiva; vald: boolean }) {
         <svg width="60" height="60" viewBox="-30 -30 60 60" aria-hidden className="shrink-0 overflow-visible">
             <defs>
                 <radialGradient id={`${id}yta`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={yttersta}>
-                    <stop offset="0" stopColor={vald ? '#1f6f9f' : '#8fa6b8'} stopOpacity={vald ? 0.95 : 0.75} />
-                    <stop offset="0.45" stopColor={vald ? '#7db4d3' : '#bccad5'} stopOpacity={vald ? 0.7 : 0.55} />
-                    <stop offset="1" stopColor="#e6edf3" stopOpacity="0.35" />
+                    <stop offset="0.2" stopColor="#ffffff" />
+                    <stop offset="0.65" stopColor={vald ? '#a9d0e6' : '#dde5ec'} stopOpacity="0.85" />
+                    <stop offset="1" stopColor={vald ? '#3f8dba' : '#a9bac8'} stopOpacity="0.8" />
                 </radialGradient>
                 <linearGradient id={`${id}silver`} x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0" stopColor="#f4f8fb" />
@@ -62,7 +62,7 @@ export function Rackvidd({ niva, vald }: { niva: SkyltNiva; vald: boolean }) {
             {vald && [0, 1.5].map(vänta => (
                 <circle key={vänta} r={yttersta} fill="none" stroke="#ffffff" strokeWidth="1.5" className="rackvidd-flode" style={{ animationDelay: `${vänta}s` }} />
             ))}
-            <circle r="3" fill="#12384f" stroke="#ffffff" strokeWidth="1" />
+            <circle r="3" fill="#ffffff" stroke={vald ? '#1f6f9f' : '#8ea2b3'} strokeWidth="1.5" />
             {vald && GLITTER.slice(0, fyllda === 1 ? 1 : 3).map(([grader, storlek, vänta]) => {
                 const v = grader * Math.PI / 180;
                 return (
