@@ -20,13 +20,15 @@ import {
 import { directionsHref } from '@/utils/directions';
 import { skapaEgenSkyltFraga } from '@/utils/egenSkylt';
 import { raknaSkylt } from '@/utils/raknaSkylt';
-import { skyltHanteraHref, skyltKopHref, skyltKopSynlig, skyltNalKopHref } from '@/utils/skyltKop';
+import { SKYLT_KOP_SIDA, skyltHanteraHref, skyltKopHref, skyltKopSynlig } from '@/utils/skyltKop';
+import { EXEMPEL_BILD } from '@/utils/skyltUtkast';
 import {
-    husskyltText, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_IDS, LOGGSKYLT_SYMBOL_HOJD, LOGGSKYLT_VERKSAMHET_KIND, loggskyltHarSymbol, type Loggskylt,
+    LOGGSKYLT_HIT, LOGGSKYLT_LAYER_IDS, LOGGSKYLT_SYMBOL_HOJD, LOGGSKYLT_VERKSAMHET_KIND, type Loggskylt,
 } from '@/utils/loggskyltar';
+import { sattStorKarta } from './v2MapStallen';
 import { skyltUndantagNu } from './v2MapPoiSignUndantag';
-import { loggskyltFor } from './v2MapLoggskyltar';
-import { HUS_FARG_SKYLT, HUS_FARGER, husKopHref, lasSkyltKopNiva, PROVHUS, SPELHUS, VARA_KNAPPAR, varuKvar, varuPris, type HusFarg, type Vara } from '@vadkul/kontrakt';
+import { loggskyltFor, ritaLoggskyltCanvas, ritaSpelhusCanvas } from './v2MapLoggskyltar';
+import { HUS_FARG_FORST, HUS_FARG_SKYLT, HUS_FARGER, HUS_PRIS_KR, husKopHref, loggskyltHojd, PROVHUS, SPELHUS, spelhusHojd, VARA_KNAPPAR, varuKvar, varuPris, type HusFarg, type Vara } from '@vadkul/kontrakt';
 
 export interface PoiSignPopup {
     /** Ett tryck på kartan som inte tog en eventbricka. true = en skylt träffades. */
@@ -200,7 +202,7 @@ const arEgenSkylt = skapaEgenSkyltFraga(
 
 function redigeraknapp(skyltId: string): HTMLAnchorElement {
     const link = document.createElement('a');
-    link.href = `${skyltHanteraHref()}#skylt-${skyltId}`;
+    link.href = skyltHanteraHref(skyltId);
     link.className = 'inline-flex items-center gap-1 rounded-full bg-[#c98a0c] px-2.5 py-1 text-[11px] font-black uppercase tracking-wider hover:brightness-105';
     // MapLibres egen länkfärg i rutan vinner annars över klassen.
     link.style.color = '#ffffff';
@@ -421,13 +423,13 @@ function findSign(
  * skyltarna och är större, så den frågas först och med sin egen tryckyta.
  */
 /** Hur högt över platsen kortet står: över huset, den fria bilden (#504) eller skylten. */
-function korthöjd(s: Loggskylt): number {
-    if (s.hyrtHus || (s.logga && s.loggaFri)) return SPELHUS.hojd;
-    return LOGGSKYLT_HIT.above - (loggskyltHarSymbol(s.typ) ? 0 : LOGGSKYLT_SYMBOL_HOJD);
-}
+const korthöjd = loggskyltHojd;
 
 function findLoggskylt(map: maplibregl.Map, point: { x: number; y: number }): Hit | null {
-    const träff = findSign(map, point, [...LOGGSKYLT_LAYER_IDS], LOGGSKYLT_HIT);
+    // Huset med matsymbolen (#508) är högst: bara den får den höga tryckytan.
+    const hög = findSign(map, point, [...LOGGSKYLT_LAYER_IDS], { ...LOGGSKYLT_HIT, above: spelhusHojd(true) });
+    const högt = hög && loggskyltFor(hög.featureId);
+    const träff = högt && korthöjd(högt) > LOGGSKYLT_HIT.above ? hög : findSign(map, point, [...LOGGSKYLT_LAYER_IDS], LOGGSKYLT_HIT);
     const loggskylt = träff ? loggskyltFor(träff.featureId) : null;
     if (!träff || !loggskylt) return null;
     // Stället håller skylten rätt (#332): dess eget namn och position.
@@ -715,6 +717,7 @@ function content(info: SkyltInfo, lngLat: [number, number]): { el: HTMLElement; 
 }
 
 export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
+    sattStorKarta(map);
     let popup: maplibregl.Popup | null = null;
     const close = () => {
         popup?.remove();
@@ -732,29 +735,44 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         .setLngLat(hit.lngLat)
         .setDOMContent(el)
         .addTo(map);
-    // Vår egen "Vill du synas här?"-skylt (#465): nivån, priset och köpet
-    // för just den platsen.
+    // Vår egen skylt "Vill du synas på kartan?" (#465). Sedan #508 säger den vad
+    // man kan bygga och vad det kostar, inte att man ska ta just den platsen.
     const husskyltKort = (hit: Hit): maplibregl.Popup => {
-        const s = hit.loggskylt!;
         const el = document.createElement('div');
         el.className = 'text-center leading-tight';
+        const rutor = document.createElement('div');
+        rutor.className = 'flex items-end justify-around gap-1 rounded-xl bg-[#93c46c] px-2 pb-2 pt-2.5';
+        rutor.setAttribute('aria-hidden', 'true');
+        const visaRitad = (cv: HTMLCanvasElement | null) => {
+            if (!cv) return;
+            cv.style.height = `${Math.round(cv.height / 3 * 0.72)}px`;
+            cv.style.width = 'auto';
+            rutor.appendChild(cv);
+        };
+        visaRitad(ritaSpelhusCanvas(HUS_FARG_FORST, null, 3));
+        visaRitad(ritaLoggskyltCanvas({ typ: 'kafe', namn: 'Ditt kafé' }, null, 3));
+        const moln = document.createElement('img');
+        moln.src = EXEMPEL_BILD;
+        moln.alt = '';
+        moln.className = 'mb-0.5 h-auto w-[50px]';
+        rutor.appendChild(moln);
         const titel = document.createElement('div');
-        titel.className = 'text-sm font-black text-slate-900';
-        titel.textContent = s.namn;
+        titel.className = 'mt-2.5 text-[15px] font-black text-slate-900';
+        titel.textContent = 'Syns på kartan du också';
         const rad = document.createElement('div');
-        rad.className = 'mt-1 text-[11px] font-medium leading-snug text-slate-600';
-        rad.textContent = husskyltText(lasSkyltKopNiva(s.niva));
-        el.append(titel, rad);
-        const slump = crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
-        const href = skyltNalKopHref({ lat: s.lat, lng: s.lng, niva: s.niva, slump });
-        if (href) {
-            const köp = document.createElement('a');
-            köp.href = href;
-            köp.dataset.vidare = '1';
-            köp.className = 'mt-2 inline-flex items-center justify-center rounded-full bg-[#c98a0c] px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-white hover:brightness-105';
-            köp.textContent = 'Ta den här platsen';
-            el.appendChild(köp);
-        }
+        rad.className = 'mt-1 text-xs font-medium leading-snug text-slate-600';
+        rad.textContent = 'Bygg ett eget hus, en skylt eller använd din egen bild. Visa erbjudanden som leder till din sida.';
+        const pris = document.createElement('div');
+        pris.className = 'mt-1.5 text-xs font-black text-slate-900';
+        pris.textContent = `Från ${HUS_PRIS_KR.gatan} kr i månaden. Inget förnyas.`;
+        const köp = document.createElement('a');
+        köp.href = SKYLT_KOP_SIDA;
+        köp.dataset.vidare = '1';
+        köp.className = 'mt-2.5 flex items-center justify-center rounded-full bg-[#006AA7] px-4 py-2.5 text-[13px] font-black hover:bg-[#00588a]';
+        // MapLibres egen länkfärg i rutan vinner annars över klassen.
+        köp.style.color = '#ffffff';
+        köp.textContent = 'Bygg din plats';
+        el.append(rutor, titel, rad, pris, köp);
         return visa(hit, el, LOGGSKYLT_HIT.above - LOGGSKYLT_SYMBOL_HOJD);
     };
     // Spelhusets kort är högre än de andra: MapLibre får lägga det under eller
@@ -801,7 +819,7 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         if (s.sajt) knappar.appendChild(hemsidaknapp(s.sajt));
         // Fel på skylten? gäller kartans märken; en egen nål sköter ägaren.
         if (hit.info.key) el.appendChild(felPåSkylten(hit));
-        // En egen nål saknar symbolen överst (#462): kortet står lägre.
+        // Utan symbolen överst (#462) står kortet lägre.
         visaRedigera(s, knappar);
         const öppen = visa(hit, el, korthöjd(s));
         // Gratisnivåns bilder och hemsida (#329) följer med. Har stället en

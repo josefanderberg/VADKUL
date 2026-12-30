@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { HUS_FARG_FORST, husPrisKr, provhusHref, SKYLT_NIVA_INFO, SKYLT_NIVAER } from '@vadkul/kontrakt';
 import { PitchBricka, PitchLoggskylt } from '../evenemang/PitchSymbols';
 import TopNav from '../evenemang/TopNav';
+import DinaPlatser from './DinaPlatser';
 import { Spelhus } from './Spelhus';
 import { GAMLA_ADRESSER } from './gamlaAdresser';
 
@@ -86,7 +87,9 @@ export default function KopSida() {
                 <p className="mt-2 max-w-xl text-sm font-medium leading-relaxed text-slate-600 dark:text-zinc-300">
                     Två sätt att nå dem som letar efter något att göra. Välj det som passar dig.
                 </p>
-                <div className="mt-6 grid max-w-[26rem] gap-4 md:max-w-[52rem] md:grid-cols-2">
+                <DinaPlatser />
+                <h2 className="mt-8 text-lg font-black tracking-tight text-slate-900 dark:text-white">Skapa en ny</h2>
+                <div className="mt-3 grid max-w-[26rem] gap-4 md:max-w-[52rem] md:grid-cols-2">
                     <Val
                         bild={<div className="flex items-end gap-10"><Spelhus farg={HUS_FARG_FORST} className="h-24" /><PitchLoggskylt size={92} /></div>}
                         mitt={[640, 170]} namn="Din plats på kartan" passar="För företag, föreningar och ställen"
@@ -105,9 +108,6 @@ export default function KopSida() {
                     />
                 </div>
                 <p className="mt-6 text-sm font-medium text-slate-600 dark:text-zinc-300">
-                    Har du redan köpt? <a href="/skylt/min" className={LANK}>Ändra din skylt eller ditt hus</a>
-                </p>
-                <p className="mt-2 text-sm font-medium text-slate-600 dark:text-zinc-300">
                     Att lägga upp ett event är gratis. <a href="/?skapa=1" className={LANK}>Skapa ett event</a>
                 </p>
                 <p className="mt-2 text-xs font-medium text-slate-500 dark:text-zinc-400">

@@ -30,11 +30,11 @@
  *
  * DELAS AV WEBBEN OCH APPEN. Ren modul: inget kartbibliotek importeras.
  */
-import { lasHyrtHus, lasVaror, medVarubilder, medVarufilmer, SPELHUS, type HyrtHus, type Vara } from './hyrdaHus';
+import { lasHyrtHus, lasVaror, medVarubilder, medVarufilmer, SPELHUS, spelhusHojd, type HyrtHus, type Vara } from './hyrdaHus';
 import { POI_SIGN_HIT, type PoiSignStyleLayer } from './poiSigns';
 import { osmFranSkyltId } from './skyltbilder';
 import {
-    arEgenSkyltId, lasSkyltNiva, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_FRIST_MS, SKYLT_KOP_NIVAER, SKYLT_NIVA_INFO, SKYLT_NIVAER,
+    arEgenSkyltId, lasSkyltNiva, lasSkyltSymbol, skyltSymbolFor, type SkyltSymbol, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_FRIST_MS, SKYLT_KOP_NIVAER, SKYLT_NIVA_INFO, SKYLT_NIVAER,
     SKYLT_SAJT_MAX, SKYLT_STANDARD_NIVA, SKYLT_TYPER, skyltAktiv,
     type SkyltNiva, type SkyltPrenumerationLage, type SkyltTyp,
 } from './skyltPrenumeration';
@@ -110,6 +110,8 @@ export interface Loggskylt {
     loggaFyll?: true;
     /** Bilden står fritt i sin egen form, utan tavla och stolpe (#504). */
     loggaFri?: true;
+    /** Matsymbolen på en egen nål (#508). Ett märke får den av typen. */
+    symbol?: SkyltSymbol;
     /** När skylten slocknar (ms), null = tills vidare. */
     till: number | null;
     /** Hur långt ut skylten syns (#465). Saknas i listan = gatan. */
@@ -180,6 +182,7 @@ export interface LoggskyltPost extends SkyltPrenumerationLage {
     loggaFyll?: unknown;
     loggaFri?: unknown;
     niva?: unknown;
+    symbol?: unknown;
     /** Tillägget med hus och varor är påslaget (#488). Bara vi sätter det. */
     husTillagg?: unknown;
     hyrtHus?: unknown;
@@ -230,6 +233,8 @@ function lasLoggskylt(raw: unknown, nuMs: number): Loggskylt | null {
     if (till !== null && nuMs >= till) return null;
     const skylt: Loggskylt = { skyltId: String(Number(skyltId)), typ, namn, lat, lng, till, niva: lasSkyltNiva(r.niva) };
     if (r.hus === true && egen) skylt.hus = true;
+    const symbol = egen && !skylt.hus ? lasSkyltSymbol(r.symbol) : null;
+    if (symbol) skylt.symbol = symbol;
     const adress = text(r.adress, TEXT_MAX.adress);
     if (adress) skylt.adress = adress;
     const sajt = sajtUrl(r.sajt);
@@ -297,9 +302,20 @@ export const LOGGSKYLT_VERKSAMHET_KIND = 'vadkul-verksamhet';
 /** Kaklens kind för skylttypen: trycket läser skylten som en vanlig skylt. */
 const KIND: Record<SkyltTyp, string> = { restaurang: 'restaurant', kafe: 'cafe', verksamhet: LOGGSKYLT_VERKSAMHET_KIND };
 
-/** Bär skylten vägmärkets matsymbol över tavlan? Inte en egen nål (#462). */
-export function loggskyltHarSymbol(typ: SkyltTyp): boolean {
-    return typ !== SKYLT_EGEN_TYP;
+/**
+ * Vägmärkets matsymbol över tavlan eller huset, eller null. En egen nål har en
+ * bara när ägaren sagt vad den är (#508), och en fri bild (#504) aldrig: den
+ * är själv symbolen.
+ */
+export function loggskyltSymbol(s: Pick<Loggskylt, 'typ' | 'symbol' | 'logga' | 'loggaFri' | 'hyrtHus'>): SkyltSymbol | null {
+    return !s.hyrtHus && s.logga && s.loggaFri ? null : skyltSymbolFor(s);
+}
+
+/** Bildens höjd på kartan över platsen, ungefär: kortet och trycket räknar med den. */
+export function loggskyltHojd(s: Pick<Loggskylt, 'typ' | 'symbol' | 'logga' | 'loggaFri' | 'hyrtHus'>): number {
+    const symbol = loggskyltSymbol(s);
+    if (s.hyrtHus || (s.logga && s.loggaFri)) return spelhusHojd(!!symbol);
+    return LOGGSKYLT_HIT.above - (symbol ? 0 : LOGGSKYLT_SYMBOL_HOJD);
 }
 
 /**
@@ -455,34 +471,40 @@ export const LOGGSKYLT_BILD_TATHET = 3;
 export const LOGGSKYLT_BILD_VERSION = '2';
 
 /** Fälten bilden ritas av. */
-export type LoggskyltBild = Pick<Loggskylt, 'typ' | 'namn' | 'logga' | 'loggaLjus' | 'loggaFyll' | 'loggaFri' | 'hus' | 'hyrtHus'>;
+export type LoggskyltBild = Pick<Loggskylt, 'typ' | 'namn' | 'logga' | 'loggaLjus' | 'loggaFyll' | 'loggaFri' | 'hus' | 'hyrtHus' | 'symbol'>;
 
 /** Bildens adress (utan värd) för en skylt. */
 export function loggskyltBildHref(s: LoggskyltBild): string {
     // Spelhusen (#488) ser likadana ut per färg: en bild per färg i cachen.
-    if (s.hyrtHus) return `${LOGGSKYLT_BILD_PATH}?${new URLSearchParams({ spelhus: s.hyrtHus.farg, v: LOGGSKYLT_BILD_VERSION })}`;
+    if (s.hyrtHus) {
+        const symbol = loggskyltSymbol(s);
+        return `${LOGGSKYLT_BILD_PATH}?${new URLSearchParams({ spelhus: s.hyrtHus.farg, ...(symbol ? { symbol } : {}), v: LOGGSKYLT_BILD_VERSION })}`;
+    }
     const q = new URLSearchParams({ typ: s.typ, namn: s.namn });
     if (s.logga) q.set('logga', s.logga);
     if (s.logga && s.loggaLjus) q.set('ljus', '1');
     if (s.logga && s.loggaFyll) q.set('fyll', '1');
     if (s.logga && s.loggaFri) q.set('fri', '1');
     if (s.hus) q.set('hus', '1');
+    if (s.typ === SKYLT_EGEN_TYP && loggskyltSymbol(s)) q.set('symbol', s.symbol!);
     q.set('v', LOGGSKYLT_BILD_VERSION);
     return `${LOGGSKYLT_BILD_PATH}?${q.toString()}`;
 }
 
 /** Tillbaka från adressen till det som ska ritas, eller null om den är fel. */
 export function lasLoggskyltBild(q: { get(k: string): string | null }): LoggskyltBild | null {
+    const symbol = lasSkyltSymbol(q.get('symbol'));
     const spelhus = q.get('spelhus');
     if (spelhus !== null) {
         const svar = lasHyrtHus({ farg: spelhus });
-        return svar.ok ? { typ: SKYLT_EGEN_TYP, namn: 'Hus', hyrtHus: svar.hus } : null;
+        return svar.ok ? { typ: SKYLT_EGEN_TYP, namn: 'Hus', hyrtHus: svar.hus, ...(symbol ? { symbol } : {}) } : null;
     }
     const typ = SKYLT_TYPER.find(t => t === q.get('typ'));
     if (!typ) return null;
     const namn = text(q.get('namn'), TEXT_MAX.namn);
     if (!namn) return null;
     const ut: LoggskyltBild = { typ, namn };
+    if (symbol && typ === SKYLT_EGEN_TYP) ut.symbol = symbol;
     const logga = q.get('logga');
     if (logga !== null) {
         const sokvag = loggaSokvag(logga);

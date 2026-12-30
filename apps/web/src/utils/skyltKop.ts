@@ -21,6 +21,9 @@ export {
     skyltBildTyp, skyltHanteraHref, type SkyltBildTyp,
 } from '@vadkul/kontrakt';
 
+/** Köpet behåller det man byggt fast stället är ett annat (#508, components/v2/StalleForslag). */
+export const KOP_BEHALL_PARAM = 'behall';
+
 // Öppnad 21/12 2026 (#330): nivåerna och husskyltarna är ute (#465).
 export const SKYLT_KOP_OPPET = true;
 

@@ -13,6 +13,8 @@ interface PlacePickerProps {
     title: string;
     /** Står på platsen i stället för brickan: ens eget hus, skylt eller bild (#506). */
     symbol?: ReactNode;
+    /** Under frågan: förslaget att ta stället som redan står här (#508). */
+    forslag?: ReactNode;
     onConfirm: () => void;
     onCancel: () => void;
 }
@@ -38,7 +40,7 @@ const TIP_BELOW_CENTER = (DOM_BRICKA_BODY_PX * Math.SQRT2) / 2;
  * Brickan är samma droppe som kartans egna (v2MapBricka), i färgen eventet
  * får när det skapats: grön för event, lila för en önskan.
  */
-export default function PlacePicker({ tone, title, symbol, onConfirm, onCancel }: PlacePickerProps) {
+export default function PlacePicker({ tone, title, symbol, forslag, onConfirm, onCancel }: PlacePickerProps) {
     const hex = tone === 'wish' ? WISH_DOT_HEX : tone === 'skylt' ? SKYLT_HEX : USER_EVENT_HEX;
     const s = DOM_BRICKA_BODY_PX;
     return (
@@ -83,6 +85,7 @@ export default function PlacePicker({ tone, title, symbol, onConfirm, onCancel }
                     <div className="text-center">
                         <p className="text-sm font-black text-slate-800">{title}</p>
                         <p className="mt-0.5 text-xs font-medium text-slate-500">{symbol ? 'Flytta kartan tills symbolen står rätt.' : 'Flytta kartan tills brickans spets står rätt.'}</p>
+                        {forslag}
                     </div>
                     <div className="flex items-center gap-2">
                         <button

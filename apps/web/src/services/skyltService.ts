@@ -7,7 +7,7 @@
  * det gäller.
  */
 import { hamtaAnalytics, functions, storage } from '../lib/firebase';
-import { husKopHref, varuBildSokvag, type HusKop, type HusPaket, type HyrtHus, type SkyltFilmTyp, type Vara } from '@vadkul/kontrakt';
+import { husKopHref, varuBildSokvag, type HusKop, type HusPaket, type HyrtHus, type SkyltFilmTyp, type SkyltSymbol, type Vara } from '@vadkul/kontrakt';
 import { skyltBildSokvag, type SkyltBildTyp, type SkyltKopNiva, type SkyltNiva, type SkyltTyp } from '../utils/skyltKop';
 
 type Handling = 'bekrafta' | 'status' | 'portal' | 'mina' | 'andra' | 'niva' | 'sagUpp' | 'bild' | 'hus' | 'varubild' | 'husKop';
@@ -104,6 +104,8 @@ export interface MinSkylt {
     loggaFyll: boolean;
     /** Fri form utan skylt (#504). Saknas i svaret från äldre functions. */
     loggaFri?: boolean;
+    /** Restaurang eller kafé (#508), på en egen nål. Saknas i svaret från äldre functions. */
+    symbol?: SkyltSymbol | null;
     /** En inskickad bild som väntar på granskningen. */
     bildInskick: { fyll: boolean; ljus: boolean; fri?: boolean; inskickad: string | null; avvisad: string | null } | null;
     /** Huset och varorna (#488). Saknas i svaret från äldre functions. */
@@ -134,6 +136,8 @@ export interface SkyltAndringIn {
     loggaFyll?: boolean;
     loggaLjus?: boolean;
     loggaFri?: boolean;
+    /** Tom text tar bort symbolen. */
+    symbol?: SkyltSymbol | '';
 }
 
 export async function andraSkylt(skyltId: string, andring: SkyltAndringIn): Promise<MinSkylt> {

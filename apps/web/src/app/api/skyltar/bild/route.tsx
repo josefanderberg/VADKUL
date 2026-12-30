@@ -2,8 +2,8 @@ import { ImageResponse } from 'next/og';
 import { NextResponse } from 'next/server';
 import { readFile } from 'fs/promises';
 import path from 'path';
-import { FRI_BILD_LUFT, friBildRuta, lasLoggskyltBild, LOGGSKYLT_BILD_TATHET, loggskyltHarSymbol, SPELHUS, spelhusSvg } from '@vadkul/kontrakt';
-import { LOGGSKYLT_RITNING as R, loggskyltHojd } from '@/components/v2/v2MapLoggskyltar';
+import { FRI_BILD_LUFT, friBildRuta, lasLoggskyltBild, LOGGSKYLT_BILD_TATHET, loggskyltSymbol, SPELHUS, SPELHUS_SYMBOL, spelhusHojd, spelhusSvg } from '@vadkul/kontrakt';
+import { LOGGSKYLT_RITNING as R, loggskyltBildHojd } from '@/components/v2/v2MapLoggskyltar';
 import { SIGN_INK } from '@/components/v2/v2MapPoiSignImages';
 import { loggskyltNamnRader } from '@/utils/loggskyltNamn';
 
@@ -49,21 +49,41 @@ export async function GET(request: Request) {
     const s = lasLoggskyltBild(new URL(request.url).searchParams);
     if (!s) return new NextResponse(null, { status: 400, headers: { 'Cache-Control': 'no-store' } });
 
-    // Företagets spelhus (#488): kontraktets ritning, en bild per färg.
+    const pub = path.join(process.cwd(), 'public');
+    const symbol = loggskyltSymbol(s);
+    const platta = symbol ? await dataUrl(path.join(pub, 'skyltplattor', `${symbol}.png`), 'image/png') : null;
+    const px = (v: number) => v * S;
+
+    // Företagets spelhus (#488): kontraktets ritning, en bild per färg och symbol.
     if (s.hyrtHus) {
-        const matt = { width: SPELHUS.bredd * S, height: SPELHUS.hojd * S };
+        const matt = { width: px(SPELHUS.bredd), height: px(spelhusHojd(!!symbol)) };
+        const { x, y, sida, stolpe: p, hojd } = SPELHUS_SYMBOL;
         const svg = Buffer.from(spelhusSvg(s.hyrtHus.farg, S)).toString('base64');
         return new ImageResponse(
-            <div style={{ width: '100%', height: '100%', display: 'flex' }}>
-                <img src={`data:image/svg+xml;base64,${svg}`} alt="" {...matt} />
+            <div style={{ width: '100%', height: '100%', display: 'flex', position: 'relative' }}>
+                {symbol && (
+                    <div style={{
+                        position: 'absolute', left: px(p.x - 1), top: px(p.y), width: px(p.bredd + 2), height: px(p.hojd),
+                        backgroundColor: '#9aa4b2', borderLeft: `${px(1)}px solid ${SIGN_INK}`, borderRight: `${px(1)}px solid ${SIGN_INK}`,
+                    }} />
+                )}
+                {platta && (
+                    <img
+                        src={platta} alt="" width={px(sida + PLATTA_LUFT * 2)} height={px(sida + PLATTA_LUFT * 2)}
+                        style={{ position: 'absolute', left: px(x - PLATTA_LUFT), top: px(y - PLATTA_LUFT) }}
+                    />
+                )}
+                <img
+                    src={`data:image/svg+xml;base64,${svg}`} alt="" width={px(SPELHUS.bredd)} height={px(SPELHUS.hojd)}
+                    style={{ position: 'absolute', left: 0, top: symbol ? px(hojd) : 0 }}
+                />
             </div>,
             { ...matt, headers: { 'Cache-Control': CACHE } },
         );
     }
 
-    const pub = path.join(process.cwd(), 'public');
-    const medSymbol = loggskyltHarSymbol(s.typ);
-    const H = loggskyltHojd(medSymbol);
+    const medSymbol = !!symbol;
+    const H = loggskyltBildHojd(medSymbol);
     const W = R.W;
     const cx = W / 2;
     const foot = H - R.FOOT_PAD;
@@ -82,7 +102,6 @@ export async function GET(request: Request) {
         const mime = ext === 'png' ? 'image/png' : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : null;
         if (mime) logga = await dataUrl(path.join(pub, 'skyltloggor', fil), mime);
     }
-    const px = (v: number) => v * S;
     // En egen bild i sin egen form (#504): ingen tavla, stående på platsen.
     if (logga && s.loggaFri) {
         const matt = { width: SPELHUS.bredd * S, height: SPELHUS.hojd * S };
@@ -98,7 +117,6 @@ export async function GET(request: Request) {
             { ...matt, headers: { 'Cache-Control': CACHE } },
         );
     }
-    const platta = medSymbol ? await dataUrl(path.join(pub, 'skyltplattor', `${s.typ}.png`), 'image/png') : null;
     const botten = logga && s.loggaLjus ? R.MÖRK_BOTTEN : '#ffffff';
     const fyll = !!logga && s.loggaFyll === true;
     // Namnet bryts och krymper som på kartans canvas (utils/loggskyltNamn).

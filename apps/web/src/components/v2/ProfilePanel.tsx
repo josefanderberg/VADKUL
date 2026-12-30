@@ -29,7 +29,7 @@ import { fetchBoostCredit } from '@/services/boostService';
 import { readTrophies, type TrophyMirror } from '@vadkul/kontrakt';
 import TrophyLines from './TrophyLines';
 import KartValSection from './KartValSection';
-import { SKYLT_AGARE_FALT, SKYLT_SIDA, skyltHanteraHref } from '@/utils/skyltKop';
+import { SKYLT_AGARE_FALT, SKYLT_SIDA } from '@/utils/skyltKop';
 import type { KartVal } from '@/utils/kartVal';
 
 /** "Visa även på kartan"-raderna: opt-in-källorna + 🧸 (samma ordning som
@@ -680,22 +680,7 @@ export default function ProfilePanel({ open, onClose, myEvents, allEvents = NO_E
                             />
                         )}
 
-                        {/* Köpsidan (#492) för alla, och hanteringen (#466) för den
-                            som har ett hus eller en skylt på kartan. */}
-                        {harSkylt && (
-                            <div className="border-t border-slate-100 dark:border-slate-800">
-                                <a
-                                    href={skyltHanteraHref()}
-                                    className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-white dark:hover:bg-slate-800/60 transition-colors"
-                                >
-                                    <Signpost size={16} className="text-[#c98a0c] shrink-0" />
-                                    <span className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-200">Mina hus och skyltar</span>
-                                    <span className="text-[10px] font-bold text-slate-400">ändra</span>
-                                    <ChevronRight size={14} className="text-slate-400 shrink-0" />
-                                </a>
-                            </div>
-                        )}
-
+                        {/* Syns på kartan (#492, #508) för alla: den som har en plats ser den överst där. */}
                         <div className="border-t border-slate-100 dark:border-slate-800">
                             <a
                                 href={SKYLT_SIDA}
@@ -703,7 +688,7 @@ export default function ProfilePanel({ open, onClose, myEvents, allEvents = NO_E
                             >
                                 <Store size={16} className="text-[#c98a0c] shrink-0" />
                                 <span className="flex-1 text-sm font-bold text-slate-700 dark:text-slate-200">Syns på kartan</span>
-                                <span className="text-[10px] font-bold text-slate-400">hus, skylt, boost</span>
+                                <span className="text-[10px] font-bold text-slate-400">{harSkylt ? 'dina platser' : 'hus, skylt, boost'}</span>
                                 <ChevronRight size={14} className="text-slate-400 shrink-0" />
                             </a>
                         </div>

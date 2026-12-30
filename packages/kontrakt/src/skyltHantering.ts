@@ -13,15 +13,15 @@
  */
 import { arVaruId } from './hyrdaHus';
 import {
-    arEgenSkyltId, lasSkyltTeckning, SKYLT_MIN_SIDA, type SkyltTeckning, type SkyltTeckningSvar,
+    arEgenSkyltId, lasSkyltTeckning, SKYLT_MIN_SIDA, SKYLT_SIDA, type SkyltTeckning, type SkyltTeckningSvar,
 } from './skyltPrenumeration';
 
 /** Adressens parameter för hanteringen på köpsidan. */
 export const SKYLT_HANTERA_PARAM = 'hantera';
 
-/** Hanteringens adress (profilens rad "Min skylt"). */
-export function skyltHanteraHref(): string {
-    return SKYLT_MIN_SIDA;
+/** Ändra en plats man har (#508), eller utan nyckel sidan där de står överst. */
+export function skyltHanteraHref(skyltId?: string | null): string {
+    return skyltId ? `${SKYLT_MIN_SIDA}?id=${skyltId}` : SKYLT_SIDA;
 }
 
 /**
@@ -35,7 +35,7 @@ export function skyltPostTillTeckning(skyltId: string, d: Record<string, unknown
     const p = d ?? {};
     return lasSkyltTeckning({
         skyltId, typ: p.typ, namn: p.namn, lat: p.lat, lng: p.lng,
-        adress: p.adress ?? undefined, sajt: p.sajt ?? undefined, niva: p.niva ?? undefined,
+        adress: p.adress ?? undefined, sajt: p.sajt ?? undefined, niva: p.niva ?? undefined, symbol: p.symbol ?? undefined,
     });
 }
 
@@ -66,6 +66,8 @@ export function lasSkyltAndring(nu: SkyltTeckning, raw: unknown): SkyltAndringSv
         namn: har('namn') ? r.namn : nu.namn,
         adress: har('adress') ? r.adress : nu.adress,
         sajt: har('sajt') ? r.sajt : nu.sajt,
+        // En tom symbol tar bort den.
+        symbol: har('symbol') ? r.symbol : nu.symbol,
         lat, lng,
     });
     if (!svar.ok) return svar;
@@ -74,7 +76,7 @@ export function lasSkyltAndring(nu: SkyltTeckning, raw: unknown): SkyltAndringSv
 
 /** Vad som ändrats, för loggen och för att slippa skriva i onödan. */
 export function skyltAndradeFalt(fore: SkyltTeckning, efter: SkyltTeckning): string[] {
-    const falt: (keyof SkyltTeckning)[] = ['namn', 'adress', 'sajt', 'lat', 'lng'];
+    const falt: (keyof SkyltTeckning)[] = ['namn', 'adress', 'sajt', 'lat', 'lng', 'symbol'];
     return falt.filter(k => (fore[k] ?? null) !== (efter[k] ?? null));
 }
 

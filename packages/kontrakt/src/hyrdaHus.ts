@@ -94,6 +94,16 @@ export function spelhusYtor(farg: HusFarg): SpelhusYta[] {
     ];
 }
 
+/**
+ * Matsymbolen på taket (#508): en liten platta på en kort stolpe. Bilden blir
+ * så mycket högre, och husets egna punkter flyttas ner lika långt.
+ */
+export const SPELHUS_SYMBOL = { hojd: 18, x: 26, y: 1, sida: 20, stolpe: { x: 34, y: 19, bredd: 4, hojd: 7 } } as const;
+/** Husets hela höjd, med eller utan symbolen. */
+export function spelhusHojd(medSymbol: boolean): number {
+    return SPELHUS.hojd + (medSymbol ? SPELHUS_SYMBOL.hojd : 0);
+}
+
 /** Huset som fristående SVG, `skala` gånger måtten (servern bakar appens bild av den). */
 export function spelhusSvg(farg: HusFarg, skala = 1): string {
     const { bredd, hojd } = SPELHUS;

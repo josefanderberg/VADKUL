@@ -44,7 +44,7 @@ import type StripeKlient from 'stripe';
 import {
     lasSkyltTeckning, osmFranSkyltId, SKYLT_LEVANDE_STATUSAR, SKYLT_PRENUMERATION_COLLECTION, SKYLT_SESSION_PARAM,
     SKYLT_SIDA, skyltAktiv, skyltMetadata, skyltNyckel, skyltTeckningFranMetadata, SKYLT_STADEN_MAX, stadenHarPlats,
-    lasSkyltNiva, type SkyltKopNiva, type SkyltPrenumerationLage, type SkyltTeckning,
+    lasSkyltNiva, lasSkyltSymbol, type SkyltKopNiva, type SkyltPrenumerationLage, type SkyltTeckning,
     lasSkyltAndring, lasSkyltBildSokvag, SKYLT_AGARE_FALT, SKYLT_NIVA_INFO, SKYLT_KOP_NIVAER, SKYLT_LANDET_MAX, skyltAndradeFalt,
     skyltPostTillTeckning,
     arFilmSokvag, filmSokvag, lasHyrtHus, lasVaror, lasVaruBildSokvag, loggaSokvag, medVarubilder, medVarufilmer,
@@ -158,6 +158,7 @@ function skyltFalt(t: SkyltTeckning) {
         adress: t.adress ?? null,
         sajt: t.sajt ?? null,
         niva: t.niva,
+        symbol: t.symbol ?? null,
     };
 }
 
@@ -340,7 +341,7 @@ async function bekrafta(data: any, context: functions.https.CallableContext) {
 const HUS_HINDER = {
     annans: 'Här står redan någon annans skylt. Välj en annan plats på kartan.',
     prenumeration: 'Du har redan en skylt här som förnyas varje månad. Säg upp den först, välj en annan plats, eller skriv till hej@vadkul.se.',
-    niva: 'Den syns redan på en annan nivå. Förläng den under Mina hus och skyltar, eller skriv till hej@vadkul.se om du vill byta nivå.',
+    niva: 'Den syns redan på en annan nivå. Förläng den under Syns på kartan, eller skriv till hej@vadkul.se om du vill byta nivå.',
 };
 const husHinderFel = (hinder: keyof typeof HUS_HINDER) => fel('already-exists', HUS_HINDER[hinder]);
 
@@ -598,6 +599,7 @@ function minSkylt(skyltId: string, d: admin.firestore.DocumentData, lage: SkyltP
         lat: Number(d.lat),
         lng: Number(d.lng),
         niva: lasSkyltNiva(d.niva),
+        symbol: lasSkyltSymbol(d.symbol),
         logga: typeof d.logga === 'string' ? d.logga : null,
         loggaLjus: d.loggaLjus === true,
         loggaFyll: d.loggaFyll === true,
@@ -663,6 +665,7 @@ async function andra(data: any, context: functions.https.CallableContext) {
         sajt: ny.sajt ?? null,
         lat: ny.lat,
         lng: ny.lng,
+        symbol: ny.symbol ?? null,
         uppdaterad: admin.firestore.FieldValue.serverTimestamp(),
     };
     if (fyllÄndrad) ut.loggaFyll = fyll;
@@ -677,7 +680,7 @@ async function andra(data: any, context: functions.https.CallableContext) {
             await stripe.subscriptions.update(d.prenumeration, {
                 metadata: {
                     skyltNamn: ny.namn, skyltLat: String(ny.lat), skyltLng: String(ny.lng),
-                    skyltAdress: ny.adress ?? '', skyltSajt: ny.sajt ?? '',
+                    skyltAdress: ny.adress ?? '', skyltSajt: ny.sajt ?? '', skyltSymbol: ny.symbol ?? '',
                 },
             });
         } catch (err) {

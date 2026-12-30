@@ -7,6 +7,14 @@ const id = egenSkyltId(5) as string;
 const bas = { skyltId: id, namn: 'Butiken', lat: 56.88, lng: 14.8, sajt: 'butik.se', farg: 'hav', paket: 'ar' };
 const ms = (s: string) => Date.parse(s);
 
+describe('matsymbolen (#508)', () => {
+    it('följer med köpet genom Stripes metadata', () => {
+        const svar = lasHusKop({ skyltId: egenSkyltId(9), namn: 'Fiket', lat: 56.88, lng: 14.8, farg: null, paket: 'manad', symbol: 'kafe' });
+        expect(svar.ok && husKopFranMetadata(husKopMetadata(svar.kop, 'u1'))).toEqual(svar);
+        expect(svar.ok && svar.kop.teckning.symbol).toBe('kafe');
+    });
+});
+
 describe('husköpet (#490)', () => {
     it('priserna är Josefs: 100 kr en månad, 1000 kr ett år', () => {
         expect([husPrisKr('gatan', 'manad'), HUS_PAKET.manad.manader]).toEqual([100, 1]);

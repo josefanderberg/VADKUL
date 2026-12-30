@@ -3,7 +3,7 @@
  * Platsvalet på kartan läser utseendet ur det, så att man flyttar runt sin
  * egen symbol (#506).
  */
-import { HUS_FARG_FORST, lasHyrtHus, type HusFarg } from '@vadkul/kontrakt';
+import { HUS_FARG_FORST, lasHyrtHus, lasSkyltSymbol, type HusFarg, type SkyltSymbol } from '@vadkul/kontrakt';
 import { lasBilder } from './husBilder';
 
 export const SKYLT_UTKAST = 'vadkul-hus-utkast';
@@ -11,7 +11,7 @@ export const SKYLT_UTKAST = 'vadkul-hus-utkast';
 export const SKYLT_UTKAST_LOGGA = 'logga';
 
 export interface SkyltLogga { url: string; fyll: boolean; ljus: boolean; fri: boolean }
-export interface SkyltUtseende { namn: string; farg: HusFarg | null; logga: SkyltLogga | null }
+export interface SkyltUtseende { namn: string; farg: HusFarg | null; logga: SkyltLogga | null; symbol: SkyltSymbol | null }
 
 /** VADKULs moln (#507): exemplet på en egen bild tills man lagt till sin. Laddas aldrig upp. */
 export const EXEMPEL_BILD = '/skyltloggor/exempel-egen-bild.png';
@@ -31,6 +31,7 @@ export function lasUtseende(json: string | null, logga: string | null): SkyltUts
     return {
         namn: typeof u.namn === 'string' ? u.namn : '',
         farg,
+        symbol: lasSkyltSymbol(u.symbol),
         logga: visadLogga(logga ? { url: logga, fyll: u.fyll === true, ljus: u.ljus === true, fri: u.fri === true } : null, farg, u.fri === true),
     };
 }

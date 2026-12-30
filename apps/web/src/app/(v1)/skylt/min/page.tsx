@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import TopNav from '../../evenemang/TopNav';
-import MinSida from '../MinSida';
+import AndraPlatsSida from '../AndraPlats';
 
 export const metadata: Metadata = {
-    title: 'Mina hus och skyltar',
+    title: 'Ändra din plats',
     description: 'Ändra ditt hus eller din skylt på VADKUL-kartan.',
     alternates: { canonical: '/skylt' },
     robots: { index: false },
@@ -14,8 +14,8 @@ export const metadata: Metadata = {
 export default function Page() {
     return (
         <main className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-800 dark:text-zinc-200">
-            <TopNav ctaLabel="Till kartan" ctaHref="/" backHref="/skylt" backLabel="Hus, skylt och boost" />
-            <MinSida />
+            <TopNav ctaLabel="Till kartan" ctaHref="/" backHref="/skylt" backLabel="Syns på kartan" />
+            <AndraPlatsSida />
         </main>
     );
 }

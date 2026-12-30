@@ -35,7 +35,7 @@
 import { HUS_PRIS_KR } from './husKop';
 import type { Loggskylt } from './loggskyltar';
 import {
-    egenSkyltId, SKYLT_EGEN_TYP, SKYLT_NIVA_INFO, skyltAvstandKm, stadenHarPlats,
+    egenSkyltId, SKYLT_EGEN_TYP, skyltAvstandKm, stadenHarPlats,
     type SkyltKopNiva,
 } from './skyltPrenumeration';
 
@@ -125,10 +125,4 @@ export function medHusskyltar(skyltar: readonly Loggskylt[]): Loggskylt[] {
         return true;
     });
     return [...tecknade, ...hus];
-}
-
-/** Raden i husskyltens kort: nivån och priset. */
-export function husskyltText(niva: SkyltKopNiva): string {
-    const n = SKYLT_NIVA_INFO[niva];
-    return `${n.namn}, ${HUS_PRIS_KR[niva]} kr i månaden. ${n.syns}`;
 }

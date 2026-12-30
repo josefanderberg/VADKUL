@@ -11,14 +11,14 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowLeft, ArrowRight, ImageUp, Loader2, MapPin, Move } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Loader2, MapPin, Move } from 'lucide-react';
 import {
-    HUS_FARG_FORST, HUS_FARG_SKYLT, HUS_KOP_PARAM, lasHusKop, husPrisKr, lasHusPaket, lasHyrtHus, lasSkyltNiva, lasVaror, provhusHref, VAROR_MAX,
-    type HusFarg, type HusPaket, type SkyltNiva,
+    HUS_FARG_FORST, HUS_FARG_SKYLT, lasHusKop, husPrisKr, lasHusPaket, lasHyrtHus, lasSkyltNiva, lasSkyltSymbol, lasVaror, provhusHref, VAROR_MAX,
+    type HusFarg, type HusPaket, type SkyltNiva, type SkyltSymbol,
 } from '@vadkul/kontrakt';
 import { useAuth } from '@/context/AuthContext';
 import {
-    arEgenSkyltId, SKYLT_ADRESS_MAX, SKYLT_EGEN_TYP, SKYLT_NAL_PARAM, SKYLT_NAMN_MAX, SKYLT_NIVA_INFO, SKYLT_SAJT_MAX, SKYLT_SESSION_PARAM, SKYLT_TYPER, skyltHanteraHref, skyltNalFlyttHref, skyltNyckel,
+    arEgenSkyltId, KOP_BEHALL_PARAM, SKYLT_EGEN_TYP, SKYLT_NIVA_INFO, SKYLT_SESSION_PARAM, SKYLT_TYPER, skyltHanteraHref, skyltNalKopHref, skyltNyckel,
 } from '@/utils/skyltKop';
 import { franDataUrl, lasBilder, sparaBild, taBortBild, tillDataUrl } from '@/utils/husBilder';
 import { arFilm, lasFilmer, lasFilmfil, sparaFilm, taBortFilm } from '@/utils/husFilmer';
@@ -28,16 +28,15 @@ import {
     bekraftaSkylt, hamtaSkyltStatus, kopPlats, loggaSkyltKop, skickaSkyltBild, skickaVaruBild, skyltFeltext, sparaHus,
     type SkyltBekraftelse, type SkyltStatus,
 } from '@/services/skyltService';
-import { ACCENT_BUTTON, BODY, datum, FIELD, H2, HusNivaVal, HusPaketVal, Kort, LABEL, LINK, QUIET_BUTTON, SMALL } from './skyltDelar';
+import { ACCENT_BUTTON, BODY, datum, H2, HusNivaVal, HusPaketVal, Kort, LINK, QUIET_BUTTON, SMALL } from './skyltDelar';
 import Erbjudanden, { Bildruta } from './Erbjudanden';
 import { SKYLT_UTKAST, SKYLT_UTKAST_LOGGA, visadLogga } from '@/utils/skyltUtkast';
 import PlatsKarta from './PlatsKarta';
-import UtseendeVal from './UtseendeVal';
+import { ByggSteg, StegRad, Uppgifter } from './steg';
 import { useSok } from './useSok';
 
 const AuthModal = dynamic(() => import('@/components/v2/AuthModal'), { ssr: false });
 
-const PLATS_HREF = `/?${SKYLT_NAL_PARAM}=1&${HUS_KOP_PARAM}=1`;
 /** Valen överlever turen till kartan och ett avbrott hos Stripe. */
 const UTKAST = SKYLT_UTKAST;
 /** Loggans plats bland de provade bilderna (husBilder). Ett erbjudandes nyckel börjar alltid på v. */
@@ -47,6 +46,8 @@ const STEG = ['Bygg den', 'Erbjudanden', 'Plats och betalning'] as const;
 interface Utkast {
     namn: string; adress: string; sajt: string; farg: HusFarg | null; paket: HusPaket; niva: SkyltNiva;
     rader: Rad[];
+    /** Restaurang eller kafé (#508). */
+    symbol: SkyltSymbol | null;
     fyll: boolean; ljus: boolean;
     /** Bilden står fritt i sin egen form, utan skylt (#504). */
     fri: boolean;
@@ -64,7 +65,8 @@ function lasUtkast(params: URLSearchParams, stalle: string | null): Utkast {
     } catch { /* privat läge eller trasigt: börja om */ }
     // Ett annat ställe än sist: börja om, så att en restaurang aldrig får en annans namn.
     // Returen från Stripe och ett platsval har alltid rätt utkast.
-    if ((u.stalle ?? null) !== stalle && !params.has(SKYLT_SESSION_PARAM)) {
+    // Sa man i platsvalet att man är stället som står där (#508) behålls det man byggt.
+    if ((u.stalle ?? null) !== stalle && !params.has(SKYLT_SESSION_PARAM) && !params.has(KOP_BEHALL_PARAM)) {
         u = {};
         taBortBild(LOGGA);
     }
@@ -74,12 +76,10 @@ function lasUtkast(params: URLSearchParams, stalle: string | null): Utkast {
         namn: text(u.namn) || (params.get('namn') ?? ''), adress: text(u.adress), sajt: text(u.sajt),
         farg: hus.ok ? hus.hus.farg : u.farg === null || stalle ? null : HUS_FARG_FORST,
         paket: lasHusPaket(u.paket) ?? 'manad', niva: lasSkyltNiva(u.niva ?? params.get('niva')),
-        fyll: u.fyll === true, ljus: u.ljus === true, fri: u.fri === true, steg: u.steg === 1 || u.steg === 2 ? u.steg : 0, stalle,
+        symbol: lasSkyltSymbol(u.symbol), fyll: u.fyll === true, ljus: u.ljus === true, fri: u.fri === true, steg: u.steg === 1 || u.steg === 2 ? u.steg : 0, stalle,
         rader: lasRader(u.rader), betaltId: typeof u.betaltId === 'string' ? u.betaltId : null,
     };
 }
-
-const KRYSS = 'inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-zinc-300';
 
 /** Rubriken: densamma innan och efter att sidan läst adressen. */
 function Rubrik() {
@@ -109,14 +109,29 @@ function PlatsKop({ search }: { search: string }) {
     const uid = user && !user.isAnonymous ? user.uid : null;
     // Adressen läses en gång: sessionen tas bort ur den efter bekräftelsen.
     const [params] = useState(() => new URLSearchParams(search));
-    const id = params.get('id');
-    const skyltId = skyltNyckel(id);
+    // Platsen: ur adressen, eller vald direkt på kartan överst (#508).
+    const [nal, setNal] = useState(() => ({
+        skyltId: skyltNyckel(params.get('id')), lat: Number(params.get('lat') ?? NaN), lng: Number(params.get('lng') ?? NaN),
+    }));
+    const { skyltId, lat, lng } = nal;
+    const [flyttar, setFlyttar] = useState(false);
     const egenNal = !skyltId || arEgenSkyltId(skyltId);
     const typ = egenNal ? SKYLT_EGEN_TYP : SKYLT_TYPER.find(t => t === params.get('typ')) ?? SKYLT_EGEN_TYP;
-    const lat = Number(params.get('lat') ?? NaN);
-    const lng = Number(params.get('lng') ?? NaN);
     const harPlats = !!skyltId && Number.isFinite(lat) && Number.isFinite(lng);
     const sessionId = params.get(SKYLT_SESSION_PARAM);
+
+    const valjPunkt = (p: { lat: number; lng: number }) => {
+        const href = skyltNalKopHref({ ...p, skyltId, slump: crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32 });
+        const id = href && skyltNyckel(new URL(href, window.location.origin).searchParams.get('id'));
+        if (!id) return;
+        setNal({ skyltId: id, ...p });
+        // Platsen står i adressen, så att en omladdning och returen från Stripe hittar den.
+        window.history.replaceState(null, '', href);
+    };
+    const visaFlytt = () => {
+        setFlyttar(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
 
     const [val, setVal] = useState<Utkast>(() => {
         const u = lasUtkast(params, egenNal ? null : skyltId);
@@ -297,7 +312,6 @@ function PlatsKop({ search }: { search: string }) {
         }
     };
 
-    const flyttHref = harPlats && egenNal ? skyltNalFlyttHref({ lat, lng, skyltId, namn: val.namn.trim() || null, hus: true }) : null;
     const Den = val.farg ? 'Huset' : 'Skylten';
     const harBilder = skickadFilm || Object.keys(bilder).length > 0;
     const gåTill = (steg: Utkast['steg']) => {
@@ -337,7 +351,7 @@ function PlatsKop({ search }: { search: string }) {
                         {upptagen && <Loader2 size={16} className="animate-spin" aria-hidden />} Till betalningen
                     </button>
                 ) : (
-                    <a href={PLATS_HREF} className={`shrink-0 ${ACCENT_BUTTON}`}><MapPin size={16} strokeWidth={2.5} aria-hidden /> Välj plats</a>
+                    <button type="button" onClick={visaFlytt} disabled={flyttar} className={`shrink-0 ${ACCENT_BUTTON}`}><MapPin size={16} strokeWidth={2.5} aria-hidden /> Välj plats</button>
                 )}
             </div>
             {val.steg === 2 && (
@@ -353,10 +367,10 @@ function PlatsKop({ search }: { search: string }) {
                 <h2 className={H2}>{status.minEgen ? 'Den här skylten är redan din' : 'Det finns redan en skylt här'}</h2>
                 <p className={`mt-1.5 ${BODY}`}>
                     {status.minEgen
-                        ? 'Du ändrar den under Mina hus och skyltar.'
+                        ? 'Du ändrar den här.'
                         : <>Är det ditt ställe, eller köpte du den med ett annat konto? Skriv till <a href="mailto:hej@vadkul.se" className={LINK}>hej@vadkul.se</a> så reder vi ut det.</>}
                 </p>
-                {status.minEgen && <a href={skyltHanteraHref()} className={`mt-4 ${ACCENT_BUTTON}`}>Till min skylt</a>}
+                {status.minEgen && <a href={skyltHanteraHref(skyltId)} className={`mt-4 ${ACCENT_BUTTON}`}>Ändra den</a>}
             </Kort>
         );
     }
@@ -395,9 +409,9 @@ function PlatsKop({ search }: { search: string }) {
                                 </div>
                             )}
                             {(!sparat || sparat === 'klart') && (
-                                <a href={skyltHanteraHref()} className={`mt-4 ${ACCENT_BUTTON}`}>{sparat ? (harBilder ? 'Se den' : 'Lägg till bilder') : 'Fyll i erbjudanden'}</a>
+                                <a href={skyltHanteraHref(svar.skyltId)} className={`mt-4 ${ACCENT_BUTTON}`}>{sparat ? (harBilder ? 'Se den' : 'Lägg till bilder') : 'Fyll i erbjudanden'}</a>
                             )}
-                            <p className={`mt-3 ${SMALL}`}>Du hittar tillbaka från din profil, under Mina hus och skyltar.</p>
+                            <p className={`mt-3 ${SMALL}`}>Du hittar den överst på Syns på kartan, från din profil.</p>
                         </>
                     )}
                     {svar?.status === 'konflikt' && (
@@ -418,70 +432,22 @@ function PlatsKop({ search }: { search: string }) {
                 </Kort>
             ) : (
                 <>
-                <ol className="mt-5 flex gap-2" aria-label="Stegen">
-                    {STEG.map((text, i) => (
-                        <li key={text} className="flex-1">
-                            {/* Man kan alltid gå tillbaka. Framåt går man med Nästa, som kontrollerar steget. */}
-                            <button
-                                type="button" disabled={i > val.steg} aria-current={i === val.steg ? 'step' : undefined} onClick={() => gåTill(i as Utkast['steg'])}
-                                className={`w-full border-t-4 pt-2 text-left text-xs font-black ${i <= val.steg ? 'border-[#006AA7] text-slate-900 dark:text-white' : 'border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-zinc-400'}`}
-                            >
-                                {i + 1}. {text}
-                            </button>
-                        </li>
-                    ))}
-                </ol>
+                {/* Man kan alltid gå tillbaka. Framåt går man med Nästa, som kontrollerar steget. */}
+                <StegRad steg={STEG} nu={val.steg} las={val.steg} onSteg={i => gåTill(i as Utkast['steg'])} />
                 <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-start lg:gap-10">
                     {/* Huset och priset ligger kvar i bild medan man väljer. */}
                     <div className="lg:sticky lg:top-16">
-                        <PlatsKarta farg={val.farg} typ={typ} namn={val.namn} logga={visadLogga(logga, val.farg, val.fri)} plats={harPlats ? { lat, lng } : null} niva={val.niva} />
+                        <PlatsKarta farg={val.farg} typ={typ} namn={val.namn} symbol={val.symbol} logga={visadLogga(logga, val.farg, val.fri)} plats={harPlats ? { lat, lng } : null} niva={val.niva} onPlats={egenNal && !upptagen ? valjPunkt : undefined} flyttar={flyttar} onFlyttar={setFlyttar} forslag />
                         <div className="mt-5 hidden lg:block">{panel}</div>
                     </div>
                     <div className="mt-6 flex flex-col gap-9 lg:mt-0">
                         {val.steg === 0 && (
-                            <section>
-                                <label className="block">
-                                    <span className={H2}>Vad heter du på kartan?</span>
-                                    <input
-                                        className={`${FIELD} !mt-2 !rounded-2xl !px-4 !py-3.5 !text-lg !font-black`} value={val.namn} placeholder="Ditt företag"
-                                        onChange={e => ändra({ namn: e.target.value })} maxLength={SKYLT_NAMN_MAX} autoComplete="organization"
-                                    />
-                                </label>
-                                <h2 className={`mb-3 mt-8 ${H2}`}>Hur ska den se ut?</h2>
-                                <UtseendeVal farg={val.farg} onFarg={farg => ändra({ farg })} fri={val.fri} onFri={fri => ändra({ fri })} />
-                                {!val.farg && (
-                                    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-                                        <label className={`cursor-pointer focus-within:ring-2 focus-within:ring-[#006AA7] ${QUIET_BUTTON}`}>
-                                            <ImageUp size={15} aria-hidden /> {logga ? 'Byt bild' : val.fri ? 'Välj din bild' : 'Lägg till din logga'}
-                                            <input
-                                                type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
-                                                onChange={e => { const fil = e.target.files?.[0]; e.target.value = ''; if (fil) void provaBild(LOGGA, fil); }}
-                                            />
-                                        </label>
-                                        {logga && val.fri && <button type="button" onClick={taBortLogga} className="text-xs font-bold text-slate-500 dark:text-zinc-400 underline">Ta bort</button>}
-                                        {logga && !val.fri && (
-                                            <>
-                                                <label className={KRYSS}>
-                                                    <input type="checkbox" checked={val.fyll} className="accent-[#006AA7]" onChange={e => ändra({ fyll: e.target.checked })} /> Fyll hela skylten
-                                                </label>
-                                                <label className={KRYSS}>
-                                                    <input type="checkbox" checked={val.ljus} className="accent-[#006AA7]" onChange={e => ändra({ ljus: e.target.checked })} /> Vit logga
-                                                </label>
-                                                <button type="button" onClick={taBortLogga} className="text-xs font-bold text-slate-500 dark:text-zinc-400 underline">Ta bort</button>
-                                            </>
-                                        )}
-                                        <p className={`w-full ${SMALL}`}>
-                                            {val.fri
-                                                ? logga && harRam
-                                                    ? 'Bilden har ingen genomskinlig bakgrund, så hela rektangeln syns. Välj en PNG utan bakgrund om bara motivet ska synas.'
-                                                    : `${logga ? '' : 'Molnet är vårt exempel. '}Bilden står på kartan i sin egen form. Bäst blir en PNG utan bakgrund. Tills vi har granskat den, oftast inom ett dygn efter köpet, står namnet på en skylt.`
-                                                : 'Utan logga står namnet på skylten. Vi granskar bilden efter köpet, oftast inom ett dygn.'}
-                                        </p>
-                                    </div>
-                                )}
-                                {bildBesked && <p role="alert" className="mt-2 text-sm font-bold text-rose-700 dark:text-rose-400">{bildBesked}</p>}
-                                <p className={`mt-4 ${SMALL}`}>Du kan byta utseende när du vill, utan att betala igen.</p>
-                            </section>
+                            <ByggSteg
+                                val={val} onVal={ändra} egenNal={egenNal} logga={logga} harRam={harRam}
+                                onBild={fil => void provaBild(LOGGA, fil)} onTaBort={taBortLogga} besked={bildBesked}
+                                bildNot="Vi granskar bilden efter köpet, oftast inom ett dygn. Tills dess står namnet på en skylt."
+                                not="Du kan byta utseende när du vill, utan att betala igen."
+                            />
                         )}
                         {val.steg === 1 && (
                             <section>
@@ -510,19 +476,12 @@ function PlatsKop({ search }: { search: string }) {
                                     <h2 className={H2}>Var finns du?</h2>
                                     {harPlats && (
                                         <p className={BODY}>
-                                            {flyttHref
-                                                ? <>{Den} står på punkten du valde. <a href={flyttHref} className={`inline-flex items-center gap-1 ${LINK}`}><Move size={12} aria-hidden /> Flytta den</a></>
+                                            {egenNal
+                                                ? <>{Den} står på punkten du valde. <button type="button" onClick={visaFlytt} className={`inline-flex items-center gap-1 ${LINK}`}><Move size={12} aria-hidden /> Flytta den</button></>
                                                 : `${Den} står där ditt ställe står på kartan.`}
                                         </p>
                                     )}
-                                    <label className={LABEL}>
-                                        Hemsida <span className="font-medium text-slate-500 dark:text-zinc-400">(dit knapparna leder)</span>
-                                        <input className={FIELD} value={val.sajt} onChange={e => ändra({ sajt: e.target.value })} maxLength={SKYLT_SAJT_MAX} placeholder="dinsida.se" inputMode="url" autoComplete="url" />
-                                    </label>
-                                    <label className={LABEL}>
-                                        Adress <span className="font-medium text-slate-500 dark:text-zinc-400">(valfri)</span>
-                                        <input className={FIELD} value={val.adress} onChange={e => ändra({ adress: e.target.value })} maxLength={SKYLT_ADRESS_MAX} placeholder="Storgatan 1, Växjö" autoComplete="street-address" />
-                                    </label>
+                                    <Uppgifter sajt={val.sajt} adress={val.adress} onVal={ändra} />
                                 </section>
                             </>
                         )}

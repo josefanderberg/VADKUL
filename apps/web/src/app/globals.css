@@ -841,6 +841,11 @@ body:has([data-samtycke]) [data-install-prompt] {
   -webkit-user-select: none;
   user-select: none;
 }
+.plats-karta .maplibregl-canvas-container { touch-action: pan-x pan-y; -webkit-user-select: none; user-select: none; }
+.plats-karta .maplibregl-canvas { cursor: grab; }
+.plats-karta .maplibregl-canvas:active { cursor: grabbing; }
+/* Medan platsen flyttas (#508) hör fingret till kartan, annars rullar sidan. */
+.plats-karta.flyttar .maplibregl-canvas-container { touch-action: none; }
 .city-hero-map .maplibregl-marker {
   position: absolute;
   left: 0;

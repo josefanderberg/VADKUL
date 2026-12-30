@@ -4,9 +4,9 @@ import { EXEMPEL_BILD, lasUtseende, visadLogga } from './skyltUtkast';
 
 describe('utseendet i platsvalet (#506)', () => {
     it('huset, skylten och den egna bilden följer med', () => {
-        expect(lasUtseende('{"namn":"Bageriet","farg":"skog"}', null)).toEqual({ namn: 'Bageriet', farg: 'skog', logga: null });
-        expect(lasUtseende('{"namn":"Bageriet","farg":null,"fri":true}', 'data:image/png;base64,AA')).toEqual({
-            namn: 'Bageriet', farg: null, logga: { url: 'data:image/png;base64,AA', fyll: false, ljus: false, fri: true },
+        expect(lasUtseende('{"namn":"Bageriet","farg":"skog"}', null)).toEqual({ namn: 'Bageriet', farg: 'skog', logga: null, symbol: null });
+        expect(lasUtseende('{"namn":"Bageriet","farg":null,"fri":true,"symbol":"kafe"}', 'data:image/png;base64,AA')).toEqual({
+            namn: 'Bageriet', farg: null, symbol: 'kafe', logga: { url: 'data:image/png;base64,AA', fyll: false, ljus: false, fri: true },
         });
     });
     it('Egen bild utan bild visar molnet, aldrig skyltens namn (#507)', () => {

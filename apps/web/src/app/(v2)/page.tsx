@@ -111,6 +111,8 @@ import {
 // Ens eget hus, skylt eller bild i platsvalet (#506): bara den som väljer plats hämtar koden.
 const ValdSymbol = dynamic(() => import('@/components/v2/PlatsSymbol'), { ssr: false });
 
+const StalleForslag = dynamic(() => import('@/components/v2/StalleForslag'), { ssr: false });
+
 const V2MapDynamic = dynamic(() => import('@/components/v2/V2Map'), {
     ssr: false,
     loading: () => <div className="absolute inset-0 bg-slate-100 flex items-center justify-center">Laddar karta...</div>
@@ -7053,11 +7055,12 @@ export default function HomePage() {
                 <PlacePicker
                     tone="skylt"
                     symbol={<ValdSymbol flyttar={skyltNal.hantera ? skyltNal.skyltId : null} namn={skyltNal.namn} />}
+                    forslag={skyltNal.hantera ? null : <StalleForslag />}
                     title={skyltNal.hus ? 'Var ska ditt hus stå?' : skyltNal.hantera ? 'Var ska skylten stå nu?' : 'Var ska din skylt stå?'}
                     onConfirm={valjSkyltNal}
                     onCancel={() => {
                         // Avbryter man flytten av en skylt man har (#466) går man tillbaka till Min skylt.
-                        if (skyltNal.hantera) window.location.href = skyltHanteraHref();
+                        if (skyltNal.hantera) window.location.href = skyltHanteraHref(skyltNal.skyltId);
                         else setSkyltNal(null);
                     }}
                 />

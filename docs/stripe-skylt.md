@@ -35,9 +35,9 @@ Appen tänder alla ett steg tidigare. Nivån följer med i teckningen, i Stripes
 (`skyltNiva`) och på posten (`niva`). Poster utan nivå är gatuskyltar. Kartan har ett
 lager per nivå (`loggskyltLayers`), dyrast överst.
 
-**Husskyltarna** ("Vill du synas här?", `packages/kontrakt/src/husskyltar.ts`): tre per
-stad i de tio största städerna, en per nivå, med ljust gyllene tavla. Trycket öppnar köpet
-för just den platsen och nivån. De är ingen prenumeration: `api/skyltar` lägger till dem,
+**Husskyltarna** ("Vill du synas på kartan?", `packages/kontrakt/src/husskyltar.ts`): tre per
+stad i de tio största städerna, en per nivå, med ljust gyllene tavla. Trycket visar vad
+man kan bygga och priset, och knappen leder till `/skylt/kop` (#508). De är ingen prenumeration: `api/skyltar` lägger till dem,
 och bara när köpspärren är öppen (`SKYLT_KOP_OPPET`). En husskylt viker för en tecknad
 skylt på samma nivå inom 400 m, och stadsskylten när staden har sina tre. Platserna är
 ungefärliga torg och gator: flytta en genom att ändra koordinaterna i filen.
@@ -49,7 +49,7 @@ ungefärliga torg och gator: flytta en genom att ändra koordinaterna i filen.
 `/skylt` visar allt man kan köpa (hus, skylt, boost) och är portalen från
 stadssidorna, profilen och kartan. Varje köp har en egen adress, så att servern
 ritar rätt sida direkt: `/skylt/kop` (skylten), `/skylt/hus`, `/skylt/boost`
-(egna event) och `/skylt/min` (ändra det man har). De äldre adresserna med
+(egna event) och `/skylt/min?id=` (ändra en plats, #508). De äldre adresserna med
 parametrar (`?id=`, `?hus=1`, `?hantera=1`, `?skylt_session=`) skickas vidare av
 ett skript först i `/skylt` (`gamlaAdresser.ts`). Lägg nya köp under `/skylt/`:
 iOS-appens universella länkar undantar hela mappen.
@@ -271,11 +271,23 @@ gånger så mycket för ett år. Hela Sverige finns bara för hus och har tre pl
 husen där räknas också in i stadens tre. Ett hus som syns behåller sin nivå när
 det förlängs. Vill någon byta nivå gör vi det för hand.
 
+### En sida för det man har och det man skapar (#508)
+
+`/skylt` visar platserna man redan har överst (`DinaPlatser.tsx`) och under dem
+det man kan skapa. Ändra (`AndraPlats.tsx`) har samma steg som köpet
+(`steg.tsx`) och en enda Spara, som bara skickar det som ändrats
+(`utils/platsAndring.ts`). Platsen flyttas direkt på kartan överst
+(`PlatsKarta.tsx`). En egen plats kan säga att den är restaurang eller kafé
+(`symbol` i prenumerationsposten och Stripes metadata) och får då matsymbolen
+ovanför huset eller skylten, men typen är fortfarande `verksamhet`. Den som
+sätter sig bredvid ett matställe som redan står på kartan får förslaget att ta
+dess skylt (`utils/stalleNara.ts`). Deploya functions före webben.
+
 ### Ett köp för skylt och hus (#500)
 
 Sedan 30/12 2026 är skylten och huset samma köp: en plats på kartan, med samma
 priser och nivåer, där man väljer utseende. Utseendet går att byta gratis under
-Mina hus och skyltar, och erbjudandena ingår för båda. Köpet är en
+Syns på kartan, och erbjudandena ingår för båda. Köpet är en
 engångsbetalning (`husKop`), och en skylt är en post med `husPaket` satt och
 `hyrtHus` tomt. Köpsidan är `/skylt/kop` i tre steg: bygg den, erbjudanden (går att
 hoppa över), plats och betalning. `/skylt/hus` visar samma sida.

@@ -14,20 +14,20 @@
  * bygger om lagren och tömmer bilderna), liksom källan, lagret och filtret som
  * döljer den vanliga skylten på samma ställe.
  *
- * En egen nål (#462, typen verksamhet) har ingen symbol: bara tavlan på
- * stolpen. Samma ritning visar skylten på köpsidan innan man betalar
+ * En egen nål (#462, typen verksamhet) har symbolen bara när ägaren sagt att
+ * den är en restaurang eller ett kafé (#508), även på huset. Samma ritning visar skylten på köpsidan innan man betalar
  * (ritaLoggskyltCanvas), så det man ser där är det som hamnar på kartan.
  */
 import type * as maplibregl from 'maplibre-gl';
 import {
     doljUnderLoggskyltar, lasLoggskyltar, LOGGSKYLT_LAYER_ID, LOGGSKYLT_LAYER_IDS, LOGGSKYLT_SOURCE_ID, loggskyltBildId, loggskyltGeoJson,
-    loggskyltHarSymbol, loggskyltIdFranBild, loggskyltLayers, LOGGSKYLTAR_PATH, type Loggskylt,
+    loggskyltSymbol, loggskyltIdFranBild, loggskyltLayers, LOGGSKYLTAR_PATH, type Loggskylt,
 } from '@/utils/loggskyltar';
 import { POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_LAYER_IDS } from '@/utils/mapPoiSigns';
 import { laggSkyltValPa } from './v2MapSkyltVal';
 import { PROVHUS_BEGART } from '@/utils/provhusLank';
 import { namnOrd } from '@/utils/loggskyltNamn';
-import { friBildRuta, PROVHUS, SPELHUS, spelhusYtor, type HusFarg } from '@vadkul/kontrakt';
+import { friBildRuta, PROVHUS, SPELHUS, SPELHUS_SYMBOL, spelhusHojd, spelhusYtor, type SkyltSymbol, type HusFarg } from '@vadkul/kontrakt';
 import { drawSignPlate, SIGN_INK, signRoundRect } from './v2MapPoiSignImages';
 
 const PIXEL_RATIO = 2;
@@ -66,7 +66,7 @@ export const LOGGSKYLT_RITNING = {
     SYMBOL, GAP, BOARD_W, BOARD_H, BOARD_OUTLINE, LOGO_PAD, POLE_W, PAD, FOOT_PAD, W,
     TILT_GRADER: -4, MÖRK_BOTTEN, NAMN_STORLEKAR, NAMN_RADER,
 } as const;
-export const loggskyltHojd = höjd;
+export const loggskyltBildHojd = höjd;
 
 /** Raden kortad med en ellips tills den får plats (eller alltid, med tvinga). */
 function kortaAv(ctx: CanvasRenderingContext2D, text: string, w: number, tvinga: boolean): string {
@@ -105,7 +105,7 @@ function ritaNamn(ctx: CanvasRenderingContext2D, namn: string, x: number, y: num
 }
 
 /** Fälten ritningen behöver: köpsidans förhandsvisning har ingen hel skylt än. */
-export type LoggskyltRitning = Pick<Loggskylt, 'typ' | 'namn' | 'loggaLjus' | 'loggaFyll' | 'loggaFri' | 'hus'>;
+export type LoggskyltRitning = Pick<Loggskylt, 'typ' | 'namn' | 'loggaLjus' | 'loggaFyll' | 'loggaFri' | 'hus' | 'symbol'>;
 
 /**
  * Skylten för ett ställe på en ny canvas (pixelRatio gånger CSS-måtten), med
@@ -113,7 +113,8 @@ export type LoggskyltRitning = Pick<Loggskylt, 'typ' | 'namn' | 'loggaLjus' | 'l
  */
 export function ritaLoggskyltCanvas(s: LoggskyltRitning, logga: HTMLImageElement | null, pixelRatio = PIXEL_RATIO): HTMLCanvasElement | null {
     if (s.loggaFri && logga && logga.naturalWidth > 0) return ritaFriBildCanvas(logga, pixelRatio);
-    const medSymbol = loggskyltHarSymbol(s.typ);
+    const symbol = loggskyltSymbol(s);
+    const medSymbol = !!symbol;
     const H = höjd(medSymbol);
     const cv = document.createElement('canvas');
     cv.width = W * pixelRatio;
@@ -174,8 +175,7 @@ export function ritaLoggskyltCanvas(s: LoggskyltRitning, logga: HTMLImageElement
         ritaNamn(ctx, s.namn, ix + LOGO_PAD, iy + 1, iw - LOGO_PAD * 2, ih - 2);
     }
     // Matsymbolen överst: samma vägmärke som de vanliga skyltarna, mindre.
-    // En egen nål har ingen (#462).
-    if (s.typ !== 'verksamhet') drawSignPlate(ctx, cx - SYMBOL / 2, symbolY, SYMBOL, s.typ);
+    if (symbol) drawSignPlate(ctx, cx - SYMBOL / 2, symbolY, SYMBOL, symbol);
     return cv;
 }
 
@@ -198,13 +198,22 @@ function ritaFriBildCanvas(bild: HTMLImageElement, pixelRatio: number): HTMLCanv
 }
 
 /** Spelhuset (#488) på en ny canvas: kontraktets ytor med en mjuk skugga under. */
-function ritaSpelhusCanvas(farg: HusFarg, pixelRatio = PIXEL_RATIO): HTMLCanvasElement | null {
+export function ritaSpelhusCanvas(farg: HusFarg, symbol: SkyltSymbol | null, pixelRatio = PIXEL_RATIO): HTMLCanvasElement | null {
     const cv = document.createElement('canvas');
     cv.width = SPELHUS.bredd * pixelRatio;
-    cv.height = SPELHUS.hojd * pixelRatio;
+    cv.height = spelhusHojd(!!symbol) * pixelRatio;
     const ctx = cv.getContext('2d');
     if (!ctx) return null;
     ctx.scale(pixelRatio, pixelRatio);
+    if (symbol) {
+        const { x, y, sida, stolpe: p, hojd } = SPELHUS_SYMBOL;
+        ctx.fillStyle = SIGN_INK;
+        ctx.fillRect(p.x - 1, p.y, p.bredd + 2, p.hojd);
+        ctx.fillStyle = '#9aa4b2';
+        ctx.fillRect(p.x, p.y, p.bredd, p.hojd);
+        drawSignPlate(ctx, x, y, sida, symbol);
+        ctx.translate(0, hojd);
+    }
     ctx.fillStyle = 'rgba(15,23,42,0.22)';
     ctx.beginPath();
     ctx.ellipse(38, 59.5, 32, 5.5, 0, 0, Math.PI * 2);
@@ -225,7 +234,7 @@ function ritaSpelhusCanvas(farg: HusFarg, pixelRatio = PIXEL_RATIO): HTMLCanvasE
 
 /** Skylten (eller företagets spelhus) som kartbild. */
 function ritaLoggskylt(s: Loggskylt, logga: HTMLImageElement | null): ImageData | null {
-    const cv = s.hyrtHus ? ritaSpelhusCanvas(s.hyrtHus.farg) : ritaLoggskyltCanvas(s, logga);
+    const cv = s.hyrtHus ? ritaSpelhusCanvas(s.hyrtHus.farg, loggskyltSymbol(s)) : ritaLoggskyltCanvas(s, logga);
     const ctx = cv?.getContext('2d');
     if (!cv || !ctx) return null;
     try {

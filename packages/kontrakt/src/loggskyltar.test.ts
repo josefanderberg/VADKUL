@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
     doljUnderLoggskyltar, lasLoggskyltar, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_ID, LOGGSKYLT_MIN_ZOOM, LOGGSKYLT_SOURCE_ID,
     loggaSokvag, loggskyltBildId, loggskyltFranPost, loggskyltGeoJson, loggskyltIdFranBild, loggskyltLayer,
-    loggskyltHarSymbol, loggskyltSlut, LOGGSKYLT_VERKSAMHET_KIND, LOGGSKYLT_LAYER_IDS, loggskyltLayers, type Loggskylt,
+    loggskyltHojd, loggskyltSymbol, loggskyltSlut, LOGGSKYLT_VERKSAMHET_KIND, LOGGSKYLT_LAYER_IDS, loggskyltLayers, type Loggskylt,
     lasLoggskyltBild, LOGGSKYLT_BILD_PATH, LOGGSKYLT_BILD_VERSION, loggskyltBildHref, loggskyltLayerId as loggskyltLayerIdFor,
 } from './loggskyltar';
 import { FRI_BILD_LUFT, friBildRuta } from './loggskyltar';
 import { SPELHUS } from './hyrdaHus';
-import { HUSSKYLT_PLATSER, husskyltar, husskyltNamn, husskyltText, medHusskyltar } from './husskyltar';
+import { HUSSKYLT_PLATSER, husskyltar, husskyltNamn, medHusskyltar } from './husskyltar';
 import { skyltFilterMedVal } from './kartVal';
 import { pickPoiSignHit, POI_SIGN_HIT } from './poiSigns';
 import { arEgenSkyltId, egenSkyltId, SKYLT_FRIST_MS } from './skyltPrenumeration';
@@ -179,9 +179,27 @@ describe('egna nålar på kartan (#462)', () => {
         expect(loggskyltFranPost({ ...POST, typ: 'verksamhet' }, NU)).toBeNull();
     });
 
+    it('ägaren säger vad den är: symbolen följer med till listan och bilden (#508)', () => {
+        const s = loggskyltFranPost({ ...EGEN_POST, symbol: 'kafe' }, NU) as Loggskylt;
+        expect(loggskyltSymbol(s)).toBe('kafe');
+        // Typen och trycket är oförändrade: kartvalets kaféer slår aldrig av en egen nål.
+        expect(loggskyltGeoJson([s]).features[0].properties.kind).toBe(LOGGSKYLT_VERKSAMHET_KIND);
+        const las = (x: Loggskylt) => lasLoggskyltBild(new URL(loggskyltBildHref(x), 'https://vadkul.se').searchParams);
+        expect(las(s)).toMatchObject({ typ: 'verksamhet', symbol: 'kafe' });
+        const hus: Loggskylt = { ...s, hyrtHus: { farg: 'hav' } };
+        expect(las(hus)).toMatchObject({ hyrtHus: { farg: 'hav' }, symbol: 'kafe' });
+        expect(loggskyltHojd(hus)).toBeGreaterThan(loggskyltHojd({ ...hus, symbol: undefined }));
+        // En fri bild är själv symbolen.
+        const fri: Loggskylt = { ...s, logga: '/skyltloggor/x.png', loggaFri: true };
+        expect(loggskyltSymbol(fri)).toBeNull();
+        expect(loggskyltBildHref(fri)).not.toContain('symbol=');
+        expect(loggskyltFranPost({ ...EGEN_POST, symbol: 'bar' }, NU)).not.toHaveProperty('symbol');
+        expect(loggskyltFranPost({ ...POST, symbol: 'kafe' }, NU)).not.toHaveProperty('symbol');
+    });
+
     it('ingen symbol över tavlan, och kartvalet slår aldrig av den', () => {
-        expect(loggskyltHarSymbol('verksamhet')).toBe(false);
-        expect(loggskyltHarSymbol('restaurang')).toBe(true);
+        expect(loggskyltSymbol({ typ: 'verksamhet' })).toBeNull();
+        expect(loggskyltSymbol({ typ: 'restaurang' })).toBe('restaurang');
         const s = loggskyltFranPost(EGEN_POST, NU) as Loggskylt;
         const f = loggskyltGeoJson([s]).features[0];
         expect(f.id).toBe(Number(EGEN));
@@ -256,9 +274,6 @@ describe('husskyltarna (#465)', () => {
         expect(medHusskyltar(medHusskyltar([])).filter(s => s.hus)).toHaveLength(HUSSKYLT_PLATSER.length);
     });
 
-    it('kortets rad nämner nivån och priset', () => {
-        expect(husskyltText('stadsdelen')).toContain('250 kr');
-    });
 });
 
 describe('skylten som färdig bild (appen, #333)', () => {

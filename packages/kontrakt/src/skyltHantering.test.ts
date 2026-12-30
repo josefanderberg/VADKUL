@@ -23,6 +23,18 @@ describe('ändringen av en skylt (#466)', () => {
         });
     });
 
+    it('matsymbolen sätts och tas bort på en egen nål, aldrig på ett märke (#508)', () => {
+        const med = lasSkyltAndring(egenSkylt, { symbol: 'kafe' });
+        expect(med.ok && med.teckning.symbol).toBe('kafe');
+        if (!med.ok) return;
+        expect(skyltAndradeFalt(egenSkylt, med.teckning)).toEqual(['symbol']);
+        expect(lasSkyltAndring(med.teckning, { namn: 'Nytt' })).toMatchObject({ teckning: { symbol: 'kafe' } });
+        const utan = lasSkyltAndring(med.teckning, { symbol: '' });
+        expect(utan.ok && utan.teckning.symbol).toBeUndefined();
+        const mark = lasSkyltAndring(markSkylt, { symbol: 'kafe' });
+        expect(mark.ok && mark.teckning.symbol).toBeUndefined();
+    });
+
     it('en tom adress tas bort', () => {
         const svar = lasSkyltAndring(egenSkylt, { adress: '' });
         expect(svar.ok && svar.teckning.adress).toBeUndefined();
@@ -93,7 +105,8 @@ describe('bildinskicket (#466)', () => {
 
 describe('vägarna till hanteringen (#466)', () => {
     it('profilens länk', () => {
-        expect(skyltHanteraHref()).toBe('/skylt/min');
+        expect(skyltHanteraHref()).toBe('/skylt');
+        expect(skyltHanteraHref(egen)).toBe(`/skylt/min?id=${egen}`);
     });
 
     it('flytten går via kartan och tillbaka till hanteringen', () => {

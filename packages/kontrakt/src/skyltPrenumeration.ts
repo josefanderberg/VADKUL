@@ -126,6 +126,20 @@ export const SKYLT_MARKTYPER: readonly SkyltTyp[] = ['restaurang', 'kafe'];
 export const SKYLT_EGEN_TYP = 'verksamhet' as const satisfies SkyltTyp;
 
 /**
+ * Vad en egen nål är (#508, Josef 30/12: "kryssa i att det är en fik eller
+ * restaurang. och då se att man får den mat symbolen över"). Bara symbolen:
+ * typen är fortfarande verksamhet. Ett märke får sin symbol av typen.
+ */
+export type SkyltSymbol = Exclude<SkyltTyp, 'verksamhet'>;
+export function lasSkyltSymbol(v: unknown): SkyltSymbol | null {
+    return v === 'restaurang' || v === 'kafe' ? v : null;
+}
+/** Matsymbolen skylten eller huset bär överst, eller null. */
+export function skyltSymbolFor(s: { typ: SkyltTyp; symbol?: SkyltSymbol | null }): SkyltSymbol | null {
+    return s.typ === SKYLT_EGEN_TYP ? s.symbol ?? null : s.typ;
+}
+
+/**
  * Den egna nålens nyckel (#462). Samma form som kaklens feature-id, typkod *
  * 2^44 + löpnummer, men med typkoden 4, som OSM aldrig använder (1-3 = node,
  * way, relation). Nyckeln krockar alltså aldrig med ett märke, och allt som
@@ -194,6 +208,8 @@ export interface SkyltTeckning {
     sajt?: string;
     /** Hur långt ut skylten syns (#465). */
     niva: SkyltNiva;
+    /** Matsymbolen på en egen nål (#508). */
+    symbol?: SkyltSymbol;
 }
 
 export type SkyltTeckningSvar = { ok: true; teckning: SkyltTeckning } | { ok: false; fel: string };
@@ -249,6 +265,8 @@ export function lasSkyltTeckning(raw: unknown): SkyltTeckningSvar {
         return { ok: false, fel: 'Välj en av nivåerna.' };
     }
     const teckning: SkyltTeckning = { skyltId, typ, namn, lat, lng, niva: lasSkyltNiva(r.niva) };
+    const symbol = typ === SKYLT_EGEN_TYP ? lasSkyltSymbol(r.symbol) : null;
+    if (symbol) teckning.symbol = symbol;
     if (r.adress != null && r.adress !== '') {
         const adress = rensaText(r.adress, SKYLT_ADRESS_MAX);
         if (!adress) return { ok: false, fel: `Adressen får vara högst ${SKYLT_ADRESS_MAX} tecken.` };
@@ -280,6 +298,7 @@ export function skyltMetadata(t: SkyltTeckning, uid: string): Record<string, str
     };
     if (t.adress) md.skyltAdress = t.adress;
     if (t.sajt) md.skyltSajt = t.sajt;
+    if (t.symbol) md.skyltSymbol = t.symbol;
     return md;
 }
 
@@ -288,7 +307,7 @@ export function skyltTeckningFranMetadata(md: Record<string, string> | null | un
     const m = md ?? {};
     return lasSkyltTeckning({
         skyltId: m.skyltId, typ: m.skyltTyp, namn: m.skyltNamn,
-        lat: m.skyltLat, lng: m.skyltLng, adress: m.skyltAdress, sajt: m.skyltSajt, niva: m.skyltNiva,
+        lat: m.skyltLat, lng: m.skyltLng, adress: m.skyltAdress, sajt: m.skyltSajt, niva: m.skyltNiva, symbol: m.skyltSymbol,
     });
 }
 

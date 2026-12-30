@@ -11,10 +11,12 @@ import { EXEMPEL_BILD } from '@/utils/skyltUtkast';
 import { VALT_KORT } from './skyltDelar';
 import { Spelhus } from './Spelhus';
 
-export default function UtseendeVal({ farg, onFarg, fri = false, onFri }: {
+export default function UtseendeVal({ farg, onFarg, fri = false, onFri, kanHus = true }: {
     farg: HusFarg | null; onFarg: (f: HusFarg | null) => void;
     /** Den egna bilden i sin egen form (#504). Utan onFri visas inte valet. */
     fri?: boolean; onFri?: (fri: boolean) => void;
+    /** En äldre skylt utan hustillägget väljer bara mellan skylt och bild. */
+    kanHus?: boolean;
 }) {
     // Färgen man hade är kvar när man provar skylten och går tillbaka.
     const senast = useRef<HusFarg>(farg ?? HUS_FARG_FORST);
@@ -25,9 +27,9 @@ export default function UtseendeVal({ farg, onFarg, fri = false, onFri }: {
     return (
         <>
             <div role="radiogroup" aria-label="Utseende" className="flex gap-2.5">
-                <button type="button" role="radio" aria-checked={!!farg} onClick={() => välj(senast.current)} className={val(!!farg)}>
+                {kanHus && <button type="button" role="radio" aria-checked={!!farg} onClick={() => välj(senast.current)} className={val(!!farg)}>
                     <span className="flex h-14 items-center"><Spelhus farg={farg ?? HUS_FARG_FORST} className="h-14" /></span> Hus
-                </button>
+                </button>}
                 <button type="button" role="radio" aria-checked={!farg && !fri} onClick={() => { onFarg(null); onFri?.(false); }} className={val(!farg && !fri)}>
                     <span className="flex h-14 items-center"><PitchLoggskylt size={56} /></span> Skylt
                 </button>
