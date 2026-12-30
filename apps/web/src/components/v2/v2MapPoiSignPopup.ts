@@ -19,6 +19,7 @@ import {
 } from '@/utils/mapPoiSigns';
 import { directionsHref } from '@/utils/directions';
 import { skapaEgenSkyltFraga } from '@/utils/egenSkylt';
+import { raknaSkylt } from '@/utils/raknaSkylt';
 import { skyltHanteraHref, skyltKopHref, skyltKopSynlig, skyltNalKopHref } from '@/utils/skyltKop';
 import {
     husskyltText, LOGGSKYLT_HIT, LOGGSKYLT_LAYER_IDS, LOGGSKYLT_SYMBOL_HOJD, LOGGSKYLT_VERKSAMHET_KIND, loggskyltHarSymbol, type Loggskylt,
@@ -179,6 +180,7 @@ function hemsidaknapp(sajt: string): HTMLAnchorElement {
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.title = 'Platsens egen sida';
+    link.dataset.vidare = '1';
     link.className = 'inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-slate-700 hover:bg-slate-50';
     link.innerHTML = UT;
     link.appendChild(document.createTextNode('Hemsida'));
@@ -584,6 +586,7 @@ function erbjudandekort(s: Loggskylt, varor: readonly Vara[], farg: HusFarg, exe
         } else if (mål) {
             const a = document.createElement('a');
             a.href = mål;
+            a.dataset.vidare = '1';
             a.target = '_blank';
             // sponsored: betalda länkar ska märkas för sökmotorerna.
             a.rel = 'noopener noreferrer sponsored';
@@ -649,6 +652,7 @@ function erbjudandekort(s: Loggskylt, varor: readonly Vara[], farg: HusFarg, exe
         // Provhuset säljer sig självt (#490).
         const a = document.createElement('a');
         a.href = husKopHref();
+        a.dataset.vidare = '1';
         a.className = 'mt-2 block text-[12px] font-black underline underline-offset-2';
         a.style.color = '#8a5a0b';
         a.textContent = 'Skaffa en egen plats från 100 kr';
@@ -740,6 +744,7 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         if (href) {
             const köp = document.createElement('a');
             köp.href = href;
+            köp.dataset.vidare = '1';
             köp.className = 'mt-2 inline-flex items-center justify-center rounded-full bg-[#c98a0c] px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-white hover:brightness-105';
             köp.textContent = 'Ta den här platsen';
             el.appendChild(köp);
@@ -818,6 +823,12 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
             if (logga) {
                 close();
                 popup = loggskyltKort(logga);
+                // Statistiken (#502): kortet öppnades, och knappen vidare trycktes.
+                const id = logga.loggskylt!.skyltId;
+                raknaSkylt(id, 'oppnad');
+                popup.getElement()?.addEventListener('click', e => {
+                    if ((e.target as Element | null)?.closest?.('a[data-vidare]')) raknaSkylt(id, 'vidare');
+                });
                 return true;
             }
             const träff = findSign(map, point);
