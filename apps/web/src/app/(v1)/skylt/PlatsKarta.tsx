@@ -30,7 +30,7 @@ function exempelPlats(): { lat: number; lng: number } {
 }
 
 /** Den egna bilden på skylten, som data-URL. */
-export interface SkyltLogga { url: string; fyll: boolean; ljus: boolean }
+export interface SkyltLogga { url: string; fyll: boolean; ljus: boolean; fri: boolean }
 
 /** Skylten ritad med kartans egen ritning. Utan logga står namnet på tavlan. */
 function Skylt({ typ, namn, logga }: { typ: SkyltTyp; namn: string; logga: SkyltLogga | null }) {
@@ -46,18 +46,19 @@ function Skylt({ typ, namn, logga }: { typ: SkyltTyp; namn: string; logga: Skylt
         return () => { aktuell = false; };
     }, [url]);
     const img = bild && bild.url === url ? bild.img : null;
-    const { ljus = false, fyll = false } = logga ?? {};
+    const { ljus = false, fyll = false, fri = false } = logga ?? {};
     useEffect(() => {
         const pr = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
         const cv = ritaLoggskyltCanvas({
             typ, namn, ...(img && ljus ? { loggaLjus: true as const } : {}), ...(img && fyll ? { loggaFyll: true as const } : {}),
+            ...(img && fri ? { loggaFri: true as const } : {}),
         }, img, pr);
         if (!cv) return;
         cv.style.width = `${cv.width / pr}px`;
         cv.style.height = `${cv.height / pr}px`;
         cv.style.display = 'block';
         ref.current?.replaceChildren(cv);
-    }, [typ, namn, img, ljus, fyll]);
+    }, [typ, namn, img, ljus, fyll, fri]);
     return <div ref={ref} role="img" aria-label={`Din skylt: ${namn}`} />;
 }
 

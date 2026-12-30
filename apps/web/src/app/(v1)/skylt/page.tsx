@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 const kr = (n: number) => `${n.toLocaleString('sv-SE')} kr`;
-const LANK = 'font-bold text-[#a8730a] dark:text-amber-400 underline underline-offset-2';
+const LANK = 'font-bold text-[#006AA7] dark:text-sky-300 underline underline-offset-2';
 
 /**
  * Kartan bakom föremålen (#499): stadssidans färdiga kartbild av Växjö, en fil
@@ -61,7 +61,7 @@ function Val({ bild, mitt, namn, passar, text, priser, not, knapp, href }: {
                 </dl>
                 <p className="mt-2 text-xs font-medium text-slate-500 dark:text-zinc-400">{not}</p>
                 <div className="flex-1" />
-                <a href={href} className="mt-4 inline-flex items-center justify-center gap-2 rounded-full bg-[#c98a0c] px-5 py-3 text-sm font-black text-white hover:bg-[#b57b08] transition-colors">
+                <a href={href} className="mt-4 inline-flex items-center justify-center gap-2 rounded-full bg-[#006AA7] px-5 py-3 text-sm font-black text-white hover:bg-[#00588a] transition-colors">
                     {knapp} <ArrowRight size={15} strokeWidth={3} aria-hidden />
                 </a>
             </div>
@@ -90,7 +90,7 @@ export default function KopSida() {
                     <Val
                         bild={<div className="flex items-end gap-10"><Spelhus farg={HUS_FARG_FORST} className="h-24" /><PitchLoggskylt size={92} /></div>}
                         mitt={[640, 170]} namn="Din plats på kartan" passar="För företag, föreningar och ställen"
-                        text={<>Bygg en skylt med din logga eller ett eget hus, och visa upp till sex erbjudanden som leder till din sida. <a href={provhusHref()} className={LANK}>Se ett exempel</a></>}
+                        text={<>Bygg en skylt med din logga, ett eget hus eller låt din egen bild stå på kartan, och visa upp till sex erbjudanden som leder till din sida. <a href={provhusHref()} className={LANK}>Se ett exempel</a></>}
                         priser={SKYLT_NIVAER.map(n => [SKYLT_NIVA_INFO[n].namn, `${kr(husPrisKr(n, 'manad'))}/mån`])}
                         not="Du betalar en månad eller ett år åt gången. Inget förnyas."
                         knapp="Bygg din plats" href="/skylt/kop"

@@ -47,6 +47,8 @@ interface Utkast {
     namn: string; adress: string; sajt: string; farg: HusFarg | null; paket: HusPaket; niva: SkyltNiva;
     rader: Rad[];
     fyll: boolean; ljus: boolean;
+    /** Bilden står fritt i sin egen form, utan skylt (#504). */
+    fri: boolean;
     steg: 0 | 1 | 2;
     /** Stället på kartan (en restaurangs märke) som utkastet gäller. Null = en egen nål. */
     stalle: string | null;
@@ -71,7 +73,7 @@ function lasUtkast(params: URLSearchParams, stalle: string | null): Utkast {
         namn: text(u.namn) || (params.get('namn') ?? ''), adress: text(u.adress), sajt: text(u.sajt),
         farg: hus.ok ? hus.hus.farg : u.farg === null || stalle ? null : HUS_FARG_FORST,
         paket: lasHusPaket(u.paket) ?? 'manad', niva: lasSkyltNiva(u.niva ?? params.get('niva')),
-        fyll: u.fyll === true, ljus: u.ljus === true, steg: u.steg === 1 || u.steg === 2 ? u.steg : 0, stalle,
+        fyll: u.fyll === true, ljus: u.ljus === true, fri: u.fri === true, steg: u.steg === 1 || u.steg === 2 ? u.steg : 0, stalle,
         rader: lasRader(u.rader), betaltId: typeof u.betaltId === 'string' ? u.betaltId : null,
     };
 }
@@ -84,7 +86,7 @@ function Rubrik() {
         <>
             <h1 className="text-2xl sm:text-4xl font-black leading-tight tracking-tight text-slate-900 dark:text-white">Bygg din plats på kartan</h1>
             <p className={`mt-2 max-w-xl ${BODY}`}>
-                En skylt eller ett eget hus, och du ser direkt hur det blir. Från 100 kr i månaden.{' '}
+                En skylt, ett eget hus eller din egen bild, och du ser direkt hur det blir. Från 100 kr i månaden.{' '}
                 <a href={provhusHref()} className={LINK}>Se ett exempel</a>
             </p>
         </>
@@ -132,6 +134,8 @@ function PlatsKop({ search }: { search: string }) {
     // Bilderna man provar syns direkt i kortet och väntar i webbläsaren på köpet (#495).
     const [bilder, setBilder] = useState<Record<string, string>>(() => lasBilder([LOGGA, ...val.rader.map(r => r.id)]));
     const [bildBesked, setBildBesked] = useState<string | null>(null);
+    /** Den valda bilden saknar genomskinlig bakgrund: fri blir den en rektangel. */
+    const [harRam, setHarRam] = useState(false);
     const provaBild = async (radId: string, fil: File) => {
         setBildBesked(null);
         try {
@@ -139,6 +143,7 @@ function PlatsKop({ search }: { search: string }) {
             if (!skalad) throw new Error('Bilden blev för stor. Prova en enklare bild.');
             const url = await tillDataUrl(skalad.blob);
             setBilder(prev => ({ ...prev, [radId]: url }));
+            if (radId === LOGGA) setHarRam(!skalad.genomskinlig);
             if (!sparaBild(radId, url)) setBildBesked('Så här blir bilden, men webbläsaren kan inte spara den. Lägg till den igen efter köpet.');
         } catch (err) {
             setBildBesked(skyltFeltext(err));
@@ -185,7 +190,7 @@ function PlatsKop({ search }: { search: string }) {
         taBortBild(LOGGA);
         setBilder(prev => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== LOGGA)));
     };
-    const logga = bilder[LOGGA] ? { url: bilder[LOGGA], fyll: val.fyll, ljus: val.ljus } : null;
+    const logga = bilder[LOGGA] ? { url: bilder[LOGGA], fyll: val.fyll, ljus: val.ljus, fri: val.fri } : null;
 
     // Ett ställe som redan finns på kartan kan redan ha en skylt.
     const [status, setStatus] = useState<SkyltStatus | null>(null);
@@ -207,7 +212,7 @@ function PlatsKop({ search }: { search: string }) {
             const harVaror = varor.ok && varor.varor.length > 0;
             if (husId && husId === val.betaltId && skyltbild) {
                 setSparat('sparar');
-                await skickaSkyltBild(agare, husId, skyltbild.blob, skyltbild.typ, { fyll: val.fyll, ljus: val.ljus });
+                await skickaSkyltBild(agare, husId, skyltbild.blob, skyltbild.typ, { fyll: val.fyll, ljus: val.ljus, fri: val.fri });
                 taBortBild(LOGGA);
                 if (!harVaror) setSparat('klart');
             }
@@ -418,7 +423,7 @@ function PlatsKop({ search }: { search: string }) {
                             {/* Man kan alltid gå tillbaka. Framåt går man med Nästa, som kontrollerar steget. */}
                             <button
                                 type="button" disabled={i > val.steg} aria-current={i === val.steg ? 'step' : undefined} onClick={() => gåTill(i as Utkast['steg'])}
-                                className={`w-full border-t-4 pt-2 text-left text-xs font-black ${i <= val.steg ? 'border-[#c98a0c] text-slate-900 dark:text-white' : 'border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-zinc-400'}`}
+                                className={`w-full border-t-4 pt-2 text-left text-xs font-black ${i <= val.steg ? 'border-[#006AA7] text-slate-900 dark:text-white' : 'border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-zinc-400'}`}
                             >
                                 {i + 1}. {text}
                             </button>
@@ -442,28 +447,35 @@ function PlatsKop({ search }: { search: string }) {
                                     />
                                 </label>
                                 <h2 className={`mb-3 mt-8 ${H2}`}>Hur ska den se ut?</h2>
-                                <UtseendeVal farg={val.farg} onFarg={farg => ändra({ farg })} />
+                                <UtseendeVal farg={val.farg} onFarg={farg => ändra({ farg })} fri={val.fri} onFri={fri => ändra({ fri })} />
                                 {!val.farg && (
                                     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-                                        <label className={`cursor-pointer focus-within:ring-2 focus-within:ring-[#c98a0c] ${QUIET_BUTTON}`}>
-                                            <ImageUp size={15} aria-hidden /> {logga ? 'Byt bild' : 'Lägg till din logga'}
+                                        <label className={`cursor-pointer focus-within:ring-2 focus-within:ring-[#006AA7] ${QUIET_BUTTON}`}>
+                                            <ImageUp size={15} aria-hidden /> {logga ? 'Byt bild' : val.fri ? 'Välj din bild' : 'Lägg till din logga'}
                                             <input
                                                 type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
                                                 onChange={e => { const fil = e.target.files?.[0]; e.target.value = ''; if (fil) void provaBild(LOGGA, fil); }}
                                             />
                                         </label>
-                                        {logga && (
+                                        {logga && val.fri && <button type="button" onClick={taBortLogga} className="text-xs font-bold text-slate-500 dark:text-zinc-400 underline">Ta bort</button>}
+                                        {logga && !val.fri && (
                                             <>
                                                 <label className={KRYSS}>
-                                                    <input type="checkbox" checked={val.fyll} className="accent-[#c98a0c]" onChange={e => ändra({ fyll: e.target.checked })} /> Fyll hela skylten
+                                                    <input type="checkbox" checked={val.fyll} className="accent-[#006AA7]" onChange={e => ändra({ fyll: e.target.checked })} /> Fyll hela skylten
                                                 </label>
                                                 <label className={KRYSS}>
-                                                    <input type="checkbox" checked={val.ljus} className="accent-[#c98a0c]" onChange={e => ändra({ ljus: e.target.checked })} /> Vit logga
+                                                    <input type="checkbox" checked={val.ljus} className="accent-[#006AA7]" onChange={e => ändra({ ljus: e.target.checked })} /> Vit logga
                                                 </label>
                                                 <button type="button" onClick={taBortLogga} className="text-xs font-bold text-slate-500 dark:text-zinc-400 underline">Ta bort</button>
                                             </>
                                         )}
-                                        <p className={`w-full ${SMALL}`}>Utan logga står namnet på skylten. Vi granskar bilden efter köpet, oftast inom ett dygn.</p>
+                                        <p className={`w-full ${SMALL}`}>
+                                            {val.fri
+                                                ? logga && harRam
+                                                    ? 'Bilden har ingen genomskinlig bakgrund, så hela rektangeln syns. Välj en PNG utan bakgrund om bara motivet ska synas.'
+                                                    : 'Bilden står på kartan i sin egen form. Bäst blir en PNG utan bakgrund. Tills vi har granskat den, oftast inom ett dygn efter köpet, står namnet på en skylt.'
+                                                : 'Utan logga står namnet på skylten. Vi granskar bilden efter köpet, oftast inom ett dygn.'}
+                                        </p>
                                     </div>
                                 )}
                                 {bildBesked && <p role="alert" className="mt-2 text-sm font-bold text-rose-700 dark:text-rose-400">{bildBesked}</p>}

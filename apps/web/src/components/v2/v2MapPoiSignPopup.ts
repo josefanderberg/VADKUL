@@ -420,6 +420,12 @@ function findSign(
  * Prenumerantens loggskylt under trycket (#332). Den ligger överst bland
  * skyltarna och är större, så den frågas först och med sin egen tryckyta.
  */
+/** Hur högt över platsen kortet står: över huset, den fria bilden (#504) eller skylten. */
+function korthöjd(s: Loggskylt): number {
+    if (s.hyrtHus || (s.logga && s.loggaFri)) return SPELHUS.hojd;
+    return LOGGSKYLT_HIT.above - (loggskyltHarSymbol(s.typ) ? 0 : LOGGSKYLT_SYMBOL_HOJD);
+}
+
 function findLoggskylt(map: maplibregl.Map, point: { x: number; y: number }): Hit | null {
     const träff = findSign(map, point, [...LOGGSKYLT_LAYER_IDS], LOGGSKYLT_HIT);
     const loggskylt = träff ? loggskyltFor(träff.featureId) : null;
@@ -760,7 +766,7 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         if (s.sajt) knappar.appendChild(hemsidaknapp(s.sajt));
         el.appendChild(knappar);
         if (s.skyltId !== PROVHUS.skyltId) visaRedigera(s, knappar);
-        const höjd = s.hyrtHus ? SPELHUS.hojd : LOGGSKYLT_HIT.above - (loggskyltHarSymbol(s.typ) ? 0 : LOGGSKYLT_SYMBOL_HOJD);
+        const höjd = korthöjd(s);
         const [över, sida, mitt] = [-höjd, SPELHUS.bredd / 2, -höjd / 2];
         return new maplibregl.Popup({
             closeButton: false,
@@ -797,7 +803,7 @@ export function createPoiSignPopup(map: maplibregl.Map): PoiSignPopup {
         if (hit.info.key) el.appendChild(felPåSkylten(hit));
         // En egen nål saknar symbolen överst (#462): kortet står lägre.
         visaRedigera(s, knappar);
-        const öppen = visa(hit, el, LOGGSKYLT_HIT.above - (loggskyltHarSymbol(s.typ) ? 0 : LOGGSKYLT_SYMBOL_HOJD));
+        const öppen = visa(hit, el, korthöjd(s));
         // Gratisnivåns bilder och hemsida (#329) följer med. Har stället en
         // egen godkänd logga ersätter den loggan ur skyltbildfilen, och en
         // egen hemsida går före OpenStreetMaps.

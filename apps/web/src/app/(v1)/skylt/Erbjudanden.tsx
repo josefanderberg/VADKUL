@@ -14,7 +14,7 @@ import { antal, nyRad, type Rad } from '@/utils/husRader';
 import { QUIET_BUTTON } from './skyltDelar';
 
 /** Kortet är vitt även i mörkt läge, som på kartan. */
-const KORTFALT = 'w-full rounded-lg border border-dashed border-slate-300 bg-white px-2 py-1.5 text-center text-slate-900 placeholder:text-slate-400 focus:border-solid focus:border-[#c98a0c] focus:outline-none focus:ring-2 focus:ring-[#c98a0c]/25';
+const KORTFALT = 'w-full rounded-lg border border-dashed border-slate-300 bg-white px-2 py-1.5 text-center text-slate-900 placeholder:text-slate-400 focus:border-solid focus:border-[#006AA7] focus:outline-none focus:ring-2 focus:ring-[#006AA7]/25';
 const PIL = 'flex h-9 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shrink-0 hover:bg-slate-50 disabled:opacity-40';
 
 /** Erbjudandets bild eller film (#501), beskuren som på kartan. Tryck för att välja eller byta. */
@@ -23,7 +23,7 @@ export function Bildruta({ farg, src, film, text, laddar, låst, onFil }: {
 }) {
     return (
         <label
-            className={`relative mt-1.5 flex w-full cursor-pointer justify-center overflow-hidden rounded-[7px] text-white focus-within:ring-2 focus-within:ring-[#c98a0c] ${film ? 'h-[180px]' : 'h-32'} ${src || film ? 'items-end pb-2' : 'items-center'}`}
+            className={`relative mt-1.5 flex w-full cursor-pointer justify-center overflow-hidden rounded-[7px] text-white focus-within:ring-2 focus-within:ring-[#006AA7] ${film ? 'h-[180px]' : 'h-32'} ${src || film ? 'items-end pb-2' : 'items-center'}`}
             style={{ backgroundColor: HUS_FARGER[farg].tak }}
         >
             {film && <video key={film} src={film} poster={src ?? undefined} muted loop autoPlay playsInline className="absolute inset-0 h-full w-full object-cover motion-reduce:hidden" />}

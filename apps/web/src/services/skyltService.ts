@@ -102,8 +102,10 @@ export interface MinSkylt {
     logga: string | null;
     loggaLjus: boolean;
     loggaFyll: boolean;
+    /** Fri form utan skylt (#504). Saknas i svaret från äldre functions. */
+    loggaFri?: boolean;
     /** En inskickad bild som väntar på granskningen. */
-    bildInskick: { fyll: boolean; ljus: boolean; inskickad: string | null; avvisad: string | null } | null;
+    bildInskick: { fyll: boolean; ljus: boolean; fri?: boolean; inskickad: string | null; avvisad: string | null } | null;
     /** Huset och varorna (#488). Saknas i svaret från äldre functions. */
     husTillagg?: boolean;
     hyrtHus?: HyrtHus | null;
@@ -131,6 +133,7 @@ export interface SkyltAndringIn {
     lng?: number;
     loggaFyll?: boolean;
     loggaLjus?: boolean;
+    loggaFri?: boolean;
 }
 
 export async function andraSkylt(skyltId: string, andring: SkyltAndringIn): Promise<MinSkylt> {
@@ -150,7 +153,7 @@ export async function sagUppSkylt(skyltId: string, upp: boolean): Promise<MinSky
  * En ny bild till skylten: laddas upp under ägarens egen mapp i Storage och
  * läggs sedan i granskningen. Den syns först när vi godkänt den.
  */
-export async function skickaSkyltBild(uid: string, skyltId: string, fil: Blob, typ: SkyltBildTyp, val: { fyll: boolean; ljus: boolean }): Promise<MinSkylt> {
+export async function skickaSkyltBild(uid: string, skyltId: string, fil: Blob, typ: SkyltBildTyp, val: { fyll: boolean; ljus: boolean; fri: boolean }): Promise<MinSkylt> {
     const { ref, uploadBytes } = await import('firebase/storage');
     const sokvag = skyltBildSokvag(uid, skyltId, typ);
     await uploadBytes(ref(storage, sokvag), fil, { contentType: fil.type });

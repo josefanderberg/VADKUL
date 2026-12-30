@@ -145,15 +145,15 @@ async function lista() {
     console.log(`${snap.size} levande prenumerationer:\n`);
     for (const d of snap.docs) {
         const p = d.data();
-        const logga = typeof p.logga === 'string' ? `${p.logga}${p.loggaLjus ? ' (ljus)' : ''}${p.loggaFyll ? ' (helbild)' : ''}` : 'INGEN LOGGA (namnet står på skylten)';
+        const logga = typeof p.logga === 'string' ? `${p.logga}${p.loggaLjus ? ' (ljus)' : ''}${p.loggaFyll ? ' (helbild)' : ''}${p.loggaFri ? ' (fri form)' : ''}` : 'INGEN LOGGA (namnet står på skylten)';
         const inskick = p.bildInskick && typeof p.bildInskick.sokvag === 'string'
-            ? `\n  ${p.bildInskick.avvisad ? `avvisad bild: ${p.bildInskick.avvisad}` : `NY BILD ATT GRANSKA${p.bildInskick.fyll ? ' (helbild)' : ''}${p.bildInskick.ljus ? ' (ljus)' : ''}: npm run skyltlogga -- ${d.id} granska`}`
+            ? `\n  ${p.bildInskick.avvisad ? `avvisad bild: ${p.bildInskick.avvisad}` : `NY BILD ATT GRANSKA${p.bildInskick.fyll ? ' (helbild)' : ''}${p.bildInskick.ljus ? ' (ljus)' : ''}${p.bildInskick.fri ? ' (fri form)' : ''}: npm run skyltlogga -- ${d.id} granska`}`
             : '';
         console.log(`${d.id}  ${p.namn} (${p.typ}, ${p.niva ?? 'gatan'}, ${p.status})${p.adress ? `, ${p.adress}` : ''}\n  logga: ${logga}${inskick}${husrad(d.id, p)}\n`);
     }
 }
 
-async function läggIn(skyltId: string, bildfil: string, ljus: boolean, fyll: boolean) {
+async function läggIn(skyltId: string, bildfil: string, ljus: boolean, fyll: boolean, fri: boolean) {
     const typ = loggaFiltyp(bildfil);
     if (!typ) throw new Error('Loggan måste vara png, jpg eller webp (inte svg eller gif)');
     const källa = path.resolve(bildfil);
@@ -172,8 +172,8 @@ async function läggIn(skyltId: string, bildfil: string, ljus: boolean, fyll: bo
     }
     fs.copyFileSync(källa, path.join(MAPP, filnamn));
     const logga = loggaSokvagFor(filnamn, Date.now());
-    await ref.update({ logga, loggaLjus: ljus, loggaFyll: fyll, uppdaterad: admin.firestore.FieldValue.serverTimestamp() });
-    console.log(`Skylt ${skyltId} (${snap.get('namn')}): logga ${logga}${ljus ? ' på mörk botten' : ''}${fyll ? ' som helbild' : ''}.`);
+    await ref.update({ logga, loggaLjus: ljus, loggaFyll: fyll, loggaFri: fri, uppdaterad: admin.firestore.FieldValue.serverTimestamp() });
+    console.log(`Skylt ${skyltId} (${snap.get('namn')}): logga ${logga}${ljus ? ' på mörk botten' : ''}${fyll ? ' som helbild' : ''}${fri ? ' i sin egen form' : ''}.`);
     console.log(`Filen ligger i ${path.join(MAPP, filnamn)}. Committa den: den syns på kartan efter nästa deploy (push till main).`);
 }
 
@@ -184,6 +184,7 @@ async function taBort(skyltId: string) {
         logga: admin.firestore.FieldValue.delete(),
         loggaLjus: admin.firestore.FieldValue.delete(),
         loggaFyll: admin.firestore.FieldValue.delete(),
+        loggaFri: admin.firestore.FieldValue.delete(),
         uppdaterad: admin.firestore.FieldValue.serverTimestamp(),
     });
     console.log(`Skylt ${skyltId}: loggan borttagen, namnet står på skylten inom tio minuter.`);
@@ -195,7 +196,7 @@ async function hämtaInskick(skyltId: string) {
     if (!bucket) throw new Error('Storage är inte uppsatt (service-account.json)');
     const snap = await poster().doc(skyltId).get();
     if (!snap.exists) throw new Error(`Skylt ${skyltId} har ingen prenumeration`);
-    const inskick = snap.get('bildInskick') as { sokvag?: string; fyll?: boolean; ljus?: boolean; avvisad?: string } | undefined;
+    const inskick = snap.get('bildInskick') as { sokvag?: string; fyll?: boolean; ljus?: boolean; fri?: boolean; avvisad?: string } | undefined;
     if (!inskick?.sokvag || inskick.avvisad) throw new Error(`Skylt ${skyltId} har ingen bild som väntar på granskning`);
     const typ = loggaFiltyp(inskick.sokvag);
     if (!typ) throw new Error(`Okänd filtyp: ${inskick.sokvag}`);
@@ -206,14 +207,14 @@ async function hämtaInskick(skyltId: string) {
 
 async function granska(skyltId: string) {
     const { fil, inskick, namn } = await hämtaInskick(skyltId);
-    console.log(`${namn}: ${fil} (${Math.round(fs.statSync(fil).size / 1000)} kB)${inskick.fyll ? ', helbild' : ''}${inskick.ljus ? ', vit logga' : ''}.`);
+    console.log(`${namn}: ${fil} (${Math.round(fs.statSync(fil).size / 1000)} kB)${inskick.fyll ? ', helbild' : ''}${inskick.ljus ? ', vit logga' : ''}${inskick.fri ? ', fri form utan skylt' : ''}.`);
     console.log(`Godkänn: npm run skyltlogga -- ${skyltId} godkann   Avvisa: npm run skyltlogga -- ${skyltId} avvisa "<anledning>"`);
     try { execFileSync('open', [fil]); } catch { /* inte på en Mac: öppna filen själv */ }
 }
 
-async function godkänn(skyltId: string, ljus: boolean, fyll: boolean) {
+async function godkänn(skyltId: string, ljus: boolean, fyll: boolean, fri: boolean) {
     const { fil, inskick } = await hämtaInskick(skyltId);
-    await läggIn(skyltId, fil, ljus || inskick.ljus === true, fyll || inskick.fyll === true);
+    await läggIn(skyltId, fil, ljus || inskick.ljus === true, fyll || inskick.fyll === true, fri || inskick.fri === true);
     await poster().doc(skyltId).update({ bildInskick: admin.firestore.FieldValue.delete() });
     fs.unlinkSync(fil);
 }
@@ -232,6 +233,7 @@ async function main() {
     const args = process.argv.slice(2);
     const ljus = args.includes('--ljus');
     const fyll = args.includes('--fyll');
+    const fri = args.includes('--fri');
     const [skyltId, vad] = args.filter(a => !a.startsWith('--'));
     if (!skyltId) return lista();
     if (!arSkyltId(skyltId)) throw new Error(`${skyltId} är ingen skylt-id. Kör utan argument för att se prenumeranterna.`);
@@ -243,10 +245,10 @@ async function main() {
         return varubild(skyltId, varuId, handling, rest.join(' '));
     }
     if (vad === 'granska') return granska(skyltId);
-    if (vad === 'godkann') return godkänn(skyltId, ljus, fyll);
+    if (vad === 'godkann') return godkänn(skyltId, ljus, fyll, fri);
     if (vad === 'avvisa') return avvisa(skyltId, args.filter(a => !a.startsWith('--')).slice(2).join(' '));
-    if (!vad) throw new Error('Använd: <skylt-id> <bildfil> [--ljus] [--fyll], <skylt-id> granska|godkann|avvisa, eller <skylt-id> bort');
-    return läggIn(skyltId, vad, ljus, fyll);
+    if (!vad) throw new Error('Använd: <skylt-id> <bildfil> [--ljus] [--fyll] [--fri], <skylt-id> granska|godkann|avvisa, eller <skylt-id> bort');
+    return läggIn(skyltId, vad, ljus, fyll, fri);
 }
 
 main().then(() => process.exit(0), err => {

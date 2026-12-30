@@ -26,7 +26,7 @@ import {
 import { POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_LAYER_IDS } from '@/utils/mapPoiSigns';
 import { laggSkyltValPa } from './v2MapSkyltVal';
 import { namnOrd } from '@/utils/loggskyltNamn';
-import { PROVHUS, SPELHUS, spelhusYtor, villHaProvhus, type HusFarg } from '@vadkul/kontrakt';
+import { friBildRuta, PROVHUS, SPELHUS, spelhusYtor, villHaProvhus, type HusFarg } from '@vadkul/kontrakt';
 import { drawSignPlate, SIGN_INK, signRoundRect } from './v2MapPoiSignImages';
 
 const PIXEL_RATIO = 2;
@@ -104,13 +104,14 @@ function ritaNamn(ctx: CanvasRenderingContext2D, namn: string, x: number, y: num
 }
 
 /** Fälten ritningen behöver: köpsidans förhandsvisning har ingen hel skylt än. */
-export type LoggskyltRitning = Pick<Loggskylt, 'typ' | 'namn' | 'loggaLjus' | 'loggaFyll' | 'hus'>;
+export type LoggskyltRitning = Pick<Loggskylt, 'typ' | 'namn' | 'loggaLjus' | 'loggaFyll' | 'loggaFri' | 'hus'>;
 
 /**
  * Skylten för ett ställe på en ny canvas (pixelRatio gånger CSS-måtten), med
  * loggan när den laddats. Köpsidans förhandsvisning (#462) ritar samma bild.
  */
 export function ritaLoggskyltCanvas(s: LoggskyltRitning, logga: HTMLImageElement | null, pixelRatio = PIXEL_RATIO): HTMLCanvasElement | null {
+    if (s.loggaFri && logga && logga.naturalWidth > 0) return ritaFriBildCanvas(logga, pixelRatio);
     const medSymbol = loggskyltHarSymbol(s.typ);
     const H = höjd(medSymbol);
     const cv = document.createElement('canvas');
@@ -174,6 +175,24 @@ export function ritaLoggskyltCanvas(s: LoggskyltRitning, logga: HTMLImageElement
     // Matsymbolen överst: samma vägmärke som de vanliga skyltarna, mindre.
     // En egen nål har ingen (#462).
     if (s.typ !== 'verksamhet') drawSignPlate(ctx, cx - SYMBOL / 2, symbolY, SYMBOL, s.typ);
+    return cv;
+}
+
+/** En egen bild i sin egen form (#504): skuggan följer bildens kant. */
+function ritaFriBildCanvas(bild: HTMLImageElement, pixelRatio: number): HTMLCanvasElement | null {
+    const r = friBildRuta(bild.naturalWidth, bild.naturalHeight);
+    const cv = document.createElement('canvas');
+    cv.width = SPELHUS.bredd * pixelRatio;
+    cv.height = SPELHUS.hojd * pixelRatio;
+    const ctx = cv.getContext('2d');
+    if (!ctx || !r) return null;
+    ctx.scale(pixelRatio, pixelRatio);
+    ctx.imageSmoothingQuality = 'high';
+    // Skuggan mäts i canvasens egna pixlar, inte i CSS-px.
+    ctx.shadowColor = 'rgba(15,23,42,0.35)';
+    ctx.shadowBlur = 2.5 * pixelRatio;
+    ctx.shadowOffsetY = pixelRatio;
+    ctx.drawImage(bild, r.x, r.y, r.bredd, r.hojd);
     return cv;
 }
 

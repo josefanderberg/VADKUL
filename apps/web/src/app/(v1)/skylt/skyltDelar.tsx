@@ -10,18 +10,18 @@ import { HUS_PAKET, HUS_PAKET_NYCKLAR, husPrisKr, type HusPaket } from '@vadkul/
 import { SKYLT_KOP_NIVAER, SKYLT_NIVA_INFO, SKYLT_NIVAER, type SkyltKopNiva, type SkyltNiva, type SkyltTyp } from '@/utils/skyltKop';
 import { ritaLoggskyltCanvas } from '@/components/v2/v2MapLoggskyltar';
 
-// En accentfärg (skyltens guld) och samma kort överallt.
-export const ACCENT_BUTTON = 'inline-flex items-center justify-center gap-2 rounded-full bg-[#c98a0c] px-6 py-3 text-sm font-black text-white shadow-sm hover:bg-[#b57b08] transition-colors disabled:opacity-60 disabled:cursor-wait';
+// En accentfärg och samma kort överallt. Blått, aldrig guld (#504, ägarbeslut).
+export const ACCENT_BUTTON = 'inline-flex items-center justify-center gap-2 rounded-full bg-[#006AA7] px-6 py-3 text-sm font-black text-white shadow-sm hover:bg-[#00588a] transition-colors disabled:opacity-60 disabled:cursor-wait';
 export const QUIET_BUTTON = 'inline-flex items-center justify-center gap-2 rounded-full bg-slate-100 dark:bg-zinc-800 px-5 py-2.5 text-sm font-black text-slate-800 dark:text-zinc-100 hover:bg-slate-200 dark:hover:bg-zinc-700 transition-colors disabled:opacity-60 disabled:cursor-wait';
-export const LINK = 'font-bold text-[#a8730a] dark:text-amber-400 underline underline-offset-2';
-export const FIELD = 'mt-1 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2.5 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#c98a0c] focus:outline-none focus:ring-2 focus:ring-[#c98a0c]/25';
+export const LINK = 'font-bold text-[#006AA7] dark:text-sky-300 underline underline-offset-2';
+export const FIELD = 'mt-1 w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2.5 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#006AA7] focus:outline-none focus:ring-2 focus:ring-[#006AA7]/25';
 export const LABEL = 'block text-xs font-bold text-slate-600 dark:text-zinc-300';
 export const H2 = 'text-lg font-black tracking-tight text-slate-900 dark:text-white';
 export const BODY = 'text-sm font-medium leading-relaxed text-slate-600 dark:text-zinc-300';
 export const SMALL = 'text-xs font-medium leading-relaxed text-slate-500 dark:text-zinc-400';
 
-/** Den valda nivåns kort: silverblått, som ringarna i det. */
-const NIVA_VALD = 'bg-sky-50/70 dark:bg-sky-400/10 ring-2 ring-[#5f8fb0]';
+/** Ett valt kort: silverblått, som ringarna i nivåvalet (#503, #504). */
+export const VALT_KORT = 'bg-sky-50/70 dark:bg-sky-400/10 ring-2 ring-[#5f8fb0]';
 
 /** Fyruddig stjärna, samma form som kartans glitter (v2MapGlitter). */
 const STJARNA = 'M12 0 C12.9 7.6 16.4 11.1 24 12 C16.4 12.9 12.9 16.4 12 24 C11.1 16.4 7.6 12.9 0 12 C7.6 11.1 11.1 7.6 12 0 Z';
@@ -91,14 +91,14 @@ export function NivaVal({ valt, onVal }: { valt: SkyltKopNiva | null; onVal?: (n
                         disabled={!onVal}
                         onClick={() => onVal?.(n)}
                         className={`flex sm:flex-col items-center sm:items-start gap-3 rounded-2xl px-4 py-3.5 text-left transition ${vald
-                            ? NIVA_VALD
+                            ? VALT_KORT
                             : 'bg-white dark:bg-zinc-900 ring-1 ring-slate-200 dark:ring-zinc-800 hover:ring-slate-300 dark:hover:ring-zinc-600'} disabled:cursor-default`}
                     >
                         <Rackvidd niva={n} vald={vald} />
                         <span className="min-w-0">
                             <span className="flex items-baseline gap-2">
                                 <span className="text-sm font-black text-slate-900 dark:text-white">{info.namn}</span>
-                                <span className="text-sm font-black text-[#a8730a] dark:text-amber-400">{info.prisKr} kr<span className="text-xs font-bold text-slate-500 dark:text-zinc-400">/mån</span></span>
+                                <span className="text-sm font-black text-[#006AA7] dark:text-sky-300">{info.prisKr} kr<span className="text-xs font-bold text-slate-500 dark:text-zinc-400">/mån</span></span>
                             </span>
                             <span className="mt-0.5 block text-xs font-medium leading-snug text-slate-500 dark:text-zinc-400">{info.syns}</span>
                         </span>
@@ -119,14 +119,14 @@ export function HusNivaVal({ valt, paket, onVal }: { valt: SkyltNiva; paket: Hus
                     <button
                         key={n} type="button" role="radio" aria-checked={vald} disabled={!onVal} onClick={() => onVal?.(n)}
                         className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-left transition ${vald
-                            ? NIVA_VALD
+                            ? VALT_KORT
                             : 'bg-white dark:bg-zinc-900 ring-1 ring-slate-200 dark:ring-zinc-800 hover:ring-slate-300 dark:hover:ring-zinc-600'}`}
                     >
                         <Rackvidd niva={n} vald={vald} />
                         <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-baseline justify-between gap-x-2">
                                 <span className="text-sm font-black text-slate-900 dark:text-white">{SKYLT_NIVA_INFO[n].namn}</span>
-                                <span className="whitespace-nowrap text-sm font-black text-[#a8730a] dark:text-amber-400">
+                                <span className="whitespace-nowrap text-sm font-black text-[#006AA7] dark:text-sky-300">
                                     {husPrisKr(n, paket).toLocaleString('sv-SE')} kr<span className="text-xs font-bold text-slate-500 dark:text-zinc-400">{paket === 'ar' ? '/år' : '/mån'}</span>
                                 </span>
                             </span>
@@ -147,11 +147,11 @@ export function HusPaketVal({ valt, niva, onVal }: { valt: HusPaket; niva: Skylt
                 <button
                     key={p} type="button" role="radio" aria-checked={valt === p} disabled={!onVal} onClick={() => onVal?.(p)}
                     className={`rounded-2xl px-4 py-3.5 text-left transition ${valt === p
-                        ? 'bg-amber-50 dark:bg-amber-500/10 ring-2 ring-[#c98a0c]'
+                        ? VALT_KORT
                         : 'bg-white dark:bg-zinc-900 ring-1 ring-slate-200 dark:ring-zinc-800 hover:ring-slate-300 dark:hover:ring-zinc-600'}`}
                 >
                     <span className="block text-sm font-black text-slate-900 dark:text-white">{HUS_PAKET[p].namn}</span>
-                    <span className="block text-lg font-black text-[#a8730a] dark:text-amber-400">{husPrisKr(niva, p).toLocaleString('sv-SE')} kr</span>
+                    <span className="block text-lg font-black text-[#006AA7] dark:text-sky-300">{husPrisKr(niva, p).toLocaleString('sv-SE')} kr</span>
                 </button>
             ))}
         </div>
@@ -175,7 +175,7 @@ export interface ValdBild {
     /** Filen från datorn, eller null när bilden är den godkända loggan. */
     fil: File | null;
     ljus: boolean;
-    fyll: boolean;
+    fyll: boolean; fri: boolean;
 }
 
 /**
@@ -188,12 +188,13 @@ export interface ValdBild {
  * I Min skylt (#466) startar den med den godkända loggan (startLogga) och
  * berättar om valet (onVal), så att sidan kan skicka bilden till granskningen.
  */
-export function Forhandsvisning({ typ, namn, startLogga = null, startLjus = false, startFyll = false, onVal, bildText, text }: {
+export function Forhandsvisning({ typ, namn, startLogga = null, startLjus = false, startFyll = false, startFri = false, onVal, bildText, text }: {
     typ: SkyltTyp;
     namn: string;
     startLogga?: string | null;
     startLjus?: boolean;
     startFyll?: boolean;
+    startFri?: boolean;
     onVal?: (v: ValdBild | null) => void;
     /** Texten på bildknappen när ingen fil är vald. */
     bildText?: string;
@@ -201,6 +202,7 @@ export function Forhandsvisning({ typ, namn, startLogga = null, startLjus = fals
     text?: string;
 }) {
     const [fyll, setFyll] = useState(startFyll);
+    const [fri, setFri] = useState(startFri);
     const ruta = useRef<HTMLDivElement>(null);
     const visatNamn = namn.trim() || 'Ditt namn';
     const [logga, setLogga] = useState<HTMLImageElement | null>(null);
@@ -229,13 +231,14 @@ export function Forhandsvisning({ typ, namn, startLogga = null, startLjus = fals
             typ, namn: visatNamn,
             ...(logga && ljus ? { loggaLjus: true as const } : {}),
             ...(logga && fyll ? { loggaFyll: true as const } : {}),
+            ...(logga && fri ? { loggaFri: true as const } : {}),
         }, logga, pr);
         if (!cv) return;
         cv.style.width = `${cv.width / pr * FORHAND_SKALA}px`;
         cv.style.height = `${cv.height / pr * FORHAND_SKALA}px`;
         cv.setAttribute('aria-hidden', 'true');
         el.replaceChildren(cv);
-    }, [typ, visatNamn, logga, ljus, fyll]);
+    }, [typ, visatNamn, logga, ljus, fyll, fri]);
     const meddela = (v: ValdBild | null) => onVal?.(v);
     const valjLogga = (f: File | undefined) => {
         setLoggaFel(null);
@@ -246,13 +249,13 @@ export function Forhandsvisning({ typ, namn, startLogga = null, startLjus = fals
         }
         const url = URL.createObjectURL(f);
         const img = new Image();
-        img.onload = () => { setLogga(img); setFil(f); meddela({ fil: f, ljus, fyll }); URL.revokeObjectURL(url); };
+        img.onload = () => { setLogga(img); setFil(f); meddela({ fil: f, ljus, fyll, fri }); URL.revokeObjectURL(url); };
         img.onerror = () => { setLoggaFel('Bilden gick inte att läsa.'); URL.revokeObjectURL(url); };
         img.src = url;
     };
     // Utan godkänd logga: tillbaka till namnet. Med: tillbaka till den.
     const angra = () => {
-        setLogga(startBild); setFil(null); setLjus(startLjus); setFyll(startFyll);
+        setLogga(startBild); setFil(null); setLjus(startLjus); setFyll(startFyll); setFri(startFri);
         meddela(null);
     };
     return (
@@ -280,18 +283,25 @@ export function Forhandsvisning({ typ, namn, startLogga = null, startLjus = fals
                     <>
                         <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-zinc-300">
                             <input
-                                type="checkbox" checked={fyll} className="accent-[#c98a0c]"
-                                onChange={e => { setFyll(e.target.checked); meddela({ fil, ljus, fyll: e.target.checked }); }}
+                                type="checkbox" checked={fri} className="accent-[#006AA7]"
+                                onChange={e => { setFri(e.target.checked); meddela({ fil, ljus, fyll, fri: e.target.checked }); }}
+                            />
+                            Bara bilden, utan skylt
+                        </label>
+                        {!fri && <><label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-zinc-300">
+                            <input
+                                type="checkbox" checked={fyll} className="accent-[#006AA7]"
+                                onChange={e => { setFyll(e.target.checked); meddela({ fil, ljus, fri, fyll: e.target.checked }); }}
                             />
                             Fyll hela skylten
                         </label>
                         <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-zinc-300">
                             <input
-                                type="checkbox" checked={ljus} className="accent-[#c98a0c]"
-                                onChange={e => { setLjus(e.target.checked); meddela({ fil, ljus: e.target.checked, fyll }); }}
+                                type="checkbox" checked={ljus} className="accent-[#006AA7]"
+                                onChange={e => { setLjus(e.target.checked); meddela({ fil, ljus: e.target.checked, fyll, fri }); }}
                             />
                             Vit logga (mörk botten)
-                        </label>
+                        </label></>}
                         {(fil || !startLogga) && (
                             <button type="button" onClick={angra} className="text-xs font-bold text-slate-500 dark:text-zinc-400 underline">
                                 {startLogga ? 'Ångra' : 'Visa namnet i stället'}

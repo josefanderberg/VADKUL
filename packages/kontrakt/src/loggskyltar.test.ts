@@ -6,6 +6,8 @@ import {
     loggskyltHarSymbol, loggskyltSlut, LOGGSKYLT_VERKSAMHET_KIND, LOGGSKYLT_LAYER_IDS, loggskyltLayers, type Loggskylt,
     lasLoggskyltBild, LOGGSKYLT_BILD_PATH, LOGGSKYLT_BILD_VERSION, loggskyltBildHref, loggskyltLayerId as loggskyltLayerIdFor,
 } from './loggskyltar';
+import { FRI_BILD_LUFT, friBildRuta } from './loggskyltar';
+import { SPELHUS } from './hyrdaHus';
 import { HUSSKYLT_PLATSER, husskyltar, husskyltNamn, husskyltText, medHusskyltar } from './husskyltar';
 import { skyltFilterMedVal } from './kartVal';
 import { pickPoiSignHit, POI_SIGN_HIT } from './poiSigns';
@@ -324,5 +326,25 @@ describe('husskyltarna som serie, en åt gången (Josef 21/12)', () => {
         const tecknad = loggskyltGeoJson([{ skyltId: '17592186044539', typ: 'restaurang', namn: 'K', lat: 56.9, lng: 14.8, till: null, niva: 'gatan' }]);
         expect(geo.features.every(f => f.properties.hus)).toBe(true);
         expect(tecknad.features[0].properties.hus).toBe(false);
+    });
+});
+
+describe('en egen bild i sin egen form (#504)', () => {
+    it('följer med från posten till kartan och bildadressen, men bara med en godkänd logga', () => {
+        const logga = `/skyltloggor/${NODE}.png?v=2`;
+        expect(loggskyltFranPost({ ...POST, logga, loggaFri: true }, NU)).toMatchObject({ logga, loggaFri: true });
+        expect(loggskyltFranPost({ ...POST, loggaFri: true }, NU)?.loggaFri).toBeUndefined();
+        const s = { typ: 'kafe' as const, namn: 'Kaféet', logga, loggaFri: true as const };
+        expect(lasLoggskyltBild(new URL(loggskyltBildHref(s), 'https://vadkul.se').searchParams)).toEqual(s);
+    });
+    it('ryms i husets ruta med sina proportioner och står på platsen', () => {
+        for (const [b, h] of [[400, 100], [100, 400], [512, 512]]) {
+            const r = friBildRuta(b, h)!;
+            expect(r.bredd / r.hojd).toBeCloseTo(b / h);
+            expect(r.x).toBeGreaterThanOrEqual(FRI_BILD_LUFT - 1e-9);
+            expect(r.y).toBeGreaterThanOrEqual(FRI_BILD_LUFT - 1e-9);
+            expect(r.y + r.hojd).toBeCloseTo(SPELHUS.hojd - FRI_BILD_LUFT);
+        }
+        expect(friBildRuta(0, 10)).toBeNull();
     });
 });

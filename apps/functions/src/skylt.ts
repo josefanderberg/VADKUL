@@ -601,9 +601,11 @@ function minSkylt(skyltId: string, d: admin.firestore.DocumentData, lage: SkyltP
         logga: typeof d.logga === 'string' ? d.logga : null,
         loggaLjus: d.loggaLjus === true,
         loggaFyll: d.loggaFyll === true,
+        loggaFri: d.loggaFri === true,
         bildInskick: inskick ? {
             fyll: inskick.fyll === true,
             ljus: inskick.ljus === true,
+            fri: inskick.fri === true,
             inskickad: tidIso(inskick.inskickad),
             avvisad: typeof inskick.avvisad === 'string' ? inskick.avvisad : null,
         } : null,
@@ -651,8 +653,10 @@ async function andra(data: any, context: functions.https.CallableContext) {
     const fyll = bool('loggaFyll');
     const ljus = bool('loggaLjus');
     const fyllÄndrad = harLogga && fyll !== null && fyll !== (d.loggaFyll === true);
+    const fri = bool('loggaFri');
+    const friÄndrad = harLogga && fri !== null && fri !== (d.loggaFri === true);
     const ljusÄndrad = harLogga && ljus !== null && ljus !== (d.loggaLjus === true);
-    if (!ändrat.length && !fyllÄndrad && !ljusÄndrad) return { skylt: minSkylt(skyltId, d, lageFranPost(d)) };
+    if (!ändrat.length && !fyllÄndrad && !ljusÄndrad && !friÄndrad) return { skylt: minSkylt(skyltId, d, lageFranPost(d)) };
     const ut: Record<string, unknown> = {
         namn: ny.namn,
         adress: ny.adress ?? null,
@@ -663,8 +667,9 @@ async function andra(data: any, context: functions.https.CallableContext) {
     };
     if (fyllÄndrad) ut.loggaFyll = fyll;
     if (ljusÄndrad) ut.loggaLjus = ljus;
+    if (friÄndrad) ut.loggaFri = fri;
     await ref.update(ut);
-    console.log(`[skylt] ${skyltId} (${ny.namn}) ändrad av ${uid}: ${[...ändrat, ...(fyllÄndrad ? ['loggaFyll'] : []), ...(ljusÄndrad ? ['loggaLjus'] : [])].join(', ')}.`);
+    console.log(`[skylt] ${skyltId} (${ny.namn}) ändrad av ${uid}: ${[...ändrat, ...(fyllÄndrad ? ['loggaFyll'] : []), ...(ljusÄndrad ? ['loggaLjus'] : []), ...(friÄndrad ? ['loggaFri'] : [])].join(', ')}.`);
     // Stripes metadata följer med, så att en uppslagning där visar rätt ställe.
     if (ändrat.length && typeof d.prenumeration === 'string' && d.prenumeration) {
         try {
@@ -750,6 +755,7 @@ async function bild(data: any, context: functions.https.CallableContext) {
             sokvag: data.sokvag,
             fyll: data?.fyll === true,
             ljus: data?.ljus === true,
+            fri: data?.fri === true,
             inskickad: admin.firestore.FieldValue.serverTimestamp(),
         },
         uppdaterad: admin.firestore.FieldValue.serverTimestamp(),

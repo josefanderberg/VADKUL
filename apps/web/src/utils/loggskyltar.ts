@@ -15,7 +15,7 @@ export {
 
 /** Fälten listan behöver ur posten (Firestore-frågans select). */
 export const LOGGSKYLT_POST_FALT = [
-    'skyltId', 'typ', 'namn', 'lat', 'lng', 'adress', 'sajt', 'logga', 'loggaLjus', 'loggaFyll', 'status', 'periodSlut', 'avslutas', 'niva',
+    'skyltId', 'typ', 'namn', 'lat', 'lng', 'adress', 'sajt', 'logga', 'loggaLjus', 'loggaFyll', 'loggaFri', 'status', 'periodSlut', 'avslutas', 'niva',
     'husTillagg', 'hyrtHus', 'varor', 'varuBilder', 'varuFilmer',
 ] as const;
 

@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 import { NextResponse } from 'next/server';
 import { readFile } from 'fs/promises';
 import path from 'path';
-import { lasLoggskyltBild, LOGGSKYLT_BILD_TATHET, loggskyltHarSymbol, SPELHUS, spelhusSvg } from '@vadkul/kontrakt';
+import { FRI_BILD_LUFT, friBildRuta, lasLoggskyltBild, LOGGSKYLT_BILD_TATHET, loggskyltHarSymbol, SPELHUS, spelhusSvg } from '@vadkul/kontrakt';
 import { LOGGSKYLT_RITNING as R, loggskyltHojd } from '@/components/v2/v2MapLoggskyltar';
 import { SIGN_INK } from '@/components/v2/v2MapPoiSignImages';
 import { loggskyltNamnRader } from '@/utils/loggskyltNamn';
@@ -82,13 +82,28 @@ export async function GET(request: Request) {
         const mime = ext === 'png' ? 'image/png' : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : null;
         if (mime) logga = await dataUrl(path.join(pub, 'skyltloggor', fil), mime);
     }
+    const px = (v: number) => v * S;
+    // En egen bild i sin egen form (#504): ingen tavla, stående på platsen.
+    if (logga && s.loggaFri) {
+        const matt = { width: SPELHUS.bredd * S, height: SPELHUS.hojd * S };
+        // Satori centrerar bilden i höjdled: måtten ur PNG-huvudet ställer den på marken.
+        const huvud = Buffer.from(logga.slice(logga.indexOf(',') + 1, logga.indexOf(',') + 45), 'base64');
+        const png = huvud.toString('latin1', 1, 4) === 'PNG';
+        const r = (png && friBildRuta(huvud.readUInt32BE(16), huvud.readUInt32BE(20)))
+            || { x: FRI_BILD_LUFT, y: FRI_BILD_LUFT, bredd: SPELHUS.bredd - FRI_BILD_LUFT * 2, hojd: SPELHUS.hojd - FRI_BILD_LUFT * 2 };
+        return new ImageResponse(
+            <div style={{ width: '100%', height: '100%', display: 'flex', position: 'relative' }}>
+                <img src={logga} alt="" width={px(r.bredd)} height={px(r.hojd)} style={{ position: 'absolute', left: px(r.x), top: px(r.y), objectFit: 'contain' }} />
+            </div>,
+            { ...matt, headers: { 'Cache-Control': CACHE } },
+        );
+    }
     const platta = medSymbol ? await dataUrl(path.join(pub, 'skyltplattor', `${s.typ}.png`), 'image/png') : null;
     const botten = logga && s.loggaLjus ? R.MÖRK_BOTTEN : '#ffffff';
     const fyll = !!logga && s.loggaFyll === true;
     // Namnet bryts och krymper som på kartans canvas (utils/loggskyltNamn).
     const namn = loggskyltNamnRader(s.namn, iw - R.LOGO_PAD * 2, R.NAMN_STORLEKAR, R.NAMN_RADER, ih - 2);
     const font = await lasTypsnitt(pub);
-    const px = (v: number) => v * S;
 
     return new ImageResponse(
         (

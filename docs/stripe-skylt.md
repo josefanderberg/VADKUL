@@ -291,3 +291,11 @@ gör om den med ffmpeg: högst 15 sekunder, 480 px bred, utan ljud och utan
 metadata, högst 2 MB, plus en stillbild. Båda filerna committas och syns efter
 nästa deploy. Kräver att storage-reglerna är ute
 (`firebase deploy --only storage`), annars nekas uppladdningen.
+
+### Egen bild utan skylt (#504)
+
+`loggaFri` på posten: den godkända bilden står på kartan i sin egen form, i
+husets ruta, utan tavla och stolpe. Ägaren väljer "Egen bild" på köpsidan eller
+"Bara bilden, utan skylt" i Min skylt. Bäst är en PNG utan bakgrund; tom luft
+runt motivet skärs bort före uppladdningen. Valet följer med granskningen
+(`--fri` lägger in för hand). Appen visar skylten tills kontraktet synkats.

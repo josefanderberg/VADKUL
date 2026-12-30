@@ -178,7 +178,7 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
     const [bild, setBild] = useState<ValdBild | null>(null);
     // Förhandsvisningen startas om efter ett inskick (nyckeln), så valet nollställs.
     const [bildNyckel, setBildNyckel] = useState(0);
-    const ritningAndrad = !!bild && !bild.fil && !!skylt.logga && (bild.fyll !== skylt.loggaFyll || bild.ljus !== skylt.loggaLjus);
+    const ritningAndrad = !!bild && !bild.fil && !!skylt.logga && (bild.fyll !== skylt.loggaFyll || bild.ljus !== skylt.loggaLjus || bild.fri !== !!skylt.loggaFri);
     const skickaBild = async () => {
         if (!bild?.fil) return;
         setUpptagen('bild');
@@ -186,7 +186,7 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
         try {
             const skalad = await skalaSkyltBild(bild.fil);
             if (!skalad) throw new Error('Bilden blev för stor. Prova en enklare bild, eller en PNG med färre färger.');
-            onSkylt(await skickaSkyltBild(uid, skylt.skyltId, skalad.blob, skalad.typ, { fyll: bild.fyll, ljus: bild.ljus }));
+            onSkylt(await skickaSkyltBild(uid, skylt.skyltId, skalad.blob, skalad.typ, { fyll: bild.fyll, ljus: bild.ljus, fri: bild.fri }));
             setBild(null);
             setBildNyckel(n => n + 1);
             setBesked({ del: 'bild', ok: true, text: 'Tack! Vi granskar bilden och lägger upp den, oftast inom ett dygn.' });
@@ -198,7 +198,7 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
     };
     const sparaRitning = () => kör(
         'bild',
-        () => andraSkylt(skylt.skyltId, { loggaFyll: bild?.fyll ?? skylt.loggaFyll, loggaLjus: bild?.ljus ?? skylt.loggaLjus }),
+        () => andraSkylt(skylt.skyltId, { loggaFyll: bild?.fyll ?? skylt.loggaFyll, loggaLjus: bild?.ljus ?? skylt.loggaLjus, loggaFri: bild?.fri ?? !!skylt.loggaFri }),
         'Sparat. Kartan visar det inom tio minuter.',
     ).then(ok => { if (ok) setBild(null); });
 
@@ -250,7 +250,7 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
     const inskick = skylt.bildInskick;
     return (
         <Kort>
-            <p className="text-xs font-black uppercase tracking-[0.14em] text-[#a8730a] dark:text-amber-400">
+            <p className="text-xs font-black uppercase tracking-[0.14em] text-[#006AA7] dark:text-sky-300">
                 {arHus ? `Mitt hus · ${SKYLT_NIVA_INFO[skylt.niva].namn}` : `Min skylt · ${SKYLT_NIVA_INFO[skylt.niva].namn}`}
             </p>
             <h2 className={`mt-1 ${H2}`}>{skylt.namn}</h2>
@@ -260,7 +260,7 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
             )}
 
             {visaFlytt && flytt && (
-                <div className="mt-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 px-4 py-3.5">
+                <div className="mt-4 rounded-2xl bg-sky-50 dark:bg-sky-400/10 px-4 py-3.5">
                     <p className={DELRUBRIK}>Flytta {Den.toLowerCase()} hit?</p>
                     <p className={`mt-1 ${BODY}`}>Du valde en ny plats på kartan. Spara den, så flyttas {Den.toLowerCase()} dit.</p>
                     <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -289,6 +289,7 @@ function SkyltHantering({ skylt, uid, flytt, onSkylt }: {
                     startLogga={skylt.logga}
                     startLjus={skylt.loggaLjus}
                     startFyll={skylt.loggaFyll}
+                    startFri={!!skylt.loggaFri}
                     onVal={setBild}
                     bildText={skylt.logga ? 'Ladda upp en ny bild' : 'Ladda upp din logga'}
                     text={bild?.fil

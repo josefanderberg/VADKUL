@@ -30,7 +30,7 @@
  *
  * DELAS AV WEBBEN OCH APPEN. Ren modul: inget kartbibliotek importeras.
  */
-import { lasHyrtHus, lasVaror, medVarubilder, medVarufilmer, type HyrtHus, type Vara } from './hyrdaHus';
+import { lasHyrtHus, lasVaror, medVarubilder, medVarufilmer, SPELHUS, type HyrtHus, type Vara } from './hyrdaHus';
 import { POI_SIGN_HIT, type PoiSignStyleLayer } from './poiSigns';
 import { osmFranSkyltId } from './skyltbilder';
 import {
@@ -78,6 +78,20 @@ export const LOGGSKYLT_HIT = { halfWidth: 30, above: 68, below: POI_SIGN_HIT.bel
  */
 export const LOGGSKYLT_SYMBOL_HOJD = 22;
 
+/**
+ * En fri bild (#504) får samma ruta på kartan som spelhuset, står på platsen
+ * och skalas så stor den ryms, med sina egna proportioner.
+ */
+export const FRI_BILD_LUFT = 3;
+export function friBildRuta(bredd: number, hojd: number): { x: number; y: number; bredd: number; hojd: number } | null {
+    if (!(bredd > 0) || !(hojd > 0)) return null;
+    const maxB = SPELHUS.bredd - FRI_BILD_LUFT * 2;
+    const maxH = SPELHUS.hojd - FRI_BILD_LUFT * 2;
+    const skala = Math.min(maxB / bredd, maxH / hojd);
+    const [b, h] = [bredd * skala, hojd * skala];
+    return { x: (SPELHUS.bredd - b) / 2, y: SPELHUS.hojd - FRI_BILD_LUFT - h, bredd: b, hojd: h };
+}
+
 export interface Loggskylt {
     /** Kaklens feature-id som sträng (skyltNyckel), eller den egna nålens nyckel. Samma nyckel som posten. */
     skyltId: string;
@@ -94,6 +108,8 @@ export interface Loggskylt {
     loggaLjus?: true;
     /** Bilden täcker hela tavlan (helbild, #465) i stället för att stå på vitt. */
     loggaFyll?: true;
+    /** Bilden står fritt i sin egen form, utan tavla och stolpe (#504). */
+    loggaFri?: true;
     /** När skylten slocknar (ms), null = tills vidare. */
     till: number | null;
     /** Hur långt ut skylten syns (#465). Saknas i listan = gatan. */
@@ -162,6 +178,7 @@ export interface LoggskyltPost extends SkyltPrenumerationLage {
     logga?: unknown;
     loggaLjus?: unknown;
     loggaFyll?: unknown;
+    loggaFri?: unknown;
     niva?: unknown;
     /** Tillägget med hus och varor är påslaget (#488). Bara vi sätter det. */
     husTillagg?: unknown;
@@ -222,6 +239,7 @@ function lasLoggskylt(raw: unknown, nuMs: number): Loggskylt | null {
         skylt.logga = logga;
         if (r.loggaLjus === true) skylt.loggaLjus = true;
         if (r.loggaFyll === true) skylt.loggaFyll = true;
+        if (r.loggaFri === true) skylt.loggaFri = true;
     }
     if (r.hyrtHus) {
         const hus = lasHyrtHus(r.hyrtHus);
@@ -437,7 +455,7 @@ export const LOGGSKYLT_BILD_TATHET = 3;
 export const LOGGSKYLT_BILD_VERSION = '2';
 
 /** Fälten bilden ritas av. */
-export type LoggskyltBild = Pick<Loggskylt, 'typ' | 'namn' | 'logga' | 'loggaLjus' | 'loggaFyll' | 'hus' | 'hyrtHus'>;
+export type LoggskyltBild = Pick<Loggskylt, 'typ' | 'namn' | 'logga' | 'loggaLjus' | 'loggaFyll' | 'loggaFri' | 'hus' | 'hyrtHus'>;
 
 /** Bildens adress (utan värd) för en skylt. */
 export function loggskyltBildHref(s: LoggskyltBild): string {
@@ -447,6 +465,7 @@ export function loggskyltBildHref(s: LoggskyltBild): string {
     if (s.logga) q.set('logga', s.logga);
     if (s.logga && s.loggaLjus) q.set('ljus', '1');
     if (s.logga && s.loggaFyll) q.set('fyll', '1');
+    if (s.logga && s.loggaFri) q.set('fri', '1');
     if (s.hus) q.set('hus', '1');
     q.set('v', LOGGSKYLT_BILD_VERSION);
     return `${LOGGSKYLT_BILD_PATH}?${q.toString()}`;
@@ -471,6 +490,7 @@ export function lasLoggskyltBild(q: { get(k: string): string | null }): Loggskyl
         ut.logga = sokvag;
         if (q.get('ljus') === '1') ut.loggaLjus = true;
         if (q.get('fyll') === '1') ut.loggaFyll = true;
+        if (q.get('fri') === '1') ut.loggaFri = true;
     }
     // En husskylt är alltid en egen nål utan logga.
     if (q.get('hus') === '1') {
