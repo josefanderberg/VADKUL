@@ -30,6 +30,7 @@ import {
 } from '@/services/skyltService';
 import { ACCENT_BUTTON, BODY, datum, FIELD, H2, HusNivaVal, HusPaketVal, Kort, LABEL, LINK, QUIET_BUTTON, SMALL } from './skyltDelar';
 import Erbjudanden, { Bildruta } from './Erbjudanden';
+import { SKYLT_UTKAST, SKYLT_UTKAST_LOGGA } from '@/utils/skyltUtkast';
 import PlatsKarta from './PlatsKarta';
 import UtseendeVal from './UtseendeVal';
 import { useSok } from './useSok';
@@ -38,9 +39,9 @@ const AuthModal = dynamic(() => import('@/components/v2/AuthModal'), { ssr: fals
 
 const PLATS_HREF = `/?${SKYLT_NAL_PARAM}=1&${HUS_KOP_PARAM}=1`;
 /** Valen överlever turen till kartan och ett avbrott hos Stripe. */
-const UTKAST = 'vadkul-hus-utkast';
+const UTKAST = SKYLT_UTKAST;
 /** Loggans plats bland de provade bilderna (husBilder). Ett erbjudandes nyckel börjar alltid på v. */
-const LOGGA = 'logga';
+const LOGGA = SKYLT_UTKAST_LOGGA;
 const STEG = ['Bygg den', 'Erbjudanden', 'Plats och betalning'] as const;
 
 interface Utkast {

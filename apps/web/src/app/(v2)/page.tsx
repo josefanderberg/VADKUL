@@ -9,6 +9,8 @@ import { wishService, WISH_LIFETIME_DAYS, WISH_POLL_MS } from '@/services/wishSe
 import { startEventBoostCheckout, confirmEventBoost, logBoostPurchase, applyBoostCreditDays, type BoostChoice } from '@/services/boostService';
 import FloatingNavbar, { getDayLabel } from '@/components/v2/FloatingNavbar';
 import PlacePicker from '@/components/v2/PlacePicker';
+// Måste laddas med sidan, före kartan: läser adressen innan den skrivs om (#506).
+import '@/utils/provhusLank';
 import { arEgenSkyltId, lasSkyltNiva, SKYLT_NAL_PARAM, skyltHanteraHref, skyltNalKopHref, type SkyltNiva } from '@/utils/skyltKop';
 import CreateEventButton from '@/components/v2/CreateEventButton';
 import WeeksAheadBadge from '@/components/v2/WeeksAheadBadge';
@@ -105,6 +107,9 @@ import {
     occurrencesLeftFrom, seriesEndDate, weeksForOccurrences, seriesFieldsFor, lastOccurrenceFor,
     expandSeries, isSeriesEvent, normalizeRepeatDays, dailySeriesStart, MAX_REPEAT_DAYS, type RepeatRhythm,
 } from '@/utils/weeklySeries';
+
+// Ens eget hus, skylt eller bild i platsvalet (#506): bara den som väljer plats hämtar koden.
+const ValdSymbol = dynamic(() => import('@/components/v2/PlatsSymbol'), { ssr: false });
 
 const V2MapDynamic = dynamic(() => import('@/components/v2/V2Map'), {
     ssr: false,
@@ -4611,7 +4616,7 @@ export default function HomePage() {
         setDeepPlacing(true);
     }, [welcomeOpen]);
     // ?skyltnal (#462): köpsidans "Sätt din skylt på kartan". Samma platsval
-    // som skapa-flödet (PlacePicker, guldbrickan), men Välj här leder till
+    // som skapa-flödet (PlacePicker) med ens egen symbol (#506), men Välj här leder till
     // köpsidan med punkten. Värdet är den egna nålens nyckel när man flyttar
     // en redan vald nål (då följer nyckeln och namnet med tillbaka), annars 1.
     // Kartan står redan över punkten via ?plats=. Väntar på welcome-rutan
@@ -7047,6 +7052,7 @@ export default function HomePage() {
             {skyltNal && creationMode === 'idle' && (
                 <PlacePicker
                     tone="skylt"
+                    symbol={<ValdSymbol flyttar={skyltNal.hantera ? skyltNal.skyltId : null} namn={skyltNal.namn} />}
                     title={skyltNal.hus ? 'Var ska ditt hus stå?' : skyltNal.hantera ? 'Var ska skylten stå nu?' : 'Var ska din skylt stå?'}
                     onConfirm={valjSkyltNal}
                     onCancel={() => {

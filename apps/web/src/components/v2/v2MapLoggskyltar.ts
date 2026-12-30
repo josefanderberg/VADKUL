@@ -25,8 +25,9 @@ import {
 } from '@/utils/loggskyltar';
 import { POI_SIGN_CLOSE_LAYER_ID, POI_SIGN_LAYER_IDS } from '@/utils/mapPoiSigns';
 import { laggSkyltValPa } from './v2MapSkyltVal';
+import { PROVHUS_BEGART } from '@/utils/provhusLank';
 import { namnOrd } from '@/utils/loggskyltNamn';
-import { friBildRuta, PROVHUS, SPELHUS, spelhusYtor, villHaProvhus, type HusFarg } from '@vadkul/kontrakt';
+import { friBildRuta, PROVHUS, SPELHUS, spelhusYtor, type HusFarg } from '@vadkul/kontrakt';
 import { drawSignPlate, SIGN_INK, signRoundRect } from './v2MapPoiSignImages';
 
 const PIXEL_RATIO = 2;
@@ -248,8 +249,6 @@ function laddaLogga(src: string): Promise<HTMLImageElement | null> {
 // ── Listan och bilderna, en gång per sidladdning ────────────────────────────
 
 let skyltar: Loggskylt[] = [];
-/** Läses när kartans kod laddas, innan adressen hinner städas. */
-const PROVHUS_BEGART = typeof window !== 'undefined' && villHaProvhus(window.location.search);
 const bilder = new Map<string, ImageData>();
 let laddning: Promise<void> | null = null;
 
@@ -258,6 +257,12 @@ export function loggskyltFor(featureId: unknown): Loggskylt | null {
     if (featureId == null) return null;
     const id = String(featureId);
     return skyltar.find(s => s.skyltId === id) ?? null;
+}
+
+/** Som loggskyltFor, men väntar in listan (platsvalet, #506). */
+export async function hamtaLoggskylt(id: string): Promise<Loggskylt | null> {
+    await laddaLoggskyltar();
+    return loggskyltFor(id);
 }
 
 function laddaLoggskyltar(): Promise<void> {

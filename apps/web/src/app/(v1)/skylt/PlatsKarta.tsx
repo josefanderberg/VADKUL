@@ -8,11 +8,11 @@
  * zoomen följer nivån man valt. Startar inte WebGL står den kvar på landfärgen.
  */
 import { useEffect, useRef, useState } from 'react';
-import { PROVHUS, SKYLT_NIVA_INFO, SPELHUS, type HusFarg, type SkyltNiva } from '@vadkul/kontrakt';
+import { PROVHUS, SKYLT_NIVA_INFO, type HusFarg, type SkyltNiva } from '@vadkul/kontrakt';
 import { parseStartCity, START_CITY_KEY } from '@/utils/startCity';
-import { ritaLoggskyltCanvas } from '@/components/v2/v2MapLoggskyltar';
+import { PlatsSymbol } from '@/components/v2/PlatsSymbol';
 import type { SkyltTyp } from '@/utils/skyltKop';
-import { Spelhus } from './Spelhus';
+import type { SkyltLogga } from '@/utils/skyltUtkast';
 
 /** Kartans markfärg nära (THEMEPARK_LAND_COLOR_NEAR): importen drar annars in maplibre direkt. */
 const MARK = '#93c46c';
@@ -27,39 +27,6 @@ function exempelPlats(): { lat: number; lng: number } {
         if (stad) return stad;
     } catch { /* privat läge */ }
     return PROVHUS;
-}
-
-/** Den egna bilden på skylten, som data-URL. */
-export interface SkyltLogga { url: string; fyll: boolean; ljus: boolean; fri: boolean }
-
-/** Skylten ritad med kartans egen ritning. Utan logga står namnet på tavlan. */
-function Skylt({ typ, namn, logga }: { typ: SkyltTyp; namn: string; logga: SkyltLogga | null }) {
-    const ref = useRef<HTMLDivElement>(null);
-    const [bild, setBild] = useState<{ url: string; img: HTMLImageElement } | null>(null);
-    const url = logga?.url;
-    useEffect(() => {
-        if (!url) return;
-        let aktuell = true;
-        const img = new Image();
-        img.onload = () => { if (aktuell) setBild({ url, img }); };
-        img.src = url;
-        return () => { aktuell = false; };
-    }, [url]);
-    const img = bild && bild.url === url ? bild.img : null;
-    const { ljus = false, fyll = false, fri = false } = logga ?? {};
-    useEffect(() => {
-        const pr = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
-        const cv = ritaLoggskyltCanvas({
-            typ, namn, ...(img && ljus ? { loggaLjus: true as const } : {}), ...(img && fyll ? { loggaFyll: true as const } : {}),
-            ...(img && fri ? { loggaFri: true as const } : {}),
-        }, img, pr);
-        if (!cv) return;
-        cv.style.width = `${cv.width / pr}px`;
-        cv.style.height = `${cv.height / pr}px`;
-        cv.style.display = 'block';
-        ref.current?.replaceChildren(cv);
-    }, [typ, namn, img, ljus, fyll, fri]);
-    return <div ref={ref} role="img" aria-label={`Din skylt: ${namn}`} />;
 }
 
 export default function PlatsKarta({ farg, typ, namn, logga, plats, niva }: {
@@ -113,9 +80,7 @@ export default function PlatsKarta({ farg, typ, namn, logga, plats, niva }: {
             />
             {/* Foten står på punkten, som på kartan. */}
             <div className="absolute inset-x-0 flex justify-center" style={{ bottom: `calc(50% - ${FOT_PX}px)` }}>
-                {farg
-                    ? <div style={{ width: SPELHUS.bredd, height: SPELHUS.hojd }}><Spelhus farg={farg} className="h-full w-full" /></div>
-                    : <Skylt typ={typ} namn={visatNamn} logga={logga} />}
+                <PlatsSymbol farg={farg} typ={typ} namn={namn} logga={logga} />
             </div>
             {/* Namnet står under, utom när det redan står på skylten. */}
             {(farg || logga) && <div className="absolute inset-x-0 flex justify-center" style={{ top: `calc(50% + ${FOT_PX + 2}px)` }}>

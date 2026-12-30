@@ -1,21 +1,24 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { Plus, Signpost } from 'lucide-react';
 import EventSymbol from '@/components/ui/EventSymbol';
 import { DOM_BRICKA_BODY_PX, USER_EVENT_HEX, WISH_DOT_HEX, sourceGradientCss } from './v2MapBricka';
 
 interface PlacePickerProps {
     /** Vad som placeras: ett event (grön bricka med plus), en önskan
-     *  (lila bricka med önskans symbol) eller en egen skylt (guld, #462). */
+     *  (lila bricka med önskans symbol) eller en egen plats på kartan (#462). */
     tone: 'event' | 'wish' | 'skylt';
     /** Frågan i rutan under brickan. */
     title: string;
+    /** Står på platsen i stället för brickan: ens eget hus, skylt eller bild (#506). */
+    symbol?: ReactNode;
     onConfirm: () => void;
     onCancel: () => void;
 }
 
-/** Skyltens guld: samma som det betalda överallt (pitch-rutan, #434). */
-const SKYLT_HEX = '#e0a21c';
+/** Köpsidans blå (#504, ägarbeslut: inget guld där man skapar sin skylt). */
+const SKYLT_HEX = '#006AA7';
 
 /** Brickans spets står så här långt under kroppens mitt (kvadrat vriden 45°). */
 const TIP_BELOW_CENTER = (DOM_BRICKA_BODY_PX * Math.SQRT2) / 2;
@@ -35,7 +38,7 @@ const TIP_BELOW_CENTER = (DOM_BRICKA_BODY_PX * Math.SQRT2) / 2;
  * Brickan är samma droppe som kartans egna (v2MapBricka), i färgen eventet
  * får när det skapats: grön för event, lila för en önskan.
  */
-export default function PlacePicker({ tone, title, onConfirm, onCancel }: PlacePickerProps) {
+export default function PlacePicker({ tone, title, symbol, onConfirm, onCancel }: PlacePickerProps) {
     const hex = tone === 'wish' ? WISH_DOT_HEX : tone === 'skylt' ? SKYLT_HEX : USER_EVENT_HEX;
     const s = DOM_BRICKA_BODY_PX;
     return (
@@ -46,7 +49,9 @@ export default function PlacePicker({ tone, title, onConfirm, onCancel }: PlaceP
                 röras av animationen. */}
             <div aria-hidden className="pointer-events-none fixed left-1/2 top-1/2 z-[1190] h-0 w-0">
                 <span className="place-point absolute left-0 top-0 block h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ color: hex }} />
-                <span
+                {symbol ? (
+                    <div className="absolute left-0 top-0 -translate-x-1/2 -translate-y-full"><div className="place-bricka">{symbol}</div></div>
+                ) : <span
                     className="place-bricka absolute block"
                     style={{ left: -s / 2, top: -(TIP_BELOW_CENTER * 2), width: s, height: TIP_BELOW_CENTER * 2 }}
                 >
@@ -68,7 +73,7 @@ export default function PlacePicker({ tone, title, onConfirm, onCancel }: PlaceP
                                     : <Plus size={24} strokeWidth={3} />}
                         </span>
                     </span>
-                </span>
+                </span>}
             </div>
             {/* Rutan PRECIS UNDER spetsen (Josef 6/9 om förra nålen: "passar
                 bättre precis under den") - i botten krockade den med
@@ -77,13 +82,13 @@ export default function PlacePicker({ tone, title, onConfirm, onCancel }: PlaceP
                 <div className="pointer-events-auto flex flex-col items-center gap-2.5 rounded-3xl bg-white/95 backdrop-blur-md shadow-xl border border-white/50 px-5 py-3.5 max-w-sm">
                     <div className="text-center">
                         <p className="text-sm font-black text-slate-800">{title}</p>
-                        <p className="mt-0.5 text-xs font-medium text-slate-500">Flytta kartan tills brickans spets står rätt.</p>
+                        <p className="mt-0.5 text-xs font-medium text-slate-500">{symbol ? 'Flytta kartan tills symbolen står rätt.' : 'Flytta kartan tills brickans spets står rätt.'}</p>
                     </div>
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
                             onClick={onConfirm}
-                            className={`relative px-6 py-2 rounded-full text-white text-sm font-black transition-colors ${tone === 'wish' ? 'bg-violet-600 hover:bg-violet-500' : tone === 'skylt' ? 'bg-[#c98a0c] hover:bg-[#d99a12]' : 'bg-green-600 hover:bg-green-500'}`}
+                            className={`relative px-6 py-2 rounded-full text-white text-sm font-black transition-colors ${tone === 'wish' ? 'bg-violet-600 hover:bg-violet-500' : tone === 'skylt' ? 'bg-[#006AA7] hover:bg-[#00588a]' : 'bg-green-600 hover:bg-green-500'}`}
                         >
                             <span className="absolute inset-0 rounded-full animate-recall-pulse pointer-events-none" />
                             Välj här
