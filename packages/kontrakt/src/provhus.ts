@@ -9,7 +9,7 @@ import type { Loggskylt } from './loggskyltar';
 
 export const PROVHUS_PARAM = 'provhus';
 
-/** Löpnummer 900: utanför husskyltarnas serie (1-30). */
+/** Löpnummer 900: utanför husskyltarnas serie (1-66). */
 export const PROVHUS: Loggskylt = {
     skyltId: egenSkyltId(900) as string,
     typ: 'verksamhet',

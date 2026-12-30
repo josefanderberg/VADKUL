@@ -1,7 +1,8 @@
 /**
  * Våra egna "Vill du synas här?"-skyltar (#465). Josef 21/12 2026: "gör de i
  * de större städerna. typ vill du synas här?, eller kanske här? eller köp
- * denna för 99kr/m." En skylt per nivå i de största städerna. Trycket öppnar
+ * denna för 99kr/m." En skylt per nivå i kartans 22 städer (#518; först tio,
+ * Umeå och elva till kom 30/12). Trycket öppnar
  * köpet för just den platsen och nivån.
  *
  * EN SERIE, EN ÅT GÅNGEN (Josef 21/12: "som en serie. alltså inte står samma
@@ -94,6 +95,43 @@ export const HUSSKYLT_PLATSER: readonly HusPlats[] = [
     { nr: 28, stad: 'Växjö', niva: 'staden', lat: 56.86861, lng: 14.78390 },
     { nr: 29, stad: 'Växjö', niva: 'stadsdelen', lat: 56.87049, lng: 14.79250 },
     { nr: 30, stad: 'Växjö', niva: 'gatan', lat: 56.87581, lng: 14.80478 },
+    // Resten av kartans 22 städer (#518). Josef 30/12: fler ska se att platsen går att köpa.
+    { nr: 31, stad: 'Norrköping', niva: 'staden', lat: 58.60919, lng: 16.18756 },
+    { nr: 32, stad: 'Norrköping', niva: 'stadsdelen', lat: 58.58179, lng: 16.17623 },
+    { nr: 33, stad: 'Norrköping', niva: 'gatan', lat: 58.59531, lng: 16.18288 },
+    { nr: 34, stad: 'Umeå', niva: 'staden', lat: 63.83924, lng: 20.26609 },
+    { nr: 35, stad: 'Umeå', niva: 'stadsdelen', lat: 63.83242, lng: 20.25682 },
+    { nr: 36, stad: 'Umeå', niva: 'gatan', lat: 63.82337, lng: 20.26414 },
+    { nr: 37, stad: 'Lund', niva: 'staden', lat: 55.73902, lng: 13.21174 },
+    { nr: 38, stad: 'Lund', niva: 'stadsdelen', lat: 55.70155, lng: 13.20968 },
+    { nr: 39, stad: 'Lund', niva: 'gatan', lat: 55.70060, lng: 13.19629 },
+    { nr: 40, stad: 'Borås', niva: 'staden', lat: 57.73422, lng: 12.96276 },
+    { nr: 41, stad: 'Borås', niva: 'stadsdelen', lat: 57.72348, lng: 12.95812 },
+    { nr: 42, stad: 'Borås', niva: 'gatan', lat: 57.71848, lng: 12.93714 },
+    { nr: 43, stad: 'Sundsvall', niva: 'staden', lat: 62.37790, lng: 17.29763 },
+    { nr: 44, stad: 'Sundsvall', niva: 'stadsdelen', lat: 62.39773, lng: 17.31720 },
+    { nr: 45, stad: 'Sundsvall', niva: 'gatan', lat: 62.39296, lng: 17.30706 },
+    { nr: 46, stad: 'Gävle', niva: 'staden', lat: 60.68702, lng: 17.15979 },
+    { nr: 47, stad: 'Gävle', niva: 'stadsdelen', lat: 60.66505, lng: 17.14434 },
+    { nr: 48, stad: 'Gävle', niva: 'gatan', lat: 60.67634, lng: 17.14258 },
+    { nr: 49, stad: 'Halmstad', niva: 'staden', lat: 56.67343, lng: 12.82816 },
+    { nr: 50, stad: 'Halmstad', niva: 'stadsdelen', lat: 56.67882, lng: 12.84052 },
+    { nr: 51, stad: 'Halmstad', niva: 'gatan', lat: 56.67184, lng: 12.85569 },
+    { nr: 52, stad: 'Karlstad', niva: 'staden', lat: 59.36477, lng: 13.50669 },
+    { nr: 53, stad: 'Karlstad', niva: 'stadsdelen', lat: 59.38551, lng: 13.48712 },
+    { nr: 54, stad: 'Karlstad', niva: 'gatan', lat: 59.38072, lng: 13.49880 },
+    { nr: 55, stad: 'Luleå', niva: 'staden', lat: 65.57653, lng: 22.17736 },
+    { nr: 56, stad: 'Luleå', niva: 'stadsdelen', lat: 65.58676, lng: 22.16860 },
+    { nr: 57, stad: 'Luleå', niva: 'gatan', lat: 65.58456, lng: 22.16044 },
+    { nr: 58, stad: 'Kalmar', niva: 'staden', lat: 56.68153, lng: 16.37939 },
+    { nr: 59, stad: 'Kalmar', niva: 'stadsdelen', lat: 56.67133, lng: 16.36754 },
+    { nr: 60, stad: 'Kalmar', niva: 'gatan', lat: 56.66613, lng: 16.36953 },
+    { nr: 61, stad: 'Östersund', niva: 'staden', lat: 63.16990, lng: 14.60789 },
+    { nr: 62, stad: 'Östersund', niva: 'stadsdelen', lat: 63.18455, lng: 14.62283 },
+    { nr: 63, stad: 'Östersund', niva: 'gatan', lat: 63.17920, lng: 14.63001 },
+    { nr: 64, stad: 'Visby', niva: 'staden', lat: 57.64476, lng: 18.33514 },
+    { nr: 65, stad: 'Visby', niva: 'stadsdelen', lat: 57.64780, lng: 18.29806 },
+    { nr: 66, stad: 'Visby', niva: 'gatan', lat: 57.64018, lng: 18.30016 },
 ];
 
 /** Husskyltarna som loggskyltar. */
