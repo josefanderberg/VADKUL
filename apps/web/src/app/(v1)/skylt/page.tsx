@@ -18,13 +18,35 @@ export const metadata: Metadata = {
 const kr = (n: number) => `${n.toLocaleString('sv-SE')} kr`;
 const LANK = 'font-bold text-[#a8730a] dark:text-amber-400 underline underline-offset-2';
 
+/**
+ * Kartan bakom föremålen (#499): stadssidans färdiga kartbild av Växjö, en fil
+ * för alla tre korten. `mitt` är punkten i bilden (1260 x 636) som föremålet
+ * står på, vald så att varken skyltar eller ortsnamnet hamnar bakom.
+ */
+const KARTBILD = { src: '/kartbilder/vaxjo.webp', skala: 900 / 1260 };
+function Kartbotten({ mitt: [x, y] }: { mitt: [number, number] }) {
+    const { src, skala } = KARTBILD;
+    return (
+        <div
+            className="absolute bg-cover"
+            style={{
+                backgroundImage: `url(${src})`, width: 1260 * skala, height: 636 * skala,
+                left: `calc(50% - ${Math.round(x * skala)}px)`, top: `calc(50% - ${Math.round(y * skala)}px)`,
+            }}
+        />
+    );
+}
+
 /** Ett köp: bilden som den ser ut på kartan, vad man får, priset och knappen. */
-function Val({ bild, namn, passar, text, priser, not, knapp, href }: {
-    bild: ReactNode; namn: string; passar: string; text: ReactNode; priser: [string, string][]; not: string; knapp: string; href: string;
+function Val({ bild, mitt, namn, passar, text, priser, not, knapp, href }: {
+    bild: ReactNode; mitt: [number, number]; namn: string; passar: string; text: ReactNode; priser: [string, string][]; not: string; knapp: string; href: string;
 }) {
     return (
         <section className="flex flex-col overflow-hidden rounded-3xl bg-white dark:bg-zinc-900 ring-1 ring-slate-200 dark:ring-zinc-800">
-            <div className="flex h-32 items-end justify-center bg-[#e4ecda] pb-4" aria-hidden>{bild}</div>
+            <div className="relative flex h-40 items-center justify-center overflow-hidden bg-[#93c46c]" aria-hidden>
+                <Kartbotten mitt={mitt} />
+                <div className="relative">{bild}</div>
+            </div>
             <div className="flex flex-1 flex-col px-5 pt-4 pb-5">
                 <h2 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">{namn}</h2>
                 <p className="text-xs font-bold text-slate-500 dark:text-zinc-400">{passar}</p>
@@ -64,10 +86,10 @@ export default function KopSida() {
                 <p className="mt-2 max-w-xl text-sm font-medium leading-relaxed text-slate-600 dark:text-zinc-300">
                     Tre sätt att nå dem som letar efter något att göra. Välj det som passar dig.
                 </p>
-                <div className="mt-6 grid gap-4 md:grid-cols-3">
+                <div className="mt-6 grid max-w-[26rem] gap-4 md:max-w-none md:grid-cols-3">
                     <Val
                         bild={<Spelhus farg={HUS_FARG_FORST} className="h-24" />}
-                        namn="Hus" passar="För dig som säljer något"
+                        mitt={[640, 170]} namn="Hus" passar="För dig som säljer något"
                         text={<>Ett eget hus på kartan med upp till sex erbjudanden som leder till din sida. <a href={provhusHref()} className={LANK}>Se ett exempel</a></>}
                         priser={SKYLT_NIVAER.map(n => [SKYLT_NIVA_INFO[n].namn, `${kr(husPrisKr(n, 'manad'))}/mån`])}
                         not="Du betalar en månad eller ett år åt gången. Inget förnyas."
@@ -75,7 +97,7 @@ export default function KopSida() {
                     />
                     <Val
                         bild={<PitchLoggskylt size={92} />}
-                        namn="Skylt" passar="För dig som vill synas jämt"
+                        mitt={[960, 330]} namn="Skylt" passar="För dig som vill synas jämt"
                         text="En skylt med din logga, där du väljer. Den går till din hemsida, och du bestämmer hur långt ut den syns."
                         priser={SKYLT_KOP_NIVAER.map(n => [SKYLT_NIVA_INFO[n].namn, `${kr(SKYLT_NIVA_INFO[n].prisKr)}/mån`])}
                         not="Säg upp när du vill."
@@ -83,7 +105,7 @@ export default function KopSida() {
                     />
                     <Val
                         bild={<PitchBricka variant="guld" icon="party-popper" size={92} />}
-                        namn="Boost" passar="För dig som har ett event"
+                        mitt={[217, 400]} namn="Boost" passar="För dig som har ett event"
                         text="Eventet får en guldbricka med stjärna och syns på kartan varje dag i en vecka."
                         priser={[['En vecka', '99 kr']]}
                         not="Du betalar en gång. Inget förnyas."
@@ -98,6 +120,9 @@ export default function KopSida() {
                 </p>
                 <p className="mt-2 text-xs font-medium text-slate-500 dark:text-zinc-400">
                     Hus och skyltar märks som annons. Frågor? <a href="mailto:hej@vadkul.se" className={LANK}>hej@vadkul.se</a>
+                </p>
+                <p className="mt-2 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                    Karta: © <a href="https://www.openstreetmap.org/copyright" className="underline">OpenStreetMap</a> © CARTO © OpenMapTiles.org
                 </p>
             </div>
         </main>
