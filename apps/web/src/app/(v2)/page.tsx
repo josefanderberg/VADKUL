@@ -3896,6 +3896,15 @@ export default function HomePage() {
             setSearchSheetOpen(true);
         });
     }, []);
+    // SÖKPILLEN (#519, Josef 30/12: "när man klickar sök så ska det ju redan
+    // vara i den textfield"): bara pillens klick ber om fokus i fältet, inte
+    // ← ☰ eller ett stadsval. En räknare, så ett klick med arket redan öppet
+    // också landar i fältet.
+    const [searchFocusNonce, setSearchFocusNonce] = useState(0);
+    const handleSearchPillClick = useCallback(() => {
+        openSearchSheet();
+        startTransition(() => setSearchFocusNonce(n => n + 1));
+    }, [openSearchSheet]);
     useEffect(() => {
         if (selectedEvent) setSearchSheetOpen(false);
     }, [selectedEvent]);
@@ -5586,7 +5595,7 @@ export default function HomePage() {
                 <div className="max-w-[1400px] mx-auto flex justify-end">
                     <SearchPill
                         filterOn={popularOnly || julOnly || mapCategories.size > 0 || mapSource !== null}
-                        onClick={openSearchSheet}
+                        onClick={handleSearchPillClick}
                         onWidthChange={setSearchPillW}
                     />
                 </div>
@@ -7327,6 +7336,7 @@ export default function HomePage() {
                 // Sökarket (7/10 kväll): filterknappen uppe till höger öppnar
                 // kortet med bara sök + chips; stängs när ett event väljs.
                 searchSheet={searchSheetOpen}
+                searchFocusNonce={searchFocusNonce}
                 onCloseSearchSheet={() => setSearchSheetOpen(false)}
                 // GAMLA SÖKET I KORTSÖKET (11/10): termen speglas hit så
                 // kartan filtreras medan man skriver (searchFilteredEvents,

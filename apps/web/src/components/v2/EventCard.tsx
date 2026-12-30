@@ -1765,6 +1765,8 @@ interface EventCardProps {
      *  (listan) dyker upp först när man söker. Stängs av sidan när ett event
      *  väljs. */
     searchSheet?: boolean;
+    /** Bumpas av sökpillens klick: fältet får fokus på datorn (#519). */
+    searchFocusNonce?: number;
     onCloseSearchSheet?: () => void;
     /** 🔥-filtret är på (popularOnly) — kopplar listan till Populärt-fliken
      *  (7/10 kväll, Josef: "den filterknappen där det står populära = hur
@@ -1808,7 +1810,7 @@ interface EventCardProps {
     searchFilterNote?: string | null;
 }
 
-export default function EventCard({ events, dayCount, eventsLoaded = true, eventsSettled = true, selectedEvent, onSelectEvent, groupChoice = null, onPickFromGroup, onBackToGroup, backToGroupCount = 0, onSelectGroup, onSaveEvent, onDiscardEvent, discardedEventIds, savedEventIds, userPos, onUnsaveEvent, onCardExpandedChange, onNavigate, pinShotHits = 0, dayOffset, dayRangeDays = 1, onDayRangeChange, inView, nextDayOffset = null, onDayStep, dayPicker, onSunClick, mainCloudOffScreen, sunCloudOffScreen, onRecallMainCloud, onRecallSunCloud, recallMainBlink, onRecenter, recenterBlink, slingshotReady, slingshotEngaged, gameMode = false, onRequireLogin, currentUserUid, onDeleteOwnEvent, privateInviteCodes, onEditOwnEvent, onBoostOwnEvent, onSelectOrganizer, hideEmptyHint = false, starredEventIds, canPlaceStar = false, onPlaceStar, fullOpenNonce = 0, viewEvents, myRsvp = null, onSetRsvp, rsvpGoingIds, rsvpInterestedIds, onListExpand, onListShowOnMap, onInviteFriend, cardInvite = null, onDismissInvite, organizerRow = null, cityLink, filterChips, cardFilterOn = false, selectedFilteredOut = false, searchSheet = false, onCloseSearchSheet, popularFilterOn = false, activeFilters, onRemoveFilter, onListZoomOut, onOpenSearchSheet, onSearchChange, searchQuery, cityHits, onPickCity, listOrigin = null, listBounds = null, searchFilterNote = null, favoriteCategories }: EventCardProps) {
+export default function EventCard({ events, dayCount, eventsLoaded = true, eventsSettled = true, selectedEvent, onSelectEvent, groupChoice = null, onPickFromGroup, onBackToGroup, backToGroupCount = 0, onSelectGroup, onSaveEvent, onDiscardEvent, discardedEventIds, savedEventIds, userPos, onUnsaveEvent, onCardExpandedChange, onNavigate, pinShotHits = 0, dayOffset, dayRangeDays = 1, onDayRangeChange, inView, nextDayOffset = null, onDayStep, dayPicker, onSunClick, mainCloudOffScreen, sunCloudOffScreen, onRecallMainCloud, onRecallSunCloud, recallMainBlink, onRecenter, recenterBlink, slingshotReady, slingshotEngaged, gameMode = false, onRequireLogin, currentUserUid, onDeleteOwnEvent, privateInviteCodes, onEditOwnEvent, onBoostOwnEvent, onSelectOrganizer, hideEmptyHint = false, starredEventIds, canPlaceStar = false, onPlaceStar, fullOpenNonce = 0, viewEvents, myRsvp = null, onSetRsvp, rsvpGoingIds, rsvpInterestedIds, onListExpand, onListShowOnMap, onInviteFriend, cardInvite = null, onDismissInvite, organizerRow = null, cityLink, filterChips, cardFilterOn = false, selectedFilteredOut = false, searchSheet = false, searchFocusNonce = 0, onCloseSearchSheet, popularFilterOn = false, activeFilters, onRemoveFilter, onListZoomOut, onOpenSearchSheet, onSearchChange, searchQuery, cityHits, onPickCity, listOrigin = null, listBounds = null, searchFilterNote = null, favoriteCategories }: EventCardProps) {
     // Peek-höjd när kortet öppnas från stängt läge eller när användaren väljer
     // ett nytt ankar-event på kartan. Navigering med Nästa/Föregående bevarar
     // den höjd användaren själv dragit till.
@@ -3010,7 +3012,7 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [searchQuery]);
     // SÖKARKETS ÖPPNING: chipsen framme direkt ("att vi visa filterna"),
-    // INGEN autofokus - mobiltangentbordet ska inte ligga över chipsen (samma
+    // INGEN autofokus på mobilen (datorn: se #519 nedan) - tangentbordet ska inte ligga över chipsen (samma
     // skäl som 6/10-filterknappens skipFocus). Höjden är LISTHÖJDEN med
     // eventlistan framme (#307, 30/11 - förr sökrad + chips tills man sökt).
     useEffect(() => {
@@ -3029,6 +3031,16 @@ export default function EventCard({ events, dayCount, eventsLoaded = true, event
         });
         return () => cancelAnimationFrame(raf);
     }, [searchOnly]);
+    // FOKUS I FÄLTET PÅ DATORN (#519, Josef 30/12: "när man klickar sök så
+    // ska det ju redan vara i den textfield så att man kan söka direkt"):
+    // bara mus/styrplatta. En kvarliggande term (#349) markeras, så nästa
+    // tangent ersätter den. preventScroll: panelen glider in från kanten och
+    // webbläsaren ska inte scrolla fram fältet mitt i rörelsen.
+    useEffect(() => {
+        if (!searchFocusNonce || !window.matchMedia('(pointer: fine)').matches) return;
+        cardSearchInputRef.current?.focus({ preventScroll: true });
+        cardSearchInputRef.current?.select();
+    }, [searchFocusNonce]);
     // KATEGORIVAL I SÖKARKET (7/10 kväll, Josef: "om jag klickar på filter
     // knappen och sedan en kategori. då ska ju listan med de eventen visas
     // under. nu ändras det ju bara på kartan"): ett chipval växer arket till
