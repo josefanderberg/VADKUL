@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { Loader2, MapPin, Move } from 'lucide-react';
 import {
-    HUS_FARG_NYCKLAR, HUS_FARGER, HUS_KOP_PARAM, HUS_PAKET, lasHusKop, lasHusPaket, lasHyrtHus, lasVaror, provhusHref, VAROR_MAX,
+    HUS_FARG_FORST, HUS_FARG_NYCKLAR, HUS_FARGER, HUS_KOP_PARAM, HUS_PAKET, lasHusKop, lasHusPaket, lasHyrtHus, lasVaror, provhusHref, VAROR_MAX,
     type HusFarg, type HusPaket,
 } from '@vadkul/kontrakt';
 import { useAuth } from '@/context/AuthContext';
@@ -49,7 +49,7 @@ function lasUtkast(namn: string | null): Utkast {
     const hus = lasHyrtHus({ farg: u.farg });
     return {
         namn: text(u.namn) || (namn ?? ''), adress: text(u.adress), sajt: text(u.sajt),
-        farg: hus.ok ? hus.hus.farg : 'tegel', paket: lasHusPaket(u.paket) ?? 'manad',
+        farg: hus.ok ? hus.hus.farg : HUS_FARG_FORST, paket: lasHusPaket(u.paket) ?? 'manad',
         rader: lasRader(u.rader), betaltId: typeof u.betaltId === 'string' ? u.betaltId : null,
     };
 }

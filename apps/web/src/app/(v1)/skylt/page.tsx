@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { HUS_PAKET, provhusHref, SKYLT_NIVA_INFO } from '@vadkul/kontrakt';
+import { HUS_FARG_FORST, HUS_PAKET, provhusHref, SKYLT_NIVA_INFO } from '@vadkul/kontrakt';
 import { PitchBricka, PitchLoggskylt } from '../evenemang/PitchSymbols';
 import TopNav from '../evenemang/TopNav';
 import { Spelhus } from './Spelhus';
@@ -66,7 +66,7 @@ export default function KopSida() {
                 </p>
                 <div className="mt-6 grid gap-4 md:grid-cols-3">
                     <Val
-                        bild={<Spelhus farg="tegel" className="h-24" />}
+                        bild={<Spelhus farg={HUS_FARG_FORST} className="h-24" />}
                         namn="Hus" passar="För dig som säljer något"
                         text={<>Ett eget hus på kartan med upp till sex erbjudanden som leder till din sida. <a href={provhusHref()} className={LANK}>Se ett exempel</a></>}
                         priser={[[HUS_PAKET.manad.namn, kr(HUS_PAKET.manad.prisKr)], [HUS_PAKET.ar.namn, kr(HUS_PAKET.ar.prisKr)]]}

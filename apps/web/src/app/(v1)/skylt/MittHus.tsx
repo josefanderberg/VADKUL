@@ -9,7 +9,7 @@
 import { useMemo, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
-    HUS_FARG_NYCKLAR, HUS_FARGER, lasVaror, VAROR_MAX, type HusFarg,
+    HUS_FARG_FORST, HUS_FARG_NYCKLAR, HUS_FARGER, lasVaror, VAROR_MAX, type HusFarg,
 } from '@vadkul/kontrakt';
 import { radAv, tillVaror, type Rad } from '@/utils/husRader';
 import { tillDataUrl } from '@/utils/husBilder';
@@ -90,7 +90,7 @@ export default function MittHus({ skylt, uid, onSkylt }: { skylt: MinSkylt; uid:
         return (
             <>
                 <Bildruta
-                    farg={farg ?? 'tegel'} src={provade[rad.id]?.url ?? sparad?.bild ?? null}
+                    farg={farg ?? HUS_FARG_FORST} src={provade[rad.id]?.url ?? sparad?.bild ?? null}
                     text={provade[rad.id]?.fil ? 'Skickas när du sparar' : inskick && !inskick.avvisad ? 'Bilden granskas' : null}
                     laddar={upptagen === 'bild'} låst={!!upptagen} onFil={fil => bild(rad.id, fil)}
                 />

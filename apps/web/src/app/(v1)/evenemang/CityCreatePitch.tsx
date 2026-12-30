@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Mail } from 'lucide-react';
-import { HUS_KOP_SIDA, HUS_PAKET, SKYLT_KOP_SIDA, SKYLT_PRIS_KR_MANAD, SKYLT_SIDA } from '@vadkul/kontrakt';
+import { HUS_FARG_FORST, HUS_KOP_SIDA, HUS_PAKET, SKYLT_KOP_SIDA, SKYLT_PRIS_KR_MANAD, SKYLT_SIDA } from '@vadkul/kontrakt';
 import { Spelhus } from '../skylt/Spelhus';
 import { PitchBricka, PitchLoggskylt } from './PitchSymbols';
 
@@ -87,7 +87,7 @@ export default function CityCreatePitch({ cityName, createHref, collapsible }: P
                 </Link>
                 <div className="mt-2.5 grid grid-cols-4 gap-1.5 sm:gap-2">
                     <MiniOffer href={createHref} internal symbol={<PitchBricka variant="bla" icon="party-popper" size={28} />} label="Event" sub="Gratis" />
-                    <MiniOffer href={HUS_KOP_SIDA} internal gold symbol={<Spelhus farg="tegel" className="h-7" />} label="Hus" sub={HUS_PRIS} />
+                    <MiniOffer href={HUS_KOP_SIDA} internal gold symbol={<Spelhus farg={HUS_FARG_FORST} className="h-7" />} label="Hus" sub={HUS_PRIS} />
                     <MiniOffer href={SKYLT_KOP_SIDA} internal symbol={<PitchLoggskylt size={28} />} label="Skylt" sub={SKYLT_PRIS} />
                     <MiniOffer href={BOOST_SIDA} internal symbol={<PitchBricka variant="guld" icon="martini" size={28} />} label="Boost" sub="99 kr" />
                 </div>
@@ -108,7 +108,7 @@ export default function CityCreatePitch({ cityName, createHref, collapsible }: P
                     text="Quizkväll, loppis eller prova-på-kurs. Det får en egen bricka på kartan och hamnar överst här."
                 />
                 <Erbjudande
-                    href={HUS_KOP_SIDA} guld symbol={<Spelhus farg="tegel" className="h-11 w-12" />}
+                    href={HUS_KOP_SIDA} guld symbol={<Spelhus farg={HUS_FARG_FORST} className="h-11 w-12" />}
                     namn="Eget hus" pris={HUS_PRIS}
                     text="Ett hus på kartan med dina erbjudanden, ett i taget, som leder till din sida."
                 />

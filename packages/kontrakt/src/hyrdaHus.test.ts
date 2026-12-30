@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    arVaruId, HUS_FARG_NYCKLAR, HUS_FARGER, lasHyrtHus, lasVaror, nyttVaruId, SPELHUS, spelhusSvg, spelhusYtor, varuKvar, varuPris,
+    arVaruId, HUS_FARG_FORST, HUS_FARG_NYCKLAR, HUS_FARGER, lasHyrtHus, lasVaror, nyttVaruId, SPELHUS, spelhusSvg, spelhusYtor, varuKvar, varuPris,
 } from './hyrdaHus';
 import { lasLoggskyltar, lasLoggskyltBild, loggskyltBildHref, loggskyltFranPost, loggskyltGeoJson } from './loggskyltar';
 import { PROVHUS, provhusHref, villHaProvhus } from './provhus';
@@ -11,6 +11,9 @@ describe('spelhuset', () => {
     it('läser färgen, även ur en post från första versionen, och nekar okända', () => {
         expect(lasHyrtHus({ farg: 'hav', hojd: 9, ring: [1, 2] })).toEqual({ ok: true, hus: { farg: 'hav' } });
         for (const fel of [null, undefined, {}, 'hav', { farg: 'neon' }, { farg: 'toString' }]) expect(lasHyrtHus(fel).ok).toBe(false);
+    });
+    it('börjar med den blå, som också står först bland färgerna', () => {
+        expect(HUS_FARG_NYCKLAR[0]).toBe(HUS_FARG_FORST);
     });
     it('ryms i sin bild och står på nederkanten', () => {
         for (const farg of HUS_FARG_NYCKLAR) {
@@ -26,7 +29,7 @@ describe('spelhuset', () => {
     it('en bild per färg, och adressen går att läsa tillbaka', () => {
         const href = loggskyltBildHref(PROVHUS);
         expect(href).toBe(loggskyltBildHref({ ...PROVHUS, namn: 'Annan', logga: '/skyltloggor/1.png' }));
-        expect(lasLoggskyltBild(new URL(href, 'https://vadkul.se').searchParams)?.hyrtHus).toEqual({ farg: 'tegel' });
+        expect(lasLoggskyltBild(new URL(href, 'https://vadkul.se').searchParams)?.hyrtHus).toEqual(PROVHUS.hyrtHus);
         expect(lasLoggskyltBild(new URLSearchParams({ spelhus: 'neon' }))).toBeNull();
     });
     it('namnet står under huset, som har ingen platta', () => {

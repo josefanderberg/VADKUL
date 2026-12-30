@@ -21,17 +21,19 @@ export interface HusFargInfo {
 }
 /** Åtta färger som håller ihop med kartans dova toner men syns bland de beige husen. */
 export const HUS_FARGER = {
-    tegel: { namn: 'Tegelröd', vagg: '#c8553d', tak: '#7d2f22', markis: '#fff3e6' },
+    hav: { namn: 'Havsblå', vagg: '#3f7fb5', tak: '#1d4568', markis: '#f2f8fd' },
     guld: { namn: 'Guld', vagg: '#e9b44c', tak: '#8a5a0b', markis: '#fffaf0' },
     skog: { namn: 'Skogsgrön', vagg: '#4c8c5a', tak: '#24502f', markis: '#f4f7ec' },
-    hav: { namn: 'Havsblå', vagg: '#3f7fb5', tak: '#1d4568', markis: '#f2f8fd' },
     plommon: { namn: 'Plommon', vagg: '#8a5a9e', tak: '#4d2c5c', markis: '#faf3fc' },
     rosa: { namn: 'Rosa', vagg: '#e58ba3', tak: '#99435d', markis: '#fff5f8' },
     kol: { namn: 'Kolsvart', vagg: '#3b4250', tak: '#1c212b', markis: '#f5c542' },
     vit: { namn: 'Vit', vagg: '#f7f4ec', tak: '#5c6470', markis: '#c8553d' },
+    tegel: { namn: 'Tegelröd', vagg: '#c8553d', tak: '#7d2f22', markis: '#fff3e6' },
 } as const satisfies Record<string, HusFargInfo>;
 export type HusFarg = keyof typeof HUS_FARGER;
 export const HUS_FARG_NYCKLAR = Object.keys(HUS_FARGER) as HusFarg[];
+/** Färgen man börjar med, och exemplens. Blå sedan 30/12 (Josef: "tycker inte den brunaröd är så bra första hus"). */
+export const HUS_FARG_FORST: HusFarg = 'hav';
 
 export interface HyrtHus {
     farg: HusFarg;
