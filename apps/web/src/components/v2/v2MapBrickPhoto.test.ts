@@ -270,7 +270,7 @@ describe('skarpa bildbrickor: originalet för dem i bild (#426)', () => {
         brickPhotoSrc({ coverImage: COVER });
         expect(requestBrickPhotoHi(THUMB)).toBe(false);
         expect(bestBrickPhoto(THUMB)).toBeNull();
-        expect(brickPhotoPreview({ coverImage: COVER })).toEqual({ url: THUMB, loaded: false });
+        expect(brickPhotoPreview({ coverImage: COVER })).toEqual({ url: THUMB, loaded: false, base: null, sharp: null });
         expect(brickPhotoPreview({ coverImage: null })).toBeNull();
     });
 

@@ -5652,7 +5652,10 @@ export default function V2Map({
             // är brickklickets värdlösa), och körs vid varje synk: funktionen
             // rör bara DOM:en när det som visas har ändrats.
             if (inGroupSelected) {
-                const shown = selectedEvent && selectedEvent.id === inGroupSelected.id ? selectedEvent : inGroupSelected;
+                const fresh = selectedEvent && selectedEvent.id === inGroupSelected.id ? selectedEvent : inGroupSelected;
+                // Saknar sidans objekt bilden (kortlagret inte landat) tas den
+                // från kartans eget, som bildbrickan ritades med.
+                const shown = fresh.coverImage ? fresh : { ...fresh, coverImage: inGroupSelected.coverImage };
                 // GL-brickans redan laddade bild visas direkt (#402), annars
                 // kapplöper miniatyren med originalet (#405).
                 // Har GL-brickan bytt upp till originalet (#426) visas det.

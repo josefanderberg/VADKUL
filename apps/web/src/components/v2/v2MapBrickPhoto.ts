@@ -319,16 +319,18 @@ export function onBrickPhotoHiLoaded(fn: (thumbUrl: string) => void): () => void
 }
 
 /**
- * Den valda brickans förhandsbild (#402): originalet när GL-brickan redan har
- * bytt upp till det (då visas det direkt ur webbläsarens cache och inget
- * hämtas två gånger), annars miniatyren och om den har laddat.
+ * Den valda brickans förhandsbild (#402): den avkodade bilden GL-brickan redan
+ * har i minnet (`base`), och det skarpa utsnittet ur originalet när kartan har
+ * bytt upp till det (`sharp`, #426 - då är url originalet och inget mer
+ * behöver hämtas). Den valda brickan ritar dem direkt, utan att ladda om.
  */
-export function brickPhotoPreview(ev: Pick<PhotoEvent, 'coverImage'>): { url: string; loaded: boolean } | null {
+export function brickPhotoPreview(ev: Pick<PhotoEvent, 'coverImage'>): { url: string; loaded: boolean; base: HTMLImageElement | null; sharp: HTMLCanvasElement | null } | null {
     const src = brickPhotoSrc(ev);
     if (!src) return null;
+    const base = photos.get(src)?.img ?? null;
     const hi = hiFor.get(src);
-    if (hi && hiPhotos.get(hi)?.canvas) return { url: hi, loaded: true };
-    return { url: src, loaded: brickPhotoLoaded(src) };
+    const sharp = (base && hi && hiPhotos.get(hi)?.canvas) || null;
+    return { url: sharp && hi ? hi : src, loaded: !!base, base, sharp };
 }
 
 // ── Laddningen (webbläsaren) ────────────────────────────────────────────────

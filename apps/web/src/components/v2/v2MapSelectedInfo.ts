@@ -1,6 +1,7 @@
 import type { LinkEvent } from '../../types';
 import { usableImageUrl } from '@/lib/deepLinkEventIndex';
 import { normalizePriceLabel } from '@/utils/priceLabel';
+import { photoTipCover } from './v2MapBricka';
 
 /**
  * DEN VALDA BRICKANS BILD OCH INFORAD (#377, prov 8/12, Josef: "när man
@@ -91,9 +92,17 @@ export function syncSelectedPinInfo(root: HTMLElement, ev: InfoEvent, preview?: 
     // storleken från början. Har GL-brickan inte laddat miniatyren laddas den
     // parallellt med originalet (`race`); den som kommer först visas, och
     // originalet tar över när det landat.
+    // RITAD, INTE LADDAD (uppföljning på #402, Josef 30/12: "kategorisymbolen
+    // syns 0,5s emellan"): en ny <img> måste avkodas även när filen redan är
+    // hämtad, och tills dess syntes symbolen. Bilden ritas därför synkront i
+    // en canvas ur den bild kartan redan har avkodad, och varje byte (miniatyr
+    // -> original) lägger den nya färdigritade bilden på plats INNAN den gamla
+    // tas bort.
     const bubble = pin.querySelector('.pin-bubble');
-    const old = pin.querySelector('.pin-photo') as HTMLImageElement | null;
+    const old = pin.querySelector('.pin-photo') as HTMLElement | null;
     if (old && old.dataset.src === (info.image ?? '')) return;
+    // Samma bild laddar redan (bara värd eller pris har landat): låt den vara.
+    if (info.image && box.getAttribute('data-image') === info.image) return;
     // Brickans grundskala står i data-scale (mallens shownScale); transformen
     // är satt med !important i mallen, därför samma prioritet här.
     const base = Number(pin.dataset.scale) || 1;
@@ -101,92 +110,124 @@ export function syncSelectedPinInfo(root: HTMLElement, ev: InfoEvent, preview?: 
     pin.querySelectorAll('.pin-photo').forEach(el => el.remove());
     pin.classList.remove('has-photo');
     setScale(PHOTO_GROW);
+    box.setAttribute('data-image', info.image ?? '');
     if (!bubble || !info.image) return;
     const target = info.image;
-    const plan = pinPhotoPlan(target, preview ?? null, loadedOriginals.has(target));
-    const add = (src: string, cors: boolean): HTMLImageElement => {
-        const img = document.createElement('img');
-        img.className = 'pin-photo';
-        img.alt = '';
-        img.decoding = 'async';
-        img.draggable = false;
-        // Samma CORS-läge som GL-brickans laddning (brickPhoto), så webbläsaren
-        // tar bilden ur minnet i stället för att hämta den igen.
-        if (cors) img.crossOrigin = 'anonymous';
-        img.dataset.src = target;
-        img.src = src;
-        return img;
-    };
-    const lost = (img: HTMLImageElement) => {
-        if (!img.isConnected) return;
-        img.remove();
-        if (!pin.querySelector('.pin-photo')) pin.classList.remove('has-photo');
-    };
-    if (plan.instant) {
-        // Klassen FÖRE bilden: första stilen är redan opacitet 1, ingen tonade.
+    const show = (el: HTMLElement) => {
+        el.classList.add('pin-photo');
+        el.dataset.src = target;
+        const before = bubble.querySelectorAll('.pin-photo');
+        // Klassen FÖRE bilden: första stilen är redan opacitet 1, ingen tonad.
         pin.classList.add('has-photo');
-        const first = add(plan.instant, plan.instantCors);
-        first.onerror = () => lost(first);
-        bubble.appendChild(first);
-        if (!plan.upgrade) return;
-        // Originalet laddas vid sidan och läggs ovanpå när det finns - då är
-        // det redan avkodat och syns i samma bildruta.
-        const pre = new Image();
-        pre.decoding = 'async';
-        pre.onload = () => {
-            loadedOriginals.add(target);
-            if (!first.isConnected) return;
-            const hi = add(target, false);
-            hi.onload = () => { if (hi.isConnected && first.isConnected) first.remove(); };
-            hi.onerror = () => lost(hi);
-            bubble.appendChild(hi);
+        bubble.appendChild(el);
+        before.forEach(b => b.remove());
+    };
+    // Har markören byggts om, stängts eller bläddrat till ett annat event
+    // medan bilden laddade ska den inte läggas in.
+    const current = () => box.isConnected && box.getAttribute('data-image') === target;
+
+    const saved = originalFrames.get(target);
+    const instant = (saved && drawFrame(saved)) || (preview?.loaded && preview.base ? drawFrame(preview.base, preview.sharp) : null);
+    const plan = pinPhotoPlan(target, preview ?? null, !!saved, !!instant);
+    if (instant) show(instant);
+
+    let originalShown = false;
+    if (plan.original) {
+        const orig = new Image();
+        orig.decoding = 'async';
+        orig.onload = () => {
+            const frame = drawFrame(orig);
+            if (frame) rememberFrame(target, frame);
+            if (!current()) return;
+            originalShown = true;
+            // En bild utan egna mått (svg) går inte att rita: visa den som den är.
+            orig.alt = '';
+            orig.draggable = false;
+            show(frame ? drawFrame(frame) ?? frame : orig);
         };
-        pre.src = target;
-        return;
+        orig.src = target;
     }
-    // Originalet underst; miniatyren (om den kapplöper) läggs ovanpå och syns
-    // så fort den landat. Landar originalet först tas miniatyren bort.
-    const orig = add(target, false);
-    let thumb: HTMLImageElement | null = null;
-    orig.onload = () => {
-        loadedOriginals.add(target);
-        if (!orig.isConnected) return;
-        pin.classList.add('has-photo');
-        thumb?.remove();
-    };
-    orig.onerror = () => lost(orig);
-    bubble.appendChild(orig);
     if (plan.race) {
-        const t = add(plan.race, true);
-        thumb = t;
-        t.onload = () => { if (t.isConnected) pin.classList.add('has-photo'); };
-        t.onerror = () => { t.remove(); };
-        bubble.appendChild(t);
+        const thumb = new Image();
+        // Samma CORS-läge som GL-brickans laddning (brickPhoto), så webbläsaren
+        // återanvänder svaret i stället för att hämta bilden igen.
+        thumb.crossOrigin = 'anonymous';
+        thumb.onload = () => {
+            if (originalShown || !current()) return;
+            const frame = drawFrame(thumb);
+            if (frame) show(frame);
+        };
+        thumb.src = plan.race;
     }
 }
 
-/** GL-brickans bild av omslaget (#402) och om den redan har laddat. */
-export type PinPreview = { url: string; loaded: boolean };
+type Drawable = HTMLImageElement | HTMLCanvasElement;
 
-// Original som laddat en gång i sessionen: nästa gång samma event väljs
-// (eller markören byggs om) visas det direkt.
-const loadedOriginals = new Set<string>();
+/** Sidan på den valda brickans ritade bild (px): ~151 css-px på skärmen, x3. */
+export const PIN_FRAME_PX = 448;
 
 /**
- * Vad den valda brickan visar först (#402). `instant` = en bild som redan
- * finns i minnet och visas direkt: originalet om det laddat förut, annars
- * GL-brickans miniatyr (laddad med CORS, `instantCors`). `upgrade` = lägg
- * originalet ovanpå när det laddat. `race` (#405) = inget i minnet: ladda
- * miniatyren parallellt med originalet och visa den som kommer först.
- * Allt null = bara originalet, symbolen står i den stora brickan tills det
- * laddat.
+ * Var bilden hamnar i den kvadratiska ramen: `base` är hela bilden, mittbeskuren
+ * ("cover", samma utsnitt som .pin-photo visade med object-fit). `sharp` är
+ * platsen för GL-brickans skarpa utsnitt (photoTipCover) ur samma bild, så de
+ * två ligger exakt på varandra och inget hoppar när originalet tar över.
+ */
+export function pinFrameRects(iw: number, ih: number, size: number = PIN_FRAME_PX): Record<'base' | 'sharp', { x: number; y: number; w: number; h: number }> | null {
+    if (!(iw > 0 && ih > 0)) return null;
+    const k = size / Math.min(iw, ih);
+    const centered = (w: number, h: number) => ({ x: (size - w) / 2, y: (size - h) / 2, w, h });
+    const c = photoTipCover(iw, ih, 1);
+    return { base: centered(iw * k, ih * k), sharp: centered(c.sw * k, c.sh * k) };
+}
+
+/** Ritar bilden synkront i en ny canvas, eller null när det inte går. */
+function drawFrame(base: Drawable, sharp?: Drawable | null): HTMLCanvasElement | null {
+    const r = pinFrameRects(
+        base instanceof HTMLImageElement ? base.naturalWidth : base.width,
+        base instanceof HTMLImageElement ? base.naturalHeight : base.height,
+    );
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = PIN_FRAME_PX;
+    const ctx = canvas.getContext('2d');
+    if (!r || !ctx) return null;
+    ctx.imageSmoothingQuality = 'high';
+    try {
+        ctx.drawImage(base, r.base.x, r.base.y, r.base.w, r.base.h);
+        if (sharp) ctx.drawImage(sharp, r.sharp.x, r.sharp.y, r.sharp.w, r.sharp.h);
+    } catch { return null; }
+    return canvas;
+}
+
+/**
+ * GL-brickans bild av omslaget (#402) och om den redan har laddat. `base` är
+ * den avkodade bilden, `sharp` det skarpa utsnittet ur originalet (#426).
+ */
+export type PinPreview = { url: string; loaded: boolean; base?: Drawable | null; sharp?: Drawable | null };
+
+// Original som visats i sessionen, färdigritade: nästa gång samma event väljs
+// (eller markören byggs om) visas det direkt. Taket håller minnet nere
+// (~0,8 MB styck); de äldsta ryker först.
+const MAX_FRAMES = 20;
+const originalFrames = new Map<string, HTMLCanvasElement>();
+function rememberFrame(url: string, frame: HTMLCanvasElement): void {
+    originalFrames.delete(url);
+    originalFrames.set(url, frame);
+    if (originalFrames.size > MAX_FRAMES) originalFrames.delete(originalFrames.keys().next().value!);
+}
+
+/**
+ * Vad som behöver LADDAS för den valda brickan (#402, #405). `drawn` = en bild
+ * ur minnet är redan ritad i brickan. `original` = ladda originalet och byt
+ * till det när det landat; behövs inte när det redan är sparat eller när
+ * GL-brickans bild ÄR originalet. `race` = inget i minnet: ladda miniatyren
+ * parallellt och visa den som kommer först, symbolen står tills dess.
  */
 export function pinPhotoPlan(
     image: string,
     preview: PinPreview | null,
-    originalLoaded: boolean,
-): { instant: string | null; instantCors: boolean; upgrade: boolean; race: string | null } {
-    if (originalLoaded) return { instant: image, instantCors: false, upgrade: false, race: null };
-    if (preview?.loaded) return { instant: preview.url, instantCors: true, upgrade: preview.url !== image, race: null };
-    return { instant: null, instantCors: false, upgrade: false, race: preview && preview.url !== image ? preview.url : null };
+    originalSaved: boolean,
+    drawn: boolean,
+): { original: boolean; race: string | null } {
+    if (drawn) return { original: !originalSaved && preview?.url !== image, race: null };
+    return { original: true, race: preview && preview.url !== image ? preview.url : null };
 }

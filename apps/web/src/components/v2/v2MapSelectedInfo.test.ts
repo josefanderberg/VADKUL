@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pinPhotoPlan, selectedPinInfo } from './v2MapSelectedInfo';
+import { pinFrameRects, pinPhotoPlan, selectedPinInfo } from './v2MapSelectedInfo';
 
 const at = (h: number, m: number) => new Date(2026, 11, 8, h, m);
 
@@ -43,25 +43,46 @@ describe('pinPhotoPlan (#402, ingen blinkning till symbolen; #405, bilden så fo
     const orig = 'https://x/omslag.jpg';
     const thumb = 'https://x/omslag-t96.jpg';
 
-    it('visar GL-brickans laddade miniatyr direkt och lägger originalet ovanpå', () => {
-        expect(pinPhotoPlan(orig, { url: thumb, loaded: true }, false)).toEqual({ instant: thumb, instantCors: true, upgrade: true, race: null });
+    it('miniatyren ritad: originalet laddas och tar över', () => {
+        expect(pinPhotoPlan(orig, { url: thumb, loaded: true }, false, true)).toEqual({ original: true, race: null });
     });
 
-    it('ett original som laddat förut visas direkt, utan uppgradering', () => {
-        expect(pinPhotoPlan(orig, { url: thumb, loaded: true }, true)).toEqual({ instant: orig, instantCors: false, upgrade: false, race: null });
-        expect(pinPhotoPlan(orig, null, true)).toEqual({ instant: orig, instantCors: false, upgrade: false, race: null });
+    it('originalet redan sparat eller redan i GL-brickan: inget laddas', () => {
+        expect(pinPhotoPlan(orig, { url: thumb, loaded: true }, true, true)).toEqual({ original: false, race: null });
+        expect(pinPhotoPlan(orig, null, true, true)).toEqual({ original: false, race: null });
+        expect(pinPhotoPlan(orig, { url: orig, loaded: true }, false, true)).toEqual({ original: false, race: null });
     });
 
-    it('hotlinkat omslag utan miniatyr: GL-brickans bild ÄR originalet', () => {
-        expect(pinPhotoPlan(orig, { url: orig, loaded: true }, false)).toEqual({ instant: orig, instantCors: true, upgrade: false, race: null });
-        expect(pinPhotoPlan(orig, { url: orig, loaded: false }, false)).toEqual({ instant: null, instantCors: false, upgrade: false, race: null });
+    it('inget i minnet: miniatyren kapplöper med originalet (#405)', () => {
+        expect(pinPhotoPlan(orig, { url: thumb, loaded: false }, false, false)).toEqual({ original: true, race: thumb });
     });
 
-    it('miniatyren inte laddad: den kapplöper med originalet (#405)', () => {
-        expect(pinPhotoPlan(orig, { url: thumb, loaded: false }, false)).toEqual({ instant: null, instantCors: false, upgrade: false, race: thumb });
+    it('ingen egen miniatyr: bara originalet', () => {
+        expect(pinPhotoPlan(orig, null, false, false)).toEqual({ original: true, race: null });
+        expect(pinPhotoPlan(orig, { url: orig, loaded: false }, false, false)).toEqual({ original: true, race: null });
+    });
+});
+
+describe('pinFrameRects (bilden ligger still när den blir skarp)', () => {
+    it('täcker hela ramen, mittbeskuret', () => {
+        expect(pinFrameRects(200, 100, 100)?.base).toEqual({ x: -50, y: 0, w: 200, h: 100 });
+        expect(pinFrameRects(100, 200, 100)?.base).toEqual({ x: 0, y: -50, w: 100, h: 200 });
     });
 
-    it('ingen miniatyr alls: bara originalet', () => {
-        expect(pinPhotoPlan(orig, null, false)).toEqual({ instant: null, instantCors: false, upgrade: false, race: null });
+    it('miniatyr och original med samma proportion hamnar på samma plats', () => {
+        expect(pinFrameRects(96, 64)?.base.w).toBeCloseTo(pinFrameRects(900, 600)!.base.w);
+    });
+
+    it('det skarpa utsnittet ligger mitt i bilden: full höjd liggande, full bredd stående', () => {
+        const wide = pinFrameRects(200, 100, 100)!.sharp;
+        expect(wide.h).toBeCloseTo(100);
+        expect(wide.x + wide.w / 2).toBeCloseTo(50);
+        const tall = pinFrameRects(100, 200, 100)!.sharp;
+        expect(tall.w).toBeCloseTo(100);
+        expect(tall.y + tall.h / 2).toBeCloseTo(50);
+    });
+
+    it('en bild utan mått går inte att rita', () => {
+        expect(pinFrameRects(0, 0)).toBeNull();
     });
 });
