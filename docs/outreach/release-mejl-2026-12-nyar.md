@@ -1,7 +1,12 @@
 # Medlemsmejl nyår 2026 - gott nytt år och det nya sedan november
 
 Skrivet 2026-12-30 (#512). HTML: `release-mejl-2026-12-nyar.html`, byggd ur den vita
-novembermallen. INTE skickat, och inget utkast ligger i Zoho än.
+novembermallen.
+
+**SKICKAT 2026-12-31 kl 17:39** via Zoho Campaigns, kampanjen "Medlemsmejl nyar 2026
+(gott nytt ar)", id 292391000000499009, till listan "Medlemmar dec 2026": 1 538 mottagare.
+Zoho visade "Ska granskas" direkt efter Skicka, godkände inom någon minut och stod på
+"Pågående" när vi tittade sist. Leveransen är inte kontrollerad, se Visa rapport i Zoho.
 
 ## Innehåll
 
