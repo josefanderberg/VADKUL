@@ -15,6 +15,7 @@ mobilappen (React Native/Expo), och det här repot som fortsatt hem för webben 
   allt autentiserat. Läsdata (eventflödet) fortsätter gå via CDN-aggregat, inte via API-anrop.
 - **Betalningar (boost)** — sker **aldrig i appen**. Appen säljer inget, visar inga priser
   och länkar inte till köp; arrangörer boostar på webben (mejl efter skapat event → länk).
+  Mejlet är byggt i functions `skyltMejl` (#521) och länkar till vadkul.se/skylt.
   Det håller oss utanför Apples IAP-krav (jfr Metas boosted posts) och kräver noll ändring
   i Stripe-flödet. Omprövas först om datan visar att mobilköp behövs (då: IAP, Small
   Business Program 15 %).

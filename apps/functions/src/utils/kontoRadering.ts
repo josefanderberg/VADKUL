@@ -40,7 +40,7 @@ export const RADERA_DAR: readonly (readonly [string, string])[] = [
 
 /** Dokument vars id ÄR uid (raderas med sina undersamlingar). */
 export const RADERA_MED_ID = [
-    'fcmTokens', 'presence', 'friendInvites', 'friendInviters', 'friendInviteStats', 'boostCredits',
+    'fcmTokens', 'presence', 'friendInvites', 'friendInviters', 'friendInviteStats', 'boostCredits', 'skyltMejl',
     PUBLIC_PROFILES, FRIEND_PROFILES,
 ] as const;
 
