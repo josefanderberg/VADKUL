@@ -80,8 +80,8 @@
     "gotska-sandons-hembygdsforening": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-24",
-      "emptyRetries": 17
+      "lastRetry": "2026-12-31",
+      "emptyRetries": 18
     },
     "hembygd": {
       "since": "2026-12-12",
@@ -91,7 +91,9 @@
     },
     "kinnekulle-hembygdsforening": {
       "since": "2026-12-24",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2026-12-31",
+      "emptyRetries": 1
     },
     "kulturen": {
       "since": "2026-11-22",
@@ -132,8 +134,8 @@
     "rumskulla-hembygdsforening": {
       "since": "2026-12-10",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-24",
-      "emptyRetries": 1
+      "lastRetry": "2026-12-31",
+      "emptyRetries": 2
     },
     "sb-bergsaker-com": {
       "since": "2026-12-18",
@@ -166,8 +168,8 @@
     "sb-gamlalinkoping-info": {
       "since": "2026-11-16",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-22",
-      "emptyRetries": 4
+      "lastRetry": "2026-12-31",
+      "emptyRetries": 5
     },
     "sb-gavlekonserthus-se": {
       "since": "2026-12-14",
@@ -189,6 +191,10 @@
     },
     "sb-slottsstallarna-com": {
       "since": "2026-12-24",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
+    "sb-umu-se-2": {
+      "since": "2026-12-31",
       "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "skordefest": {
@@ -252,14 +258,14 @@
     "tickster-ort-orebro-4": {
       "since": "2026-11-26",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-24",
-      "emptyRetries": 3
+      "lastRetry": "2026-12-31",
+      "emptyRetries": 4
     },
     "tickster-ort-ostersund-2": {
       "since": "2026-11-05",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-24",
-      "emptyRetries": 6
+      "lastRetry": "2026-12-31",
+      "emptyRetries": 7
     },
     "tickster-ort-umea-3": {
       "since": "2026-12-29",
@@ -270,6 +276,10 @@
       "reason": "4 raka tomma körningar (found=0, inga skips)",
       "lastRetry": "2026-12-29",
       "emptyRetries": 6
+    },
+    "tjorn": {
+      "since": "2026-12-31",
+      "reason": "4 raka tomma körningar (4 fel)"
     },
     "trelleborg": {
       "since": "2026-12-26",
