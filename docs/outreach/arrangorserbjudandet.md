@@ -40,7 +40,32 @@ Siffrorna nämns bara när de är värda att visa: minst 50 visningar, och klick
 
 Länkfrågan fungerar inte på kommunernas förvaltningar. Se [Kommuner](#kommuner-lärdomar-från-svaren-1210) nedan.
 
+### Synas på kartan (1/1 2027): första mejlet till arrangörer
+
+Boosten och en egen plats på kartan går att köpa på [vadkul.se/skylt](https://vadkul.se/skylt),
+så första mejlet till övriga arrangörer visar nu det som finns i stället för det som är på gång.
+Varianten heter **Synas på kartan** och studion väljer den själv. Den ersätter Start för den
+gruppen, och regeln om inget pris i första mejlet gäller inte längre för det som redan säljs.
+
+1. Vem Josef är, två av deras populäraste event och arrangörskortet.
+2. Tre rutor: **Gratis** (det de redan har), **Boosta ett event** (99 kr för en vecka) och
+   **Egen plats på kartan** (från 100 kr för en månad). En länk, till vadkul.se/skylt, mätt med
+   `utm_campaign=arrangorsmejl`.
+3. En enda fråga: vill ni se ett förslag med er logga på kartan? Svara ja, så kommer en bild.
+   Den som svarar ja väntar på en bild, så gör förslaget samma dag.
+
+Länkfrågan är borttagen ur första mejlet. Den tas när de har svarat.
+
+**Lova aldrig fler klick i siffror.** 1/1 2027 hade 183 arrangörer egen adress och var inte
+kontaktade. Fyra av dem hade minst 50 visningar och ingen hade 10 klick.
+
+Kommuner, destinationsbolag, Svenska kyrkan, PRO, Korpen och privata adresser får fortfarande
+Start, utan priser. Påminnelsen till arrangörer ställer samma fråga om bildförslaget.
+
 ### Varianterna (7/10): stegvis, inte erbjudandet direkt
+
+Start gäller sedan 1/1 2027 bara dem som inte får Synas på kartan. Punkterna 1 och 2 nedan är
+historik: appen är släppt, och Start säger nu att den finns.
 
 Studion har fyra varianter att välja mellan ovanför mejltexten: **Start**, **Erbjudande**,
 **Påminnelse** och **Svar**. Studion föreslår en utifrån mejlhistoriken (start för första
@@ -168,8 +193,8 @@ Takt: högst 20 mejl om dagen. Studion stoppar vid 20.
   svar." Den som tackar nej får status Nej tack, och studion skickar inte till dem.
 - Högst en påminnelse.
 - Månadsrapporten går bara till dem som sagt ja.
-- Det betalda presenteras som nästa steg som öppnas för ett fåtal först, aldrig som något som
-  redan finns att köpa. Inget pris förrän någon har svarat.
+- Det som inte är byggt (Arrangör Plus, karta på deras sajt) presenteras som nästa steg, aldrig
+  som något som finns att köpa, och utan pris. Det som säljs i dag får ha sitt pris i mejlet.
 - Siffrorna knappas aldrig in för hand. De räknas varje natt av pipelinen.
 - Visningssiffrorna visas aldrig publikt på vadkul.se, bara för arrangören själv.
 
