@@ -4,8 +4,8 @@
     "allsvenskan": {
       "since": "2026-12-03",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-25",
-      "emptyRetries": 3
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 4
     },
     "aneby-kommun": {
       "since": "2026-12-19",
@@ -25,7 +25,9 @@
     },
     "bollebygd-kommun": {
       "since": "2026-12-23",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 1
     },
     "botkyrka-kommun": {
       "since": "2026-12-21",
@@ -40,8 +42,8 @@
     "damallsvenskan": {
       "since": "2026-11-20",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-25",
-      "emptyRetries": 5
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 6
     },
     "degerfors-kommun": {
       "since": "2026-12-08",
@@ -58,14 +60,14 @@
     "elitettan": {
       "since": "2026-11-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-25",
-      "emptyRetries": 5
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 6
     },
     "engso-hembygds-och-intresseforening": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-25",
-      "emptyRetries": 18
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 19
     },
     "floda-hembygdsforening": {
       "since": "2026-12-28",
@@ -74,8 +76,8 @@
     "folk-goteborg": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-23",
-      "emptyRetries": 14
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 15
     },
     "gotska-sandons-hembygdsforening": {
       "since": "2026-08-19",
@@ -109,15 +111,21 @@
     },
     "mark-kommun": {
       "since": "2026-12-23",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 1
     },
     "nordmaling": {
       "since": "2026-12-23",
-      "reason": "4 raka tomma körningar (4 fel)"
+      "reason": "4 raka tomma körningar (4 fel)",
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 1
     },
     "oland": {
       "since": "2026-12-23",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 1
     },
     "ortraskbygdens-intresse-och-hembygdsfor": {
       "since": "2026-08-19",
@@ -158,8 +166,8 @@
     "sb-drottninggatan35-se": {
       "since": "2026-12-05",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-23",
-      "emptyRetries": 2
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 3
     },
     "sb-folkmusik-nu": {
       "since": "2026-12-30",
@@ -174,8 +182,8 @@
     "sb-gavlekonserthus-se": {
       "since": "2026-12-14",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-23",
-      "emptyRetries": 1
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 2
     },
     "sb-lundsspelfestival-se": {
       "since": "2026-12-24",
@@ -215,6 +223,10 @@
       "lastRetry": "2026-12-30",
       "emptyRetries": 2
     },
+    "solleftea": {
+      "since": "2027-01-01",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
+    },
     "sollero-hembygdsforening": {
       "since": "2026-09-06",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
@@ -230,20 +242,20 @@
     "storsjoyran": {
       "since": "2026-09-18",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-25",
-      "emptyRetries": 14
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 15
     },
     "superettan": {
       "since": "2026-11-11",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-25",
-      "emptyRetries": 6
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 7
     },
     "tickster-ort-eskilstuna-2": {
       "since": "2026-10-23",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-25",
-      "emptyRetries": 9
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 10
     },
     "tickster-ort-jonkoping-3": {
       "since": "2026-12-27",
@@ -311,11 +323,15 @@
     },
     "vastsverige-stenungsund": {
       "since": "2026-12-23",
-      "reason": "4 raka tomma körningar (4 fel)"
+      "reason": "4 raka tomma körningar (4 fel)",
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 1
     },
     "vastsverige-trollhattan-vanersborg": {
       "since": "2026-12-23",
-      "reason": "4 raka tomma körningar (4 fel)"
+      "reason": "4 raka tomma körningar (4 fel)",
+      "lastRetry": "2027-01-01",
+      "emptyRetries": 1
     }
   }
 }

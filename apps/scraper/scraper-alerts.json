@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T02:37:05.983Z",
+  "generatedAt": "2027-01-01T02:47:08.413Z",
   "counts": {
     "fel": 4,
-    "varning": 114,
-    "nollkoordinatTotalt": 308
+    "varning": 117,
+    "nollkoordinatTotalt": 317
   },
   "alerts": [
     {
@@ -57,17 +57,10 @@
     },
     {
       "level": "varning",
-      "kind": "tyst",
-      "source": "solleftea",
-      "since": "2026-12-10",
-      "message": "gav 9 event 2026-12-03, 0 de 3 senaste körningarna — bytt URL-struktur/blockerad?"
-    },
-    {
-      "level": "varning",
       "kind": "ofullstandig",
       "source": "svenska-kyrkan",
       "since": "2026-12-28",
-      "message": "läste inte allt: pagineringen bröts efter sida 35: 1750 skannade, sista dag 2027-01-01 av fönstret till 2027-01-29"
+      "message": "läste inte allt: pagineringen bröts efter sida 101: 5050 skannade, sista dag 2027-01-10 av fönstret till 2027-01-30"
     },
     {
       "level": "varning",
@@ -87,15 +80,15 @@
       "level": "varning",
       "kind": "volymras",
       "source": "cruncho-burlov-lomma-staffanstorp",
-      "since": "2026-12-22",
-      "message": "ger 33 event per körning mot 107 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "since": "2026-12-25",
+      "message": "ger 33 event per körning mot 106 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
       "kind": "volymras",
       "source": "cruncho-kungsbacka",
-      "since": "2026-12-22",
-      "message": "ger 30 event per körning mot 105 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "since": "2026-12-25",
+      "message": "ger 31 event per körning mot 104 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
@@ -129,29 +122,29 @@
       "level": "varning",
       "kind": "volymras",
       "source": "hoor",
-      "since": "2026-12-22",
+      "since": "2026-12-25",
       "message": "ger 11 event per körning mot 28 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
       "kind": "volymras",
       "source": "hylte-kalender",
-      "since": "2026-12-22",
-      "message": "ger 6 event per körning mot 39 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "since": "2026-12-25",
+      "message": "ger 6 event per körning mot 38 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
       "kind": "volymras",
       "source": "imariefred",
-      "since": "2026-12-23",
-      "message": "ger 5 event per körning mot 40 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "since": "2026-12-25",
+      "message": "ger 4 event per körning mot 40 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
       "kind": "volymras",
       "source": "korpen",
       "since": "2026-12-23",
-      "message": "ger 430 event per körning mot 1696 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "message": "ger 430 event per körning mot 1694 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
@@ -171,7 +164,7 @@
       "level": "varning",
       "kind": "volymras",
       "source": "nationsguiden",
-      "since": "2026-12-28",
+      "since": "2026-12-29",
       "message": "ger 38 event per körning, under källans golv 150 (expectedMinEvents) — tappar tolkningen event?"
     },
     {
@@ -193,7 +186,7 @@
       "kind": "volymras",
       "source": "nortic",
       "since": "2026-12-23",
-      "message": "ger 376 event per körning mot 1011 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "message": "ger 376 event per körning mot 1007 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
@@ -213,36 +206,36 @@
       "level": "varning",
       "kind": "volymras",
       "source": "sb-bustad-se",
-      "since": "2026-12-23",
+      "since": "2026-12-25",
       "message": "ger 2 event per körning mot 20 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
       "kind": "volymras",
       "source": "sb-byttaniparken-se",
-      "since": "2026-12-23",
-      "message": "ger 7 event per körning mot 21 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "since": "2026-12-25",
+      "message": "ger 6 event per körning mot 21 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
       "kind": "volymras",
       "source": "sb-jarfalla-se",
-      "since": "2026-12-22",
-      "message": "ger 35 event per körning mot 108 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "since": "2026-12-25",
+      "message": "ger 38 event per körning mot 108 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
       "kind": "volymras",
       "source": "sb-jazzimalmo-com",
-      "since": "2026-12-22",
+      "since": "2026-12-25",
       "message": "ger 2 event per körning mot 57 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
       "kind": "volymras",
       "source": "sb-visithultsfred-se",
-      "since": "2026-12-22",
-      "message": "ger 13 event per körning mot 36 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "since": "2026-12-25",
+      "message": "ger 10 event per körning mot 36 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
@@ -263,14 +256,21 @@
       "kind": "volymras",
       "source": "stromsund",
       "since": "2026-12-23",
-      "message": "ger 8 event per körning mot 25 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "message": "ger 8 event per körning mot 24 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
       "kind": "volymras",
       "source": "studieframjandet",
-      "since": "2026-12-22",
-      "message": "ger 73 event per körning mot 195 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "since": "2026-12-25",
+      "message": "ger 73 event per körning mot 197 tidigare — ändrad sajt, eller tolkningen tappar event?"
+    },
+    {
+      "level": "varning",
+      "kind": "volymras",
+      "source": "svenska-kyrkan",
+      "since": "2026-12-29",
+      "message": "ger 972 event per körning mot 5343 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
@@ -290,7 +290,7 @@
       "level": "varning",
       "kind": "volymras",
       "source": "tingsryd",
-      "since": "2026-12-22",
+      "since": "2026-12-25",
       "message": "ger 5 event per körning, under källans golv 7 (expectedMinEvents) — tappar tolkningen event?"
     },
     {
@@ -298,7 +298,7 @@
       "kind": "volymras",
       "source": "tyreso",
       "since": "2026-12-23",
-      "message": "ger 19 event per körning mot 54 tidigare — ändrad sajt, eller tolkningen tappar event?"
+      "message": "ger 19 event per körning mot 53 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
@@ -310,15 +310,8 @@
     {
       "level": "varning",
       "kind": "volymras",
-      "source": "uppvidinge",
-      "since": "2026-12-23",
-      "message": "ger 8 event per körning mot 21 tidigare — ändrad sajt, eller tolkningen tappar event?"
-    },
-    {
-      "level": "varning",
-      "kind": "volymras",
       "source": "vaggeryd-kommun",
-      "since": "2026-12-22",
+      "since": "2026-12-25",
       "message": "ger 8 event per körning mot 21 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
@@ -338,15 +331,35 @@
     {
       "level": "varning",
       "kind": "volymras",
+      "source": "visittorsas",
+      "since": "2026-12-25",
+      "message": "ger 11 event per körning mot 28 tidigare — ändrad sajt, eller tolkningen tappar event?"
+    },
+    {
+      "level": "varning",
+      "kind": "volymras",
+      "source": "visitvarmland",
+      "since": "2026-12-25",
+      "message": "ger 155 event per körning mot 433 tidigare — ändrad sajt, eller tolkningen tappar event?"
+    },
+    {
+      "level": "varning",
+      "kind": "volymras",
       "source": "visitvastramalardalen",
-      "since": "2026-12-22",
+      "since": "2026-12-25",
       "message": "ger 64 event per körning mot 166 tidigare — ändrad sajt, eller tolkningen tappar event?"
     },
     {
       "level": "varning",
       "kind": "datumkluster",
-      "source": "Eldorado Resurscenter",
-      "message": "12 av 12 kommande event ligger 2026-12-31 — sajtvitt datum i stället för eventets?"
+      "source": "Folkets Hus Kulturhuset",
+      "message": "7 av 10 kommande event ligger 2027-01-05 — sajtvitt datum i stället för eventets?"
+    },
+    {
+      "level": "varning",
+      "kind": "datumkluster",
+      "source": "Friluftsfrämjandet Falun",
+      "message": "7 av 11 kommande event ligger 2027-01-30 — sajtvitt datum i stället för eventets?"
     },
     {
       "level": "varning",
@@ -380,15 +393,15 @@
     },
     {
       "level": "varning",
-      "kind": "nollkoordinat",
-      "source": "308 event",
-      "message": "utan koordinat (0,0), syns inte på kartan — värst: Förlösa-Kläckeberga församling 26, Söndrum-Vapnö församling 24, Barnarp-Ödestugu församling 17, Flemingsberg-Vårby församling 12, Nordanstigskustens församling 9"
+      "kind": "datumkluster",
+      "source": "Visit Ängelholm",
+      "message": "42 av 70 kommande event ligger 2027-01-06 — sajtvitt datum i stället för eventets?"
     },
     {
       "level": "varning",
-      "kind": "utlandskoordinat",
-      "source": "1 event",
-      "message": "koordinater utanför Norden, syns på kartan — felgeokodat eller utländskt innehåll: Billetto 1"
+      "kind": "nollkoordinat",
+      "source": "317 event",
+      "message": "utan koordinat (0,0), syns inte på kartan — värst: Förlösa-Kläckeberga församling 26, Söndrum-Vapnö församling 24, Barnarp-Ödestugu församling 17, Flemingsberg-Vårby församling 12, 2lang 10"
     },
     {
       "level": "varning",
@@ -406,7 +419,7 @@
       "level": "varning",
       "kind": "invariant",
       "source": "SHL",
-      "message": "invariant-vakten larmar (7 av 150 event på samma tidsstämpel) — se nattloggen"
+      "message": "invariant-vakten larmar (7 av 148 event på samma tidsstämpel) — se nattloggen"
     },
     {
       "level": "varning",
@@ -687,6 +700,13 @@
       "source": "soderkoping-guide",
       "since": "2026-12-12",
       "message": "i karantän sedan 2026-12-12: 4 raka tomma körningar (found=0, inga skips)"
+    },
+    {
+      "level": "varning",
+      "kind": "karantan",
+      "source": "solleftea",
+      "since": "2027-01-01",
+      "message": "i karantän sedan 2027-01-01: 4 raka tomma körningar (found=0, inga skips)"
     },
     {
       "level": "varning",
