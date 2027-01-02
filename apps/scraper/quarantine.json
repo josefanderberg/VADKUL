@@ -35,6 +35,14 @@
       "lastRetry": "2026-12-30",
       "emptyRetries": 1
     },
+    "cirkus-dans": {
+      "since": "2027-01-02",
+      "reason": "4 raka tomma körningar (4 fel)"
+    },
+    "cirkus-konsert": {
+      "since": "2027-01-02",
+      "reason": "4 raka tomma körningar (4 fel)"
+    },
     "dalhalla": {
       "since": "2026-12-25",
       "reason": "4 raka tomma körningar (found=0, inga skips)"
@@ -88,8 +96,12 @@
     "hembygd": {
       "since": "2026-12-12",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-26",
-      "emptyRetries": 2
+      "lastRetry": "2027-01-02",
+      "emptyRetries": 3
+    },
+    "husabyortens-hembygdsforening": {
+      "since": "2027-01-02",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "kinnekulle-hembygdsforening": {
       "since": "2026-12-24",
@@ -130,14 +142,14 @@
     "ortraskbygdens-intresse-och-hembygdsfor": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-26",
-      "emptyRetries": 18
+      "lastRetry": "2027-01-02",
+      "emptyRetries": 19
     },
     "rosendals-tradgard": {
       "since": "2026-08-19",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-26",
-      "emptyRetries": 18
+      "lastRetry": "2027-01-02",
+      "emptyRetries": 19
     },
     "rumskulla-hembygdsforening": {
       "since": "2026-12-10",
@@ -150,6 +162,10 @@
       "reason": "4 raka tomma körningar (found=0, inga skips)",
       "lastRetry": "2026-12-27",
       "emptyRetries": 1
+    },
+    "sb-cafemosaic-se": {
+      "since": "2027-01-02",
+      "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "sb-chapterhouse-se": {
       "since": "2026-12-21",
@@ -185,21 +201,21 @@
       "lastRetry": "2027-01-01",
       "emptyRetries": 2
     },
-    "sb-lundsspelfestival-se": {
-      "since": "2026-12-24",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
-    },
     "sb-meetlyrestauranger-se": {
       "since": "2026-12-28",
       "reason": "4 raka tomma körningar (found=0, inga skips)"
     },
     "sb-naturumgetteron-se": {
       "since": "2026-12-24",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2027-01-02",
+      "emptyRetries": 1
     },
     "sb-slottsstallarna-com": {
       "since": "2026-12-24",
-      "reason": "4 raka tomma körningar (found=0, inga skips)"
+      "reason": "4 raka tomma körningar (found=0, inga skips)",
+      "lastRetry": "2027-01-02",
+      "emptyRetries": 1
     },
     "sb-umu-se-2": {
       "since": "2026-12-31",
@@ -208,8 +224,8 @@
     "skordefest": {
       "since": "2026-10-31",
       "reason": "4 raka tomma körningar (found=0, inga skips)",
-      "lastRetry": "2026-12-26",
-      "emptyRetries": 8
+      "lastRetry": "2027-01-02",
+      "emptyRetries": 9
     },
     "slaktkyrkan": {
       "since": "2026-12-18",
