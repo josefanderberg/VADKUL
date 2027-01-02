@@ -54,6 +54,10 @@ gruppen, och regeln om inget pris i första mejlet gäller inte längre för det
 3. En enda fråga: vill ni se ett förslag med er logga på kartan? Svara ja, så kommer en bild.
    Den som svarar ja väntar på en bild, så gör förslaget samma dag.
 
+**Utseendet är medlemsmejlens** (Josef 2/1 2027, efter nyårsmejlet): ordmärket, kartbilden, huset
+och blå knappar, byggt av `kampanjmejl.py` i vadkulyt. Bilderna ligger i
+`apps/web/public/mejl/arrangor/` och måste vara deployade. Påminnelser och svar är vanliga mejl.
+
 Länkfrågan är borttagen ur första mejlet. Den tas när de har svarat.
 
 **Lova aldrig fler klick i siffror.** 1/1 2027 hade 183 arrangörer egen adress och var inte
